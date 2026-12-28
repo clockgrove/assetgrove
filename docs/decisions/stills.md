@@ -2,7 +2,7 @@
 
 ## Style references: the game's own art steers new images
 
-The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.
+The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes. OpenAI edits take none by default. An explicit count fills only the slots left by the required inputs and mask so the edit stays within 16 images.
 
 Measured on a synthetic linocut look with grey clay subject references ([results](../../bench/style-references/)): with three style references 14 of 16 candidates passed the set audit's style check, without them 2 of 16. Text alone does not hold the look.
 

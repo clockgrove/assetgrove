@@ -1,3 +1,4 @@
+import { editStyleReferences } from "../style-references.ts";
 import {
   isCandidateCrash,
   crashMessage,
@@ -485,7 +486,17 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     ...(r.shape.kind === "mask" ? [r.shape.path] : []),
     ...r.refs,
   ]);
+  const choice = await editStyleReferences({
+    route: editRoutes.length ? providers.routes["edit"] : undefined,
+    spec: source.spec,
+    stateDir: ctx.settings.stateDir,
+    biblePath: args.bible,
+    projectFrom: asset.dir,
+    ownPaths: [asset.mediaPath, ...regionImages],
+  });
+  Object.assign(reads, choice.reads);
   const sends: ImageSend[] = [
+    ...(choice.sends ?? []),
     ...(kind !== "3d" && kind !== "audio"
       ? [
           { path: asset.mediaPath, ...(kind !== "frame" && { routes: editRoutes }) },
@@ -508,6 +519,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const work = await buildWorkPlan(requestChangeCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible"],
+    ...(choice.plan && { styleReferences: choice.plan }),
     sends,
     reads,
     hashes: {
@@ -557,6 +569,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     capUsd,
     bible,
     biblePath,
+    choice,
     changeQa,
     fit,
     frameMasks,
@@ -997,6 +1010,7 @@ version is appended with answers naming the requests. The run that made the asse
             routes: providers.routes,
             index,
             log: ctx.log,
+            styleReferences: { operations: ["edit"], references: prepared.choice.references },
             ...(changeQa && { plannedCalls: changeQa.plannedCalls }),
           }),
       );

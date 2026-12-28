@@ -25,6 +25,7 @@ import { CLIP_MAP_OPERATION } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
+  takesEditStyle,
   fileHashes,
   subjectReferencePaths,
   stillSends,
@@ -153,11 +154,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const byOperation = routes as unknown as Record<string, Route>;
   const operations = Object.entries(generator?.operations ?? {})
     .filter(
-      ([op, role]) =>
-        role === "image" ||
-        (role === "edit" &&
-          byOperation[op]?.imagePricing !== undefined &&
-          (byOperation[op]?.styleReferences ?? 0) > 0),
+      ([op, role]) => role === "image" || (role === "edit" && takesEditStyle(byOperation[op])),
     )
     .map(([operation]) => operation);
   const choice = await chooseStyleReferences({

@@ -7,7 +7,7 @@ import { isStripKind } from "../frames.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import type { Route } from "../routes.ts";
-import { chooseStyleReferences } from "../style-references.ts";
+import { takesEditStyle, chooseStyleReferences } from "../style-references.ts";
 import type { AssetSpec } from "../types.ts";
 import type { Routes } from "../routes.ts";
 import type { StyleReferenceChoice } from "../style-references.ts";
@@ -69,14 +69,14 @@ async function savedPlanStyleReferences(
   } catch {
     return none;
   }
-  // A strip's planned call edits the approved key pose, which takes no style references.
-  if (isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY)) return none;
+  const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
+  if (strip && !takesEditStyle(routes.edit)) return none;
   return chooseStyleReferences({
     bible: withoutLocalStyle(styleBibleOf(doc)),
     bibleDir: doc.dir,
     spec: spec.value,
     operations: ["planned"],
-    routes: { planned: routes.still as Route },
+    routes: { planned: (strip ? routes.edit : routes.still) as Route },
     stateDir: ctx.settings.stateDir,
     own,
   });
