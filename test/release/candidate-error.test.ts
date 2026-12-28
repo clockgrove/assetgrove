@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { stillGenerator } from "../../src/generators/image.ts";
 import { AUDIO_CHECKS } from "../../src/audio/checks.ts";
-import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
+import { AUDIO_SCRIPT, LOUDNESS } from "../fixtures/audio-project.ts";
 import { Caller } from "../../src/calls.ts";
 import { PNG } from "pngjs";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -77,20 +77,24 @@ test("stage keeps a redacted crash stack and reuses the paid image on retry", as
   assert.equal(images.mock.callCount(), 1);
 });
 
-test("stage names the exact check that crashed on every candidate", async (t) => {
-  const args = await still();
-  args[args.indexOf("--candidates") + 1] = "2";
-  const checks = stillGenerator.checks!;
+function failChecks(t: TestContext, checks = stillGenerator.checks!, fail = () => true) {
   checks.push({
     name: "synthetic-check",
     mode: "exact",
     run() {
-      throw new RangeError("synthetic failure");
+      if (fail()) throw new RangeError("synthetic failure");
+      return [];
     },
   });
   t.after(() => {
     checks.pop();
   });
+}
+
+test("stage names the exact check that crashed on every candidate", async (t) => {
+  const args = await still();
+  args[args.indexOf("--candidates") + 1] = "2";
+  failChecks(t);
   const result = await cli(args);
   const doc = JSON.parse(result.stdout);
   assert.equal(doc.error?.code, "candidate_error", result.stdout);
@@ -116,12 +120,8 @@ test("vary reports a local crash after the edit", async (t) => {
   assert.equal(staged.code, 0, staged.stdout);
   await crash(t, [
     "vary",
-    "--run",
-    JSON.parse(staged.stdout).runDir,
-    "--candidate",
-    "c1",
-    "--count",
-    "1",
+    ...["--run", JSON.parse(staged.stdout).runDir],
+    ...["--candidate", "c1", "--count", "1"],
     ...args.slice(args.indexOf("--provider-script")),
   ]);
 });
@@ -133,72 +133,36 @@ test("request-change reports a local crash after the edit", async (t) => {
     crash(t, [
       "request-change",
       p.card,
-      "--region",
-      "0,0,10,10 : redder",
-      "--runs",
-      p.runs,
-      "--candidates",
-      "1",
-      "--provider-script",
-      passingScript,
-      "--json",
+      ...["--region", "0,0,10,10 : redder", "--runs", p.runs],
+      ...["--candidates", "1", "--provider-script", passingScript, "--json"],
     ]),
   );
 });
 
 test("stage records an audio check crash without an image call", async (t) => {
-  const p = await audioProject();
-  t.after(cleanAudioProjects);
-  const spec = await p.spec({ kind: "sfx", assetId: "door", brief: "a creak", maxDurationS: 2 });
+  const world = await syntheticWorld();
+  world.profile.audio = { loudness: LOUDNESS };
+  const args = await stageArgs(world, {
+    kind: "sfx",
+    assetId: "door",
+    brief: "a creak",
+    maxDurationS: 2,
+  });
   approve(AUDIO_SCRIPT);
-  AUDIO_CHECKS.push({
-    name: "tone",
-    mode: "exact",
-    run() {
-      throw new RangeError();
-    },
-  });
-  t.after(() => {
-    AUDIO_CHECKS.pop();
-  });
-  const result = await cli([
-    "stage",
-    "--spec",
-    spec,
-    "--bible",
-    p.bible,
-    "--profile",
-    p.profilePath,
-    "--runs",
-    p.runs,
-    "--candidates",
-    "1",
-    "--provider-script",
-    AUDIO_SCRIPT,
-    "--json",
-  ]);
+  args[args.indexOf(passingScript)] = AUDIO_SCRIPT;
+  failChecks(t, AUDIO_CHECKS);
+  const result = await cli(args);
   const doc = JSON.parse(result.stdout);
   assert.equal(doc.error?.code, "candidate_error", result.stdout);
   assert.equal(doc.crashes[0].saved, "audio");
-  assert.equal(doc.crashes[0].step, "tone check");
+  assert.equal(doc.crashes[0].step, "synthetic-check check");
   assert.match(await readFile(join(doc.runDir, doc.crashes[0].file), "utf8"), /RangeError/);
 });
 
 test("partial success omits the failed run's retry instruction", async (t) => {
   const args = await still();
-  const checks = stillGenerator.checks!;
   let index = 0;
-  checks.push({
-    name: "first",
-    mode: "exact",
-    run() {
-      if (index++ === 0) throw new RangeError();
-      return [];
-    },
-  });
-  t.after(() => {
-    checks.pop();
-  });
+  failChecks(t, stillGenerator.checks, () => index++ === 0);
   const failed = JSON.parse((await cli(args)).stdout);
   index = 0;
   args[args.indexOf("--candidates") + 1] = "2";

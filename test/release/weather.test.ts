@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { PNG } from "pngjs";
-import { Caller } from "../../src/calls.ts";
 import { scriptIdentity } from "../../src/approvals.ts";
 import { BLOCK } from "../../src/gitlfs.ts";
 import {
@@ -18,7 +16,7 @@ import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 
 async function setup(
   t: TestContext,
-  options: { nested?: boolean; origin?: unknown; paid?: boolean } = {},
+  options: { nested?: boolean; origin?: unknown; paid?: boolean; crash?: boolean } = {},
 ) {
   const project = tempProject();
   t.after(() => project.close());
@@ -49,6 +47,7 @@ async function setup(
   await writeFile(
     script,
     `
+import {PNG} from ${JSON.stringify(import.meta.resolve("pngjs"))};
 import {appendFileSync} from "node:fs";
 import {decodeImage,encodePng,createRaster} from ${JSON.stringify(new URL("../../src/image/raster.ts", import.meta.url).href)};
 export default {
@@ -61,6 +60,7 @@ image:({prompt,references})=>{
  appendFileSync("edits",JSON.stringify([prompt,palette?.data[0]])+"\\n");
  const out=prompt.includes("snow")?createRaster(7,8):createRaster(8,8);
  for(let i=0;i<out.data.length;i++) out.data[i]=i%4===3?255:source.data[prompt.includes("rain")&&!palette?i^16:i]/(palette?4:prompt.includes("moonlight")?5:2);
+ if(${!!options.crash}) PNG.sync.read=function versionDecoder(){throw new RangeError()};
  return {images:[{bytes:encodePng(out),mediaType:"image/png"}]};
 }};`,
   );
@@ -206,27 +206,9 @@ test("vary screens a picked weather set, hands off protected lettering and retri
 });
 
 test("weather resumes a crashed version without another edit", async (t) => {
-  const { project, vary, file, cli } = await setup(t, { paid: true });
-  const image = Caller.prototype.image;
-  const edit = t.mock.method(
-    Caller.prototype,
-    "image",
-    async function (this: Caller, ...args: Parameters<Caller["image"]>) {
-      const result = await image.apply(this, args);
-      t.mock.method(
-        PNG.sync,
-        "read",
-        function versionDecoder() {
-          throw new RangeError();
-        },
-        { times: 1 },
-      );
-      return result;
-    },
-  );
+  const { project, vary, file, cli } = await setup(t, { paid: true, crash: true });
   const args = [...vary, "--only", "dim"];
   const result = await project.cli([...args, "--json"]);
-  edit.mock.restore();
   const doc = JSON.parse(result.stdout);
   assert.equal(doc.error?.code, "candidate_error", result.stdout);
   assert.match(await readFile(join(doc.runDir, doc.crashes[0].file), "utf8"), /versionDecoder/);
