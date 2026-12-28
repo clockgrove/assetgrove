@@ -470,7 +470,8 @@ async function prepare(
       : load();
   }
   const runOptions = runOptionsOf(await optionalFile(options.runOptionsPath, "run-options"));
-  const originalBrief = (await optionalFile<GenerationBrief>(options.briefPath, "brief")) ?? {};
+  const suppliedBrief = await optionalFile<GenerationBrief>(options.briefPath, "brief");
+  const originalBrief = suppliedBrief === undefined ? {} : suppliedBrief;
   const loadedProfile =
     options.profilePath === undefined
       ? DEFAULT_PROFILE
@@ -486,6 +487,17 @@ async function prepare(
     if (!inputsMissing) throw new InputError(message, { cause: error });
     inputsMissing.add("template", `${message}. Give --template a readable prompt template.`);
     template = "";
+  }
+  const palette = biblePalette(doc.data);
+  if (
+    profile.style?.color?.palette?.some(
+      (color) => !palette.some((bibleColor) => bibleColor.toLowerCase() === color.toLowerCase()),
+    )
+  ) {
+    const message =
+      "profile palette conflicts with the bible palette. Use only colours from tokens.palette in style.color.palette.";
+    if (!inputsMissing) throw new InputError(message);
+    inputsMissing.add("style.color.palette", message);
   }
   const stillRefs = inputsMissing
     ? await referencesFor(doc, spec, specDir, inputsMissing)
@@ -536,16 +548,7 @@ async function prepare(
   const templateHash = sha256(Buffer.from(template));
   const templateVersion =
     /^version:\s*["']?([^\n"']+)/m.exec(template)?.[1]?.trim() ?? templateHash;
-  const palette = biblePalette(doc.data);
   const profileStyle = resolveStyle(profile.style, palette);
-  if (
-    profile.style?.color?.palette?.some(
-      (color) => !palette.some((bibleColor) => bibleColor.toLowerCase() === color.toLowerCase()),
-    )
-  )
-    throw new InputError(
-      "profile palette conflicts with the bible palette; reconcile the profile and bible before planning",
-    );
   const colorRule =
     doc.data.colorRule === "palette" || profileStyle.color.rule === "palette" ? "palette" : "full";
   const effectivePalette = profileStyle.color.palette;
@@ -2216,16 +2219,16 @@ async function referencesFor(
     const load = () => loadReference(path, role, dir);
     return missing ? missing.read(field, `Restore the file or correct ${field}.`, load) : load();
   };
+  const anchors = (group: "positive" | "negative") =>
+    doc.data.anchors[group].flatMap((r, index) =>
+      forLook(r) && !isLocal(doc, r.path)
+        ? [image(r.path, `${group}:${r.role}`, doc.dir, `anchors.${group}.${index}.path`)]
+        : [],
+    );
   const refs = (
     await Promise.all([
-      ...doc.data.anchors.positive
-        .filter(forLook)
-        .filter((r) => !isLocal(doc, r.path))
-        .map((r) => image(r.path, `positive:${r.role}`, doc.dir, `anchors.positive.${r.path}`)),
-      ...doc.data.anchors.negative
-        .filter(forLook)
-        .filter((r) => !isLocal(doc, r.path))
-        .map((r) => image(r.path, `negative:${r.role}`, doc.dir, `anchors.negative.${r.path}`)),
+      ...anchors("positive"),
+      ...anchors("negative"),
       ...(sent
         ? [
             image(

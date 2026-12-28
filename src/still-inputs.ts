@@ -54,7 +54,9 @@ export class StillInputs {
         if (!(error instanceof InputError)) throw error;
         this.add(
           "frames",
-          `${error.message}. Set frames.width and frames.height in the spec or profile and keep frames.artHeight within the frame.`,
+          width === undefined || height === undefined
+            ? "no frame size. Set frames.width and frames.height in the spec or profile."
+            : `${error.message}. Check frames.width, frames.height and frames.artHeight.`,
         );
       }
     }
@@ -107,7 +109,7 @@ export async function checkStageInputs(
   }
   for (const ref of subjectReferences(spec, bible))
     await inputs.read(
-      `references.${ref.path}`,
+      `references.${bible.references.indexOf(ref)}.path`,
       "Restore the file or use bible anchor add. To design a new subject, use plan then apply.",
       () => loadReference(ref.path, ref.role, bibleDir),
     );

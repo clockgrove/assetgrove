@@ -120,8 +120,8 @@ test("unreadable style, subject and plan files share one refusal", async () => {
     for (const field of [
       "styleReferences.0.anchor",
       ...(command === "stage"
-        ? ["references.missing.png"]
-        : ["anchors.positive.missing.png", "spec.keyPose", "brief", "run-options", "template"]),
+        ? ["references.0.path"]
+        : ["anchors.positive.0.path", "spec.keyPose", "brief", "run-options", "template"]),
     ])
       assert.ok(fields.includes(field), result.stdout);
   }
