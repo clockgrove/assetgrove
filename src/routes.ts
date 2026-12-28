@@ -475,6 +475,68 @@ const GEMINI_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", 
 const GEMINI_WIDE_RATIOS = [...GEMINI_RATIOS, "1:4", "4:1", "1:8", "8:1"];
 const GEMINI_NO_SEED = "the model takes no seed and rejects one with HTTP 400";
 
+/**
+ * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models,
+ * which the gateway serves as language models that return images. Prices are the gateway's
+ * `GET /v1/models` listing; an input image counts as at most 1,120 tokens; thinking
+ * is capped at 4,096 output tokens and forecast there, except on Nano Banana 3, which can think
+ * past it and is forecast at 8,192. Each estimate is the worst case of one call
+ * at 1K with 14 references; a route's own size moves it to that size's tier (`resolveRoute`).
+ */
+const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
+  // Native alpha is the default: it failed stage's cut-out less than matting
+  // (`bench/native-alpha/`).
+  "google/gemini-nano-banana-3": withNativeAlpha(
+    geminiImageRoute("google/gemini-nano-banana-3", {
+      noSeed: GEMINI_NO_SEED,
+      aspectRatios: GEMINI_WIDE_RATIOS,
+      sizeTiers: [
+        { tier: "512", edgePx: 512, usd: 0.0336 },
+        { tier: "1K", edgePx: 1024, usd: 0.0336 },
+        { tier: "2K", edgePx: 2048, usd: 0.0504 },
+        { tier: "4K", edgePx: 4096, usd: 0.1134 },
+      ],
+      maxReferences: 14,
+      inputUsdPerMillion: 1.5,
+      outputUsdPerMillion: 7.5,
+      imageInputTokens: 1120,
+      // Held in the `bench/nb3-limits/` probe, but a run saw thinking pass it (6,358 tokens).
+      // 8,192 covers every call measured so far at its own tier and reference count.
+      maxOutputTokens: 4096,
+      forecastOutputTokens: 8192,
+      transparentBackground: true,
+    }),
+  ),
+  "google/gemini-nano-banana-2.1": geminiImageRoute("google/gemini-nano-banana-2.1", {
+    noSeed: GEMINI_NO_SEED,
+    aspectRatios: GEMINI_WIDE_RATIOS,
+    sizeTiers: [
+      { tier: "1K", edgePx: 1024, usd: 0.0336 },
+      { tier: "2K", edgePx: 2048, usd: 0.0504 },
+      { tier: "4K", edgePx: 4096, usd: 0.1134 },
+    ],
+    maxReferences: 14,
+    inputUsdPerMillion: 1.5,
+    outputUsdPerMillion: 7.5,
+    imageInputTokens: 1120,
+    maxOutputTokens: 4096,
+  }),
+  "google/gemini-3-pro-image": geminiImageRoute("google/gemini-3-pro-image", {
+    noSeed: GEMINI_NO_SEED,
+    aspectRatios: GEMINI_RATIOS,
+    sizeTiers: [
+      { tier: "1K", edgePx: 1024, usd: 0.1344 },
+      { tier: "2K", edgePx: 2048, usd: 0.1344 },
+      { tier: "4K", edgePx: 4096, usd: 0.24 },
+    ],
+    maxReferences: 14,
+    inputUsdPerMillion: 2,
+    outputUsdPerMillion: 12,
+    imageInputTokens: 1120,
+    maxOutputTokens: 4096,
+  }),
+};
+
 /** The Stability adapter's default routes: audio on Stable Audio 2.5. */
 export const STABILITY_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
   audio: stableAudio25Route,
@@ -634,11 +696,6 @@ export const LOW_THINKING: Readonly<Record<string, Record<string, unknown>>> = {
 function nanoBanana3Low(): Route {
   return { ...nanoBanana3("1024x1024"), providerOptions: structuredClone(LOW_THINKING) };
 }
-
-/**
- * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models.
- */
-export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = GEMINI_IMAGE_ROUTES;
 
 /**
  * The core default routes, each with the grant its terms give: the gateway survey
