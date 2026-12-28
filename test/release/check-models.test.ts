@@ -57,7 +57,7 @@ async function readPages(url: Parameters<typeof fetch>[0]) {
     case "https://ai.google.dev/gemini-api/docs/deprecations.md.txt":
       return new Response(googlePage);
     case "https://ai-gateway.vercel.sh/v1/models":
-    case "https://openrouter.ai/api/v1/models":
+    case "https://openrouter.ai/api/v1/models?output_modalities=all":
       return Response.json({ data: [{ id: "other" }] });
     default:
       throw new Error("unexpected URL");
@@ -77,6 +77,21 @@ test("shutdown check includes day 180 and overdue direct IDs", async () => {
       for (const field of ["openai/tts-1", "2027-01-06", "gpt-realtime-2.1-mini"])
         assert.ok(errors[0]!.includes(field));
   }
+});
+
+test("Google rows may link the model, name its API version or give no date", () => {
+  const cell = "`gemini-3.1-flash-tts-preview`";
+  assert.ok(googlePage.includes(cell));
+  for (const name of [
+    "[gemini-3.1-flash-tts-preview](/docs/models/gemini-3.1-flash-tts-preview)",
+    "gemini-3.1-flash-tts-preview (v1beta)",
+  ])
+    assert.equal(
+      google(googlePage.replace(cell, name))[0]?.model,
+      "google/gemini-3.1-flash-tts-preview",
+    );
+  assert.deepEqual(google(googlePage.replace("January 30, 2027", "N/A")), []);
+  assert.throws(() => google(googlePage.replace(cell, "two models")));
 });
 
 test("unreadable pages and malformed rows fail closed", async () => {
