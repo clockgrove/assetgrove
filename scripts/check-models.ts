@@ -134,6 +134,9 @@ function content(tree: Tree): string {
   return tree.value ?? tree.children?.map(content).join("") ?? "";
 }
 
+// A name, a linked name ("[lyria-4](/docs/models/lyria-4)"), or a name with its API version ("x (v1beta)").
+const googleName = /^(?:([\w.-]+)|\[([\w.-]+)\]\([^()\s]+\))(?: \(v\w+\))?$/;
+
 export function google(page: string) {
   const notices: Notice[] = [];
   const tables = nodes(fromHtml(page, { fragment: true }), "table");
@@ -145,12 +148,14 @@ export function google(page: string) {
         row.children
           ?.filter((c) => c.tagName === "td" || c.tagName === "th")
           .map((c) => content(c).trim().replaceAll("`", "")) ?? [];
-      const [model, , value, replacement] = cells;
+      const [name = "", , value, replacement] = cells;
       if (value?.toLowerCase() === "shutdown date") continue;
-      if (cells.length !== 4 || !model || !value || !/^[\w.-]+$/.test(model))
-        throw new Error("invalid Google row");
+      const match = googleName.exec(name);
+      const model = match?.[1] ?? match?.[2];
+      if (cells.length !== 4 || !model || !value) throw new Error("invalid Google row");
       count++;
-      if (value === "No shutdown date announced") continue;
+      // "N/A" is a model Google keeps answering through its successor.
+      if (value === "No shutdown date announced" || value === "N/A") continue;
       if (!replacement) throw new Error("missing replacement for " + model);
       notices.push({ model: "google/" + model, date: shutdown(value), replacement });
     }
@@ -192,7 +197,8 @@ export async function checkModels(
   );
   for (const [adapter, url] of [
     [vercel, "https://ai-gateway.vercel.sh/v1/models"],
-    ["openrouter", "https://openrouter.ai/api/v1/models"],
+    // Without the parameter the list leaves out decision and image models.
+    ["openrouter", "https://openrouter.ai/api/v1/models?output_modalities=all"],
   ] as const) {
     await check(url, (page) => {
       const ids = new Set(catalog.parse(JSON.parse(page)).data.map((item) => item.id));

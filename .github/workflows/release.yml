@@ -51,6 +51,9 @@ jobs:
       - name: Install the locked dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Check model availability and shutdown dates
+        run: pnpm check:models
+
       # Core (left out when its version is published and a pack is listed), then every pack whose
       # version is not on the registry; publishable is the ones whose package exists there already.
       - name: List what to release
