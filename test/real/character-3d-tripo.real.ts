@@ -53,7 +53,7 @@ function biped() {
   };
 }
 
-test("Tripo P2 biped takes idle and walk under one dollar", {
+test("Tripo low-poly biped takes idle and walk under one dollar", {
   skip:
     skip ||
     (process.env["VERCEL_AI_GATEWAY_API_KEY"]
@@ -65,7 +65,7 @@ test("Tripo P2 biped takes idle and walk under one dollar", {
   const { caller, budget } = rb.caller(rb.provider("tripo"), 0.95, what, defaultRoutes, 1);
   await rb.cleared(what, async () => {
     const model = await caller.model3d("model3d", "robot", [biped()], undefined, 10000);
-    t.diagnostic(`P2 consumed ${model.credits} credits`);
+    t.diagnostic(`the model consumed ${model.credits} credits`);
     const rig = await caller.rig3d("rig3d", model.handle, "biped");
     const base = parseGlb(rig.glb);
     const joints = base.json.skins?.[0]?.joints;

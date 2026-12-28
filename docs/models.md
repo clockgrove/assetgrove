@@ -124,12 +124,12 @@ A `sprite-strip` needs an `edit` route; without one it exits 2 `route_unavailabl
 
 | Operation | Model                    | Calls                                            | Estimate       |
 | --------- | ------------------------ | ------------------------------------------------ | -------------- |
-| `model3d` | `tripo/P2-20260801`      | 48 to 50,000 triangles, textured PBR             | $0.50          |
-| `model3d` | `tripo/v3.5-20261108`    | Larger budgets or no limit, textured PBR         | $0.50          |
+| `model3d` | `tripo/v3.1-20260211`    | 500 to 20,000 triangles, low-poly, textured PBR  | $0.40          |
+| `model3d` | `tripo/v3.5-20261108`    | Larger budgets or no limit, textured PBR         | $0.40          |
 | `rig3d`   | `tripo/animate-rig`      | Biped `v3.0-20260909`, quadruped `v2.5-20260210` | $0.25          |
 | `clips3d` | `tripo/animate-retarget` | One call per library clip                        | $0.10 per clip |
 
-An explicit model in settings wins. Standard texture on v3.5 costs 40 credits. P2 keeps its provisional ceiling until a live measurement. Tripo accepts up to 2,000,000 faces on v3.5 and 100,000 for rigging. Uploads use PNG or JPEG. Task files expire after seven days. Make the model again if they expire.
+An explicit model in settings wins. `tripo/P2-20260801` takes 48 to 50,000 triangles and costs $1.10 a textured model. Tripo accepts up to 2,000,000 faces on v3.5 and 100,000 for rigging. Uploads use PNG or JPEG. Task files expire after seven days. Make the model again if they expire.
 
 One candidate makes one `model3d`, one `model3d-facing`, one `rig3d`, one `clips3d` per needed clip and one `identity` call. A family that is not exactly a library key counts as a needed clip, and its `clip-map` decision is reserved once per request.
 
