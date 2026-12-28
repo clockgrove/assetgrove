@@ -11,6 +11,7 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
   kind: z.string(),
   assetId: z.string().optional(),
   subject: z.string().optional(),
+  likeness: z.enum(["exact", "concept"]).optional(),
   look: z.string().optional(),
   animationFamily: z.string().optional(),
   action: z.string().optional(),

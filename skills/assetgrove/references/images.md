@@ -15,6 +15,8 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 
 ## Which command
 
+For `stage` or `plan`, leave `likeness` at `exact` to match an existing design. To redraw an icon freely, name the features to keep in the bible subject description (for example, a brass lantern with a star cutout) and use `{"kind":"still","assetId":"lantern-icon","subject":"brass-lantern","likeness":"concept"}`. This frees the pose and composition. Locked subjects and animation frames require `exact`.
+
 | Need | Use |
 | --- | --- |
 | A still, and the bible has no reference pictures of its subject (as just after `init`) | `plan`, then `apply` |

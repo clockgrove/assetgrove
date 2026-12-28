@@ -17,7 +17,7 @@ import {
   loadStyleBible,
 } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { bibleInputPaths, loadBibleInputs, sha256 } from "../request.ts";
+import { checkLikeness, bibleInputPaths, loadBibleInputs, sha256 } from "../request.ts";
 import { readSourceImage } from "../image/region.ts";
 import {
   CONTACT_FILE,
@@ -256,6 +256,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const spec = stripSpec ? undefined : read;
   let stripFields: Record<string, unknown> | undefined;
   if (read !== undefined && stripSpec) {
+    checkLikeness(read.value, false);
     if (args.proposeLabels)
       throw new InputError(
         "--propose-labels applies to a spec whose kind imports a file; a sprite-strip spec imports a contact sheet",

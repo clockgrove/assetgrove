@@ -1,7 +1,7 @@
 import { getPixel, toHex } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { SUMMARY_REQUEST } from "./library/summary.ts";
-import type { QaResult, Reason, Size } from "./types.ts";
+import type { AssetSpec, QaResult, Reason, Size } from "./types.ts";
 
 export interface SpecExpectation {
   frame: Size;
@@ -116,7 +116,11 @@ export function deterministicChecks(strip: Raster, expected: SpecExpectation): R
  */
 export const VISION_CHECKS = ["transparency", "frame-count", "identity", "perspective"] as const;
 
+export const CONCEPT_IDENTITY =
+  "Is the candidate recognisably the same subject with its named features? It may be a different drawing with a new composition and pose.";
+
 export interface VisionPromptInput {
+  likeness?: AssetSpec["likeness"];
   subject: string;
   subjectDescription?: string;
   frameCount: number;
@@ -159,7 +163,9 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
     full
       ? "- frame-count: the image is one single scene, not split into panels, frames or a grid."
       : `- frame-count: the strip shows exactly ${frameCount} distinct frames, each fully inside its ${frame.width} x ${frame.height} cell.`,
-    "- identity: the candidate shows the same character or object as the references.",
+    input.likeness === "concept"
+      ? `- identity: ${CONCEPT_IDENTITY}`
+      : "- identity: the candidate shows the same character or object as the references.",
     input.perspectiveDescription
       ? `- perspective: the candidate matches the perspective of the perspective sample (${input.perspectiveDescription}).`
       : "- perspective: the candidate matches the perspective of the perspective sample.",

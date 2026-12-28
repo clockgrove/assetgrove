@@ -99,7 +99,8 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
     // cut-out beside `cutout`. gpt-image-2 asks for a flat ground in the prompt.
     const native = routes !== gpt;
-    const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
+    const { alphaPath, nativeAlphaAsked, likeness, ...parameters } = c.provenance.parameters;
+    assert.equal(likeness, "exact");
     assert.equal(alphaPath, native ? "matting" : undefined);
     assert.equal(nativeAlphaAsked, native ? true : undefined);
     const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK && r.check !== "holes");

@@ -36,7 +36,7 @@ import type { DigitalSourceType } from "../metadata.ts";
 import { GLB_MEDIA_TYPE } from "../model3d/glb.ts";
 import { CHARACTER_3D_KIND, PROP_3D_KIND } from "../model3d/profile.ts";
 import { checkSourceModel } from "../provenance-binding.ts";
-import { sha256, sniffMediaType } from "../request.ts";
+import { checkLikeness, sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
 import { originOf, type OriginRecord } from "../origin.ts";
@@ -138,6 +138,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
   const model = spec.value.kind === CHARACTER_3D_KIND || spec.value.kind === PROP_3D_KIND;
   const sound = isSoundKind(spec.value.kind);
   const frames = framesOf(spec.value.kind, options.traits);
+  checkLikeness(spec.value, frames !== "strip");
   if (
     !model &&
     !sound &&

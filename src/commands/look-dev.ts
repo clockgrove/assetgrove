@@ -6,7 +6,9 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
 import { lookdevSettings } from "../model3d/lookdev/settings.ts";
 import type { AssetSpec } from "../types.ts";
-import { subjectOf } from "../request.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { isStripKind } from "../frames.ts";
+import { checkLikeness, subjectOf } from "../request.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import { readProvenance } from "../model3d/rig/command.ts";
 import { checkSpecValues } from "../paths.ts";
@@ -41,6 +43,11 @@ interface LookDevArgs {
 async function prepare(args: LookDevArgs, ctx: RunContext) {
   const spec = await readJson<AssetSpec>(args.spec);
   const bible = await loadStyleBible(args.bible);
+  checkLikeness(
+    spec.value,
+    !isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY),
+    bible.value.lockedSubjects?.includes(subjectOf(spec.value)),
+  );
   const profile = await loadProfile(args.profile);
   // Before any paid call: every spec value the layout names, which pick hands off with, is set.
   checkSpecValues(profile.value, spec.value);
