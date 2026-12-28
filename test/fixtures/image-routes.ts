@@ -27,7 +27,6 @@ export const fluxStill = viaSettings("still", {
 const gpt = (op: string, quality = "high") =>
   viaSettings(op, {
     model: "openai/gpt-image-2.6-sunburst",
-    estimatedCostUsd: 0,
     providerOptions: { openai: { quality } },
   });
 

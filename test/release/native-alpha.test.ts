@@ -48,7 +48,7 @@ function cutOut(r: Raster): Raster {
 async function staged(
   routes: Routes,
   draw: (request: ImageRequest) => Raster,
-  options: { style?: TargetProfile["style"]; candidates?: number } = {},
+  options: { style?: TargetProfile["style"]; candidates?: number; background?: string } = {},
 ) {
   const w = await syntheticWorld();
   const profile: TargetProfile = { ...w.profile, ...(options.style && { style: options.style }) };
@@ -57,7 +57,7 @@ async function staged(
   const provider = scriptedProvider({
     drawFrame: (_f, q) => draw(q),
     cutout: () => 0.1,
-    reported: {},
+    reported: options.background ? { background: options.background } : {},
   });
   const { run, runDir } = await stage({
     ...{ spec: still, specDir: w.dir, bible: w.bible, bibleDir: w.bibleDir, profile, routes },
@@ -270,12 +270,15 @@ test("OpenAI-alpha keeps native pixels and mattes only opaque replies", async ()
     ),
   };
   for (const clear of [true, false]) {
-    const s = await staged(routes, () => (clear ? cutOut(drawSubject(SIZE)) : drawSubject(SIZE)));
+    const s = await staged(routes, () => (clear ? cutOut(drawSubject(SIZE)) : drawSubject(SIZE)), {
+      background: clear ? "transparent" : "opaque",
+    });
+    for (const c of s.run.candidates)
+      assert.ok(!c.reasons.some((r) => r.check === "output-settings"));
     judgedEvery(s, clear ? "native-alpha" : "matting");
     for (const r of s.images)
       assert.equal(r.providerOptions?.["openai"]?.["background"], "transparent");
-    if (clear)
-      for (const c of s.run.candidates)
-        assert.deepEqual(c.provenance.parameters["matteBackgrounds"], [null]);
+    for (const c of s.run.candidates)
+      assert.deepEqual(c.provenance.parameters["matteBackgrounds"], [clear ? null : "#f5f3ee"]);
   }
 });

@@ -120,12 +120,9 @@ const nb3: Routes = {
 const flatRoutes: Routes = {
   ...defaultRoutes,
   still: {
+    ...OPENAI_DEFAULT_ROUTES["still"]!,
     model: "openai/gpt-image-2.6-sunburst",
-    estimatedCostUsd: 0.5,
-    size: "1024x1024",
-    providerOptions: structuredClone(OPENAI_DEFAULT_ROUTES["still"]!.providerOptions!),
-    imagePricing: OPENAI_DEFAULT_ROUTES["still"]!.imagePricing!,
-    styleReferences: 4,
+    nativeAlpha: false,
   },
 };
 
