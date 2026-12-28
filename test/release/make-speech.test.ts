@@ -9,8 +9,8 @@ import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.
 const line = {
   kind: "speech",
   prompt: "Stop.\nWait.",
-  voice: { id: "nova", settings: { speed: 1.25 } },
-  route: { gateway: "vercel", model: "openai/tts-1", maxCostUsd: 0.01 },
+  voice: { id: "thalia", settings: { speed: 1.25 } },
+  route: { gateway: "vercel", model: "deepgram/aura-2", maxCostUsd: 0.01 },
 } satisfies MakeRequest;
 const ctx: Context = {
   apiKey: "synthetic",
@@ -44,9 +44,9 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
   assert.equal(post.redirect, "error");
   assert.deepEqual(await post.json(), {
     text: line.prompt,
-    voice: "nova",
+    voice: "thalia",
     speed: 1.25,
-    outputFormat: "wav",
+    outputFormat: "mp3",
   });
   assert.ok(result.ok);
   assert.deepEqual(result.provenance.voice, line.voice);
@@ -61,10 +61,50 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
   assert.equal(readDigitalSourceType(out.bytes, out.mediaType), DIGITAL_SOURCE_TYPES.generated);
 });
 
-test("speech refuses unlisted voices, samples and cloning options before dispatch", async () => {
+test("Vercel lists Aura voices and refuses retired voices before dispatch", async () => {
+  let calls = 0;
+  for (const id of ["custom-voice", "alloy", "echo", "fable", "onyx", "nova", "shimmer"]) {
+    const result = await make(
+      { ...line, voice: { ...line.voice, id } },
+      {
+        ...ctx,
+        provider: async () => {
+          calls++;
+          return { requestId: "unexpected" };
+        },
+      },
+    );
+    assert.ok(!result.ok);
+    assert.equal(result.error, "invalid");
+    assert.equal(result.costUsd, 0);
+    assert.deepEqual(result.message?.split(": ")[1]?.split(", "), [
+      "luna",
+      "thalia",
+      "orion",
+      "apollo",
+    ]);
+  }
+  assert.equal(calls, 0);
+});
+
+test("Aura MP3 becomes a WAV for every Vercel stock voice", async () => {
+  const audio = (await import("node:fs")).readFileSync(
+    new URL("../fixtures/audio/tone-48k-stereo.mp3", import.meta.url),
+    "base64",
+  );
+  for (const id of ["luna", "thalia", "orion", "apollo"]) {
+    const result = await make(
+      { ...line, voice: { ...line.voice, id } },
+      { ...ctx, fetch: async () => Response.json({ audio }) },
+    );
+    assert.ok(result.ok);
+    assert.equal(decodeAudio(result.value.bytes).sampleRate, 48000);
+  }
+});
+
+test("speech refuses samples and cloning options before dispatch", async () => {
   let calls = 0;
   const invalid = [
-    { voice: { ...line.voice, id: "custom-voice" } },
     { voice: { ...line.voice, settings: { speed: 1, clone: true } } },
     { voice: { ...line.voice, settings: { speed: 4.1 } } },
     { references: [{ role: "piece", mediaType: "audio/wav", bytes }] },
@@ -96,13 +136,13 @@ test("speech requires the byte forecast and the caller cap before charging", asy
   let calls = 0;
   const context = {
     ...ctx,
-    capUsd: 0.00003,
+    capUsd: 0.00006,
     provider: async () => {
       calls++;
       return { requestId: "one", media: { mediaType: "audio/wav", bytes } };
     },
   };
-  for (const maxCostUsd of [0.000029, 0.000031, 0.00003]) {
+  for (const maxCostUsd of [0.000059, 0.000061, 0.00006]) {
     const result = await make(
       { ...line, prompt: "é", route: { ...line.route, maxCostUsd } },
       context,
@@ -302,8 +342,8 @@ test("phrase alignment measures audible boundaries and intervening silence", asy
   });
 });
 
-const turns = ["nova", "echo", "nova"].map((id, i) => ({
-  speaker: id === "nova" ? "A" : "B",
+const turns = ["thalia", "luna", "thalia"].map((id, i) => ({
+  speaker: id === "thalia" ? "A" : "B",
   prompt: String(i),
   cast: { route: line.route, voice: { id, settings: {} }, auditionedLanguages: ["en"] },
 }));
@@ -320,7 +360,7 @@ test("conversation preserves speakers and cumulative times across alternating ca
   });
   assert.ok(result.ok);
   assert.equal(result.costUsd, 0.003);
-  assert.deepEqual(voices, ["nova", "echo", "nova"]);
+  assert.deepEqual(voices, ["thalia", "luna", "thalia"]);
   assert.deepEqual(
     result.value.map((l) => [l.speaker, l.words, l.timing.start, l.timing.end]),
     turns.map((t, i) => [t.speaker, t.prompt, (i * 3) / 24000 + 1 / 24000, ((i + 1) * 3) / 24000]),

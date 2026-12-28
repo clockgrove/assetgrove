@@ -284,6 +284,7 @@ export interface TokenPricing {
   inputUsdPerMillion: number;
   outputUsdPerMillion: number;
   imageTokens: number;
+  longContext?: { above: number; inputUsdPerMillion: number; outputUsdPerMillion: number };
 }
 
 /**
@@ -299,9 +300,13 @@ export function visionForecastUsd(
   const prices = route.tokenPricing;
   if (prices === undefined) return undefined;
   const input = sent.promptBytes + sent.images * prices.imageTokens;
-  return (
-    (input * prices.inputUsdPerMillion + sent.maxOutputTokens * prices.outputUsdPerMillion) / 1e6
-  );
+  return tokenCostUsd(prices, input, sent.maxOutputTokens);
+}
+
+export function tokenCostUsd(prices: TokenPricing, input: number, output: number) {
+  const rates =
+    prices.longContext && input > prices.longContext.above ? prices.longContext : prices;
+  return (input * rates.inputUsdPerMillion + output * rates.outputUsdPerMillion) / 1e6;
 }
 
 /**
@@ -1201,7 +1206,7 @@ export const defaultRoutes: Routes = {
  * core adapter's default route has one (`src/prices.ts`).
  */
 export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
-  "openai/gpt-4.1-mini": "2026-12-22",
+  "openai/gpt-6-luna": "2026-12-27",
   "typesafe/jev": "2026-12-22",
   "google/nano-banana-3": "2026-12-22",
   "bria/rmbg-3.0": "2026-12-22",
@@ -1210,7 +1215,6 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "elevenlabs/eleven-text-to-sound-v3": "2026-12-22",
   "openai/gpt-image-2": "2026-12-10",
   "gpt-image-2": "2026-12-10",
-  "bfl/flux-kontext-pro": "2026-11-07",
   "google/gemini-nano-banana-3": "2026-12-09",
   "google/gemini-3-flash": "2026-12-04",
   "google/gemini-3-flash-preview": "2026-12-16",
@@ -1720,18 +1724,15 @@ export function resolveRoute(
     route.speechGateway = "codex-sound";
   else if (role === "speech") {
     const gateway = (["vercel", "openrouter", "cloudflare"] as const).find(
-      (g) => stock[g].model === route.model || (g === "vercel" && route.model === directedModel),
+      (g) =>
+        (provider.adapter.id === STAND_IN_ADAPTER ||
+          provider.adapter.id === (g === "vercel" ? "vercel-ai-gateway" : g)) &&
+        (stock[g].model === route.model || (g === "vercel" && route.model === directedModel)),
     );
-    if (
-      !gateway ||
-      (provider.adapter.id !== STAND_IN_ADAPTER &&
-        provider.adapter.id !== (gateway === "vercel" ? "vercel-ai-gateway" : gateway)) ||
-      route.providerOptions ||
-      route.supportsSeed
-    )
+    if (!gateway || route.providerOptions || route.supportsSeed)
       throw new RouteUnavailableError(
         operation,
-        "speech requires a stock model on its gateway without provider options or seeds",
+        `speech requires a stock model on its gateway without provider options or seeds. Aura voices: ${stock.vercel.voices.join(", ")}`,
       );
     route.speechGateway = gateway;
   }

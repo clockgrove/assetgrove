@@ -22,7 +22,7 @@ The `cloudflare` adapter calls the [model catalog](https://developers.cloudflare
     "image": { "provider": "cloudflare", "model": "google/nano-banana-3" }
   },
   "routes": {
-    "compiler": { "provider": "cloudflare", "model": "openai/gpt-4.1-mini" }
+    "compiler": { "provider": "cloudflare", "model": "openai/gpt-6-luna" }
   }
 }
 ```
@@ -34,7 +34,7 @@ Before planning with prompt text, route `prompt-policy` to a configured provider
 | Role                 | Default model                        | Limits                                    |
 | -------------------- | ------------------------------------ | ----------------------------------------- |
 | `image`, `edit`      | `google/nano-banana-3`               | PNG, up to 14 references, no mask         |
-| `vision`, `planning` | `openai/gpt-4.1-mini`                | Text and images                           |
+| `vision`, `planning` | `openai/gpt-6-luna`                  | Text and images                           |
 | `decisions`          | `typesafe/jev`                       | Boolean, choice and score                 |
 | `audio`              | `elevenlabs/eleven-text-to-sound-v3` | Effects and ambience, 0.5–30 seconds      |
 | `video`              | `klingai/kling-v4`                   | First frame and optional last frame, 720p |
@@ -51,4 +51,4 @@ Requests go to `api.cloudflare.com`. Media links are fetched without credentials
 
 ## Spend
 
-Each call reserves against the caps and ledger before dispatch. The call records the model, route and Cloudflare's `Cf-Aig-Log-Id` when returned, including on failed requests. Reported cost takes precedence. Complete token counts settle at [catalog prices](prices.md), even above the forecast. Missing usage falls back to the estimate. Bria costs $0.018 per image and Lyria $0.10 per song. The 5% credit purchase fee is separate. `spend check` cannot verify the prepaid balance and `spend reconcile` cannot look up calls.
+Each call reserves against the caps and ledger before dispatch. The call records the model, route and Cloudflare's `Cf-Aig-Log-Id` when returned, including on failed requests. Reported cost takes precedence. Complete token counts settle at [catalog prices](prices.md), even above the forecast. Missing usage falls back to the estimate. Luna costs $0.10 per million input tokens and $0.50 per million output tokens at short context, $0.20 and $0.75 at long context. Without a reported cost, Assetgrove conservatively uses long rates above 4,929 input tokens. Bria costs $0.018 per image and Lyria $0.10 per song. The 5% credit purchase fee is separate. `spend check` cannot verify the prepaid balance and `spend reconcile` cannot look up calls.

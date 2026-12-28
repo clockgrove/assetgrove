@@ -395,6 +395,18 @@ importers:
       h264-mp4-encoder:
         specifier: 1.0.12
         version: 1.0.12
+      hast-util-from-html:
+        specifier: 2.1.0
+        version: 2.1.0
+      mdast-util-from-markdown:
+        specifier: 2.1.0
+        version: 2.1.0
+      mdast-util-gfm-table:
+        specifier: 2.0.1
+        version: 2.0.1
+      micromark-extension-gfm-table:
+        specifier: 2.1.2
+        version: 2.1.2
       opus-decoder:
         specifier: 0.7.12
         version: 0.7.12

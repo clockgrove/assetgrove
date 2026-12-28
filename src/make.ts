@@ -11,6 +11,9 @@ import { decodeAudio, encodeWav, frameCount } from "./audio/engine.ts";
 import { z } from "zod";
 import { alignSpeech } from "./audio/speech-timing.ts";
 import {
+  voiceMessage,
+  stock,
+  directedModel,
   speechForecastUsd,
   speechRequest,
   consistentCast,
@@ -126,6 +129,7 @@ export type Result<T> =
   | { ok: true; value: T; provenance: Provenance; costUsd: Cost }
   | {
       ok: false;
+      message?: string;
       unsupported?: "language" | "delivery";
       error: "invalid" | "cap" | "aborted" | "provider" | "output";
       costUsd: Cost;
@@ -284,7 +288,16 @@ function prepareSpeech(request: Request) {
   const feature = unsupported(line.route, line);
   if (feature) return { ...invalid, unsupported: feature } satisfies Failure;
   const forecast = speechForecastUsd(line.route, line.prompt, line.voice, line.route.maxCostUsd);
-  if (forecast === undefined) return invalid;
+  if (forecast === undefined) {
+    const { gateway, model } = line.route;
+    if (
+      gateway === "vercel" &&
+      model !== directedModel &&
+      !stock.vercel.voices.includes(line.voice.id)
+    )
+      return { ...invalid, message: voiceMessage(gateway, model) };
+    return invalid;
+  }
   if (line.route.maxCostUsd <= 0 || forecast > line.route.maxCostUsd) return overCap;
   const cast = {
     route: line.route,

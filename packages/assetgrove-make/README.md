@@ -44,8 +44,8 @@ Keep the route and voice from the cast together. Change only the prompt for the 
 
 ```js
 const cast = {
-  route: { gateway: "vercel", model: "openai/tts-1", maxCostUsd: 0.05 },
-  voice: { id: "nova", settings: { speed: 1.1 } },
+  route: { gateway: "vercel", model: "deepgram/aura-2", maxCostUsd: 0.05 },
+  voice: { id: "thalia", settings: { speed: 1.1 } },
 };
 const line = await make({ kind: "speech", prompt: "All aboard!", ...cast }, context);
 ```
@@ -54,7 +54,7 @@ The result is a WAV. The transcript is in `provenance.prompt`, with the route an
 
 | Gateway | Model | Voice IDs | Speed | Maximum UTF-8 bytes | USD per million characters |
 | --- | --- | --- | --- | ---: | ---: |
-| vercel | [openai/tts-1](https://vercel.com/ai-gateway/models/openai/tts-1) | alloy, echo, fable, onyx, nova, shimmer | 0.25–4 | 4096 | 15 |
+| vercel | [deepgram/aura-2](https://vercel.com/ai-gateway/models/deepgram/aura-2) | luna, thalia, orion, apollo | 0.25–4 | 4096 | 30 |
 | openrouter | [deepgram/aura-2](https://openrouter.ai/deepgram/aura-2) | aura-2-luna-en, aura-2-thalia-en, aura-2-orion-en, aura-2-apollo-en | 1 | 2000 | 30 |
 | cloudflare | [@cf/deepgram/aura-2-en](https://developers.cloudflare.com/workers-ai/models/aura-2-en/) | luna, thalia, orion, apollo | 1 | 2000 | 30 |
 
@@ -100,7 +100,7 @@ Play the returned clips in order. Each includes speaker, words, provenance, offs
 
 - `vercel` uses AI Gateway image and language models. Pass `baseURL` for a relay.
 - `openrouter` supports images, vision, Seed Audio and Lyria 4.
-- `cloudflare` requires `accountId` alongside the token. Use `google/nano-banana-3`, `openai/gpt-4.1-mini`, `elevenlabs/eleven-text-to-sound-v3` or `google/lyria-4`. Lyria requires the default gateway's zero data retention setting.
+- `cloudflare` requires `accountId` alongside the token. Use `google/nano-banana-3`, `openai/gpt-6-luna`, `elevenlabs/eleven-text-to-sound-v3` or `google/lyria-4`. Lyria requires the default gateway's zero data retention setting.
 
 Supply a conservative `maxCostUsd` for the entire request at current prices. The numbers here are examples. The call refuses a bound above `capUsd` or below a known route or adapter forecast. The cap controls admission. A provider can bill above an incorrect bound. Each concurrent call has its own cap. Account for aggregate spend in the caller.
 
@@ -113,7 +113,7 @@ if (result.ok) {
   const answer = await readPicture({
     picture: result.value,
     painter: result.provenance.route.model,
-    route: { gateway: "vercel", model: "openai/gpt-4.1-mini", maxCostUsd: 0.1 },
+    route: { gateway: "vercel", model: "openai/gpt-6-luna", maxCostUsd: 0.1 },
     prompt: "Give the number of compasses as a JSON number.",
     maxOutputTokens: 128,
     decode(value) {

@@ -28,7 +28,7 @@ const providers = {
 };
 const env = { TEST_CF_TOKEN: "synthetic-token", TEST_CF_ID: "synthetic-account" };
 const route = (model: string) => ({ provider: "cf", model });
-const chat = "openai/gpt-4.1-mini";
+const chat = "openai/gpt-6-luna";
 const nano = "google/nano-banana-3";
 const bria = "bria/rmbg-3.0";
 const lyria = "google/lyria-4";
@@ -71,6 +71,22 @@ test("Cloudflare routes and roles resolve priced catalog models and reject unsup
     assert.ok(r.estimatedCostUsd > 0);
   }
   assert.throws(() => routes.model3d, RouteUnavailableError);
+});
+
+test("Cloudflare Luna bounds full-size pictures and uses long rates beyond measured input", async () => {
+  const { CLOUDFLARE_DEFAULT_ROUTES: routes } = await import("../../src/gateway/cloudflare.ts");
+  const { visionForecastUsd } = await import("../../src/routes.ts");
+  for (const op of ["vision", "compiler"]) {
+    const route = routes[op]!;
+    assert.equal(route.model, chat);
+    assert.ok(route.tokenPricing!.imageTokens >= Math.ceil((8192 ** 2 / 32 ** 2) * 1.2));
+    for (const promptBytes of [4928, 4929, 4930]) {
+      assert.equal(
+        visionForecastUsd(route, { promptBytes, images: 0, maxOutputTokens: 10 }),
+        (promptBytes <= 4929 ? promptBytes * 0.1 + 5 : promptBytes * 0.2 + 7.5) / 1e6,
+      );
+    }
+  }
 });
 
 test("Cloudflare keys registers both variables and doctor reports their presence separately", async (t) => {
@@ -152,7 +168,7 @@ test("Cloudflare reserves before POST, refuses over cap and records usage price 
       { headers: { "Cf-Aig-Log-Id": "log-" + sent.length } },
     );
   });
-  const forecast = (5 * 0.4 + 10 * 1.6) / 1e6;
+  const forecast = (5 * 0.1 + 10 * 0.5) / 1e6;
   await assert.rejects(run(caller(forecast / 2), "check"), BudgetExceededError);
   assert.equal(sent.length, 0);
   const c = caller(1);
@@ -162,7 +178,7 @@ test("Cloudflare reserves before POST, refuses over cap and records usage price 
   assert.deepEqual(
     ledger.entries().map((e) => [e.requestId, e.costUsd]),
     [
-      ["log-1", (10 * 0.4 + 2 * 1.6) / 1e6],
+      ["log-1", (10 * 0.1 + 2 * 0.5) / 1e6],
       ["log-2", 0.00001],
     ],
   );
@@ -193,9 +209,9 @@ test("Cloudflare settles metered token usage above the reservation", async (t) =
   const c = caller(1);
   await run(c, "check");
   const [entry] = ledger.entries();
-  assert.equal(entry?.amountUsd, 0.000018);
-  assert.equal(entry?.costUsd, 0.00002);
-  assert.equal(c.records[0]?.costUsd, 0.00002);
+  assert.equal(entry?.amountUsd, 0.0000055);
+  assert.equal(entry?.costUsd, 0.000006);
+  assert.equal(c.records[0]?.costUsd, 0.000006);
 });
 
 test("Cloudflare records failed request IDs including quota refusals", async (t) => {

@@ -4,9 +4,9 @@ import type { Route, Voice } from "./make.ts";
 const aura = ["luna", "thalia", "orion", "apollo"];
 export const stock = {
   vercel: {
-    model: "openai/tts-1",
-    voices: ["alloy", "echo", "fable", "onyx", "nova", "shimmer"],
-    usdPerMillion: 15,
+    model: "deepgram/aura-2",
+    voices: aura,
+    usdPerMillion: 30,
   },
   openrouter: {
     model: "deepgram/aura-2",
@@ -85,6 +85,12 @@ export function speechForecastUsd(
 
 export const directedModel = "google/gemini-3.8-flash-tts";
 const directedVoices = ["Kore", "Puck", "Zephyr", "Charon"];
+
+export function voiceMessage(gateway: Route["gateway"], model: string) {
+  const voices =
+    gateway === "vercel" && model === directedModel ? directedVoices : stock[gateway].voices;
+  return `Available voices on ${gateway}: ${voices.join(", ")}`;
+}
 
 export function unsupported(
   route: Pick<Route, "gateway" | "model">,

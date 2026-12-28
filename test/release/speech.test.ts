@@ -25,12 +25,12 @@ approve(script);
 after(cleanAudioProjects);
 
 const voices = [
-  { id: "echo", settings: { speed: 1.25 } },
-  { id: "nova", settings: {} },
+  { id: "luna", settings: { speed: 1.25 } },
+  { id: "thalia", settings: {} },
 ];
 const transcript = "Look!\nIt’s raining.";
 const spec = { kind: "speech", assetId: "narrator", transcript, voices };
-const model = "openai/tts-1";
+const model = "deepgram/aura-2";
 async function project(modelId = model) {
   writeSettings({
     routes: {
@@ -121,7 +121,7 @@ test("audition the same lines, pick a stock voice and reuse the manifest cast on
 
 test("plan prices the full audition and refuses a short cap before spend", async () => {
   const { args } = await project();
-  const price = (Buffer.byteLength(transcript) * 30) / 1e6;
+  const price = (Buffer.byteLength(transcript) * 60) / 1e6;
   const total = price + 0.001; // One prompt-policy decision for the request.
   const before = await readFile(ledgerPath, "utf8").catch(() => "");
   const command = await args(spec);
@@ -152,7 +152,7 @@ test("speech rejects samples, unknown voices and a changed cast route at plannin
 
 test("speech routes bind each model to its gateway and respect the route ceiling", () => {
   for (const [id, name, voiceId, rate] of [
-    ["vercel-ai-gateway", model, "echo", 15],
+    ["vercel-ai-gateway", model, "luna", 30],
     ["openrouter", "deepgram/aura-2", "aura-2-luna-en", 30],
     ["cloudflare", "@cf/deepgram/aura-2-en", "luna", 30],
   ] as const) {
@@ -194,7 +194,7 @@ test("terminal audition forecast counts prompt policy and both voices", async ()
   const command = (await args(spec)).filter((arg) => arg !== "--json");
   const dry = await cli([...command, "--dry-run"]);
   assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-  const total = 0.001 + (Buffer.byteLength(transcript) * 30) / 1e6;
+  const total = 0.001 + (Buffer.byteLength(transcript) * 60) / 1e6;
   assert.ok(dry.stdout.includes(`$${total.toFixed(4)}`), dry.stdout);
   assert.ok(dry.stdout.includes("prompt-policy"));
   assert.equal(dry.stdout.split(",")[1]?.trim().split(" ")[0], "3");

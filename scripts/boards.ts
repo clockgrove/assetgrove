@@ -54,7 +54,7 @@ export async function boards(context: Context, print: (line: string) => void) {
           painter: painted.provenance.route.model,
           prompt:
             'Number cells 1 to 9 in reading order from top left. Return {"red":cell number,"blue":cell number,"word":exact text on red or null}.',
-          route: { gateway: "vercel", model: "openai/gpt-4.1-mini", maxCostUsd: 0.1 },
+          route: { gateway: "vercel", model: "openai/gpt-6-luna", maxCostUsd: 0.1 },
           maxOutputTokens: 256,
           decode: (value) => value,
         },
