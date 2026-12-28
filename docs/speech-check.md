@@ -17,7 +17,7 @@ console.log(result.status, result.transcript, result.edits, result.costUsd);
 
 A `mismatch` lists ordered edits. A missing word has `expected`, an added word has `heard`, and a changed word has both. Silence, steady tones, empty recognition, local recognition warnings and a model reporting indistinct speech give `unclear`. A recognizer can still mistake noise for words.
 
-English numbers expand to words before alignment. The CMU dictionary matches pronunciations such as Jon and John or gray and grey. For a name outside the dictionary, pass a lowercase spelling map such as `aliases: { zayr: "zare" }`. Use at most 256 expanded words, 4096 characters and 12 characters per number. The clip limit is 30 seconds and 32 MiB.
+English numbers expand to words before alignment. The CMU dictionary matches pronunciations such as Jon and John or gray and grey. A compound can be heard as one word or several, such as fieldstone and field stone. For a name outside the dictionary, pass a lowercase spelling map such as `aliases: { zayr: "zare" }`. Use at most 256 expanded words, 4096 characters and 12 characters per number. The clip limit is 30 seconds and 32 MiB.
 
 ## Choosing a recognizer
 

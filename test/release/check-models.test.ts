@@ -92,6 +92,9 @@ test("Google rows may link the model, name its API version or give no date", () 
     );
   assert.deepEqual(google(googlePage.replace("January 30, 2027", "N/A")), []);
   assert.throws(() => google(googlePage.replace(cell, "two models")));
+  const fields =
+    "<table><tr><th>Feature or field</th><th>Deprecation date</th><th>Removal date</th><th>Recommended replacement</th></tr><tr><td>`a_field`</td><td>May 1, 2026</td><td>June 1, 2027</td><td>`b_field`</td></tr></table>";
+  assert.equal(google(googlePage + fields).length, 1);
 });
 
 test("unreadable pages and malformed rows fail closed", async () => {
