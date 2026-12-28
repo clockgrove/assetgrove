@@ -1011,7 +1011,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // 40 credits with standard texture on either model, the low-poly surcharge included (measured 2026-12-27).
+  // $0.40 with standard texture on either model: measured on v3.1, listed for v3.5.
   model3d: {
     model: `tripo/${TRIPO_STANDARD}`,
     smallMesh: { maxTriangles: TRIPO_GAME_LIMIT, model: `tripo/${TRIPO_GAME}` },
