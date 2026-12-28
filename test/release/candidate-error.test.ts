@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
+import { Caller } from "../../src/calls.ts";
 import { PNG } from "pngjs";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -13,7 +14,12 @@ import { syntheticWorld } from "../fixtures/synthetic.ts";
 
 async function still() {
   const world = await syntheticWorld();
-  const args = await stageArgs(world, { kind: "still", assetId: "lantern", subject: "fern" });
+  const args = await stageArgs(world, {
+    kind: "still",
+    assetId: "lantern",
+    subject: "fern",
+    animationFamily: "idle",
+  });
   const script = join(world.dir, "paid.mjs");
   await writeFile(
     script,
@@ -27,9 +33,20 @@ export default {...script, paid:true};`,
 
 async function crash(t: TestContext, args: string[]) {
   const images = t.mock.method(ScriptedProvider.prototype, "generateImage");
+  let made: Uint8Array | undefined;
+  const image = Caller.prototype.image;
+  t.mock.method(
+    Caller.prototype,
+    "image",
+    async function (this: Caller, ...args: Parameters<Caller["image"]>) {
+      const result = await image.apply(this, args);
+      made = result.bytes;
+      return result;
+    },
+  );
   const read = PNG.sync.read;
   const decoder = t.mock.method(PNG.sync, "read", function failInsideDecoder(bytes: Buffer) {
-    if (images.mock.callCount())
+    if (made && bytes.equals(made))
       throw new RangeError("Authorization: Bearer synthetic-private-value");
     return read(bytes);
   });
@@ -37,7 +54,7 @@ async function crash(t: TestContext, args: string[]) {
   decoder.mock.restore();
   const doc = JSON.parse(result.stdout);
   assert.equal(result.code, 1, result.stdout + result.stderr);
-  assert.equal(doc.error.code, "candidate_error");
+  assert.equal(doc.error.code, "candidate_error", result.stdout);
   assert.equal(images.mock.callCount(), 1);
   const stack = await readFile(join(doc.runDir, "candidate-1.stack.txt"), "utf8");
   assert.match(stack, /failInsideDecoder.*:\d+:\d+/);
