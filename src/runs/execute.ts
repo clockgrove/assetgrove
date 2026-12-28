@@ -489,6 +489,14 @@ export async function executeRun(options: {
     reconcileCtx = await reconcileContext(ctx, options.providerScript);
     let caps: RunCaps;
     try {
+      const journal = new Journal(plan.runDir, runIdOfDir(plan.runDir));
+      for (const { id, provider } of reconcileCtx.providers) {
+        if (!plan.jobs.some((job) => job.provider === id)) continue;
+        const versions = new Set(
+          Object.values(provider.jobs ?? {}).map((job) => job.journalVersion),
+        );
+        for (const version of versions) if (version) journal.checkJobVersion(id, version);
+      }
       caps = await runCaps(ctx, options, plan);
     } catch (error) {
       return options.toOutcome(error);

@@ -18,8 +18,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
-import { InputError } from "../errors.ts";
+import { basename, dirname, join } from "node:path";
+import { InputError, JobStoppedError } from "../errors.ts";
 import type { AudioParameters } from "../audio-parameters.ts";
 import type { KeyedCallParameters } from "../call-parameters.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
@@ -66,6 +66,8 @@ export interface JournalEntry {
  * It is removed once the call's answer is journaled.
  */
 export interface JobEntry {
+  /** Provider API generation needed to resume this job. */
+  journalVersion?: string;
   callKey: string;
   operation: string;
   provider: string;
@@ -257,6 +259,29 @@ export class Journal {
         (e): e is JobEntry =>
           e !== undefined && e.failed !== true && !existsSync(join(this.dir, `${e.callKey}.json`)),
       );
+  }
+
+  /** A changed model or estimate changes both the call key and the run directory. */
+  checkJobVersion(provider: string, version: string): void {
+    const check = (journal: Journal) => {
+      const legacy = journal
+        .openJobs()
+        .find((j) => j.provider === provider && j.journalVersion !== version);
+      if (legacy)
+        throw new JobStoppedError(
+          `Stopped: ${provider} job ${legacy.handle ?? legacy.key} in ${journal.jobPath(legacy.callKey)} belongs to an older API and cannot resume on ${version}. Check its status and charge with the provider. No replacement was submitted.`,
+        );
+    };
+    check(this);
+    const run = dirname(this.dir);
+    const runName = /^r-[0-9a-f]{16}$/;
+    if (!runName.test(basename(run))) return;
+    const root = dirname(run);
+    if (!existsSync(root)) return;
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (entry.isDirectory() && runName.test(entry.name) && entry.name !== basename(run))
+        check(new Journal(join(root, entry.name), entry.name));
+    }
   }
 
   private jobPath(key: string): string {

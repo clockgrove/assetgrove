@@ -23,7 +23,7 @@ A fence panel declared 2.4 × 1.8 × 0.1 m can come back from image-to-3D as a c
 
 ## A flat subject is sent its whole lock
 
-The `model3d` route gets every approved lock view of a flat subject, as for any prop. Tripo's `multiview_to_model` takes the front and back. No Tripo option sets a model's thickness.
+The `model3d` route gets every approved lock view of a flat subject, as for any prop. Tripo's `multiview-to-model` takes the front and back. No Tripo option sets a model's thickness.
 
 **Measured** with 2 candidates per input, on a gate panel and a sign. A candidate is shape-correct when the fitted-extent floor of the previous rule passes it.
 

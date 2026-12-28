@@ -33,14 +33,14 @@ function routeOf(providerOptions?: Record<string, Record<string, unknown>>): Rou
       : {
           [OPERATION]: {
             provider: "tripo",
-            model: "tripo/v2.5-20250123",
+            model: "tripo/v3.5-20261108",
             providerOptions,
           },
         };
   return resolveRoute({ routes, roles: {} }, OPERATION, providers);
 }
 
-const changed = { tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: false } };
+const changed = { tripo: { modelVersion: "v3.5-20261108", texture: true, pbr: false } };
 
 function view(): LoadedReference & { view: string } {
   const bytes = encodePng(createRaster(1, 1));

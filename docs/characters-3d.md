@@ -82,7 +82,7 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
 
    The forecast counts a view call per undeclared reference, cached or not. With no `front` view (a `sheet` does not count), `stage` exits 2 before any call, `--dry-run` included; with undeclared views, only after their view calls. To make the references from photos, run [`turnaround`](turnaround.md) and `pick` a candidate.
 
-   References go front first. With a front view and at least one of left, back or right, Tripo builds from all of them (`multiview_to_model`); otherwise from the front alone. The triangle budget goes with the call as Tripo's `face_limit`.
+   References go front first. With a front view and at least one of left, back or right, Tripo builds from all of them (`multiview-to-model`); otherwise from the front alone. The triangle budget goes with the call as Tripo's `face_limit`.
 
    **Facing.** The raw model is rendered at yaw 0°, 90°, 180° and 270°. One `model3d-facing` decision picks the render that shows the model's front, or `unclear`. The `facing` check passes only when that is the route's `forward` (`+z` when unset). Otherwise no rig or clip call is made: the candidate is rejected with its unrigged model and the four `facing-yaw-<deg>.png` renders.
 
@@ -408,4 +408,4 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
 
 3D calls go through the provider contract in `src/gateway/provider.ts` (`generateModel`, `rigModel`, `animateModel`).
 
-Tests use a scripted provider (`test/fixtures/model3d-script.ts`); `pnpm test:real`'s Tripo check spends nothing and skips without `TRIPO_API_KEY`.
+Tests use a scripted provider (`test/fixtures/model3d-script.ts`); With `TRIPO_API_KEY`, `pnpm test:real` reads the balance. To opt into the paid biped check, set that key and leave `VERCEL_AI_GATEWAY_API_KEY` unset so the gateway tests leave room in the shared budget. Generation, rig, idle and walk share a $1 cap.
