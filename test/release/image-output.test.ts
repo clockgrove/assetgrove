@@ -116,7 +116,7 @@ test("an image call whose provider reports other settings fails output-settings 
   assert.deepEqual(call.output?.requested, {
     size: "96x96",
     quality: "high",
-    background: "opaque",
+    background: "transparent",
     outputFormat: "png",
   });
   assert.deepEqual(call.output?.reported, { size: "96x96", quality: "high" });

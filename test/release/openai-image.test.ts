@@ -39,15 +39,8 @@ test("OpenAI-bounds price each quality and reserve max for unknowns", () => {
   for (const name of names) {
     const p = route(name, "still").imagePricing!;
     const [low, medium] = name.startsWith("2.5") ? [250, 500] : [900, 1500];
-    for (const [quality, tokens] of Object.entries({
-      low,
-      medium,
-      high: 2000,
-      xhigh: 3500,
-      max: 8000,
-      auto: 8000,
-      unknown: 8000,
-    }))
+    const bounds = { low, medium, high: 2000, xhigh: 3500, max: 8000, auto: 8000, unknown: 8000 };
+    for (const [quality, tokens] of Object.entries(bounds))
       assert.equal(
         imagePricingForecastUsd(p, { quality, promptBytes: 0, references: 0, size: "1024x1024" }),
         (tokens * 30) / 1e6,
