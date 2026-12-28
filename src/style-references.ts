@@ -7,6 +7,7 @@
 import { loadBible } from "./bible.ts";
 import { readFile } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
+import type { StillInputs } from "./still-inputs.ts";
 import { InputError } from "./errors.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
@@ -65,36 +66,24 @@ interface Resolved {
   loaded: LoadedReference;
 }
 
-export async function chooseStyleReferences(input: {
-  bible: StyleBible;
-  bibleDir: string;
-  spec: AssetSpec;
-  /** The request's image operations. */
-  operations: readonly string[];
-  routes: Readonly<Record<string, Route>>;
-  /** To open the project for assets. */
-  stateDir: string;
-  /**
-   * The sha256 of each reference the request's calls already send as their own (anchors, subject
-   * references, key pose): such an entry is left out before the cut, so the recorded choice is what
-   * the calls send and a library asset takes its place.
-   */
-  own?: readonly string[];
-}): Promise<StyleReferenceChoice> {
-  const entries = input.bible.styleReferences ?? [];
-  if (entries.length === 0 || input.operations.length === 0) return { references: [], reads: {} };
-
+/** Resolve all declared sources before ranking, so missing art can be reported with the other still inputs. */
+export async function resolveStyleReferences(
+  bible: StyleBible,
+  bibleDir: string,
+  stateDir: string,
+  missing?: StillInputs,
+) {
   let project: Project | undefined;
   let assets: ReturnType<typeof loadAssets> | undefined;
   const resolved: Resolved[] = [];
-  for (const entry of entries) {
+  const resolveEntry = async (entry: StyleReference) => {
     if (entry.source === "anchor") {
-      const path = resolve(input.bibleDir, entry.ref);
+      const path = resolve(bibleDir, entry.ref);
       // The path as the bible names it, so provenance records no local directory.
       const loaded = await loadReference(
         entry.ref,
         `style reference: anchor ${entry.ref}`,
-        input.bibleDir,
+        bibleDir,
       );
       resolved.push({
         entry,
@@ -106,11 +95,11 @@ export async function chooseStyleReferences(input: {
           sha256: loaded.sha256,
         },
       });
-      continue;
+      return;
     }
     if (project === undefined) {
       try {
-        project = await openProject(projectDir(undefined, input.bibleDir), input.stateDir);
+        project = await openProject(projectDir(undefined, bibleDir), stateDir);
       } catch (error) {
         throw new InputError(
           `style reference asset ${entry.ref}: the project cannot be opened: ${error instanceof Error ? error.message : String(error)}`,
@@ -156,8 +145,42 @@ export async function chooseStyleReferences(input: {
         sha256: loaded.sha256,
       },
     });
-  }
+  };
 
+  for (const [index, entry] of (bible.styleReferences ?? []).entries()) {
+    if (missing)
+      await missing.read(
+        `styleReferences.${index}.${entry.source}`,
+        "Set styleReferences to available, approved art.",
+        () => resolveEntry(entry),
+      );
+    else await resolveEntry(entry);
+  }
+  return resolved;
+}
+
+export async function chooseStyleReferences(input: {
+  resolved?: Resolved[];
+  bible: StyleBible;
+  bibleDir: string;
+  spec: AssetSpec;
+  /** The request's image operations. */
+  operations: readonly string[];
+  routes: Readonly<Record<string, Route>>;
+  /** To open the project for assets. */
+  stateDir: string;
+  /**
+   * The sha256 of each reference the request's calls already send as their own (anchors, subject
+   * references, key pose): such an entry is left out before the cut, so the recorded choice is what
+   * the calls send and a library asset takes its place.
+   */
+  own?: readonly string[];
+}): Promise<StyleReferenceChoice> {
+  const entries = input.bible.styleReferences ?? [];
+  if (entries.length === 0 || input.operations.length === 0) return { references: [], reads: {} };
+
+  const resolved =
+    input.resolved ?? (await resolveStyleReferences(input.bible, input.bibleDir, input.stateDir));
   const look = input.spec.look;
   // Strict: an entry with no look goes only to a spec with none, never to a declared look.
   const matching = resolved.filter((r) => r.entry.look === look);

@@ -1,4 +1,4 @@
-import { checkStageInputs } from "../still-inputs.ts";
+import { StillInputs, checkStageInputs } from "../still-inputs.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
@@ -25,6 +25,7 @@ import { CLIP_MAP_OPERATION } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
+  resolveStyleReferences,
   fileHashes,
   subjectReferencePaths,
   stillSends,
@@ -121,8 +122,12 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     [CHARACTER_3D_KIND, PROP_3D_KIND, "speech"].includes(spec.value.kind)
   )
     throw new InputError(`--note applies to image kinds; a ${spec.value.kind} spec takes no note`);
-  if (spec.value.kind === "still")
-    await checkStageInputs(spec.value, spec.dir, profile.value, bible.value, bible.dir);
+  const missing = spec.value.kind === "still" ? new StillInputs() : undefined;
+  const resolved = missing
+    ? await resolveStyleReferences(bible.value, bible.dir, ctx.settings.stateDir, missing)
+    : undefined;
+  if (missing)
+    await checkStageInputs(missing, spec.value, spec.dir, profile.value, bible.value, bible.dir);
   const stageGenerators = [...registry.kinds];
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
@@ -156,6 +161,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     .filter(([, role]) => role === "image")
     .map(([operation]) => operation);
   const choice = await chooseStyleReferences({
+    ...(resolved && { resolved }),
     bible: bible.value,
     bibleDir: bible.dir,
     spec: spec.value,

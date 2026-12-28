@@ -445,7 +445,11 @@ interface Prepared {
   applyJobs: PlanJob[];
 }
 
-async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promise<Prepared> {
+async function prepare(
+  options: CreatePlanOptions,
+  choices?: PlanChoices,
+  missing?: StillInputs,
+): Promise<Prepared> {
   const doc = await loadBible(options.biblePath);
   const specFile = await readJson<AssetSpec>(options.specPath);
   const spec = specFile.value;
@@ -457,22 +461,22 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   )
     throw new InputError("plan needs an asset spec with kind and assetId");
   const specDir = specFile.dir;
-  const runOptions = runOptionsOf(
-    options.runOptionsPath === undefined
-      ? undefined
-      : (await readJson<unknown>(options.runOptionsPath)).value,
-  );
-  const originalBrief =
-    options.briefPath === undefined
-      ? {}
-      : (await readJson<GenerationBrief>(options.briefPath)).value;
+  const inputsMissing = spec.kind === "still" ? (missing ?? new StillInputs()) : undefined;
+  async function optionalFile<T>(path: string | undefined, flag: string): Promise<T | undefined> {
+    if (path === undefined) return undefined;
+    const load = async () => (await readJson<T>(path)).value;
+    return inputsMissing
+      ? inputsMissing.read(flag, `Give --${flag} a readable JSON file or omit it.`, load)
+      : load();
+  }
+  const runOptions = runOptionsOf(await optionalFile(options.runOptionsPath, "run-options"));
+  const originalBrief = (await optionalFile<GenerationBrief>(options.briefPath, "brief")) ?? {};
   const loadedProfile =
     options.profilePath === undefined
       ? DEFAULT_PROFILE
       : (await loadProfile(options.profilePath)).value;
   // A clone drops the profile's target; the spend ledger needs it.
   const profile = markTarget(structuredClone(loadedProfile), targetOf(loadedProfile));
-  const inputsMissing = spec.kind === "still" ? new StillInputs() : undefined;
   const templatePath = resolve(options.templatePath ?? join(doc.dir, "../prompts/default.md"));
   let template: string;
   try {
@@ -486,7 +490,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const stillRefs = inputsMissing
     ? await referencesFor(doc, spec, specDir, inputsMissing)
     : undefined;
-  inputsMissing?.check(spec, profile, styleBibleOf(doc), "plan");
+  inputsMissing?.check(spec, profile, withoutLocalStyle(styleBibleOf(doc)), "plan");
   // Before any paid call: the paths the hand-off will write for this spec can be written.
   const ruleFindings = evaluateProjectRules({
     rules: profile.rules,
@@ -1303,8 +1307,11 @@ function compilerCallable(options: CreatePlanOptions, compilerRoute: Route): boo
  * makes none), generation, QA and identity calls for each candidate. Checks the inputs as
  * `createPlan` does and calls no provider.
  */
-export async function planJobs(options: CreatePlanOptions): Promise<JobForecast> {
-  const p = await prepare(options);
+export async function planJobs(
+  options: CreatePlanOptions,
+  missing?: StillInputs,
+): Promise<JobForecast> {
+  const p = await prepare(options, undefined, missing);
   return {
     palette: p.postprocess.palette,
     ruleFindings: p.ruleFindings,

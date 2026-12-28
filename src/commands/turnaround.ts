@@ -368,7 +368,13 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
             ]
           : []),
       ].join("\n");
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
+      return dryRunOutcome(
+        work,
+        human,
+        ledger.forProfile(profile.value),
+        plan,
+        args.checkPhotos ? undefined : bible.value.palette,
+      );
     }
     const runDir = ctx.run?.dir ?? work.runDir;
     // One budget for the whole run: the frames' decisions and the sheets count against one cap.

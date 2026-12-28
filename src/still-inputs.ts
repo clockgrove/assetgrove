@@ -78,26 +78,27 @@ export class StillInputs {
         "Set perspectiveDescription in BIBLE.md to describe the camera angle.",
         true,
       );
-    const inputs = [...this.gaps.values()];
+    const inputs = [...this.gaps.values()].sort((a, b) => a.field.localeCompare(b.field));
     if (inputs.some((input) => !input.optional)) throw new MissingInputsError(inputs);
   }
 }
 
 export async function checkStageInputs(
+  inputs: StillInputs,
   spec: AssetSpec,
   specDir: string,
   profile: TargetProfile,
   bible: StyleBible,
   bibleDir: string,
 ) {
-  const inputs = new StillInputs();
   const parsed = CORE_SPEC_SCHEMA.safeParse(spec);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const field = ["spec", ...issue.path].join(".");
       inputs.add(field, `Set ${field}. ${issue.message}`);
     }
-  } else if (spec.composition) {
+  }
+  if (spec.composition && CORE_SPEC_SCHEMA.shape.composition.safeParse(spec.composition).success) {
     await inputs.read(
       "spec.composition.image",
       "Check composition.image and composition.landmarks.",

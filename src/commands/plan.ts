@@ -9,7 +9,12 @@ import { loadBible } from "../bible.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import { IDENTITY_CAST_OPERATION, PROMPT_POLICY_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
-import { chooseStyleReferences, localStyleAssets } from "../style-references.ts";
+import { StillInputs } from "../still-inputs.ts";
+import {
+  chooseStyleReferences,
+  resolveStyleReferences,
+  localStyleAssets,
+} from "../style-references.ts";
 import { localMarkOf } from "../local-use.ts";
 import type { RefusedLocalImage } from "../local-use.ts";
 import {
@@ -89,29 +94,38 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   const spec = await readJson<AssetSpec>(args.spec);
   const profile = await loadProfile(args.profile);
   const providers = await providerSet(args.providerScript, ctx);
-  const forecast = await planJobs({
-    biblePath: args.bible,
-    specPath: args.spec,
-    profilePath: args.profile,
-    ...(args.brief && { briefPath: args.brief }),
-    ...(args.runOptions && { runOptionsPath: args.runOptions }),
-    ...(args.template && { templatePath: args.template }),
-    ...(args.identityMode && { identityMode: args.identityMode }),
-    provider: providers,
-    runCapUsd: ctx.settings.caps.runUsd,
-    promptAllow: ctx.settings.promptPolicy.allow,
-    ...(ctx.extensions && { kinds: ctx.extensions }),
-    ...(ctx.settings.audio?.loudness && { audioLoudness: ctx.settings.audio.loudness }),
-  });
+  const doc = await loadBible(args.bible);
+  const bible = withoutLocalStyle(styleBibleOf(doc));
+  const missing = spec.value?.kind === "still" ? new StillInputs() : undefined;
+  const resolved = missing
+    ? await resolveStyleReferences(bible, doc.dir, ctx.settings.stateDir, missing)
+    : undefined;
+  const forecast = await planJobs(
+    {
+      biblePath: args.bible,
+      specPath: args.spec,
+      profilePath: args.profile,
+      ...(args.brief && { briefPath: args.brief }),
+      ...(args.runOptions && { runOptionsPath: args.runOptions }),
+      ...(args.template && { templatePath: args.template }),
+      ...(args.identityMode && { identityMode: args.identityMode }),
+      provider: providers,
+      runCapUsd: ctx.settings.caps.runUsd,
+      promptAllow: ctx.settings.promptPolicy.allow,
+      ...(ctx.extensions && { kinds: ctx.extensions }),
+      ...(ctx.settings.audio?.loudness && { audioLoudness: ctx.settings.audio.loudness }),
+    },
+    missing,
+  );
   // The apply after this plan runs its own prompt-policy check first: buildWorkPlan forecasts it
   // too, with its readings, and its second call when the compiler can write model-written text.
   const compiles = forecast.jobs.some((j) => j.operation === "compiler");
   const jobs = forecast.jobs;
-  const doc = await loadBible(args.bible);
   // A strip's planned call edits the approved key pose, which takes no style references.
   const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
   const choice = await chooseStyleReferences({
-    bible: withoutLocalStyle(styleBibleOf(doc)),
+    bible,
+    ...(resolved && { resolved }),
     bibleDir: doc.dir,
     spec: spec.value,
     operations: strip ? [] : ["planned"],

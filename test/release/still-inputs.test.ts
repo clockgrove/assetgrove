@@ -65,3 +65,64 @@ test("still refusals collect missing fields and give the design route through st
     }
   }
 });
+
+test("unreadable style, subject and plan files share one refusal", async () => {
+  const world = await syntheticWorld();
+  const script = join(import.meta.dirname, "../fixtures/script.ts");
+  approve(script);
+  const spec = join(world.dir, "spec.json");
+  const profile = join(world.dir, "profile.json");
+  const bible = await syntheticBibleMd(world, (data) => {
+    data.anchors.positive = [{ path: "missing.png", role: "prop", subject: "fern" }];
+    data.styleReferences = [{ anchor: "missing.png", rights: "own" }];
+    delete data.perspective;
+  });
+  await writeFile(
+    spec,
+    JSON.stringify({
+      kind: "still",
+      assetId: "fern",
+      animationFamily: "idle",
+      keyPose: "absent.png",
+    }),
+  );
+  await writeFile(profile, JSON.stringify(world.profile));
+  for (const command of ["stage", "plan"]) {
+    const flags =
+      command === "stage"
+        ? []
+        : [
+            "--brief",
+            join(world.dir, "missing.json"),
+            "--run-options",
+            join(world.dir, "options.json"),
+            "--out",
+            join(world.dir, "plan.json"),
+          ];
+    const result = await cli([
+      command,
+      "--spec",
+      spec,
+      "--profile",
+      profile,
+      "--bible",
+      bible,
+      ...flags,
+      "--provider-script",
+      script,
+      "--dry-run",
+      "--json",
+    ]);
+    assert.equal(result.code, 2, result.stdout + result.stderr);
+    const fields = JSON.parse(result.stdout).error.missingInputs.map(
+      (g: { field: string }) => g.field,
+    );
+    for (const field of [
+      "styleReferences.0.anchor",
+      ...(command === "stage"
+        ? ["references.missing.png"]
+        : ["anchors.positive.missing.png", "spec.keyPose", "brief", "run-options", "template"]),
+    ])
+      assert.ok(fields.includes(field), result.stdout);
+  }
+});

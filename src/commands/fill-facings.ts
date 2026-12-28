@@ -497,7 +497,13 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
           (plan.withinCap ? "" : " (over the cap)"),
         ...formatStyleReferences(work),
       ].join("\n");
-      const outcome = dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
+      const outcome = dryRunOutcome(
+        work,
+        human,
+        ledger.forProfile(profile.value),
+        plan,
+        p.rendering || !p.directionSpecs.length ? undefined : p.bible.value.palette,
+      );
       return { ...outcome, fields: { ...outcome.fields, steps: shown } };
     }
     const importsDir = resolve(args.imports ?? ".assetgrove/imports");
