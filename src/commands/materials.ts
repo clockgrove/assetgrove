@@ -2,6 +2,9 @@ import { statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { isStripKind } from "../frames.ts";
+import { checkLikeness } from "../request.ts";
 import { InputError } from "../errors.ts";
 import { declarationOption, readJson, loadProfile } from "../inputs.ts";
 import { runMaterials } from "../material/pipeline.ts";
@@ -99,6 +102,7 @@ function derivationReads(derivation: MaterialDerivation, baseDir: string): Recor
 /** The plan step: the inputs, the channels' model calls and the QA call, with no call made. */
 async function prepare(args: MaterialsArgs, ctx: RunContext) {
   const spec = await readJson<AssetSpec>(args.spec);
+  checkLikeness(spec.value, !isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY));
   const profile = await loadProfile(args.profile);
   const derivation = await readJson<MaterialDerivation>(args.derivation);
   const provider = await providerSet(args.providerScript, ctx);

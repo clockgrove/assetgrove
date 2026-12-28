@@ -185,15 +185,26 @@ export function subjectOf(spec: AssetSpec): string {
   return spec.subject ?? spec.assetId;
 }
 
+class LikenessError extends InputError {
+  constructor(
+    readonly reason: "animation" | "identity",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export function checkLikeness(spec: AssetSpec, still: boolean, locked = false): void {
   if (spec.likeness === undefined || spec.likeness === "exact") return;
   if (spec.likeness !== "concept") throw new InputError("likeness must be exact or concept");
   if (!still)
-    throw new InputError(
+    throw new LikenessError(
+      "animation",
       "likeness concept requires a still and cannot be used for animation frames",
     );
   if (locked)
-    throw new InputError(
+    throw new LikenessError(
+      "identity",
       `likeness concept conflicts with the identity lock for "${subjectOf(spec)}"`,
     );
 }

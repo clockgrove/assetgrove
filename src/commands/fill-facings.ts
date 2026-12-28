@@ -56,6 +56,7 @@ import type { FilteringState } from "../qa/stability.ts";
 import { ledgerFor } from "../spend.ts";
 import {
   bibleInputPaths,
+  checkLikeness,
   sharedTexts,
   sha256,
   frameGrid,
@@ -161,6 +162,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       `the matte limit --max-halo must be a fraction from 0 to 1, not ${args.maxHalo}`,
     );
   const spec = await readJson<AssetSpec>(args.spec);
+  checkLikeness(spec.value, false);
   const action = spec.value.action;
   if (typeof action !== "string" || action === "")
     throw new InputError("the spec must name the action whose facings are filled");

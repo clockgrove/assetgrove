@@ -17,7 +17,8 @@ import {
   loadStyleBible,
 } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { bibleInputPaths, loadBibleInputs, sha256 } from "../request.ts";
+import { loadBible } from "../bible.ts";
+import { checkLikeness, subjectOf, bibleInputPaths, loadBibleInputs, sha256 } from "../request.ts";
 import { readSourceImage } from "../image/region.ts";
 import {
   CONTACT_FILE,
@@ -253,6 +254,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const stripSpec =
     read !== undefined &&
     registry.kinds.find((k) => k.kind === read.value.kind)?.frames === "strip";
+  if (read && stripSpec) checkLikeness(read.value, false);
   const spec = stripSpec ? undefined : read;
   let stripFields: Record<string, unknown> | undefined;
   if (read !== undefined && stripSpec) {
@@ -289,6 +291,15 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.
   const lockBible = args.lockBible ?? args.bible;
   const subject = args.subject ?? args.asset;
+  if (spec?.value.likeness !== undefined && spec.value.likeness !== "exact") {
+    const name = subjectOf(spec.value);
+    const locked =
+      bible?.value.lockedSubjects?.includes(name) ||
+      (lockBible !== undefined &&
+        lockBible !== args.bible &&
+        Object.hasOwn((await loadBible(lockBible)).data.identities, name));
+    checkLikeness(spec.value, true, locked);
+  }
   const image = await readSourceImage(args.sheet, "--sheet");
   const sheet = image.bytes;
   // A spec bypasses slicing, and the blob forecast tolerates undecodable sheets.

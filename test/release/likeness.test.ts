@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { createRunContext } from "../../src/commands/context.ts";
+import { fillFacingsCommand } from "../../src/commands/fill-facings.ts";
+import { importCommand } from "../../src/commands/import.ts";
+import { lookDevCommand } from "../../src/commands/look-dev.ts";
+import { materialsCommand } from "../../src/commands/materials.ts";
 import { InputError } from "../../src/errors.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { CORE_SPEC_SCHEMA } from "../../src/generators/spec-schema.ts";
@@ -109,15 +114,28 @@ test("refusals precede generation for locked subjects and animation frames", asy
     animationFamily: "walk",
     kind: "sprite-strip",
     keyPose: "key-pose.png",
+    action: "walk",
+    model: "fern.glb",
     frames: { count: 2 },
   };
   const specPath = join(w.dir, "spec.json");
   const templatePath = join(w.dir, "template.md");
   await writeFile(templatePath, "{{constitution}}");
+  const ctx = await createRunContext({ cwd: w.dir, log: () => {} });
+  const args = { spec: specPath, bible: biblePath, profile: join(w.dir, "profile.json") };
+  await writeFile(args.profile, JSON.stringify(w.profile));
   for (const s of [locked, strip]) {
     assert.throws(() => planStage({ ...options, spec: s }), InputError);
     await writeFile(specPath, JSON.stringify(s));
     await assert.rejects(createPlan({ specPath, biblePath, templatePath }), InputError);
+    const commands =
+      s === locked
+        ? [lookDevCommand, importCommand]
+        : [fillFacingsCommand, importCommand, materialsCommand];
+    for (const command of commands)
+      await assert.rejects(command.plan!({ ...args, asset: s.assetId }, ctx), {
+        reason: s === locked ? "identity" : "animation",
+      });
   }
   for (const plan of [planSheet, planVideoCycle])
     assert.throws(() => plan(strip, w.profile, routes), InputError);
