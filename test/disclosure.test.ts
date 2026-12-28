@@ -13,7 +13,7 @@ import type { Extension } from "../src/extension/api.ts";
 import { CORE_ENTRY, ExtensionRegistry } from "../src/extensions/registry.ts";
 import { writeToTarget } from "../src/handoff.ts";
 import { createRaster, encodePng } from "../src/image/raster.ts";
-import { DIGITAL_SOURCE_TYPES } from "../src/metadata.ts";
+import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../src/metadata.ts";
 import { developmentSigner } from "../src/credentials.ts";
 import { useSigning } from "./fixtures/signing.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
@@ -473,4 +473,22 @@ test("an extension's audio kind gets a sound line, asked of its media trait", as
   );
   assert.match(d.sounds[0]!.line, /\(fx:chime\): stable-audio-2.5 via stability, api plan$/);
   assert.ok(d.steam.includes(`\n${d.sounds[0]!.line}`));
+});
+
+test("a long run of NULs in a file's XMP box is read at once", () => {
+  const box = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(8 + data.length);
+    head.write(type, 4, "latin1");
+    return Buffer.concat([head, data]);
+  };
+  const xmp = Buffer.from("be7acfcb97a942e89c71999491e3afac", "hex");
+  const file = Buffer.concat([
+    box("ftyp", Buffer.from("M4A \0\0\0\0", "latin1")),
+    box("uuid", Buffer.concat([xmp, Buffer.alloc(200_000), Buffer.from("x")])),
+  ]);
+  const started = performance.now();
+  assert.equal(readDigitalSourceType(file, "audio/mp4"), undefined);
+  // Trimmed with a regular expression, this took about 40 seconds.
+  assert.ok(performance.now() - started < 5_000);
 });
