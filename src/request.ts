@@ -186,11 +186,11 @@ export function subjectOf(spec: AssetSpec): string {
 }
 
 class LikenessError extends InputError {
-  constructor(
-    readonly reason: "animation" | "identity",
-    message: string,
-  ) {
+  readonly reason: "animation" | "identity";
+
+  constructor(reason: LikenessError["reason"], message: string) {
     super(message);
+    this.reason = reason;
   }
 }
 

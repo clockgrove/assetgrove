@@ -114,8 +114,6 @@ test("refusals precede generation for locked subjects and animation frames", asy
     animationFamily: "walk",
     kind: "sprite-strip",
     keyPose: "key-pose.png",
-    action: "walk",
-    model: "fern.glb",
     frames: { count: 2 },
   };
   const specPath = join(w.dir, "spec.json");
@@ -128,6 +126,8 @@ test("refusals precede generation for locked subjects and animation frames", asy
     assert.throws(() => planStage({ ...options, spec: s }), InputError);
     await writeFile(specPath, JSON.stringify(s));
     await assert.rejects(createPlan({ specPath, biblePath, templatePath }), InputError);
+    if (s === strip)
+      await writeFile(specPath, JSON.stringify({ ...strip, action: "walk", model: "fern.glb" }));
     const commands =
       s === locked
         ? [lookDevCommand, importCommand]
