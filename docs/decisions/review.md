@@ -29,3 +29,7 @@ A record's versions and annotations are ordered by their stamps (`at`, `created`
 - Each writer stamps what it appends with the later of its clock and 1 ms after the record's latest stamp. It reads that stamp under the record's lock: a Lamport clock in the stamp.
 - A parent pointer per version would add a field, need a second rule for assessments, and still need a tie-break for two branches' siblings. Stamps keep the format and order rule (stamp, then sha256 or id), so records merged by union still read in one order.
 - The cost: a stamp can read later than the writer's clock.
+
+## Compare at display size
+
+`lineup` keeps input order and labels each row with its subject, model and candidate so the same sheet can compare subjects or models. Each view identifies the original file. The default pairs a 256 px view with a 32 px view on light and dark. Through 64 px, nearest-neighbour enlargement of the rendered thumbnail reveals exactly which pixels survived shrinking.
