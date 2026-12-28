@@ -1,4 +1,4 @@
-import { missingCheck } from "./picture-check.ts";
+import { unanswered } from "./picture-check.ts";
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
 import { evaluateProjectRules, enforceProjectRules } from "./project-rules.ts";
@@ -1881,10 +1881,10 @@ export async function applyPlan(
       );
       if (identity?.unscored) {
         run.filtered++;
-        const missing = missingCheck(
+        const missing = unanswered(
           identityReasons[0]!.check,
-          "decision",
-          new ProviderError(identity.reason),
+          identityReasons[0]!.source,
+          identity.reason,
         );
         (run.rejections ??= []).push({
           candidate: index + 1,

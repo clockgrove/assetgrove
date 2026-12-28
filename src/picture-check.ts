@@ -16,9 +16,13 @@ export function inPictureCheck(): boolean {
 
 export function missingCheck(check: string, source: Reason["source"], error: unknown): Reason {
   if (!(error instanceof ProviderError)) throw error;
+  return unanswered(check, source, error.message);
+}
+
+export function unanswered(check: string, source: Reason["source"], reason: string): Reason {
   const scope = currentRunScope();
   if (scope) scope.incompleteChecks = true;
-  return { check, source, notMade: true, passed: false, reason: error.message };
+  return { check, source, notMade: true, passed: false, reason };
 }
 
 export function retryDelay(error: ProviderError, attempt: number): number | undefined {

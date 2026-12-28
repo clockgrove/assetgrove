@@ -59,7 +59,9 @@ export function failureFacts(error: unknown): FailureFacts {
   const body = e["responseBody"];
   if (typeof body === "string" && body.trim() !== "" && message.includes(body.trim()))
     message = "request failed";
-  const headers = e["responseHeaders"] ?? e["headers"];
+  // Gateway wraps the SDK's HTTP error, which holds the response headers.
+  const cause = isRecord(e["cause"]) ? e["cause"] : undefined;
+  const headers = e["responseHeaders"] ?? e["headers"] ?? cause?.["responseHeaders"];
   const header =
     headers instanceof Headers
       ? headers.get("retry-after")

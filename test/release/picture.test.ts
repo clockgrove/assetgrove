@@ -7,6 +7,7 @@ import { ProviderError } from "../../src/errors.ts";
 import { providerFailure } from "../../src/gateway/failure.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { decodeImage } from "../../src/image/raster.ts";
+import { embedDigitalSourceType, DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { stage } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -97,7 +98,7 @@ test("transient check failures settle each attempt and generation stays single",
     if (n++ === 0)
       throw providerFailure("gateway", "vision", {
         statusCode: 429,
-        responseHeaders: { "retry-after": "0" },
+        cause: { responseHeaders: { "retry-after": "0" } },
       });
     if (n === 2) throw new ProviderError("timeout", { status: 408, retryAfterMs: 0 });
     return vision(req);
@@ -129,16 +130,45 @@ test("resume asks only the missing check after two retries", async () => {
   assert.equal(n, 3);
   assert.equal(run.candidates.length, 0);
   const kept = run.rejections![0]!;
-  assert.equal(sha256(await readFile(join(runDir, kept.file!))), kept.sha256);
+  const original = await readFile(join(runDir, kept.file!));
+  assert.equal(sha256(original), kept.sha256);
   assert.deepEqual(
     kept.reasons.filter((r) => "notMade" in r),
     [{ check: "vision", passed: false, source: "vision", notMade: true, reason: "busy" }],
   );
   const before = provider.calls.length;
   const resumed = await make();
-  assert.equal(resumed.run.candidates[0]!.sha256, kept.sha256);
+  const candidate = resumed.run.candidates[0]!;
+  const bytes = await readFile(join(runDir, candidate.file));
+  // The answered vision model now appears in the IPTC mark. Only the mark may change.
+  const expected = embedDigitalSourceType(original, "image/png", DIGITAL_SOURCE_TYPES.generated, {
+    models: candidate.provenance.models,
+  });
+  assert.equal(sha256(bytes), sha256(expected));
+  assert.equal(candidate.sha256, sha256(bytes));
+  assert.deepEqual(decodeImage(bytes), decodeImage(original));
   assert.deepEqual(
     provider.calls.slice(before).map((c) => c.kind),
     ["vision"],
   );
+});
+
+test("transient decision delays use the gateway Retry-After", async () => {
+  const failure = providerFailure("gateway", "decide", {
+    statusCode: 429,
+    cause: { responseHeaders: { "Retry-After": "6" } },
+  });
+  assert.ok(failure instanceof ProviderError);
+  assert.equal(failure.retryAfterMs, 6000);
+  const { make, provider } = await setup();
+  const decide = provider.decide.bind(provider);
+  let n = 0;
+  provider.decide = async (req) => {
+    if (req.operation === "cutout" && n++ === 0)
+      throw new ProviderError("busy", { status: 429, retryAfterMs: 0 });
+    return decide(req);
+  };
+  const { run } = await make();
+  assert.equal(n, 2);
+  assert.equal(run.candidates.length, 1);
 });
