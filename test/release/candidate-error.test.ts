@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { stillGenerator } from "../../src/generators/image.ts";
 import { AUDIO_CHECKS } from "../../src/audio/checks.ts";
-import { AUDIO_SCRIPT, LOUDNESS } from "../fixtures/audio-project.ts";
+import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
 import { Caller } from "../../src/calls.ts";
 import { PNG } from "pngjs";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -140,18 +140,15 @@ test("request-change reports a local crash after the edit", async (t) => {
 });
 
 test("stage records an audio check crash without an image call", async (t) => {
-  const world = await syntheticWorld();
-  world.profile.audio = { loudness: LOUDNESS };
-  const args = await stageArgs(world, {
-    kind: "sfx",
-    assetId: "door",
-    brief: "a creak",
-    maxDurationS: 2,
-  });
+  const p = await audioProject();
+  t.after(cleanAudioProjects);
+  const spec = await p.spec({ kind: "sfx", assetId: "door", brief: "a creak", maxDurationS: 2 });
   approve(AUDIO_SCRIPT);
-  args[args.indexOf(passingScript)] = AUDIO_SCRIPT;
   failChecks(t, AUDIO_CHECKS);
-  const result = await cli(args);
+  const result = await cli([
+    ...["stage", "--spec", spec, "--bible", p.bible, "--profile", p.profilePath],
+    ...["--runs", p.runs, "--candidates", "1", "--provider-script", AUDIO_SCRIPT, "--json"],
+  ]);
   const doc = JSON.parse(result.stdout);
   assert.equal(doc.error?.code, "candidate_error", result.stdout);
   assert.equal(doc.crashes[0].saved, "audio");
