@@ -229,7 +229,12 @@ async function riggedModel(w: Awaited<ReturnType<typeof world>>, env: Record<str
   const model = join(run["runDir"], run["candidates"][0].file);
   const riggedProvenance = join(w.dir, "rigged.provenance.json");
   await writeFile(riggedProvenance, JSON.stringify(run["candidates"][0].provenance));
-  return { model, provenance: riggedProvenance, source: run["candidates"][0].provenance };
+  return {
+    model,
+    stagedIdentity: c.fields.identity,
+    provenance: riggedProvenance,
+    source: run["candidates"][0].provenance,
+  };
 }
 
 /**
@@ -1117,6 +1122,57 @@ async function successful(args: string[]) {
   assert.equal(result.code, 0, result.stdout + result.stderr);
   return doc(result);
 }
+
+async function identityRun() {
+  const w = await world({ groom: null, identity: { mode: "enforce" } });
+  const input = await riggedModel(w);
+  const run = async () => {
+    const candidate = (await successful(lookDevArgs(w, input)))["candidates"][0];
+    assert.deepEqual(candidate.fields.identity, candidate.provenance.identity);
+    return candidate;
+  };
+  const first = await run();
+  return { w, run, first, hash: first.fields.identity.lockSha256, staged: input.stagedIdentity };
+}
+
+test("look-dev identity matches the stage lock for the same references", async () => {
+  const { hash, staged } = await identityRun();
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.equal(hash, staged.lockSha256);
+});
+
+test("look-dev identity tracks replacement front image bytes at the same path", async () => {
+  const { w, hash, run } = await identityRun();
+  await writeFile(join(w.dir, "refs", "turnaround-front.png"), encodePng(drawSubject(64, 12)));
+  assert.notEqual((await run()).fields.identity.lockSha256, hash);
+});
+
+test("look-dev identity includes the palette at the same bible version", async () => {
+  const { w, hash, run } = await identityRun();
+  const bible = (await loadStyleBible(w.files.bible)).value;
+  await writeStyleBible(w.files.bible, { ...bible, palette: [...bible.palette, "#abcdef"] });
+  assert.notEqual((await run()).fields.identity.lockSha256, hash);
+});
+
+test("look-dev identity repeats the lock for unchanged inputs", async () => {
+  const { hash, run } = await identityRun();
+  assert.equal((await run()).fields.identity.lockSha256, hash);
+});
+
+test("look-dev identity preserves the prompt, ordered references, score and shadow mode", async () => {
+  const { first } = await identityRun();
+  const calls = first.provenance.calls.filter(
+    (c: { operation: string }) => c.operation === "identity",
+  );
+  assert.equal(calls.length, 2);
+  const [stage, look] = calls;
+  assert.equal(look.prompt, stage.prompt);
+  assert.deepEqual(look.referenceHashes.slice(1), stage.referenceHashes.slice(1));
+  const identity = first.fields.identity;
+  assert.equal(identity.score, 0.9);
+  assert.equal(identity.mode, "shadow");
+  assert.equal(identity.filtered, false);
+});
 
 async function roundTrip(seasons: boolean, embedded = false) {
   const w = await world(seasons ? {} : { groom: { sizePx: 256 } });
