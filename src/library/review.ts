@@ -561,6 +561,13 @@ export function currentVersion(record: ReviewRecord): Version | undefined {
   return record.versions.at(-1);
 }
 
+/** A hand edit names neither run nor candidate. Recover both from the same earlier pick. */
+export function latestRunVersion(record: ReviewRecord) {
+  return record.versions.findLast(
+    (v): v is Version & { run: string } => v.run !== undefined && v.run !== "",
+  );
+}
+
 /** The version an annotation targets, by sha256. */
 export function targetVersion(annotation: Annotation): string | undefined {
   const target = annotation.target;

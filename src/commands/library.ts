@@ -680,7 +680,7 @@ one path segment, a missing run or a run without the version's candidate exits 2
     const edited = await workingFile(before);
     const original = await originalFile(before, files.original);
     // The run or import that made the asset drives the hand-off; its profile is confirmed with it.
-    const source = await adoptSource(before, targetDir, edited.bytes);
+    const source = await adoptSource(before, targetDir, edited.bytes, ctx.extensions);
     const request = adoptRequest(before, edited, original, files, source);
     // Headless settings never adopt: refused before any check reads or writes more.
     if (ctx.settings.mode === "headless") {
@@ -695,7 +695,7 @@ one path segment, a missing run or a run without the version's candidate exits 2
       audio?.qa ??
       (await freeChecks(
         edited.bytes,
-        await currentProvenance(before, source, targetDir),
+        await currentProvenance(before, source, targetDir, ctx.extensions),
         args.bible,
         {
           style: source.profile.style,
@@ -738,7 +738,7 @@ one path segment, a missing run or a run without the version's candidate exits 2
             file,
             await originalFile(now, files.original),
             files,
-            await adoptSource(now, targetDir, file.bytes),
+            await adoptSource(now, targetDir, file.bytes, ctx.extensions),
           ),
         );
       },
