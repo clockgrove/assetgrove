@@ -151,8 +151,10 @@ export function tierSideImages(
   const byName = new Map(sides.map((s) => [s.name, s]));
   const sampled = new Set((json.textures ?? []).map((t) => t.source));
   const lookdev = lookdevImages(glb);
-  // Keep existing PNG names even when a converted image is visited first.
-  const reserved = new Set(sides.map((side) => options.rename(side.name)));
+  // Source and tier files share a folder. Match checkWrites even on case-sensitive hosts.
+  const key = (name: string) => posix.normalize(name).toLowerCase();
+  const reserved = new Set(sides.map((side) => key(side.name)));
+  const tierNames = new Map(sides.map((side) => [key(options.rename(side.name)), side]));
   const out = new Map<string, { file: SideFile; resized: boolean }>();
   const fit = (side: SideFile) => {
     const previous = out.get(side.name);
@@ -165,8 +167,15 @@ export function tierSideImages(
     if (fitted.extension && !name.endsWith(fitted.extension)) {
       const stem = name.slice(0, name.length - posix.extname(side.name).length);
       name = stem + fitted.extension;
-      for (let n = 2; reserved.has(name); n++) name = `${stem}.${n}${fitted.extension}`;
-      reserved.add(name);
+      for (let n = 2; ; n++) {
+        const path = key(name);
+        const owner = tierNames.get(path);
+        if (!reserved.has(path) && (!owner || owner === side)) {
+          reserved.add(path);
+          break;
+        }
+        name = `${stem}.${n}${fitted.extension}`;
+      }
     }
     const file = { ...side, name, bytes: fitted.bytes, mediaType: fitted.mediaType };
     const result = { file, resized: fitted.extension !== undefined };
