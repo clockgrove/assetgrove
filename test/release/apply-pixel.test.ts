@@ -53,6 +53,8 @@ async function runArt(t: TestContext, side: number, pixel = true, rectangular = 
   const plan = path("plan.json");
   const planned = await cli([
     "plan",
+    "--template",
+    "skills/assetgrove-art-direction/default.md",
     ...inputs,
     "--run-options",
     path("options.json"),
