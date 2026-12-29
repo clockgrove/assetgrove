@@ -4,7 +4,7 @@
 
 A GLB can omit fallback geometry or images when an extension is required. Only paths that handle meshopt compression, `KHR_mesh_quantization` or KTX2 can accept the corresponding required extension. Sprite renders use the deterministic CPU rasterizer and the existing PNG and JPEG decoders. An unreadable texture stops the render because a white substitute can look like a valid asset. Unsupported optional effects leave [failed reasons on the sprite](../rendered-sprites.md#what-the-renderer-draws) so a reviewer can inspect the result.
 
-The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
+The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
 ## Turntable view numbers
 
@@ -88,3 +88,7 @@ A gait's QA samples can fall between keys, where a stance key blends into a swin
 ## Look-dev files through rig and LOD
 
 Rig and LOD recover external images from plain relative URIs inside the model folder and use look-dev’s image indices for manifest fields. Repeated look-dev passes can append references to the same path. Stage that file once using the index named by the current look-dev metadata. The external eye mask also identifies the original asset name for a separate copy of the embedded base colour. This preserves the hand-off names even when the target renames the model, while a fully embedded model stays self-contained. Look-dev, rig and LOD stage these files with the same hashes and field metadata. A staged run already records those files, so LOD verifies and uses that record directly.
+
+## Texture storage and budgets
+
+Measure and draw each image from its buffer view, its data URI (decoded by glTF-Transform), or a supplied file keyed by the decoded relative name. The reader never opens files. Missing or unreadable images stay unmeasured so a texture budget fails closed. Measure each tier file against its own fitted resources so the reported size and review render describe what ships. Resized inline images become embedded PNGs through the same writer as other embedded textures.

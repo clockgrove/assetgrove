@@ -13,7 +13,7 @@ import { clipChecks, hierarchyCheck, skeletonCheck, validatorCheck } from "../qa
 import { endsCheck } from "./qa.ts";
 import { renderTurntable } from "../render.ts";
 import type { TurntableFrame } from "../render.ts";
-import { boundsOf, imageSize, measure, normalize, posedPrimitives, yawBetween } from "../scene.ts";
+import { boundsOf, measure, normalize, posedPrimitives, yawBetween } from "../scene.ts";
 import type { Axis, Bounds, Measures } from "../scene.ts";
 import { rigCharacter } from "./rig.ts";
 import { canonicalJson } from "./template.ts";
@@ -65,7 +65,7 @@ export async function riggedCandidate(options: {
   });
   const yaw = yawBetween("+z", settings.forward);
   const rigged = await rigCharacter({
-    source,
+    source: options.resources ? { ...source, resources: options.resources } : source,
     yaw,
     rig,
     families: character.clips,
@@ -74,15 +74,6 @@ export async function riggedCandidate(options: {
   });
   const written = rigged.glb;
   const measures = measure(written);
-  // External images are measured from their files, when given.
-  measures.unmeasuredImages = measures.unmeasuredImages.filter((index) => {
-    const uri = written.json.images?.[index]?.uri;
-    const bytes = uri === undefined ? undefined : options.resources?.[decodeURIComponent(uri)];
-    const size = bytes && imageSize(bytes);
-    if (!size) return true;
-    measures.textureMaxPx = Math.max(measures.textureMaxPx, size.width, size.height);
-    return false;
-  });
   const bounds = measures.bounds ?? boundsOf(posedPrimitives(written))!;
   const height = bounds.max[1] - bounds.min[1];
   const planned = rigged.clips.map((c) => ({ family: c.family, loop: c.loop }));

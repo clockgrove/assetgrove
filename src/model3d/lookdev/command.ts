@@ -87,7 +87,15 @@ import type { FurMaps, PreviewLighting, ViewCamera } from "../render.ts";
 import { profileSha256 } from "../rig/candidate.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
 import type { LoadedRig } from "../rig/template.ts";
-import { boundsOf, clips, measure, posedPrimitives, worldMatrices, yawBetween } from "../scene.ts";
+import {
+  boundsOf,
+  clips,
+  imageBytes,
+  measure,
+  posedPrimitives,
+  worldMatrices,
+  yawBetween,
+} from "../scene.ts";
 import type { Bounds, Vec3 } from "../scene.ts";
 import {
   EYE_MATERIAL,
@@ -1265,14 +1273,9 @@ export async function lookDev(
   }
   const textured = baseColorImage(glb.json);
   if (!textured) throw new InputError("the model has no base-colour texture to look-dev");
-  const sourceImage = glb.json.images?.[textured.image];
-  if (sourceImage?.bufferView === undefined) {
-    throw new InputError("the model's base-colour image is not embedded in the .glb");
-  }
-  const view = glb.json.bufferViews![sourceImage.bufferView]!;
-  const sourceTexture = decodeImage(
-    glb.bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength),
-  );
+  const sourceImage = imageBytes(glb, textured.image);
+  if (!sourceImage) throw new InputError("the model's base-colour image is unavailable");
+  const sourceTexture = decodeImage(sourceImage);
   const framing = boundsOf(posedPrimitives(glb));
   if (!framing) throw new InputError("the model has no triangle geometry");
   const heightM = framing.max[1] - framing.min[1];
@@ -1690,9 +1693,7 @@ export async function lookDev(
   });
   sidecars.push(baseColorSide(spec.assetId, albedoPng));
 
-  // Budgets are measured on the embedded model; the external maps are checked by their own size.
   compactBin(glb);
-  const embeddedMeasures = measure(parseGlb(writeGlb(glb)));
 
   // External images: the groom maps, tints and eye mask beside the .glb, never embedded.
   const groomExtras: Record<string, unknown> = {};
@@ -1726,11 +1727,9 @@ export async function lookDev(
     },
   };
   const raw = writeGlb(glb);
-  const written = parseGlb(raw);
-  const measures = {
-    ...embeddedMeasures,
-    textureMaxPx: Math.max(embeddedMeasures.textureMaxPx ?? 0, groomSize),
-  };
+  const resources = Object.fromEntries(sidecars.map((side) => [side.name, side.bytes]));
+  const written = { ...parseGlb(raw), resources };
+  const measures = measure(written);
 
   // 5. After: per season, turntables with map-driven shell fur, and the close-up; and the phone
   // preview of the textured model.
@@ -1739,7 +1738,7 @@ export async function lookDev(
     spec,
     bible,
     forward: settings.forward,
-    resources: Object.fromEntries(sidecars.map((side) => [side.name, side.bytes])),
+    resources,
   });
   const artifacts = [{ file: paths.phone, bytes: phone.bytes }];
   const afterBySeason: Record<string, Raster[]> = {};
@@ -1908,7 +1907,7 @@ export async function lookDev(
       bytes: raw,
       profile,
       spec,
-      resources: Object.fromEntries(sidecars.map((s) => [s.name, s.bytes])),
+      resources,
       ...(rig && { rig }),
       ...(Array.isArray(missingClips) && {
         missing: missingClips as Array<{ family: string; why?: string }>,

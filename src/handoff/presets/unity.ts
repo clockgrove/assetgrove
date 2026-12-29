@@ -123,7 +123,7 @@ export async function unitySheet(ctx: PresetContext, read: TargetRead): Promise<
   if (typeof assetId !== "string" || typeof path !== "string")
     throw new InputError(`preset "${UNITY_PRESET}": the hand-off names no asset id or media path`);
   const media = path.replaceAll("\\", "/");
-  const bytes = ctx.mediaBytes ?? (await read(media));
+  const bytes = ctx.mediaBytes ?? (await read(media, "media"));
   if (bytes === undefined)
     throw new InputError(`preset "${UNITY_PRESET}": ${media} cannot be read`);
   const { width, height } = decodeImage(bytes);

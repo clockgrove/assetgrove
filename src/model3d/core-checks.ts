@@ -24,7 +24,7 @@ import {
 } from "./profile.ts";
 import type { BudgetKey } from "./profile.ts";
 import type { SkeletonTemplate } from "./rig/template.ts";
-import { clips, imageSize, measure } from "./scene.ts";
+import { clips, imageName, measure } from "./scene.ts";
 import type { Axis } from "./scene.ts";
 
 export const DEFAULT_BOUNDS_TOLERANCE = 0.01;
@@ -157,7 +157,14 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
   }
   const json = read.json as unknown as GltfDocument;
   const bin = read.resources["@glb.bin"] ?? new Uint8Array(0);
-  const glb = { json, bin };
+  // glTF-Transform keys external images by raw URI and replaces data URIs with resource IDs.
+  const resources = Object.fromEntries(
+    Object.entries(read.resources).flatMap(([uri, bytes]) => {
+      const name = imageName(uri);
+      return name === undefined || uri === "@glb.bin" ? [] : [[name, bytes]];
+    }),
+  );
+  const glb = { json, bin, resources };
   const reasons: Reason[] = [
     deterministic(
       "glb-container",
@@ -168,15 +175,6 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
   ];
 
   const measures = measure(glb);
-  // External images are measured from the files given for them.
-  measures.unmeasuredImages = measures.unmeasuredImages.filter((index) => {
-    const uri = json.images?.[index]?.uri;
-    const bytes = uri === undefined ? undefined : read.resources[uri];
-    const size = bytes ? imageSize(bytes) : undefined;
-    if (!size) return true;
-    measures.textureMaxPx = Math.max(measures.textureMaxPx, size.width, size.height);
-    return false;
-  });
   reasons.push(...budgetReasons(measures, settings));
 
   const heightM = input.spec.heightM;

@@ -208,7 +208,7 @@ export async function tiledSheet(ctx: PresetContext, read: TargetRead): Promise<
   const path = output["path"];
   if (!named(assetId) || !named(path)) throw refuse("the hand-off names no asset id or media path");
   const media = path.replaceAll("\\", "/");
-  const bytes = ctx.mediaBytes ?? (await read(media));
+  const bytes = ctx.mediaBytes ?? (await read(media, "media"));
   if (bytes === undefined) throw refuse(`${media} cannot be read`);
   const { width, height } = decodeImage(bytes);
   const g = gridOf(ctx, output, TILED_PRESET);
