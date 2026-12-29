@@ -130,6 +130,14 @@ test("atlas-pack repacks a local page object and preserves both sprites", async 
   assert.deepEqual((await f.check()).sprites, ["fern-idle", "fern-walk"]);
 });
 
+test("a corrupt on-disk strip fails the hand-off check before the preset runs", async () => {
+  const f = await setup();
+  await writeFile(f.path(idle), "broken");
+  const before = f.families();
+  await assert.rejects(f.walk(), { code: "handoff_check_failed" });
+  assert.equal(f.families(), before);
+});
+
 test("card mismatch stops a family hand-off even for a valid local object", async () => {
   const f = await setup();
   await writeFile(f.path(idle), strip(90));
