@@ -405,6 +405,8 @@ export interface TargetProfile {
 }
 
 export interface Reason {
+  /** First empty frame (one-based) and expected strip length. */
+  emptyFrame?: { index: number; count: number };
   /** A provider failure left this check unanswered. */
   notMade?: true;
   words?: { read: string[] } & (

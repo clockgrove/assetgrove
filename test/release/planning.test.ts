@@ -1,7 +1,11 @@
-import "../fixtures/env.ts";
+import { approveProfile, useAttended } from "../fixtures/env.ts";
+import { frameLayoutOf } from "../../src/library/extent.ts";
+import { libraryProfile } from "../fixtures/library.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { mirrorImport, readMirrorSource, readSourceStrip } from "../../src/animation/fill.ts";
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { BIBLE_PRESETS, biblePalette, serializeBible } from "../../src/bible.ts";
@@ -34,6 +38,7 @@ import { pick } from "../../src/handoff.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { stage } from "../../src/loop.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
+import type { Reason } from "../../src/types.ts";
 import { deterministicChecks } from "../../src/qa.ts";
 import { paletteSwatch } from "../../src/request.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
@@ -59,7 +64,7 @@ import {
 } from "../../src/image/raster.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { animationQa } from "../../src/animation/qa.ts";
-import { splitStrip } from "../../src/animation/strip.ts";
+import { joinStrip, splitStrip } from "../../src/animation/strip.ts";
 
 /** A qualifying style-score entry for the QA model, so its verdict filters. */
 function stableStyle(model: string = defaultRoutes[STYLE_VERDICT_OPERATION]!.model) {
@@ -1296,10 +1301,12 @@ test("manifest palette follows profile order and lowercase in stage, apply and s
       unassigned: [],
     },
   });
-  assert.deepEqual(
-    JSON.parse(await readFile(written.families[0]!.result.manifestPath, "utf8")).palette,
-    expected,
-  );
+  const manifest = JSON.parse(await readFile(written.families[0]!.result.manifestPath, "utf8"));
+  assert.deepEqual(manifest.palette, expected);
+  assert.deepEqual(frameLayoutOf(manifest.provenance.generated.parameters), {
+    ...pickedFrame,
+    count: 2,
+  });
   assert.deepEqual(await result.pickApplied(), expected);
 });
 
@@ -1671,4 +1678,141 @@ test("apply fits each planned frame to the spec's asked art height, as stage doe
   );
   const fit = candidate.reasons.find((r) => r.check === "pixel-fit");
   assert.equal(fit?.passed, true, JSON.stringify(candidate.reasons));
+});
+
+const pickedFrame = { width: 32, height: 32 };
+const pickedAnchor = { x: 13, y: 29 };
+async function pickedStrip(staged = false) {
+  const f = await fixture();
+  const world = await syntheticWorld();
+  temporaryRoots.push(world.dir);
+  const { dir, targetDir } = world;
+  await copyFile(join(dir, "key-pose.png"), join(f.root, "key-pose.png"));
+  const runsDir = join(targetDir, ".assetgrove", "runs");
+  const profile = libraryProfile();
+  profile.frames = { ...profile.frames!, width: 64 };
+  profile.animation = { facings: { set: "four" } };
+  const spec = {
+    kind: "sprite-strip",
+    assetId: "fern",
+    action: "walk",
+    facing: "east",
+    animationFamily: "walk-east",
+    keyPose: "key-pose.png",
+    template: "none",
+    frames: { ...pickedFrame, count: 4 },
+    anchor: pickedAnchor,
+  };
+  const compiler = JSON.stringify({
+    ...JSON.parse(COMPILED),
+    framePrompts: ["lift", "step", "land", "rest"],
+  });
+  const options = await planOptions(f, { spec, profile }, { provider: scripted({ compiler }) });
+  const provider = scriptedProvider();
+  const { runDir } = staged
+    ? await stage({
+        ...world,
+        runsDir,
+        spec,
+        specDir: dir,
+        profile,
+        provider,
+        routes: defaultRoutes,
+        generators: imageGenerators,
+        candidates: 1,
+      })
+    : await applyPlan((await createPlan(options)).plan, { provider, outDir: runsDir });
+  approveProfile(profile, { targetDir });
+  const { mediaPath: strip, candidate } = await pick({ runDir, candidateId: "c1", targetDir });
+  const source = { strip, assetId: spec.assetId };
+  const parameters = candidate.provenance!.parameters;
+  return { dir, targetDir, profile, options, strip, source, parameters };
+}
+async function stripCli(args: string[], code = 0) {
+  const r = await cli([...args, "--json"]);
+  assert.equal(r.code, code, r.stdout + r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+test("record layout alongside the unchanged plan postprocess", async () => {
+  const { parameters: p } = await pickedStrip();
+  assert.deepEqual(p["frame"], pickedFrame);
+  assert.equal(p["frameCount"], 4);
+  assert.deepEqual(p["anchor"], pickedAnchor);
+  const postprocess = p["postprocess"] as object;
+  assert.ok(!Object.hasOwn(postprocess, "anchor"));
+  assert.deepEqual(frameLayoutOf({ postprocess }), { ...pickedFrame, count: 4 });
+});
+
+async function erase(all: boolean, staged = false) {
+  const { dir, strip, targetDir } = await pickedStrip(staged);
+  const original = join(dir, "original.png");
+  await copyFile(strip, original);
+  const frames = splitStrip(decodeImage(await readFile(strip)), pickedFrame);
+  const edited = frames.map((f, i) => (all || i === 1 ? createRaster(32, 32) : f));
+  await writeFile(strip, encodePng(joinStrip(edited)));
+  useAttended();
+  const result = await stripCli(
+    ["library", "adopt", strip, "--original", original, "--target", targetDir],
+    5,
+  );
+  assert.equal(result.error.code, "qa_found_nothing");
+  const frameCheck = result.qa.find((r: Reason) => r.check === "frame-count");
+  assert.equal(frameCheck.passed, false);
+  assert.deepEqual(frameCheck.emptyFrame, { index: all ? 1 : 2, count: 4 });
+}
+test("erase one applied frame", () => erase(false));
+test("erase all applied frames", () => erase(true));
+test("compatibility with stage", () => erase(false, true));
+
+test("direction QA uses the applied frame size", async () => {
+  const {
+    dir,
+    targetDir,
+    options: { specPath, profilePath },
+  } = await pickedStrip();
+  const base = ["--target", targetDir, "--spec", specPath, "--profile", profilePath!];
+  const action = ["--subject", "fern", "--action", "walk"];
+  const args = ["animation-qa", ...base, ...action, "--out", join(dir, "qa"), "--no-vision"];
+  const result = await stripCli(args);
+  assert.equal(result.directions.directions[0].frameCount, 4);
+});
+
+test("mirror uses the applied anchor", async () => {
+  const { source, strip, profile, dir } = await pickedStrip();
+  const read = await readMirrorSource(source, profile.frames!);
+  const staged = await pickedStrip(true);
+  assert.deepEqual(read.anchor, (await readMirrorSource(staged.source, profile.frames!)).anchor);
+  const { grouping } = await mirrorImport({
+    strip,
+    read,
+    source: { assetId: "fern", facing: "east" },
+    action: "walk",
+    subject: "fern",
+    profile,
+    importsDir: join(dir, "imports"),
+  });
+  assert.deepEqual(grouping.families[0]!.anchor, { x: 18, y: 29 });
+});
+
+test("compatibility with review frame bounds", async () => {
+  const { strip } = await pickedStrip();
+  const args = ["review", strip, "--comment", "foot", "--frames"];
+  await stripCli([...args, "0-3"]);
+  await stripCli([...args, "4"], 2);
+});
+
+test("compatibility with unrecorded media", async () => {
+  const { strip, dir, profile } = await pickedStrip();
+  const supplied = join(dir, "supplied.png");
+  await copyFile(strip, supplied);
+  const read = await readSourceStrip({ assetId: "supplied", strip: supplied }, profile.frames!);
+  assert.equal(read.frameCount, 2);
+});
+
+test("compatibility with a still from apply", async () => {
+  const { applied } = await paletteRun("full");
+  const parameters = applied.run.candidates[0]!.provenance!.parameters;
+  assert.equal(parameters["frame"], undefined);
+  assert.deepEqual(frameLayoutOf(parameters), { ...pickedFrame, count: 1 });
 });
