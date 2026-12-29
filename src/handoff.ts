@@ -314,7 +314,7 @@ async function targetMedia(
   const media = await readMedia(path, { sha256: family?.sha256 });
   if (media.kind === "lfs-pointer") {
     throw new InputError(
-      `The Git LFS object for "${path}" is unavailable. Fetch it with \`${lfsPullCommand(path)}\`.`,
+      `The Git LFS object for "${path}" is unavailable. Fetch it with \`${lfsPullCommand(path, "file")}\`.`,
     );
   }
   if (family && media.matches === false) {
