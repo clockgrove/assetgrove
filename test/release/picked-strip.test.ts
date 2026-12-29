@@ -123,11 +123,11 @@ test("fallback without a record", async () => {
   assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 2);
 });
 test("latest identical pick and adoption", async () => {
-  const { write, path, media, dir, card, qa, raster, review } = await picked("folder");
+  const { write, path, media, dir, qa, raster, review } = await picked("folder");
   const second = await write("r2");
   rmSync(path);
   assert.equal(read(review)["ag:versions"].length, 1);
-  await edit(dir, card, media, raster);
+  await edit(dir, media, raster);
   rmSync(second.provenancePath!);
   assert.equal(read(review)["ag:versions"].length, 2);
   assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
@@ -138,18 +138,12 @@ test("missing stored record refuses a send", async () => {
   assert.ok((await run([...qa, "--dry-run"], 2)).error.message.includes("fern.json"));
 });
 
-async function edit(
-  dir: string,
-  card: string,
-  media: string,
-  raster: ReturnType<typeof createRaster>,
-  x = 2,
-) {
+async function edit(dir: string, media: string, raster: ReturnType<typeof createRaster>, x = 2) {
   const original = join(dir, "original.png");
   copyFileSync(media, original);
   setPixel(raster, x, 12, [30, 40, 50, 255]);
   writeFileSync(media, encodePng(raster));
-  const asset = await loadAsset(locateAsset(card));
+  const asset = await loadAsset(locateAsset(media));
   await adoptHandEdit({
     asset,
     targetDir: dir,
@@ -159,15 +153,15 @@ async function edit(
   });
 }
 test("independent adopt records", async () => {
-  const { dir, card, media, raster, runs, mark, write } = await picked("folder");
+  const { dir, media, raster, runs, mark, write } = await picked("folder");
   mark();
-  await edit(dir, card, media, raster);
+  await edit(dir, media, raster);
   const oak = await write("oak", "oak");
   mkdirSync(join(runs, "oak"));
   const run = read(join(runs, "r1", "run.json"));
   run.spec.assetId = "oak";
   put(join(runs, "oak", "run.json"), { ...run, runId: "oak" });
-  await edit(dir, join(dir, "assets/oak.md"), oak.mediaPath, raster);
+  await edit(dir, oak.mediaPath, raster);
   assert.ok(localMarkOf(media));
 });
 test("damaged or missing card keeps local restrictions", async () => {
@@ -178,14 +172,14 @@ test("damaged or missing card keeps local restrictions", async () => {
   rmSync(card);
   assert.ok(localMarkOf(media));
 });
-test("legacy adopted manifest retains its sources", async () => {
-  const { dir, card, media, raster, review, mark } = await picked("embedded");
-  mark();
-  for (const x of [2, 3]) {
+for (const prior of [false, true])
+  test(prior ? "legacy second adopt" : "legacy first adopt", async () => {
+    const { dir, media, raster, review, mark } = await picked("embedded");
+    if (prior) await edit(dir, media, raster);
+    mark();
     const doc = read(review);
     delete doc["ag:versions"].at(-1).provenancePath;
     put(review, doc);
-    await edit(dir, card, media, raster, x);
+    await edit(dir, media, raster, 3);
     assert.ok(localMarkOf(media));
-  }
-});
+  });
