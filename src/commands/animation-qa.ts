@@ -229,7 +229,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
       : []),
   ];
   // Each library strip the run reads, its card and provenance, so a changed set is a new run.
-  const acrossReads = across
+  const acrossReads: Record<string, string> = across
     ? {
         ...familyReads(across.found),
         ...(args.bible !== undefined &&
