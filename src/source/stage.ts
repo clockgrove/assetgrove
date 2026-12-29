@@ -101,7 +101,7 @@ export interface SourceInput {
   digitalSourceType: DigitalSourceType;
   /** The region of the file `bytes` crops, when `--source` names one. */
   region?: SourceRegion;
-  /** Set when `--source` is marked `#use=local`. */
+  /** Set when the source read found a local mark. */
   local?: boolean;
 }
 
@@ -164,10 +164,10 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     const split = splitImageArg(options.source, "--source");
     if (split.selector !== undefined || split.mask !== undefined)
       throw new InputError("--source takes a region or mask only for an image kind");
-    local = split.use === "local";
     path = split.path;
     bytes = await readBytes(path, "source");
-    if (local) noteRead(resolve(path), path, bytes, suffixSource("--source"));
+    const suffix = split.use === "local" ? suffixSource("--source") : undefined;
+    local = noteRead(resolve(path), path, bytes, suffix) !== undefined;
   }
   // A crop carries no metadata: the embedded source type is the whole file's.
   const whole = region === undefined ? bytes : await readBytes(path, "source");

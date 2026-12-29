@@ -22,6 +22,10 @@ Every generation record Assetgrove writes beside media carries `binding`: `media
 
 **Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
 
+## Local sources
+
+`stage-source` takes `sourceFile.use` from the same read that reports `localImages`. This keeps the staged record and the command result in agreement when a sheet inherits a local mark from the project bible or a prior record. An explicit `#use=local` takes precedence. Staging sends no pixels to a model, so a local mark never prevents staging.
+
 ## Source declarations for 3D models
 
 The mark and the provenance must agree when a pick reads the model back. So `lod`, `rig` and `look-dev` accept an IPTC short code such as `digitalCreation` or its full URI in `digitalSourceType` and record the URI. An unknown value exits 2 at input.
