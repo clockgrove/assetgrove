@@ -202,7 +202,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     path,
     bytes,
     ...(region !== undefined && { region }),
-    ...(local && { local }),
+    ...((local || group?.local) && { local: true }),
     spec: spec.value,
     profile,
     digitalSourceType,

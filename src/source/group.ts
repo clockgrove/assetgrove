@@ -9,9 +9,9 @@ import { readBytes } from "../inputs.ts";
 import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
 import { findProvenance } from "../paths.ts";
 import { canonicalJson } from "../library/canonical.ts";
-import { libraryPath } from "../library/paths.ts";
+import { recordLocation } from "../library/picked.ts";
 import { requireLicensable } from "../license.ts";
-import { localAssetMark } from "../local-use.ts";
+import { localAssetMark, noteRead } from "../local-use.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   combineDigitalSourceTypes,
@@ -48,10 +48,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
     version.sha256 !== digest
   )
     throw new InputError(`Expected the current picked speech or SFX master for ${assetId}`);
-  const sources = card.data["sources"] as { id: string; resource: string }[] | undefined;
-  const named = sources?.find((s) => s.id === "provenance")?.resource;
-  if (!named) throw new InputError(`Missing library provenance for ${assetId}`);
-  const file = libraryPath(asset.config.root, asset.dir, named, asset.cardPath);
+  const { path: file } = recordLocation(asset.mediaPath, assetId);
   const raw = await readBytes(file, "take provenance");
   let value;
   try {
@@ -114,9 +111,12 @@ export async function prepareGroup(
     throw new InputError("Voice groups support sample rates up to 192 kHz");
   const picked = [await pickedTake(path, bytes, profile)];
   let samples = frameCount(picked[0]!.item) * picked[0]!.item.channels.length;
+  let local = false;
   for (const name of group.takes) {
     const full = resolve(dir, name);
-    const take = await pickedTake(full, await readBytes(full, "group take"), profile);
+    const data = await readBytes(full, "group take");
+    const take = await pickedTake(full, data, profile);
+    if (noteRead(full, name, data)) local = true;
     if (picked.some((t) => t.info.assetId === take.info.assetId))
       throw new InputError("List each picked take once");
     samples += frameCount(take.item) * take.item.channels.length;
@@ -147,6 +147,7 @@ export async function prepareGroup(
   );
   return {
     item,
+    local,
     takes,
     voices,
     seed,
