@@ -13,7 +13,7 @@ import { InputError, ProviderError } from "../../errors.ts";
 import { LookDevStopError } from "./stop.ts";
 import type { LookDevStopPart } from "./stop.ts";
 import { PREVIEW_MIN_PX } from "../../contact.ts";
-import { artifactPaths, checkWrites } from "../../paths.ts";
+import { artifactPaths, checkSidecarName, checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
 import { identityReason, identitySettings3d, scoreIdentity } from "../../identity.ts";
 import type { IdentityScore } from "../../identity.ts";
@@ -1260,7 +1260,17 @@ export function lookdevPaths(spec: AssetSpec, look: LookdevSettings) {
     baseColorName(asset),
     ...groom.flatMap(({ maps, tint }) => [...maps.map((m) => m.name), ...(tint ? [tint] : [])]),
   ];
-  checkWrites([file, locate, reply, ...artifacts, ...sides.map((name) => sideFilePath(dir, name))]);
+  function checkPaths(names: string[]) {
+    for (const name of names) checkSidecarName(name);
+    checkWrites([
+      file,
+      locate,
+      reply,
+      ...artifacts,
+      ...names.map((name) => sideFilePath(dir, name)),
+    ]);
+  }
+  checkPaths(sides);
   const previews = { artifacts, ...(artifactNames.length && { artifactNames }) };
   return {
     id,
@@ -1275,7 +1285,9 @@ export function lookdevPaths(spec: AssetSpec, look: LookdevSettings) {
     eyes,
     groom,
     previews,
-    sides,
+    checkInherited(inherited: SideFile[]) {
+      checkPaths([...new Set([...sides, ...inherited.map((s) => s.name)])]);
+    },
   };
 }
 
@@ -1343,27 +1355,16 @@ export async function prepareLookdevModel(options: ModelInputs) {
   const png = encodePng(createRaster(1, 1));
   repaint(preview, textured.image, png);
   // The new pass owns the look-dev fields and the separate copy of the albedo.
-  delete preview.json.asset.extras;
+  const extras = preview.json.asset.extras as Record<string, unknown> | undefined;
+  if (extras) delete extras["lookdev"];
   const inherited = await sidesBeside(preview, dirname(resolve(options.model.path)), sourceSha256);
-  const reserved = new Set(paths.sides);
-  for (const { name } of inherited) {
-    if (/[/]/.test(name) || name.includes(".."))
-      throw new InputError(`sidecar name "${name}" must be a bare file name`);
-    reserved.add(name);
-  }
-  checkWrites([
-    paths.locate,
-    paths.reply,
-    ...paths.previews.artifacts,
-    ...Array.from(reserved, (name) => sideFilePath(paths.dir, name)),
-  ]);
+  paths.checkInherited(inherited);
   const resources = Object.fromEntries(inherited.map((s) => [s.name, s.bytes]));
-  for (const name of [
-    paths.eyes,
-    baseColorName(spec.assetId),
-    ...paths.groom.flatMap((g) => g.maps.map((m) => m.name)),
-  ])
+  resources[baseColorName(spec.assetId)] = png;
+  for (const name of [paths.eyes, ...paths.groom.flatMap((g) => g.maps.map((m) => m.name))]) {
     resources[name] = png;
+    addExternalImage(preview.json, name, name);
+  }
   const failures = (await modelChecks(writeGlb(preview), resources, options, rig)).filter(
     (r) => !r.passed,
   );

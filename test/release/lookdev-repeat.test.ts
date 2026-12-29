@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cli } from "../../src/testing/cli.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { sidesBeside } from "../../src/model3d/side-files.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -111,9 +112,20 @@ async function fixture() {
   }
   const first = await look(model, ["summer", "winter"], join(dir, "first"));
   assert.equal(first.code, 0, first.stdout + first.stderr);
-  const source = await pick(JSON.parse(first.stdout).runDir, "original");
+  const {
+    runDir,
+    candidates: [candidate],
+  } = JSON.parse(first.stdout);
+  const source = await pick(runDir, "original");
   const runs = join(dir, "second");
-  return { source, runs, pick, repeat: () => look(join(source, "kit.glb"), ["summer"], runs) };
+  return {
+    source,
+    runs,
+    pick,
+    runDir,
+    candidate,
+    repeat: () => look(join(source, "kit.glb"), ["summer"], runs),
+  };
 }
 
 test("a second look-dev stages and hands off the omitted winter maps", async () => {
@@ -154,4 +166,14 @@ test("a missing inherited tint refuses look-dev before prompt policy", async () 
   assert.equal(result.code, 2, result.stdout + result.stderr);
   assert.equal(JSON.parse(result.stdout).error.code, "invalid_input");
   assert.equal(existsSync(runs), false);
+});
+
+test("a staged look-dev reads named images by their recorded path and hash", async () => {
+  const { runDir, candidate } = await fixture();
+  const glb = parseGlb(await readFile(join(runDir, candidate.file)));
+  const tint = candidate.sidecars.find((s: { name: string }) => s.name === "kit.tint.winter.png");
+  const collect = async () => (await sidesBeside(glb, runDir, candidate.sha256)).map((s) => s.name);
+  assert.ok((await collect()).includes(tint.name));
+  await writeFile(join(runDir, tint.file), encodePng(drawSubject(64, 0)));
+  assert.ok(!(await collect()).includes(tint.name));
 });

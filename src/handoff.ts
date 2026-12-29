@@ -69,6 +69,7 @@ import type { RunRecord, StagedCandidate } from "./loop.ts";
 import type { CandidateSummary } from "./library/summary.ts";
 import {
   checkLayout,
+  checkSidecarName,
   checkSpecValues,
   checkKindLayoutPaths,
   layoutFor,
@@ -1359,8 +1360,7 @@ function textureName(
 }
 
 function sidecarPath(media: string, name: string): string {
-  if (name === "" || /[\\/]/.test(name) || name.includes(".."))
-    throw new InputError(`sidecar name "${name}" must be a bare file name`);
+  checkSidecarName(name);
   return posix.join(posix.dirname(media.replaceAll("\\", "/")), name);
 }
 
@@ -1394,9 +1394,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   };
   // A sidecar in a format that can carry the mark is marked like the media.
   const sidecars = (write.output.sidecars ?? []).map((sidecar) => {
-    if (sidecar.name === "" || /[\\/]/.test(sidecar.name) || sidecar.name.includes("..")) {
-      throw new InputError(`sidecar name "${sidecar.name}" must be a bare file name`);
-    }
+    checkSidecarName(sidecar.name);
     const type = markableMediaType(sidecar.name);
     return type === undefined
       ? { ...sidecar }
