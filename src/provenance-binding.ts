@@ -43,6 +43,23 @@ export class ProvenanceError extends InputError {
   }
 }
 
+/**
+ * A frame fix retains the transform generator but writes a bound generation record.
+ * Even a malformed binding must go through generation checks. Callers validate
+ * the raw lists they consume and match the selected output.
+ */
+export function isRawTransformRecord(
+  value: unknown,
+): value is Record<string, unknown> & { generator: "transform" } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "generator" in value &&
+    value.generator === "transform" &&
+    !("binding" in value)
+  );
+}
+
 /** The sha256 of a record's canonical JSON without its `binding`. */
 export function recordSha256(record: object): string {
   const { binding: _binding, ...rest } = record as { binding?: unknown };
