@@ -1,6 +1,4 @@
 import { StillInputs, checkStageInputs } from "../still-inputs.ts";
-import { missingAnswer } from "../picture-check.ts";
-import { crashRefusal } from "../candidate-error.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
@@ -43,7 +41,7 @@ import {
   withPolicyCalls,
   formatRun,
   formatStyleReferences,
-  refusal,
+  runOutcome,
 } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, Outcome, RunContext, WorkPlan } from "./types.ts";
@@ -521,43 +519,5 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
     }
   }
   const human = [formatRun(run, runDir), ...warnings, ...formatUnusableSpend(unusable)].join("\n");
-  if (run.candidates.length > 0) return { exitCode: 0, fields, human };
-  if (run.stopped) return refusal("cap_refused", run.stopped, fields, human);
-  if (run.crashes?.length === run.requested && run.crashes[0])
-    return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
-  const missing = missingAnswer(run);
-  if (missing !== undefined) return refusal("provider_error", missing, fields, human);
-  if (run.errors.length > 0 && run.errors.length === run.filtered) {
-    return refusal(
-      "provider_error",
-      `every candidate failed to generate: ${run.errors[0]}`,
-      fields,
-      human,
-    );
-  }
-  return refusal(
-    "qa_found_nothing",
-    `no candidate passed QA (${filteredBy(filtered)})`,
-    fields,
-    human,
-  );
-}
-
-/**
- * How many candidates QA filtered and by which checks, each with the number of candidates it
- * filtered, most first: "4 filtered: edge-halo 4, palette 1".
- */
-function filteredBy(rejections: NonNullable<RunRecord["rejections"]>): string {
-  const counts = new Map<string, number>();
-  for (const rejection of rejections) {
-    const checks = new Set(
-      rejection.reasons.filter((r) => !r.passed && !r.shadow).map((r) => r.check),
-    );
-    for (const check of checks) counts.set(check, (counts.get(check) ?? 0) + 1);
-  }
-  const named = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
-  return (
-    `${rejections.length} filtered` +
-    (named.length > 0 ? `: ${named.map(([c, n]) => `${c} ${n}`).join(", ")}` : "")
-  );
+  return runOutcome(run, fields, human);
 }
