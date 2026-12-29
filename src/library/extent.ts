@@ -24,7 +24,8 @@ import { layoutValues, relativeRecordPath } from "../paths.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { foundCard, readOwnReview, type FoundCard } from "./write.ts";
 import { latestRunVersion, type ReviewRecord } from "./review.ts";
-import { findProvenance, projectOf, targetFromLibrary } from "./adopt.ts";
+import { projectRoot } from "../bible.ts";
+import { findProvenance, targetFromLibrary } from "./adopt.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
@@ -79,15 +80,24 @@ export function frameLayoutOf(
 }
 
 /** Read a card's record, including one embedded in a manifest. Older sidecars can be partial. */
-export async function readStripRecord(path: string) {
+export async function readStripRecord(path: string, sidecar = path) {
   try {
     const value = JSON.parse(await readFile(path, "utf8"));
-    const data = findProvenance(value) ?? (path.endsWith(".provenance.json") ? value : undefined);
-    if (data && typeof data === "object") return { path, data: data as Record<string, unknown> };
+    const partial =
+      path === sidecar &&
+      path.endsWith(".provenance.json") &&
+      value &&
+      typeof value === "object" &&
+      ["parameters", "digitalSourceType", "sources", "sourceFile", "sheet", "origin"].some(
+        (key) => key in value,
+      );
+    const data = findProvenance(value) ?? (partial ? value : undefined);
+    if (data && typeof data === "object")
+      return { found: true, path, data: data as Record<string, unknown> };
   } catch {
     // No readable record.
   }
-  return { path, data: {} as Record<string, unknown> };
+  return { found: false, path, data: {} as Record<string, unknown> };
 }
 
 interface RecordContext {
@@ -113,8 +123,8 @@ export async function resolveRecord(
       card.provenanceResource,
       join(card.dir, card.id + ".md"),
     );
-    const linked = await readStripRecord(link);
-    if (Object.keys(linked.data).length) return linked;
+    const linked = await readStripRecord(link, sidecar);
+    if (linked.found) return linked;
   }
   if (layout) {
     const { profile, target, registry } = layout;
@@ -139,7 +149,11 @@ export async function resolveRecord(
       ...layoutValues(profile, spec, card.origin?.kind, card.license ?? profile.license),
       bible: { version: card.bible },
       run: { runId: picked?.run, candidateId: picked?.candidate, pickedAt: picked?.at },
-      output: { extension: extname(media).slice(1), sha256: card.sha256 },
+      output: {
+        extension: extname(media).slice(1),
+        sha256: card.sha256,
+        mediaType: card.mediaType,
+      },
     };
     const rel = provenanceLayout(
       { profile, spec, ...(registry && { registry }), context },
@@ -148,21 +162,19 @@ export async function resolveRecord(
     if (rel === undefined)
       throw new InputError(`Cannot resolve the provenance layout for ${card.id}`);
     const path = libraryPath(target, target, rel, "profile provenance");
-    const configured = await readStripRecord(path);
-    if (path === sidecar || Object.keys(configured.data).length) return configured;
+    const configured = await readStripRecord(path, sidecar);
+    if (path === sidecar || configured.found) return configured;
   }
   return readStripRecord(sidecar);
 }
 
-export async function assetRecord(
-  asset: LoadedAsset,
-  profile?: TargetProfile,
-  registry?: PresetRegistry,
-  spec?: AssetSpec,
-  target?: string,
-) {
+export type RecordOptions = Partial<RecordContext>;
+
+export async function assetRecord(asset: LoadedAsset, options: RecordOptions = {}) {
+  let { profile, target } = options;
+  const { registry, spec } = options;
   if (!profile) {
-    target ??= projectOf(asset);
+    target ??= projectRoot(asset.dir);
     const path = target && join(target, PROFILE_PATH);
     if (path && existsSync(path)) profile = (await loadProfile(path)).value;
   }

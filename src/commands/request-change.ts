@@ -314,14 +314,15 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     );
   }
   const selected =
-    isAudio || is3d ? undefined : await assetRecord(asset, source.profile, registry, source.spec);
-  const mediaRecord =
-    selected && Object.keys(selected.data).length
-      ? selected
-      : sourceProvenance && {
-          path: join(runsDir, made.run, "run.json"),
-          data: { ...sourceProvenance },
-        };
+    isAudio || is3d
+      ? undefined
+      : await assetRecord(asset, { profile: source.profile, registry, spec: source.spec });
+  const mediaRecord = selected?.found
+    ? selected
+    : sourceProvenance && {
+        path: join(runsDir, made.run, "run.json"),
+        data: { ...sourceProvenance },
+      };
   const editFrame =
     kind === "frame"
       ? recordedFrameSize(mediaRecord?.data["parameters"], () => profileFrame(source.profile))
@@ -499,7 +500,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     }
   }
   const reads: Record<string, string> = {};
-  if (selected && Object.keys(selected.data).length) reads["provenance"] = selected.path;
+  if (mediaRecord && !is3d && !isAudio) reads["provenance"] = mediaRecord.path;
   regions.forEach((r, i) => {
     if (r.shape.kind === "mask") reads[`region${i + 1}/mask`] = r.shape.path;
     r.refs.forEach((path, j) => (reads[`region${i + 1}/ref${j + 1}`] = path));
@@ -692,7 +693,7 @@ async function recordRequests(
     version: Version;
     regions: Region[];
     bytes: Uint8Array;
-    source: RunRecord;
+    editFrame: Size | undefined;
   },
   runId: string,
 ): Promise<{ annotations: Annotation[]; files: string[]; state: VersionStatus }> {

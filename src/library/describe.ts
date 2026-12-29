@@ -1,11 +1,10 @@
-import type { PresetRegistry } from "../handoff/presets/index.ts";
 /**
  * `card describe`: which cards get a model-written summary, the image view each is shown,
  * and the write of one summary. A card with a person's description or tags is never overwritten:
  * the state is checked when the work is planned and again under the library write lock.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { assetRecord } from "./extent.ts";
+import { assetRecord, type RecordOptions } from "./extent.ts";
 import { extname, join } from "node:path";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
@@ -54,7 +53,7 @@ const text = (value: unknown) => (typeof value === "string" && value !== "" ? va
 export async function describeViews(
   asset: LoadedAsset,
   traits?: Parameters<typeof stalenessThumbnail>[1],
-  options?: { profile?: TargetProfile; target?: string; registry?: PresetRegistry },
+  options?: RecordOptions,
 ): Promise<LoadedReference[]> {
   const data = asset.card.data;
 
@@ -89,7 +88,7 @@ export async function describeViews(
       ...(text(data["kind"]) && { kind: text(data["kind"])! }),
     },
     traits,
-    await assetRecord(asset, options?.profile, options?.registry, undefined, options?.target),
+    await assetRecord(asset, options),
   );
 }
 
@@ -97,7 +96,7 @@ export async function describeViews(
 export async function selectDescribed(
   input: { address?: string; missingIn?: string; propose?: boolean },
   traits?: Parameters<typeof stalenessThumbnail>[1],
-  options?: { profile?: TargetProfile; target?: string; registry?: PresetRegistry },
+  options?: RecordOptions,
 ): Promise<{ pending: DescribeSubject[]; skipped: Skipped[] }> {
   const pending: DescribeSubject[] = [];
   const skipped: Skipped[] = [];

@@ -184,6 +184,7 @@ export function assetIdOf(spec: AssetSpec): string {
 export function foundCard(card: Card, dir: string, id: string): FoundCard {
   const data = card.data as {
     title: string;
+    media?: { mediaType?: string };
     origin?: LibraryOrigin;
     license?: string;
     description?: string;
@@ -201,6 +202,7 @@ export function foundCard(card: Card, dir: string, id: string): FoundCard {
   return {
     ...(frames && { frames }),
     ...(provenance !== undefined && { provenanceResource: provenance }),
+    ...(data.media?.mediaType && { mediaType: data.media.mediaType }),
     ...(data.origin && { origin: data.origin }),
     ...(data.license && { license: data.license }),
     dir,
@@ -233,6 +235,7 @@ export interface FoundCard {
   /** The card's `resource`: the media file name beside it. */
   resource?: string;
   provenanceResource?: string;
+  mediaType?: string;
   origin?: LibraryOrigin;
   license?: string;
   /** The card's `lock.sha256`. */

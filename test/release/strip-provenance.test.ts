@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { project } from "../fixtures/request-change.ts";
+import { project, script, walkStrip } from "../fixtures/request-change.ts";
 import { fixtureLibrary, libraryProfile } from "../fixtures/library.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -242,11 +242,14 @@ test("local-library-sends", async () => {
   }
 });
 test("frame-edit", async () => {
-  const { card, runs } = await project(
-    { kind: "sprite-strip", assetId: "fern", animationFamily: "walk" },
-    createRaster(64, 32),
-    { parameters },
-  );
-  const edit = ["request-change", card, "--runs", runs];
-  await run([...edit, "--region", "0,0,10,10 frame 3 : red", "--dry-run"]);
+  const profile = libraryProfile();
+  profile.frames = { width: 64, height: 32 };
+  const spec = { kind: "sprite-strip", assetId: "fern", animationFamily: "walk" };
+  const recorded = { frame: { width: 32, height: 32 }, frameCount: 4 };
+  const { card, runs, dir } = await project(spec, walkStrip(), { profile, parameters: recorded });
+  const provider = await script(dir);
+  const edit = ["request-change", card, "--runs", runs, "--provider-script", provider.path];
+  const result = await run([...edit, "--region", "0,0,10,10 frame 3 : red", "--candidates", "1"]);
+  const image = decodePng(await readFile(join(result.runDir, result.candidates[0].file)));
+  assert.equal(image.data[64 * 4], 250);
 });
