@@ -65,19 +65,21 @@ test("deep records supply credits, rebuild and adoption", async () => {
     made: { route: "{{provenance.route}}", models: "{{provenance.models}}" },
     history: { a: { b: { c: { d: token } } } },
   });
-  assert.deepEqual((await disclose(targetDir)).providers, [{ name: "scripted", assets: 1 }]);
   const card = join(targetDir, "assets/source/fern/fern-shelter.md");
   const asset = await loadAsset(locateAsset(card));
   const path = join(targetDir, "assets/manifests/fern/shelter.json");
   const manifest = await json(path);
   manifest.history.a.b.c.d.bibleVersion = "v99";
-  manifest.history.a.b.c.d.calls.push({
-    outputGrant: { license: "MIT", plan: "test", attribution: "Example Artist" },
-  });
+  manifest.history.a.b.c.d.calls[0].outputGrant = {
+    license: "MIT",
+    plan: "test",
+    attribution: "Example Artist",
+  };
   await writeFile(path, JSON.stringify(manifest));
   const credit = creditsAsset(asset.config.root, asset.dir, asset.assetId, asset.card.data);
   assert.deepEqual(credit.models, [...record.models].sort());
   assert.ok(credit.attribution.includes("Example Artist"));
+  assert.deepEqual((await disclose(targetDir)).providers, [{ name: "scripted", assets: 1 }]);
   const config = join(targetDir, "profile.json");
   await writeFile(config, JSON.stringify(profile));
   const rebuilt = await cli(["library", "rebuild", "--target", targetDir, "--profile", config]);

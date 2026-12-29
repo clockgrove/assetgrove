@@ -141,7 +141,13 @@ export function findProvenance(value: unknown) {
       "route" in entry &&
       typeof entry.route === "string" &&
       "models" in entry &&
-      Array.isArray(entry.models),
+      Array.isArray(entry.models) &&
+      "bibleVersion" in entry &&
+      typeof entry.bibleVersion === "string" &&
+      "license" in entry &&
+      typeof entry.license === "string" &&
+      "finishedAt" in entry &&
+      typeof entry.finishedAt === "string",
   );
 }
 

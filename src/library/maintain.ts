@@ -212,32 +212,24 @@ function provenanceFields(value: unknown): ProvenanceFields | undefined {
   const o = findProvenance(value);
   if (!o) return undefined;
   const { route, bibleVersion, license, finishedAt } = o;
-  if (
-    typeof route === "string" &&
-    typeof bibleVersion === "string" &&
-    typeof license === "string" &&
-    typeof finishedAt === "string"
-  ) {
-    const origin = originSchema.safeParse(o["origin"]);
-    const digitalSourceType = originSourceType(o["digitalSourceType"]);
-    const declaration = o["sourceDeclaration"] as Record<string, unknown> | undefined;
-    const declarationType = originSourceType(declaration?.["value"]);
-    return {
-      route,
-      bibleVersion,
-      license,
-      finishedAt,
-      ...(origin.success && { origin: origin.data }),
-      ...(digitalSourceType !== undefined && { digitalSourceType }),
-      ...(declarationType !== undefined &&
-        declarationType !== "undeclared" &&
-        typeof declaration?.["declaredBy"] === "string" && {
-          sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
-        }),
-      ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
-    };
-  }
-  return undefined;
+  const origin = originSchema.safeParse(o["origin"]);
+  const digitalSourceType = originSourceType(o["digitalSourceType"]);
+  const declaration = o["sourceDeclaration"] as Record<string, unknown> | undefined;
+  const declarationType = originSourceType(declaration?.["value"]);
+  return {
+    route,
+    bibleVersion,
+    license,
+    finishedAt,
+    ...(origin.success && { origin: origin.data }),
+    ...(digitalSourceType !== undefined && { digitalSourceType }),
+    ...(declarationType !== undefined &&
+      declarationType !== "undeclared" &&
+      typeof declaration?.["declaredBy"] === "string" && {
+        sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
+      }),
+    ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
+  };
 }
 
 /** The machine fields the records say this asset's card has; undefined when they cannot say. */
