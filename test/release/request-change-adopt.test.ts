@@ -34,7 +34,7 @@ const extensions = new ExtensionRegistry([
         {
           name: "example:extra",
           optionsSchema: z.object({}),
-          write: () => [],
+          write: async () => [],
           check: async () => [],
         },
       ],

@@ -579,7 +579,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     profile,
     sourceCandidate,
     sourceProvenance,
-    adoptedSteps: adopted?.steps,
+    adoptedSteps: made !== version ? sourceProvenance?.steps : undefined,
     providers,
     capUsd,
     bible,
