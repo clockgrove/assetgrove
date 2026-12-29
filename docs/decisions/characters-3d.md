@@ -95,6 +95,10 @@ A gait's QA samples can fall between keys, where a stance key blends into a swin
 
 glTF material names can repeat. Bind and check the painted texture by index on the textured material and the material created for split triangles. Give that split material a unique name so the mask record and GLB extras identify the same surfaces to a game.
 
+## Look-dev coat names
+
+Only an omitted `seasons` gives an unnamed groom. Use the declared seasons for prompts, traits, map names and checks because the internal key `default` for a single unnamed groom is also a valid coat name.
+
 ## Look-dev files through rig and LOD
 
 Rig and LOD recover external images from plain relative URIs inside the model folder and use look-dev’s image indices for manifest fields. Repeated look-dev passes can append references to the same path. Stage that file once using the index named by the current look-dev metadata. The external eye mask also identifies the original asset name for a separate copy of the embedded base colour. This preserves the hand-off names even when the target renames the model, while a fully embedded model stays self-contained. Look-dev, rig and LOD stage these files with the same hashes and field metadata. A staged run already records those files, so LOD verifies and uses that record directly.

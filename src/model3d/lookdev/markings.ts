@@ -41,10 +41,10 @@ export function markingDecisionPrompt(options: {
   marking: string;
   against: string;
   view: string;
-  season: string;
+  season: string | undefined;
 }): string {
   const { subject, marking, against, view, season } = options;
-  const coat = season === "default" ? "" : `, ${season} coat`;
+  const coat = season === undefined ? "" : `, ${season} coat`;
   return [
     `You judge one identity marking of ${subject} between an approved reference and a lit render of its 3D model, in the ${view} view${coat}.`,
     `The marking is "${marking}"${against ? `, which contrasts against ${against}` : ""}.`,
@@ -86,11 +86,11 @@ export function markingsPrompt(options: {
   description?: string;
   view: string;
   referenceRole: string;
-  seasons: string[];
+  seasons: string[] | undefined;
 }): string {
   const { subject, description, view, referenceRole, seasons } = options;
   const coats =
-    seasons.length === 1 && seasons[0] === "default"
+    seasons === undefined
       ? "one lit render"
       : `one lit render per coat, in this order: ${seasons.join(", ")}`;
   const lines = [
