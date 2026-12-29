@@ -14,7 +14,7 @@ import type { LibraryOrigin } from "./origin.ts";
 import { lookup } from "./template.ts";
 import { staticPrefix, within } from "./library/write.ts";
 import { libraryPath } from "./library/paths.ts";
-import type { AssetSpec, TargetProfile } from "./types.ts";
+import type { AssetSpec, Provenance, TargetProfile } from "./types.ts";
 
 /** `rel` as records and JSON output carry it: `/`-separated. */
 export function recordPath(rel: string): string {
@@ -79,6 +79,34 @@ export function safeFileName(name: string): string {
 }
 
 /**
+ * Run-relative record paths for a candidate's artifacts in `dir`: the last segment of each name,
+ * made safe and unique ignoring case (`a.png`, `A.png` -> `a.png`, `A-2.png`). `artifactNames`
+ * lists each file written under a name other than the name's last `/` segment, which is what was
+ * written before names were mapped; so `sub\file.png` is listed and `dir/file.png` is not.
+ */
+export function artifactPaths(dir: string, named: ReadonlyArray<{ name: string }> = []) {
+  const used = new Set<string>();
+  const artifacts: string[] = [];
+  const artifactNames: Array<{ file: string; original: string }> = [];
+  function add(name: string): string {
+    const given = name.split(/[\\/]/).pop() ?? "";
+    const safe = safeFileName(given);
+    let unique = safe;
+    const dot = safe.lastIndexOf(".");
+    const stem = dot > 0 ? safe.slice(0, dot) : safe;
+    const extension = dot > 0 ? safe.slice(dot) : "";
+    for (let n = 2; used.has(unique.toLowerCase()); n++) unique = `${stem}-${n}${extension}`;
+    used.add(unique.toLowerCase());
+    const file = posix.join(dir, unique);
+    artifacts.push(file);
+    if (unique !== name.split("/").pop()) artifactNames.push({ file, original: name });
+    return file;
+  }
+  for (const { name } of named) add(name);
+  return { artifacts, artifactNames, add };
+}
+
+/**
  * Refuses, before anything is written, a set of `/`-separated relative paths in which two name the
  * same file or differ only by case, or a segment Windows cannot hold: one with `<>:"|?*`, a
  * backslash or a control character, one ending in a dot or a space, or a device name such as `con`
@@ -105,14 +133,50 @@ export function checkWrites(rels: readonly string[]): void {
   }
 }
 
-/** Whether the manifest template embeds the whole provenance record as `"{{provenance}}"`. */
-export function embedsProvenance(template: unknown): boolean {
-  if (typeof template === "string") return /^\{\{\s*provenance\s*\}\}$/.test(template);
-  if (Array.isArray(template)) return template.some(embedsProvenance);
-  if (template !== null && typeof template === "object") {
-    return Object.values(template).some(embedsProvenance);
+/** Search JSON in document order, including arrays, without a call-stack depth limit. */
+function findInManifest<T>(root: unknown, matches: (value: unknown) => value is T): T | undefined {
+  const pending = [root];
+  while (pending.length) {
+    const value = pending.pop();
+    if (matches(value)) return value;
+    if (value !== null && typeof value === "object") {
+      const children = Object.values(value);
+      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+    }
   }
-  return false;
+  return undefined;
+}
+
+/** Whether the manifest template embeds the whole provenance record as "{{provenance}}". */
+export function embedsProvenance(template: unknown): boolean {
+  return (
+    findInManifest(
+      template,
+      (value): value is string =>
+        typeof value === "string" && /^\{\{\s*provenance\s*\}\}$/.test(value),
+    ) !== undefined
+  );
+}
+
+/** The first record in a sidecar or manifest. Readers check the fields they consume. */
+export function findProvenance(value: unknown) {
+  return findInManifest(
+    value,
+    (entry): entry is Provenance & Record<string, unknown> =>
+      entry !== null &&
+      typeof entry === "object" &&
+      !Array.isArray(entry) &&
+      "route" in entry &&
+      typeof entry.route === "string" &&
+      "models" in entry &&
+      Array.isArray(entry.models) &&
+      "bibleVersion" in entry &&
+      typeof entry.bibleVersion === "string" &&
+      "license" in entry &&
+      typeof entry.license === "string" &&
+      "finishedAt" in entry &&
+      typeof entry.finishedAt === "string",
+  );
 }
 
 /**

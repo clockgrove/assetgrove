@@ -16,6 +16,7 @@ import { markableMediaType } from "./handoff/mark-check.ts";
 import { readDigitalSourceType, readMarkedModels, parseDigitalSourceType } from "./metadata.ts";
 import { UnsupportedGlbExtension } from "./model3d/glb.ts";
 import { parseCard } from "./library/card.ts";
+import { findProvenance } from "./paths.ts";
 import { libraryPath } from "./library/paths.ts";
 import { scanLibrary } from "./library/write.ts";
 import { adapterOf } from "./providers/adapter.ts";
@@ -101,19 +102,6 @@ function strings(value: unknown): string[] {
 }
 
 const AI_TYPES = new Set(["trainedAlgorithmicMedia", "compositeWithTrainedAlgorithmicMedia"]);
-
-/** The provenance record in a file: the file itself, or the object a manifest embeds it as. */
-function findProvenance(value: unknown, depth: number): Record<string, unknown> | undefined {
-  if (value === null || typeof value !== "object" || Array.isArray(value) || depth > 4)
-    return undefined;
-  const object = value as Record<string, unknown>;
-  if (Array.isArray(object["models"]) && typeof object["route"] === "string") return object;
-  for (const child of Object.values(object)) {
-    const found = findProvenance(child, depth + 1);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-}
 
 /** The sound entry of an audio asset: what its provenance's route record says, and no more. */
 function soundOf(
@@ -235,13 +223,13 @@ export async function disclose(
         // The source is the provenance file, or the manifest when the profile embeds provenance.
         const doc = JSON.parse(
           readFileSync(libraryPath(root, found.dir, entry.resource, path), "utf8"),
-        ) as Record<string, unknown>;
-        provenance = findProvenance(doc, 0);
+        );
+        provenance = findProvenance(doc);
       }
     } catch {
       provenance = undefined;
     }
-    // Without a provenance file (a profile that embeds it in its manifest) the media's own mark
+    // Without a readable record the media's own mark
     // says the source type and the models.
     let marked: { source?: string; models: string[] } | undefined;
     // Without a provenance file, the media's own C2PA manifest says which certificate signed.

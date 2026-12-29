@@ -80,6 +80,7 @@ const GROOM = {
 /** A target with a rig template, a groom declaration and a manifest that carries the look-dev fields. */
 async function world(
   options: {
+    subject?: string;
     groom?: Doc | null;
     model3d?: boolean;
     motions?: boolean;
@@ -90,6 +91,7 @@ async function world(
 ) {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-lookdev-"));
   await mkdir(join(dir, "refs"));
+  const subject = options.subject ?? "kit";
   const declared = options.references ?? {
     "turnaround-front": "front",
     "turnaround-side": "left",
@@ -111,7 +113,7 @@ async function world(
     JSON.stringify({
       kind: "character-3d",
       assetId: "kit",
-      subject: "kit",
+      subject,
       gait: "quadruped",
       clips: options.motions ? ["walk", "idle", "paw"] : ["walk"],
       heightM: 0.45,
@@ -124,11 +126,11 @@ async function world(
     references: roles.map((role) => ({
       path: `refs/${role}.png`,
       role,
-      subject: "kit",
+      subject,
       ...(declared[role] !== undefined && { view: declared[role] }),
     })),
     perspective: `refs/${roles[0]}.png`,
-    subjects: { kit: { description: "a small synthetic quadruped" } },
+    subjects: { [subject]: { description: "a small synthetic quadruped" } },
   });
   const groom = options.groom === undefined ? GROOM : options.groom;
   await writeFile(
@@ -229,7 +231,13 @@ async function riggedModel(w: Awaited<ReturnType<typeof world>>, env: Record<str
   const model = join(run["runDir"], run["candidates"][0].file);
   const riggedProvenance = join(w.dir, "rigged.provenance.json");
   await writeFile(riggedProvenance, JSON.stringify(run["candidates"][0].provenance));
-  return { model, provenance: riggedProvenance, source: run["candidates"][0].provenance };
+  return {
+    staged: doc(staged),
+    rigged: run,
+    model,
+    provenance: riggedProvenance,
+    source: run["candidates"][0].provenance,
+  };
 }
 
 /**
@@ -837,6 +845,64 @@ test("a character with no nose: the locate call says so, and the groom check ask
   });
 });
 
+test("split eyes preserve an artist's eyes material and share the body's highlight under a unique name", async () => {
+  const w = await world();
+  const input = await riggedModel(w);
+  const source = parseGlb(await readFile(input.model));
+  const original = {
+    name: "eyes",
+    pbrMetallicRoughness: { baseColorFactor: [0.5, 0.25, 0.75, 1] },
+    emissiveTexture: { index: 0 },
+    emissiveFactor: [0.1, 0.2, 0.3],
+  };
+  const old = source.json.materials!.length;
+  source.json.materials!.push(original, { name: "eyes-2" });
+  await writeFile(input.model, writeGlb(source));
+  await writeFile(
+    input.provenance,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.generated }),
+  );
+  const run = await successful(lookDevArgs(w, input));
+  const c = run["candidates"][0];
+  const { json } = parseGlb(await readFile(join(run["runDir"], c.file)));
+  const materials = json.materials!;
+  const split = json.meshes!.flatMap((m) => m.primitives).find((p) => p.material! >= old + 2)!;
+  assert.ok(json.accessors![split.indices!]!.count > 0);
+  const eye = materials[split.material!]!;
+  const highlight = json.textures!.findIndex((t) => t["name"] === "eyes.catchLight");
+  assert.ok(highlight >= 0);
+  assert.deepEqual(eye["emissiveTexture"], { index: highlight });
+  assert.deepEqual(materials[0]!["emissiveTexture"], { index: highlight });
+  assert.deepEqual(materials[old], original);
+  assert.equal(checksOf(c)["eyes-catch-light"]!.passed, true);
+  assert.equal(eye.name, "eyes-3");
+  assert.equal(materials.filter((m) => m.name === eye.name).length, 1);
+  assert.equal((json.asset["extras"] as Doc)["lookdev"].eyes.material, eye.name);
+  await successful(["pick", "--run", run["runDir"], "--candidate", "c1", "--target", w.target]);
+  const manifest = JSON.parse(
+    await readFile(join(w.target, "characters/kit/manifest.json"), "utf8"),
+  );
+  assert.equal(manifest.eyes.material, eye.name);
+});
+
+test("missing split highlight fails eyes-catch-light even when painted texels are visible", async () => {
+  const w = await world();
+  const run = await successful(lookDevArgs(w, await riggedModel(w)));
+  const glb = parseGlb(await readFile(join(run["runDir"], run["candidates"][0].file)));
+  const { eyesCatchLightCheck } = await import("../../src/model3d/lookdev/command.ts");
+  const index = glb.json.materials!.findIndex((m) => m.name === "eyes");
+  const eye = glb.json.materials![index]!;
+  const highlight = glb.json.textures!.findIndex((t) => t["name"] === "eyes.catchLight");
+  const light = { found: true, eyes: 1, perEye: [{ painted: 1, visible: 1 }] };
+  const check = () =>
+    eyesCatchLightCheck(glb, 0, { index, name: "eyes", triangles: 4 }, highlight, light, false);
+  assert.equal(check().passed, true);
+  delete eye["emissiveTexture"];
+  assert.equal(check().passed, false);
+  eye["emissiveTexture"] = { index: 0 };
+  assert.equal(check().passed, false);
+});
+
 test("an eye smaller than one triangle still gets its catch-light, and the exact check passes it", async () => {
   const w = await world();
   const input = await riggedModel(w);
@@ -850,6 +916,11 @@ test("an eye smaller than one triangle still gets its catch-light, and the exact
     }),
   });
   const run = doc(r);
+  const candidate = run["candidates"]?.[0] ?? run["rejections"]?.[0];
+  const { json } = parseGlb(await readFile(join(run["runDir"], candidate.file)));
+  const highlight = json.textures!.findIndex((t) => t["name"] === "eyes.catchLight");
+  assert.ok(highlight >= 0);
+  assert.deepEqual(json.materials![0]!["emissiveTexture"], { index: highlight });
   const all: Array<{ check: string; passed: boolean; reason: string }> = [
     ...(run["candidates"] ?? []).flatMap((c: { reasons: [] }) => c.reasons),
     ...(run["rejections"] ?? []).flatMap((c: { reasons: [] }) => c.reasons),
@@ -1170,15 +1241,92 @@ async function successful(args: string[]) {
   return doc(result);
 }
 
-async function roundTrip(seasons: boolean, embedded = false) {
-  const w = await world(seasons ? {} : { groom: { sizePx: 256 } });
-  const input = await riggedModel(w);
+async function lodProfile(w: Awaited<ReturnType<typeof world>>) {
   const profile = JSON.parse(await readFile(w.files.profile, "utf8"));
   profile.model3d.budgets.lods = 2;
   profile.model3d.lods = [
     { level: 0, triangleRatio: 1, minScreenHeight: 0.15 },
     { level: 1, triangleRatio: 0.5, minScreenHeight: 0 },
   ];
+  return profile;
+}
+
+for (const [kind, subject, expected] of [
+  ["colon", "fox:blue", "fox-blue-c1.usdz"],
+  ["slash", "fox/blue", "blue-c1.usdz"],
+  ["ordinary", "fox-blue", "fox-blue-c1.usdz"],
+  ["ordinary", "Fox, the blue", "Fox, the blue-c1.usdz"],
+] as const) {
+  test(`preview-${kind} writes the same phone file for ${subject} across all four commands`, async () => {
+    const w = await world({ subject, groom: { sizePx: 256 } });
+    const input = await riggedModel(w);
+    await writeFile(w.files.profile, JSON.stringify(await lodProfile(w)));
+    const lod = await successful([
+      "lod",
+      "--model",
+      input.model,
+      "--provenance",
+      input.provenance,
+      "--spec",
+      w.files.spec,
+      "--profile",
+      w.files.profile,
+      "--runs",
+      w.runs,
+    ]);
+    const look = await successful(lookDevArgs(w, input));
+    for (const run of [input.staged, input.rigged, lod, look]) {
+      const files: string[] = run["candidates"][0].artifacts;
+      assert.equal(new Set(files.map((f) => f.toLowerCase())).size, files.length);
+      const folder = run === lod ? "c1-lod" : "c1-character-3d";
+      const phone = `${folder}/${expected}`;
+      assert.deepEqual(
+        files.filter((f) => f.endsWith(".usdz")),
+        [phone],
+      );
+      assert.ok((await readFile(join(run["runDir"], phone))).length > 0);
+    }
+  });
+}
+
+test("preview-preflight refuses colliding side files before prompt policy", async () => {
+  const w = await world({ groom: { sizePx: 256, seasons: ["summer", "Summer"] } });
+  const input = await riggedModel(w);
+  const runs = join(w.dir, "lookdev-runs");
+  const result = await cli(lookDevArgs({ ...w, runs }, input));
+  assert.equal(result.code, 2, result.stdout + result.stderr);
+  assert.equal(doc(result)["error"].code, "invalid_input");
+  assert.equal(existsSync(runs), false, "no run or call journal was opened");
+});
+
+test("direct lookDev refuses colliding side files before reference analysis", async () => {
+  const w = await world({ groom: { sizePx: 256, seasons: ["summer", "Summer"] } });
+  const input = await riggedModel(w);
+  const model = await readModel(input.model);
+  const provider = new ScriptedProvider(script as never);
+  await assert.rejects(
+    lookDev({
+      model,
+      provenance: await readProvenance(input.provenance, model),
+      routes: defaultRoutes,
+      provider,
+      spec: (await readJson<AssetSpec>(w.files.spec)).value,
+      bible: (await loadStyleBible(w.files.bible)).value,
+      profile: (await loadProfile(w.files.profile)).value,
+      specDir: w.dir,
+      bibleDir: w.dir,
+      profileDir: w.dir,
+      runsDir: join(w.dir, "lookdev"),
+    }),
+    { name: "InputError" },
+  );
+  assert.equal(provider.calls.length, 0);
+});
+
+async function roundTrip(seasons: boolean, embedded = false) {
+  const w = await world(seasons ? {} : { groom: { sizePx: 256 } });
+  const input = await riggedModel(w);
+  const profile = await lodProfile(w);
   if (embedded) {
     profile.model3d.handoff = { sideImages: "embedded" };
     for (const key of ["groom", "eyes", "textures"]) delete profile.manifest[key];
