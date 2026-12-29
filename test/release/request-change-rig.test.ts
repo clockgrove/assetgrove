@@ -1,16 +1,16 @@
 import { approve, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, realpath, writeFile } from "node:fs/promises";
+import { quadrupedTemplate, quadrupedIdle } from "../fixtures/quadruped.ts";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
-import { encodePng } from "../../src/image/raster.ts";
+
 import { sha256 } from "../../src/request.ts";
 import { requestDigest } from "../../src/runs/plan.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { drawSubject, PALETTE, writeStyleBible } from "../fixtures/synthetic.ts";
+import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const gait = "quadruped-plantigrade-walk";
 const gaitFile = new URL(`../../rig/gaits/${gait}.json`, import.meta.url);
@@ -22,23 +22,17 @@ async function run(...args: string[]) {
 }
 
 async function project(t: TestContext, rigged = true) {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "view-change-")));
+  const world = await syntheticWorld();
+  const dir = await realpath(world.dir);
   const target = gitTarget(join(dir, "game"));
   const cwd = process.cwd();
   process.chdir(target);
   t.after(() => process.chdir(cwd));
-  const script = fileURLToPath(
-    new URL(
-      rigged ? "../fixtures/model3d-quadruped-script.ts" : "../fixtures/model3d-script.ts",
-      import.meta.url,
-    ),
-  );
+  const name = rigged ? "model3d-quadruped" : "model3d";
+  const script = fileURLToPath(new URL(`../fixtures/${name}-script.ts`, import.meta.url));
   approve(script);
   const template = join(dir, "rig.json");
-  await writeFile(
-    template,
-    await readFile(new URL("../../rig/templates/quadruped-plantigrade.json", import.meta.url)),
-  );
+  await writeFile(template, JSON.stringify(quadrupedTemplate()));
   const profile = join(dir, "profile.json");
   await writeFile(
     profile,
@@ -52,7 +46,10 @@ async function project(t: TestContext, rigged = true) {
         units: "m",
         budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
         turntable: { sizePx: 64 },
-        ...(rigged && { rig: { template: "rig.json", kind: "quadruped" } }),
+        ...(rigged && {
+          rig: { template: "rig.json", kind: "synthetic-quadruped" },
+          motions: { idle: quadrupedIdle() },
+        }),
         gaits: { walk: `assetgrove:${gait}` },
       },
       layout: {
@@ -72,51 +69,29 @@ async function project(t: TestContext, rigged = true) {
       assetId: "fern",
       subject: "fern",
       gait: rigged ? "quadruped" : "biped",
-      clips: [rigged ? "walk" : "idle"],
+      clips: ["idle"],
       heightM: 0.45,
     }),
   );
-  const references = ["front", "left", "back"].map((view) => ({
-    view,
-    path: view + ".png",
-    role: "turnaround-" + view,
-    subject: "fern",
-  }));
-  for (const [i, ref] of references.entries())
-    await writeFile(join(dir, ref.path), encodePng(drawSubject(64, i * 4)));
-  const bible = await writeStyleBible(join(dir, "BIBLE.md"), {
-    referenceLicense: "NOASSERTION",
-    version: "2026-11-10",
-    palette: PALETTE,
-    references,
-    perspective: "front.png",
-    subjects: { fern: { description: "a grey fox" } },
+  const bible = await writeStyleBible(join(world.bibleDir, "BIBLE.md"), {
+    ...world.bible,
+    references: ["front", "left", "back"].map((view, i) => ({
+      ...world.bible.references[i]!,
+      subject: "fern",
+      role: "turnaround-" + view,
+      view,
+    })),
   });
-  const common = [
-    "--bible",
-    bible,
-    "--runs",
-    join(target, ".assetgrove/runs"),
-    "--provider-script",
-    script,
-  ];
+  const runs = join(target, ".assetgrove/runs");
+  const common = ["--bible", bible, "--runs", runs, "--provider-script", script];
   const base = [...common, "--spec", spec, "--profile", profile];
   const stage = ["stage", ...base, "--candidates", "1"];
   const staged = await run(...stage);
   await run("pick", "--run", staged.runDir, "--candidate", "c1", "--target", target);
+  const card = join(target, "characters/fern/fern.md");
+  const region = ["--region", "0,0,40,40 view 2 : darker ear tips", "--round", "1"];
   const change = (...extra: string[]) =>
-    run(
-      "request-change",
-      join(target, "characters/fern/fern.md"),
-      ...common,
-      "--candidates",
-      "1",
-      "--region",
-      "0,0,40,40 view 2 : darker ear tips",
-      "--round",
-      "1",
-      ...extra,
-    );
+    run("request-change", card, ...common, "--candidates", "1", ...region, ...extra);
   return { template, change, stage, base, staged };
 }
 
