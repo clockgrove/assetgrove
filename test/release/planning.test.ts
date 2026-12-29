@@ -29,7 +29,19 @@ import {
   UI_ASSET_OPERATION,
 } from "../../src/routes.ts";
 import { failImageCall, overlapPeak } from "../fixtures/overlap.ts";
-import { syntheticProfile } from "../fixtures/synthetic.ts";
+import { pick } from "../../src/handoff.ts";
+import { stage } from "../../src/loop.ts";
+import { imageGenerators } from "../../src/generators/image.ts";
+import { deterministicChecks } from "../../src/qa.ts";
+import { paletteSwatch } from "../../src/request.ts";
+import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
+import { syntheticSheet } from "../fixtures/sheet.ts";
+import {
+  syntheticProfile,
+  syntheticWorld,
+  scriptedProvider,
+  writeStyleBible,
+} from "../fixtures/synthetic.ts";
 import { fringedStill } from "../fixtures/fringe.ts";
 import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -1196,6 +1208,129 @@ test("all canonical prose paths refuse lowercase named styles while free context
     },
   );
   assert.equal(llm.compiler.output.prompt, context);
+});
+
+const redBlue = ["#FF0000", "#0000FF"];
+
+async function paletteRun(rule: "full" | "palette", palette = redBlue, twoColours = false) {
+  const f = await fixture();
+  const bible = { version: "test", references: [], palette };
+  await writeStyleBible(f.biblePath, bible, (data) => {
+    data.colorRule = rule;
+  });
+  const profile = syntheticProfile({
+    style: { alpha: { mode: "binary" }, color: { rule, palette } },
+  });
+  delete profile.validator;
+  const image = createRaster(32, 32);
+  for (let y = 8; y < 24; y++)
+    for (let x = 8; x < 24; x++) {
+      const rgb = twoColours
+        ? x < 16
+          ? ([10, 10, 10] as const)
+          : ([238, 238, 238] as const)
+        : ([255, 0, 0] as const);
+      setPixel(image, x, y, [...rgb, 255]);
+    }
+  const provider = scripted({ image });
+  const { plan } = await create(f, { profile }, { provider });
+  const applied = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  async function picked(runDir: string, name: string) {
+    const targetDir = join(f.root, name);
+    await mkdir(targetDir);
+    const result = await pick({ runDir, candidateId: "c1", targetDir });
+    return JSON.parse(await readFile(result.manifestPath, "utf8")).palette as string[];
+  }
+  async function staged() {
+    const world = await syntheticWorld();
+    temporaryRoots.push(world.dir);
+    const result = await stage({
+      spec,
+      specDir: world.dir,
+      bible: { ...world.bible, palette },
+      bibleDir: world.bibleDir,
+      profile,
+      routes: defaultRoutes,
+      provider: scriptedProvider({ drawFrame: () => image }),
+      generators: imageGenerators,
+      runsDir: world.runsDir,
+      candidates: 1,
+    });
+    return picked(result.runDir, "stage");
+  }
+  return {
+    applied,
+    provider,
+    profile,
+    root: f.root,
+    staged,
+    pickApplied: () => picked(applied.runDir, "apply"),
+  };
+}
+
+test("manifest palette excludes unused blue after plan, apply and pick", async () => {
+  const result = await paletteRun("palette");
+  assert.deepEqual(await result.pickApplied(), ["#ff0000"]);
+});
+
+test("manifest palette follows profile order and lowercase in stage, apply and sheet import", async () => {
+  const result = await paletteRun("palette", ["#EEEEEE", "#0A0A0A"], true);
+  const expected = ["#eeeeee", "#0a0a0a"];
+  assert.deepEqual(await result.staged(), expected);
+  const { importDir } = await importSheet({
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    sheet: syntheticSheet({ layout: "scatter" }).png,
+    sheetPath: "scatter.png",
+    tool: "hand drawn",
+    assetId: "fern",
+    profile: result.profile,
+    importsDir: join(result.root, "imports"),
+  });
+  const targetDir = join(result.root, "sheet");
+  await mkdir(targetDir);
+  const written = await writeFamilies({
+    importDir,
+    targetDir,
+    grouping: {
+      status: "confirmed",
+      families: [{ name: "walk", frames: [5, 6], reason: "walk" }],
+      unassigned: [],
+    },
+  });
+  assert.deepEqual(
+    JSON.parse(await readFile(written.families[0]!.result.manifestPath, "utf8")).palette,
+    expected,
+  );
+  assert.deepEqual(await result.pickApplied(), expected);
+});
+
+test("manifest palette is empty under full colour in stage and apply", async () => {
+  const result = await paletteRun("full");
+  assert.deepEqual(await result.staged(), []);
+  assert.deepEqual(await result.pickApplied(), []);
+});
+
+test("manifest palette leaves both colours available to checks and the model", async () => {
+  const { applied, provider } = await paletteRun("palette");
+  const postprocess = applied.run.candidates[0]!.provenance.parameters["postprocess"] as {
+    palette: string[];
+  };
+  assert.deepEqual(postprocess.palette, redBlue);
+  const request = provider.calls.find((c) => c.kind === "image")!.request;
+  assert.deepEqual(request.references.at(-1)!.bytes, paletteSwatch(redBlue).bytes);
+  const probe = createRaster(1, 1);
+  for (const [blue, passed] of [
+    [255, true],
+    [254, false],
+  ] as const) {
+    setPixel(probe, 0, 0, [0, 0, blue, 255]);
+    const reasons = deterministicChecks(probe, {
+      frame: { width: 1, height: 1 },
+      frameCount: 1,
+      palette: postprocess.palette,
+    });
+    assert.equal(reasons.find((r) => r.check === "palette")?.passed, passed);
+  }
 });
 
 test("planning reconciles profile palette constraints and mattes opaque backgrounds before fitting", async () => {
