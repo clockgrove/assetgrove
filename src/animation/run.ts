@@ -166,6 +166,14 @@ export interface StripQaResult {
   files: { report: string; onion: string; preview: string; flickerLog?: string };
 }
 
+export function stripQaFiles(outDir: string, family: string) {
+  return {
+    report: join(outDir, `${family}.qa.json`),
+    onion: join(outDir, `${family}.onion.png`),
+    preview: join(outDir, `${family}.webp`),
+  };
+}
+
 /**
  * Runs the deterministic checks, then (when a caller is given) the identity-flicker check, and
  * writes `<family>.qa.json`, `<family>.onion.png` and `<family>.webp` into the output directory.
@@ -270,11 +278,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
       digitalSourceType: options.digitalSourceType,
     }),
   });
-  const files: StripQaResult["files"] = {
-    report: join(options.outDir, `${family}.qa.json`),
-    onion: join(options.outDir, `${family}.onion.png`),
-    preview: join(options.outDir, `${family}.webp`),
-  };
+  const files: StripQaResult["files"] = stripQaFiles(options.outDir, family);
   await writeFile(files.onion, previews.onion);
   await writeFile(files.preview, previews.preview);
   await writeFile(

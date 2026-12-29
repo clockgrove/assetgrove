@@ -22,7 +22,8 @@ import {
 import type { Histogram, WhitePoint } from "../image/sample.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { noteRead, suffixSource } from "../local-use.ts";
-import { fileIdentity, segmentImage } from "./look-segment.ts";
+import { fileIdentity } from "../file-identity.ts";
+import { segmentImage } from "./look-segment.ts";
 import { defineCommand } from "./types.ts";
 
 interface LookSampleArgs {

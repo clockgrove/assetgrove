@@ -19,6 +19,7 @@ import {
 import type { DigitalSourceType } from "../metadata.ts";
 import { AUDIO_ENGINE } from "../audio/engine.ts";
 import { AUDIO_IMPLEMENTATIONS } from "../audio/operations.ts";
+import { protectInputs } from "../file-identity.ts";
 import { InputError } from "../errors.ts";
 import { parseOrigin } from "../origin.ts";
 import type { OriginRecord } from "../origin.ts";
@@ -287,6 +288,7 @@ export interface TransformFilesOptions extends RunOptions {
   dryRun?: boolean;
   /** Stable item name for a single input, independent of the source file's basename. */
   inputName?: string;
+  recipePath?: string;
   recipe: Recipe;
   inputs: string[];
   /**
@@ -315,8 +317,9 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
   const items: ImageItem[] = [];
   const seen = new Set<string>();
   let origin: OriginRecord | undefined;
+  const inputs = [...options.inputs];
   for (const path of options.inputs) {
-    const sourceOrigin = await thirdPartyOrigin(path);
+    const sourceOrigin = await thirdPartyOrigin(path, inputs);
     if (sourceOrigin !== undefined) {
       if (origin !== undefined && JSON.stringify(origin) !== JSON.stringify(sourceOrigin))
         throw new InputError(
@@ -381,7 +384,6 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
   );
   const single = results.length === 1 && extname(out) !== "" && !isDir;
   const dir = single ? dirname(out) : out;
-  const inputs = new Set(options.inputs.map((p) => resolve(p)));
   const planned = results.map((item) => {
     const engine = engines.find((e) => e.encoders[item.mediaType] !== undefined);
     const encoder = engine?.encoders[item.mediaType];
@@ -394,14 +396,13 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
       );
     }
     const path = single ? out : join(dir, `${item.name}.${encoder.extension}`);
-    if (inputs.has(path))
-      throw new InputError(`refused: ${path} is an input; sources are never overwritten`);
     return { item, engine, encoder, path };
   });
   const paths = new Set(planned.map((p) => p.path));
   if (paths.size !== planned.length) throw new InputError("two outputs share a name");
   const provenancePath = single ? `${out}.provenance.json` : join(dir, "provenance.json");
-  if (inputs.has(provenancePath)) throw new InputError(`refused: ${provenancePath} is an input`);
+  if (options.recipePath !== undefined) inputs.push(options.recipePath);
+  await protectInputs(inputs, [...planned.map(({ path }) => path), provenancePath]);
 
   if (!options.dryRun) await mkdir(dir, { recursive: true });
   const plannedFiles: { path: string; bytes: Uint8Array }[] = [];
@@ -463,11 +464,12 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
  * cannot be read as JSON, or whose origin does not parse, is refused: it may name a third party
  * whose terms would otherwise be lost.
  */
-async function thirdPartyOrigin(path: string): Promise<OriginRecord | undefined> {
+async function thirdPartyOrigin(path: string, inputs: string[]): Promise<OriginRecord | undefined> {
   const sidecar = `${path}.provenance.json`;
   let text: string;
   try {
     text = await readFile(sidecar, "utf8");
+    inputs.push(sidecar);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw new InputError(`cannot read ${sidecar}: ${(error as Error).message}`, { cause: error });

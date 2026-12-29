@@ -10,7 +10,10 @@ import type { Outcome } from "./types.ts";
 
 /** Runs a recipe over input files with the style and frame size of an optional profile. */
 export async function runTransform(
-  options: Pick<TransformFilesOptions, "recipe" | "inputs" | "out" | "digitalSourceType">,
+  options: Pick<
+    TransformFilesOptions,
+    "recipe" | "recipePath" | "inputs" | "out" | "digitalSourceType"
+  >,
   profilePath: string | undefined,
 ): Promise<Outcome> {
   const kinds = await Promise.all(
