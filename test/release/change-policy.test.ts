@@ -68,10 +68,10 @@ export default { ...base, promptPolicy: () => ({ answer: { type: "boolean", prob
   const pick = (path: string) =>
     run("pick", "--run", path, "--candidate", "c1", "--target", target);
   const change = async (score: number) => {
-    await pick(source.runDir);
+    const picked = await pick(source.runDir);
     return [
       "request-change",
-      join(target, "assets", "lamp.md"),
+      picked.library.files.find((path: string) => path.endsWith(".review.json")),
       "--region",
       "0,0,16,16" + (strip ? " frame 3" : "") + " : darken the base",
       "--candidates",
