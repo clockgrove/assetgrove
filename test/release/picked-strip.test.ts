@@ -10,7 +10,7 @@ import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { libraryProfile } from "../fixtures/library.ts";
-import { project, syntheticProvenance } from "../fixtures/request-change.ts";
+import { project } from "../fixtures/request-change.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const frame = { width: 16, height: 32 };
@@ -42,18 +42,11 @@ async function picked(layout: string) {
   for (let x = 0; x < 64; x++)
     for (let y = 10; y < 30; y++) if (x % 16 < 8) setPixel(raster, x, y, [100 + x, 120, 140, 255]);
   const size = { frame, frameCount: 4 };
-  const parameters = {
-    ...(layout === "beside" ? size : { postprocess: size }),
-    anchor: { x: 5, y: 28 },
-  };
-  const { dir, card, runs, review } = await project(spec, raster, { profile, parameters });
-  const media = join(dir, "assets/fern.png");
-  const path =
-    layout === "folder"
-      ? join(dir, "records/r1-leaf.json")
-      : layout === "embedded"
-        ? join(dir, "manifests/fern.json")
-        : media + ".provenance.json";
+  const shape = layout === "beside" ? size : { postprocess: size };
+  const parameters = { ...shape, anchor: { x: 5, y: 28 } };
+  const lib = await project(spec, raster, { profile, parameters });
+  const { dir, runs, handoff, result } = lib;
+  const path = result.provenancePath ?? result.manifestPath;
   const profilePath = join(dir, "profile.json");
   put(profilePath, profile);
   approveProfile(profile, { targetDir: dir });
@@ -62,36 +55,31 @@ async function picked(layout: string) {
   const base = ["--target", dir, "--profile", profilePath, "--runs", runs, "--spec", input];
   const action = ["--action", "walk", "--subject", "fern"];
   const qa = ["animation-qa", ...base, ...action, "--out", join(dir, "qa")];
-  const write = (runId: string, facing = "east") =>
+  const write = (runId: string, assetId = "fern", facing = "east") =>
     writeToTarget({
-      profile,
-      spec: {
-        ...spec,
-        assetId: facing === "east" ? "fern" : facing,
-        subject: "fern",
-        facing,
-        animationFamily: "walk-" + facing,
-      },
-      bibleVersion: "synthetic-1",
-      output: { bytes: encodePng(raster), mediaType: "image/png", extension: "png", fields: {} },
-      provenance: { ...syntheticProvenance, parameters },
-      run: { runId, candidateId: "c1", pickedAt: syntheticProvenance.finishedAt },
-      targetDir: dir,
+      ...handoff,
+      run: { ...handoff.run, runId },
+      spec: { ...spec, assetId, subject: "fern", facing },
     });
   const mark = () => {
     const doc = read(path);
     (doc.nested?.[0] ?? doc).sources = [{ use: "local" }];
     put(path, doc);
   };
-  return { base, qa, card, runs, path, media, dir, review, write, mark, raster };
+  return { ...lib, base, qa, path, media: result.mediaPath, write, mark, raster };
+}
+async function directions(layout: string) {
+  const { base, dir, write, path, qa } = await picked(layout);
+  for (const facing of ["north", "south"]) await write(facing, facing, facing);
+  const bible = await syntheticBibleMd(await syntheticWorld());
+  const imports = join(dir, "imports");
+  const args = ["fill-facings", ...base, "--bible", bible, "--imports", imports];
+  return { args, qa, path };
 }
 for (const layout of layouts) {
   test(layout + " mirrors four frames", async () => {
-    const { base, dir, write } = await picked(layout);
-    for (const facing of ["north", "south"]) await write(facing, facing);
-    const bible = await syntheticBibleMd(await syntheticWorld());
-    const imports = join(dir, "imports");
-    const r = await run(["fill-facings", ...base, "--bible", bible, "--imports", imports]);
+    const { args } = await directions(layout);
+    const r = await run(args);
     const family = read(join(r.imports[0].importDir, "grouping.json")).families[0];
     assert.equal(family.frames.length, 4);
     assert.deepEqual(family.anchor, { x: 10, y: 28 });
@@ -103,11 +91,13 @@ for (const layout of layouts) {
     await run(["review", card, "--comment", "foot", "--frames", "3"]);
   });
   test("digest " + layout, async () => {
-    const { qa, path } = await picked(layout);
-    const digest = async () => (await run([...qa, "--dry-run"])).digest;
-    const first = await digest();
+    const { qa, path, args } = await directions(layout);
+    const digest = async (a: string[]) => (await run([...a, "--dry-run"])).digest;
+    const first = await digest(qa),
+      fill = await digest(args);
     put(path, { ...read(path), revision: 2 });
-    assert.notEqual(await digest(), first);
+    assert.notEqual(await digest(qa), first);
+    assert.notEqual(await digest(args), fill);
   });
   test("local QA " + layout, async () => {
     const { mark, qa } = await picked(layout);
@@ -133,7 +123,7 @@ test("fallback without a record", async () => {
 });
 test("latest identical pick and adoption", async () => {
   const { write, path, media, dir, card, qa, raster, review } = await picked("folder");
-  await write("r2");
+  const second = await write("r2");
   rmSync(path);
   assert.equal(read(review)["ag:versions"].length, 1);
   const original = join(dir, "original.png");
@@ -148,6 +138,7 @@ test("latest identical pick and adoption", async () => {
     original: await originalFile(asset, original),
     gate: { settings: loadSettings() },
   });
+  rmSync(second.provenancePath!);
   assert.equal(read(review)["ag:versions"].length, 2);
   assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
 });

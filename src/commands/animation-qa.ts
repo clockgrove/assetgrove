@@ -22,7 +22,7 @@ import {
   TEMPLATE_LOG,
 } from "../animation/commands.ts";
 import type { StripTarget } from "../animation/commands.ts";
-import { defaultAnchor, FLICKER_LOG, formatReport, profileFrame } from "../animation/run.ts";
+import { FLICKER_LOG, formatReport, profileFrame } from "../animation/run.ts";
 import { InputError } from "../errors.ts";
 import { specForQa, loadProfile } from "../inputs.ts";
 import { runCapParts } from "../budget.ts";
@@ -100,11 +100,14 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
   for (const f of families) {
     const read = await readSourceStrip(f, profileFrame(profile));
     const family = `${action}-${f.facing}`;
-    const t = {
-      ...stripTarget({ path: f.strip, family, profile, subject: subject as string }),
+    const t = stripTarget({
+      path: f.strip,
+      family,
+      profile,
+      subject: subject as string,
       frame: read.frame,
-      anchor: anchor ?? defaultAnchor(read.frame),
-    };
+      ...(anchor && { anchor }),
+    });
     targets.push(t);
     directions.push({
       facing: f.facing,

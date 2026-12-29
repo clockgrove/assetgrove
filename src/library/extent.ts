@@ -85,7 +85,7 @@ export async function versionExtent(asset: LoadedAsset, version: Version): Promi
   const image = sizeOf(bytes);
   if (image !== undefined) {
     extent.image = image;
-    // The card's provenance describes the current version; an older one's layout is not recorded.
+    // The current file can overwrite a previous version’s record at the same path.
     const current = asset.record.versions.at(-1)?.sha256 === version.sha256;
     const layout = current
       ? frameLayoutOf(pickedRecord(asset.mediaPath, asset.assetId).record?.parameters)

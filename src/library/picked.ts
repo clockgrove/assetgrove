@@ -11,7 +11,7 @@ import { currentVersion, parseReview } from "./review.ts";
 /** The library root above `dir`: the nearest `index.md` with the root's OKF front matter. */
 export function libraryRootOf(dir: string, address: string): { root: string; game: string } {
   for (let folder = dir; ; folder = dirname(folder)) {
-    const path = join(folder, "index.md");
+    const path = libraryPath(folder, folder, "index.md", address);
     if (existsSync(path)) {
       const index = parseIndex(readFileSync(path, "utf8"), path);
       if (index.root !== undefined && index.root.game !== "") {
@@ -42,8 +42,9 @@ export function cardFor(dir: string, file: string): string | undefined {
   return undefined;
 }
 
+/** Select the file without opening it, so plans hash even an optional sidecar. */
 export function recordLocation(file: string, id?: string) {
-  const dir = dirname(file);
+  const dir = dirname(resolve(file));
   const asset = id ?? (existsSync(file) ? cardFor(dir, basename(file)) : undefined);
   const beside = () => ({
     path: libraryPath(dir, dir, basename(file) + ".provenance.json", file),

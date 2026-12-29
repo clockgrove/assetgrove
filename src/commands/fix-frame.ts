@@ -113,7 +113,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
         : []),
     ],
     ...(keyPoseHash !== undefined && { hashes: { keyPose: keyPoseHash } }),
-    // Without --provenance the fix reads the strip's sidecar when it exists.
+    // Without --provenance the fix follows the picked record, then a loose sidecar.
     reads: { ...choice.reads, provenance: args.provenance ?? recordLocation(args.strip).path },
     // The edit prompt names the family and the subject and carries the note.
     promptText: [args.family, args.subject, args.note].filter((t) => t !== undefined),
@@ -138,7 +138,7 @@ another frame to draw beside it, one fix-scale decision call then picks the scal
 character matches the surrounding frames; the edit and that decision are reserved against the cap
 together before the first call. Only that frame changes. Writes the fixed strip, its provenance
 (the strip's own, with the calls and a fixes entry added) and its QA report and previews into
---out. --provenance (default <strip>.provenance.json when it exists) is the strip's own provenance
+--out. --provenance (default the picked record or <strip>.provenance.json) is the strip's own provenance
 or the record recipe or op wrote for it; any other file is refused (exit 2) before the call. Never
 writes into a target and never sets a review value. --spec reads the asset spec's gait, template
 (and subject) for that QA. A family whose spec declares no template and that no template is named

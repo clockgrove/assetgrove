@@ -63,7 +63,7 @@ export async function project(
   const dir = gitTarget(await mkdtemp(join(tmpdir(), "assetgrove-request-change-")));
   const profile: TargetProfile = options.profile ?? libraryProfile();
   const provenance = { ...syntheticProvenance, parameters: options.parameters ?? {} };
-  await writeToTarget({
+  const handoff = {
     profile,
     spec,
     bibleVersion: "synthetic-1",
@@ -71,7 +71,8 @@ export async function project(
     provenance,
     run: { runId: "r1", candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
     targetDir: dir,
-  });
+  };
+  const result = await writeToTarget(handoff);
   const runs = join(dir, ".assetgrove/runs");
   await mkdir(join(runs, "r1"), { recursive: true });
   await writeFile(
@@ -89,7 +90,7 @@ export async function project(
   const id = readdirSync(join(dir, "assets")).find((f) => f.endsWith(".review.json"))!;
   const card = join(dir, "assets", id.replace(/\.review\.json$/, ".md"));
   const review = join(dir, "assets", id);
-  return { dir, card, review, runs };
+  return { dir, card, review, runs, handoff, result };
 }
 
 const SCRIPT = `import { appendFileSync, readFileSync } from "node:fs";

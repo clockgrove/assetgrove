@@ -252,11 +252,14 @@ export function stripTarget(options: {
   anchor?: Point;
   gait?: string;
   template?: string;
+  frame?: Size;
 }): StripTarget {
-  const layout = frameLayoutOf(pickedRecord(options.path).record?.parameters);
-  const frame = layout
-    ? { width: layout.width, height: layout.height }
-    : profileFrame(options.profile);
+  const layout = options.frame
+    ? undefined
+    : frameLayoutOf(pickedRecord(options.path).record?.parameters);
+  const frame =
+    options.frame ??
+    (layout ? { width: layout.width, height: layout.height } : profileFrame(options.profile));
   return {
     family: options.family,
     path: options.path,
