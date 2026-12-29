@@ -64,7 +64,7 @@ async function sheet(durationMs?: number, second?: number) {
     ...["--import", dir, "--target", target, "--grouping", grouping],
     "--json",
   ]);
-  return { dir, target, result };
+  return { dir, target, result, profile: path };
 }
 
 async function webp(dir: string, ms: number) {
@@ -94,11 +94,14 @@ async function atlases(target: string, ms: number, compact = false) {
   );
 }
 
-async function qa(dir: string, ms: number) {
+async function qa(dir: string, ms: number, profile?: string) {
   const out = join(dir, "qa");
   const result = await cli([
     "animation-qa",
-    ...["--import", dir, "--out", out, "--no-vision"],
+    ...(profile
+      ? ["--strip", join(dir, "preview", "idle.png"), "--family", "idle", "--profile", profile]
+      : ["--import", dir]),
+    ...["--out", out, "--no-vision"],
     "--json",
   ]);
   assert.equal(result.code, 0, result.stdout + result.stderr);
@@ -114,7 +117,8 @@ test("write records fractional import and its WebP", async () => {
 });
 
 test("qa follows the checks for a fractional strip", async () => {
-  await qa((await sheet(83.333)).dir, 83);
+  const { dir, profile } = await sheet(83.333);
+  await qa(dir, 83, profile);
 });
 test("atlases round 83.333 to 83", async () => {
   await atlases((await sheet(83.333)).target, 83);
