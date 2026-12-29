@@ -1,11 +1,11 @@
-import { approve, ledgerPath } from "../fixtures/env.ts";
+import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, realpath, writeFile } from "node:fs/promises";
 import { quadrupedTemplate, quadrupedIdle } from "../fixtures/quadruped.ts";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
-
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { sha256 } from "../../src/request.ts";
 import { requestDigest } from "../../src/runs/plan.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -31,48 +31,43 @@ async function project(t: TestContext, rigged = true) {
   const name = rigged ? "model3d-quadruped" : "model3d";
   const script = fileURLToPath(new URL(`../fixtures/${name}-script.ts`, import.meta.url));
   approve(script);
+  const json = (path: string, value: unknown) => writeFile(path, JSON.stringify(value));
   const template = join(dir, "rig.json");
-  await writeFile(template, JSON.stringify(quadrupedTemplate()));
+  await json(template, quadrupedTemplate());
   const profile = join(dir, "profile.json");
-  await writeFile(
-    profile,
-    JSON.stringify({
-      format: "assetgrove-target-profile/2",
-      name: "synthetic",
-      license: "MIT",
-      frames: { width: 32, height: 32 },
-      model3d: {
-        format: "glb",
-        units: "m",
-        budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
-        turntable: { sizePx: 64 },
-        ...(rigged && {
-          rig: { template: "rig.json", kind: "synthetic-quadruped" },
-          motions: { idle: quadrupedIdle() },
-        }),
-        gaits: { walk: `assetgrove:${gait}` },
-      },
-      layout: {
-        media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
-        manifest: "manifests/{{spec.assetId}}.json",
-      },
-      manifest: { assetId: "{{spec.assetId}}", review: { status: "pending" } },
-      review: { path: "review.status", pending: "pending" },
-      library: { root: "characters", game: "test-grove" },
-    }),
-  );
+  await json(profile, {
+    format: "assetgrove-target-profile/2",
+    name: "synthetic",
+    license: "MIT",
+    frames: { width: 32, height: 32 },
+    model3d: {
+      format: "glb",
+      units: "m",
+      budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+      turntable: { sizePx: 64 },
+      ...(rigged && {
+        rig: { template: "rig.json", kind: "synthetic-quadruped" },
+        motions: { idle: quadrupedIdle() },
+      }),
+      gaits: { walk: `assetgrove:${gait}` },
+    },
+    layout: {
+      media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+      manifest: "manifests/{{spec.assetId}}.json",
+    },
+    manifest: { assetId: "{{spec.assetId}}", review: { status: "pending" } },
+    review: { path: "review.status", pending: "pending" },
+    library: { root: "characters", game: "test-grove" },
+  });
   const spec = join(dir, "spec.json");
-  await writeFile(
-    spec,
-    JSON.stringify({
-      kind: "character-3d",
-      assetId: "fern",
-      subject: "fern",
-      gait: rigged ? "quadruped" : "biped",
-      clips: ["idle"],
-      heightM: 0.45,
-    }),
-  );
+  await json(spec, {
+    kind: "character-3d",
+    assetId: "fern",
+    subject: "fern",
+    gait: rigged ? "quadruped" : "biped",
+    clips: ["idle"],
+    heightM: 0.45,
+  });
   const bible = await writeStyleBible(join(world.bibleDir, "BIBLE.md"), {
     ...world.bible,
     references: ["front", "left", "back"].map((view, i) => ({
@@ -117,12 +112,16 @@ test("a view change hashes the source template and shipped gait", async (t) => {
 
 test("an unchanged view change reuses the run without a call", async (t) => {
   const { change } = await project(t);
+  const model = t.mock.method(ScriptedProvider.prototype, "generateModel");
+  const decide = t.mock.method(ScriptedProvider.prototype, "decide");
   const first = await change();
-  const before = await readFile(ledgerPath);
+  const counts = () => [model.mock.callCount(), decide.mock.callCount()];
+  const before = counts();
+  assert.ok(before.every((n) => n > 0));
   const again = await change();
   assert.equal(again.reused, true);
   assert.equal(again.runDir, first.runDir);
-  assert.deepEqual(await readFile(ledgerPath), before);
+  assert.deepEqual(counts(), before);
 });
 
 test("an unrigged view change keeps its digest even with a gait declared", async (t) => {
@@ -131,23 +130,15 @@ test("an unrigged view change keeps its digest even with a gait declared", async
   const inputs = Object.fromEntries(
     Object.entries(plan.inputs).filter(([key]) => !key.startsWith("profile/")),
   );
-  assert.equal(
-    plan.digest,
-    requestDigest({ ...plan, command: "request-change", round: 1, inputs }),
-  );
+  const original = requestDigest({ ...plan, command: "request-change", round: 1, inputs });
+  assert.equal(plan.digest, original);
 });
 
 test("stage and look-dev retain the template and gait inputs", async (t) => {
   const { template, stage, base, staged } = await project(t);
   const model = join(staged.runDir, staged.candidates[0].file);
-  const look = [
-    "look-dev",
-    ...base,
-    "--model",
-    model,
-    "--provenance",
-    join(staged.runDir, "run.json"),
-  ];
+  const provenance = join(staged.runDir, "run.json");
+  const look = ["look-dev", ...base, "--model", model, "--provenance", provenance];
   for (const args of [stage, look]) {
     const { inputs } = await run(...args, "--dry-run");
     assert.equal(inputs["profile/model3d.rig.template"], await hash(template));
