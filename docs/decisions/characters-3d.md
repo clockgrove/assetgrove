@@ -8,6 +8,10 @@ Lit sprites, model reviews and USDZ previews share the glTF emission rule. The f
 
 The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
+## Detail levels count every draw
+
+Measure and budget triangles over the active scene. Simplify each triangle list once, charging its share and its small-part allowance for every node that draws it. Divide the excess by the largest part’s draw count and round up because each removed triangle saves one per draw. Keep up to 16 triangles per part and let QA reject a level that cannot fit. Strips and fans count in QA but are copied intact. Meshes referenced only outside the scene keep their own ratio targets so they still shrink without affecting the scene’s budget.
+
 ## Turntable view numbers
 
 Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. For sets without plain camera names, compare uses filename order and keeps prefixed side views. Change requests match the new camera to the full-detail render or the first staged season so both sides show the same angle.
