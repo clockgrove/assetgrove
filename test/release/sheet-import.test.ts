@@ -658,7 +658,10 @@ test("sheet generation decides a family no template names before the sheet, and 
     grouping: {
       ...grouping,
       status: "confirmed",
-      families: [{ name: "constructor", mirrorOf: "trot", reason: "mirror" }, ...grouping.families],
+      families: [
+        { name: "constructor", mirrorOf: "trot", reason: "mirror" },
+        ...grouping.families.map((f) => ({ ...f, template: "none" })),
+      ],
     },
     targetDir,
   });

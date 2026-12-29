@@ -82,6 +82,8 @@ A family's template is, in order:
 2. **Named.** A family named exactly like a template (`walk`, `idle`).
 3. **Decided.** Any other family (`walk-right`, `jump`, `attack`) costs one `motion-template` choice decision, given the family name, the subject and each template's name and description. It answers a template or `none`, once per family and subject in a run.
 
+A rename in `grouping.json` keeps the spec’s declaration or recorded decision, even when the new name matches a built-in. Only the requested family inherits it, or the sole family with frames of its own if the requested name is absent. A grouping declaration overrides either choice.
+
 The report's `templateSource` is `declared`, `named`, `judged` or `undecided`.
 
 With no template (`none`), `ground-contact`, `footprint-drift` and `loop-seam` pass as "not applicable", so a jump's airborne frames and a one-shot death are not failed. The strip is treated as not looping. Silhouette and edge checks still apply.
