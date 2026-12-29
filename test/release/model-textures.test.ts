@@ -8,7 +8,7 @@ import { InputError } from "../../src/errors.ts";
 import { createRaster, decodeImage, encodePng, getPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { coreModelChecks } from "../../src/model3d/core-checks.ts";
-import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
+import { bufferViewBytes, parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { lodChain } from "../../src/model3d/lod/command.ts";
 import { appendBufferView } from "../../src/model3d/lookdev/edit.ts";
 import { measure } from "../../src/model3d/scene.ts";
@@ -45,9 +45,7 @@ function model(uri?: string) {
 }
 
 function checkRed(bytes: Uint8Array) {
-  const [r, g, b, a] = getPixel(decodeImage(bytes), 32, 32);
-  assert.ok(r > 0);
-  assert.deepEqual([g, b, a], [0, 0, 255]);
+  assert.deepEqual(getPixel(decodeImage(bytes), 32, 32), [89, 0, 0, 255]);
 }
 
 async function source(uri?: string) {
@@ -82,18 +80,25 @@ async function chain(uri: string, files = false) {
   });
   const c = run.candidates[0];
   assert.ok(c, JSON.stringify(run.rejections));
-  assert.equal(c.fields["textureMaxPx"], 32);
   const tiers = (c.fields["chain"] as { tiers: { name: string; textureMaxPx: number }[] }).tiers;
   const file = (name: string) => readFile(join(runDir, "c1-lod", name));
   const side = (name: string) => c.sidecars!.find((s) => s.name === name)!;
-  return { file, side, size: (name: string) => tiers.find((t) => t.name === name)!.textureMaxPx };
+  return {
+    file,
+    side,
+    main: c.fields["textureMaxPx"],
+    size: (name: string) => tiers.find((t) => t.name === name)!.textureMaxPx,
+  };
 }
 
 test("inline-tier", async () => {
-  const { file, size } = await chain(inline);
+  const { file, size, main } = await chain(inline);
   assert.equal(size("small"), 16);
   const glb = parseGlb(await file("files/kit.small.glb"));
+  const fitted = decodeImage(bufferViewBytes(glb, glb.json.images![1]!.bufferView!));
+  assert.deepEqual([fitted.width, fitted.height], [16, 16]);
   assert.equal(measure(glb).textureMaxPx, 16);
+  assert.equal(main, 32);
   checkRed(await file("tier-small.png"));
 });
 test("side-render", async () => {
@@ -102,8 +107,9 @@ test("side-render", async () => {
   checkRed(await file("tier-small.png"));
 });
 test("encoded-name", async () => {
-  const { size } = await chain("%61.png");
+  const { size, main } = await chain("%61.png");
   assert.equal(size("full"), 32);
+  assert.equal(main, 32);
 });
 test("nested-side", async () => {
   const { file } = await chain("textures/a.png");
@@ -112,7 +118,8 @@ test("nested-side", async () => {
 });
 test("tier-fields", async () => {
   for (const files of [false, true]) {
-    const { side, size } = await chain("a.png", files);
+    const { file, side, size } = await chain("a.png", files);
+    assert.equal(decodeImage(await file("files/small.a.png")).width, 16);
     assert.equal(size("small"), 16);
     assert.equal(side(files ? "kit.small.lod0.glb" : "kit.small.glb").extra!["textureMaxPx"], 16);
   }
