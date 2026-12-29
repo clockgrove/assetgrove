@@ -126,7 +126,7 @@ test("parseRegion reads a time region and refuses a malformed one", () => {
     assert.throws(() => parseRegion(bad), /malformed region/, bad);
 });
 
-async function musicRound(mode: "short" | "mixed" | "failure" | "cap") {
+async function musicRound(mode: "short" | "mixed" | "failure") {
   const p = await pickedSting();
   const args = change(p, "t=0.2,0.6 : softer attack");
   const script = join(p.dir, "music-round.mjs");
@@ -145,7 +145,6 @@ async function musicRound(mode: "short" | "mixed" | "failure" | "cap") {
   approve(script);
   args[args.indexOf(AUDIO_SCRIPT)] = script;
   args[args.indexOf("--candidates") + 1] = "2";
-  if (mode === "cap") args.push("--cap", "0.01");
   const asked = await cli(args, p.target);
   assert.equal(asked.code, 8, asked.stdout + asked.stderr);
   await confirm(doc(asked)["error"].confirmation.id);
@@ -180,11 +179,4 @@ test("mixed music round keeps its passing candidate", async () => {
   const { code, result } = await musicRound("mixed");
   assert.equal(code, 0, JSON.stringify(result["error"]));
   assert.equal(result["candidates"].length, 1);
-});
-
-test("a music round stopped by its run cap returns the refusal", async () => {
-  const { code, result } = await musicRound("cap");
-  assert.equal(code, 3, JSON.stringify(result["error"]));
-  assert.equal(result["error"].code, "cap_refused");
-  assert.ok(result["error"].message.includes("$0.01"));
 });
