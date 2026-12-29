@@ -10,6 +10,8 @@ import { readdirSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import { AUDIT_BIBLE_PROSE } from "../fixtures/audit-set.ts";
 import { decodeAudio, encodeWav } from "../../src/audio/engine.ts";
 import { setLoudness } from "../../src/audio/checks.ts";
 import { sfxGenerator } from "../../src/audio/kinds.ts";
@@ -121,6 +123,23 @@ async function audit(p: AudioProject, ...more: string[]) {
     p.target,
   );
 }
+
+test("local-loudness needs no confirmation or spend with a project bible", async () => {
+  useAttended();
+  const p = await audioProject();
+  for (const n of [1, 2]) await pickedAudio(p, spec(n));
+  const dir = join(p.target, ".assetgrove");
+  await mkdir(join(dir, "art-direction"), { recursive: true });
+  await copyFile(p.profilePath, join(dir, "profile.json"));
+  const bible = structuredClone(BIBLE_PRESETS["cozy-storybook"]!);
+  bible.referenceLicense = "NOASSERTION";
+  bible.world = "Synthetic";
+  await writeFile(join(dir, "art-direction", "BIBLE.md"), serializeBible(bible, AUDIT_BIBLE_PROSE));
+
+  const run = await audit(p, "--checks", "loudness");
+  assert.equal(run.code, 0, run.stdout + run.stderr);
+  assert.equal(doc(run).spentUsd, 0);
+});
 
 test("audit's loudness check passes a variant set and fails the member 6 dB quieter", async () => {
   useAttended();

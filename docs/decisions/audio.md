@@ -12,6 +12,8 @@ Trim the take before fading and setting gain so padding stays out of the loudnes
 
 ## Audio is measured by the `@audio/loudness` family and resampled by libsamplerate
 
+A loudness-only audit measures audio locally. It keeps the project bible in the request digest and includes its text in prompt checks only when the audit also schedules style or identity work.
+
 The audio operations ([transform.md](../transform.md#audio)) use libraries for every format and measurement, all MIT, pure JavaScript or WebAssembly, with no install script.
 
 - **WAV:** `wavefile`. Its float-to-integer conversion truncates, so `src/audio/engine.ts` scales integers by a power of two itself, rounding to the nearest step, which keeps the sample hash exact.
