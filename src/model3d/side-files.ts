@@ -44,7 +44,7 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
     Object.entries(extras?.lookdev?.images ?? {}).map(([field, e]) => [e.image, field]),
   );
   let root: string | undefined;
-  const out: SideFile[] = [];
+  const files = new Map<string, SideFile>();
   for (const [index, image] of (glb.json.images ?? []).entries()) {
     const uri = image.uri;
     if (uri === undefined || /^[a-z][a-z0-9+.-]*:/i.test(uri)) continue;
@@ -54,10 +54,17 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
       path = decodeURIComponent(uri);
       if (win32.isAbsolute(path) || path.includes(":") || path.split(/[\\/]/).includes(".."))
         continue;
-      root ??= await realpath(dir);
-      const file = await realpath(join(dir, path));
-      if (!isInside(file, root)) continue;
-      bytes = new Uint8Array(await readFile(file));
+      // Another look-dev pass appends images. Only the current indices carry fields.
+      const previous = files.get(path);
+      if (previous && !fieldOf.has(index)) continue;
+      if (previous) {
+        bytes = previous.bytes;
+      } else {
+        root ??= await realpath(dir);
+        const file = await realpath(join(dir, path));
+        if (!isInside(file, root)) continue;
+        bytes = new Uint8Array(await readFile(file));
+      }
     } catch {
       continue; // The validator names an image it cannot load.
     }
@@ -68,7 +75,7 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
         ? Object.values(extras?.lookdev?.groom?.maxLengthM ?? {})[0]
         : season && extras?.lookdev?.groom?.maxLengthM?.[season];
     const material = field === "eyes" ? extras?.lookdev?.eyes?.material : undefined;
-    out.push({
+    files.set(path, {
       name: path,
       bytes,
       mediaType: image.mimeType ?? "image/png",
@@ -79,6 +86,7 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
   }
   // Look-dev also ships a copy of the embedded albedo. The mask identifies
   // the original asset even when the target layout renames the model.
+  const out = [...files.values()];
   const mask = out.find((side) => side.field === "eyes");
   if (mask?.name.endsWith(EYE_MASK_SUFFIX)) {
     const base = baseColorImage(glb.json);

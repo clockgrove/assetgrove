@@ -1136,11 +1136,11 @@ async function roundTrip(seasons: boolean, embedded = false) {
   };
   const dir = await pick(look, w.target);
   const model = join(dir, "kit.glb");
-  const args = [
+  const modelArgs = (path: string) => [
     "--model",
-    model,
+    path,
     "--provenance",
-    model + ".provenance.json",
+    path + ".provenance.json",
     "--profile",
     w.files.profile,
     "--spec",
@@ -1148,8 +1148,9 @@ async function roundTrip(seasons: boolean, embedded = false) {
     "--runs",
     w.runs,
   ];
+  const args = modelArgs(model);
   const rig = await successful(["rig", ...args]);
-  return { w, look, rig, dir, args, pick };
+  return { w, look, rig, dir, args, pick, modelArgs };
 }
 
 for (const seasons of [false, true]) {
@@ -1200,6 +1201,23 @@ for (const seasons of [false, true]) {
     });
   });
 }
+
+test("repeated look-dev stages each side file once with current fields", async () => {
+  const { w, rig, modelArgs, pick } = await roundTrip(false);
+  const folder = await pick(rig, gitTarget(join(w.dir, "rerigged")));
+  const model = join(folder, "kit.glb");
+  const second = await successful(
+    lookDevArgs(w, { model, provenance: model + ".provenance.json" }),
+  );
+  const picked = await pick(second, gitTarget(join(w.dir, "second")));
+  const input = join(picked, "kit.glb");
+  const fields = (run: Doc) =>
+    run["candidates"][0].sidecars.map((s: Doc) => [s["name"], s["field"], s["extra"]]);
+  for (const command of ["rig", "lod"]) {
+    const run = await successful([command, ...modelArgs(input)]);
+    assert.deepEqual(fields(run), fields(second));
+  }
+});
 
 test("side files stay embedded and rig ignores paths outside the model folder", async () => {
   const { w, rig, dir } = await roundTrip(false, true);
