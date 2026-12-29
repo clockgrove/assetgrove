@@ -252,22 +252,21 @@ export function stripTarget(options: {
   anchor?: Point;
   gait?: string;
   template?: string;
-  frame?: Size;
+  saved?: { frame: Size; anchor?: Point; durationMs?: number };
 }): StripTarget {
-  const layout = options.frame
+  const layout = options.saved
     ? undefined
     : frameLayoutOf(pickedRecord(options.path).record?.parameters);
   const frame =
-    options.frame ??
+    options.saved?.frame ??
     (layout ? { width: layout.width, height: layout.height } : profileFrame(options.profile));
+  const durationMs = options.saved?.durationMs ?? options.profile.frames?.durationMs;
   return {
     family: options.family,
     path: options.path,
     frame,
-    anchor: options.anchor ?? defaultAnchor(frame),
-    ...(options.profile.frames?.durationMs !== undefined && {
-      durationMs: options.profile.frames.durationMs,
-    }),
+    anchor: options.anchor ?? options.saved?.anchor ?? defaultAnchor(frame),
+    ...(durationMs !== undefined && { durationMs }),
     style: qaStyle(options.profile),
     profile: options.profile,
     subject: options.subject ?? options.family,

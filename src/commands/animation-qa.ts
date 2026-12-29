@@ -105,7 +105,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
       family,
       profile,
       subject: subject as string,
-      frame: read.frame,
+      saved: read,
       ...(anchor && { anchor }),
     });
     targets.push(t);
@@ -119,7 +119,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
       ...(read.local && { local: read.local }),
     });
   }
-  return { targets, directions, profile, families, skipped };
+  return { targets, directions, profile, found, skipped };
 }
 
 async function lockOf(bible: string, subject: string) {
@@ -234,10 +234,10 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     inputs: ["spec", "strip", "profile", "import", "bible"],
     sends,
     ...(args.strip && { reads: { provenance: recordLocation(args.strip).path } }),
-    // Each library strip the run reads, and its provenance file, so a changed set is a new run.
+    // Each library strip the run reads, its card and provenance, so a changed set is a new run.
     ...(across && {
       reads: {
-        ...familyReads([...across.families, ...across.skipped]),
+        ...familyReads(across.found),
         ...(args.bible !== undefined &&
           (await bibleReads("bible", args.bible, [subject as string]))),
       },
