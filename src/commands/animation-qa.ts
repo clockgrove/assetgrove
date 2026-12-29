@@ -37,6 +37,7 @@ import {
   ROUND_PROPERTY,
   RUNS_PROPERTY,
   buildWorkPlan,
+  promptsForJobs,
   bibleReads,
   jobOf,
   paidBy,
@@ -247,10 +248,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
           (await bibleReads("bible", args.bible, [subject as string]))),
       },
     }),
-    // The motion-template, flicker and holes prompts name each strip's family and subject; with
-    // no call (--no-vision), no text is sent, so none is checked and no prompt-policy call is made.
-    ...(jobs.length === 0 && { promptInputs: [] }),
-    promptText: jobs.length > 0 ? [...new Set(targets.flatMap((t) => [t.family, t.subject]))] : [],
+    ...promptsForJobs(jobs, [...new Set(targets.flatMap((t) => [t.family, t.subject]))]),
     jobs,
     capUsd,
     capSource,

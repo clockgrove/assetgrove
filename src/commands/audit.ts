@@ -62,6 +62,7 @@ import {
   buildWorkPlan,
   jobOf,
   paidBy,
+  promptsForJobs,
 } from "../runs/plan.ts";
 import { ledgerFor } from "../spend.ts";
 import { openProject, projectDir } from "../tree/project.ts";
@@ -208,6 +209,7 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
     spendProfile: () => project.profile,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: [],
+    ...promptsForJobs(jobs, []),
     reads,
     sends,
     // The spread every set is judged within is the profile's, so a changed spread is a new request.

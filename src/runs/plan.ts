@@ -268,6 +268,14 @@ export function forecastOf(jobs: readonly PlanJob[]): number {
   return jobs.reduce((sum, j) => sum + j.count * j.estimatedCostUsd, 0);
 }
 
+/** For commands whose only prompt text goes to their planned jobs. Keep local inputs hashed. */
+export function promptsForJobs(
+  jobs: readonly PlanJob[],
+  promptText: readonly string[],
+): Pick<WorkPlanParts, "promptInputs" | "promptText"> {
+  return jobs.length ? { promptText } : { promptInputs: [] };
+}
+
 /** What a command gives `buildWorkPlan` beside its name, schema and arguments. */
 export interface WorkPlanParts {
   /** Overrides the profile input when the project comes from a saved plan, run or import, or a tree. */
