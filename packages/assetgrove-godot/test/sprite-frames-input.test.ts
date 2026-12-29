@@ -336,8 +336,10 @@ test("two families that make one animation name are refused before Godot runs", 
 test("fractional frame time reaches SpriteFrames as exact fps", async () => {
   const seen: ToolRunOptions[] = [];
   const base = context(scripted(seen, { ok: true, errors: [] }));
-  const families = [{ ...base.families[0]!, frames: { count: 4, width: 16, height: 16, durationMs: 83.333 } }];
-  await write({ ...base, families }, options, targetReader({ "game/characters/fern-idle.png.import": "[remap]\n" }));
+  const frames = { count: 4, width: 16, height: 16, durationMs: 83.333 };
+  const families = [{ ...base.families[0]!, frames }];
+  const imports = { "game/characters/fern-idle.png.import": "[remap]\n" };
+  await write({ ...base, families }, options, targetReader(imports));
   const input = JSON.parse(String(seen[0]!.files![INPUT_PATH])) as BuildInput;
   assert.equal(input.animations[0]!.speed, 1000 / 83.333);
 });
