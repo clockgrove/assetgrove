@@ -48,15 +48,16 @@ async function picked(
     assert.equal(result.code, 0, result.stdout + result.stderr);
   };
   const save = () => writeFile(profile, JSON.stringify(world.profile));
-  return {
-    check,
-    passes,
-    save,
-    target,
-    world,
-    picture: join(target, "assets", folder, "lamp.png"),
+  const picture = join(target, "assets", folder, "lamp.png");
+  const problems = async () => {
+    const result = await check();
+    assert.equal(result.code, 6, result.stdout);
+    return JSON.parse(result.stdout).error.problems as { file: string; code: string }[];
   };
+  return { problems, passes, save, target, world, picture };
 }
+
+const missing = { file: "lamp.json", code: "manifest_without_media" };
 
 for (const [name, field] of [
   ["profile-folder", "profile.folder"],
@@ -68,25 +69,19 @@ for (const [name, field] of [
   });
 
   test(`missing-picture in ${name} leaves the lamp manifest stranded`, async (t) => {
-    const { check, picture } = await picked(t, field);
+    const { problems, picture } = await picked(t, field);
     await copyFile(picture, join(dirname(picture), "other.png"));
     await rm(picture);
-    const result = await check();
-    assert.equal(result.code, 6);
     assert.deepEqual(
-      JSON.parse(result.stdout).error.problems.filter(
-        (p: { code: string }) => p.code === "manifest_without_media",
-      ),
-      [{ file: "lamp.json", code: "manifest_without_media" }],
+      (await problems()).filter((p) => p.code === missing.code),
+      [missing],
     );
   });
 
   test(`loose-picture in ${name} needs its own card`, async (t) => {
-    const { check, picture } = await picked(t, field);
+    const { problems, picture } = await picked(t, field);
     await copyFile(picture, join(dirname(picture), "other.png"));
-    const result = await check();
-    assert.equal(result.code, 6);
-    assert.deepEqual(JSON.parse(result.stdout).error.problems, [
+    assert.deepEqual(await problems(), [
       { file: "ui/icons/other.png", code: "media_without_card" },
     ]);
   });
@@ -100,18 +95,11 @@ for (const hash of [false, true]) {
 }
 
 test("literal-folder treats punctuation literally when pairing a missing picture", async (t) => {
-  const { check, picture } = await picked(t, "profile.folder", "ui/icon.s");
+  const { problems, picture } = await picked(t, "profile.folder", "ui/icon.s");
   const other = join(dirname(picture), "..", "iconXs");
   await mkdir(other);
   await rename(picture, join(other, "lamp.png"));
-  const result = await check();
-  assert.equal(result.code, 6);
-  assert.ok(
-    JSON.parse(result.stdout).error.problems.some(
-      (p: { file: string; code: string }) =>
-        p.file === "lamp.json" && p.code === "manifest_without_media",
-    ),
-  );
+  assert.ok((await problems()).some((p) => p.file === missing.file && p.code === missing.code));
 });
 
 test("existing-layout ignores deeper references and game data", async (t) => {
@@ -139,7 +127,7 @@ test("existing-layout ignores deeper references and game data", async (t) => {
 
 for (const id of ["walker", "lamp"]) {
   test(`missing-picture cannot borrow strip media for ${id} through an override`, async (t) => {
-    const { check, save, target, world, picture } = await picked(t, "spec.area");
+    const { problems, save, target, world, picture } = await picked(t, "spec.area");
     world.profile.library = { root: "assets" };
     world.profile.kinds = { still: { layout: { ...world.profile.layout } } };
     world.profile.layout = {
@@ -154,21 +142,9 @@ for (const id of ["walker", "lamp"]) {
       join(dir, `${id}-lamp.md`),
       "---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Walker\nkind: strip\nanimationFamily: lamp\nresource: lamp.png\n---\n",
     );
-    const result = await check();
-    assert.equal(result.code, 6, result.stdout);
-    assert.ok(
-      !JSON.parse(result.stdout).error.problems.some((p: { code: string }) =>
-        ["card_invalid", "media_without_card"].includes(p.code),
-      ),
-      result.stdout,
-    );
-    assert.ok(
-      JSON.parse(result.stdout).error.problems.some(
-        (p: { file: string; code: string }) =>
-          p.file === "lamp.json" && p.code === "manifest_without_media",
-      ),
-      result.stdout,
-    );
+    const issues = await problems();
+    assert.ok(!issues.some((p) => ["card_invalid", "media_without_card"].includes(p.code)));
+    assert.ok(issues.some((p) => p.file === missing.file && p.code === missing.code));
   });
 }
 

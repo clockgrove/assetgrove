@@ -481,12 +481,14 @@ function layoutPattern(
   nested: NestedValues | "discover",
 ) {
   const normalized = template.replaceAll("\\", "/").replace(/^\.\//, "");
-  function compile(assetId?: string) {
+  function compile(assetId?: string, bound?: Map<string, string>) {
     const captures: string[] = [];
     const pattern = renderPartial(
       normalized,
       context,
       (field) => {
+        const value = bound?.get(field);
+        if (value !== undefined) return layoutLiteral(value);
         const prior = captures.indexOf(field);
         if (prior !== -1) return `(?:\\${prior + 1})`;
         captures.push(field);
@@ -507,6 +509,10 @@ function layoutPattern(
   const idIndex = fields.indexOf("spec.assetId");
   return {
     fields,
+    // Keep record-only fields as captures, including backreferences for repeated fields.
+    bind(values: Map<string, string>) {
+      return compile(undefined, values).matcher;
+    },
     // Pair fully shared layouts by rendered path. A joined record such as
     // lamp-walk-north.json has no card to tell us which hyphen separates fields.
     render(values: Map<string, string>) {
@@ -626,12 +632,27 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
   const auxiliary = new Set<string>();
   const hashes = new Map<string, string>();
   const context = layoutValues(profile);
+  const discovery = new Map(
+    layouts.map(({ media }) => [media, layoutPattern(media, context, "discover")]),
+  );
+  // A kind override may have been added after pick. Prefer the current template
+  // only if it explains this recorded path, otherwise try the older layouts too.
+  const preferred = new Map<string, string>();
+  for (const [path, owner] of known) {
+    const kind = owner.card?.parsed.data["kind"];
+    if (typeof kind !== "string") continue;
+    const { media } = layoutFor(profile, kind);
+    const name = relative(target, path).split(sep).join("/");
+    if (discovery.get(media)?.match(name, owner)) preferred.set(path, media);
+  }
   for (const layout of layouts) {
+    const applies = (path: string) => !preferred.has(path) || preferred.get(path) === layout.media;
     // Only recorded paths establish multi-folder values, even after the picture is deleted.
     // A loose file under an unrelated subdirectory must not widen the layout by itself.
-    const discover = layoutPattern(layout.media, context, "discover");
+    const discover = discovery.get(layout.media)!;
     const nested: NestedValues = new Map();
     for (const [path, owner] of known) {
+      if (!applies(path)) continue;
       const values = discover.match(relative(target, path).split(sep).join("/"), owner);
       if (!values) continue;
       for (const [field, value] of values) {
@@ -687,13 +708,17 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           code: record.code,
           values,
           shared,
+          name,
           exact: exact ? record.pattern : undefined,
+          partial:
+            !exact && record.pattern.fields.includes("spec.assetId") ? record.pattern : undefined,
         });
       }
     }
     const candidates = new Map<string, Map<string, string>>();
     for (const [name, path] of files) {
       if (
+        !applies(path) ||
         !within(state.config.root, path) ||
         auxiliary.has(name) ||
         records.some((r) => r.pattern.match(name))
@@ -730,7 +755,8 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       present.push(values);
     }
     const indexes = new Map<string, Set<string>>();
-    for (const { path, code, values, shared, exact } of metadata) {
+    const boundRecords = new Map<string, RegExp[]>();
+    for (const { path, code, values, shared, exact, partial, name } of metadata) {
       const key = (fields: Map<string, string>) =>
         exact ? exact.render(fields) : JSON.stringify(shared.map((field) => fields.get(field)));
       const index = JSON.stringify([shared, exact && code]);
@@ -739,8 +765,24 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
         keys = new Set(present.map(key));
         indexes.set(index, keys);
       }
-      if (keys.has(key(values))) paired.add(path);
-      else missing.set(path, code);
+      if (keys.has(key(values))) {
+        paired.add(path);
+        continue;
+      }
+      // A record-only folder prevents exact rendering. A greedy split of joined
+      // fields may disagree with the card, so retry with the media values fixed.
+      if (partial) {
+        let patterns = boundRecords.get(code);
+        if (!patterns) {
+          patterns = present.map((fields) => partial.bind(fields));
+          boundRecords.set(code, patterns);
+        }
+        if (patterns.some((pattern) => pattern.test(name))) {
+          paired.add(path);
+          continue;
+        }
+      }
+      missing.set(path, code);
     }
   }
   for (const [path, code] of missing) {
