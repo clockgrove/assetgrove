@@ -1,6 +1,6 @@
 import { resolveStyle } from "../style.ts";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { facingRequirement } from "../animation/facing.ts";
 import type { Facing } from "../animation/facing.ts";
 import {
@@ -91,6 +91,7 @@ import {
   RUNS_PROPERTY,
   bibleReads,
   buildWorkPlan,
+  promptsForJobs,
   jobsOf,
   paidBy,
   specReads,
@@ -251,7 +252,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const sided = lockBible === undefined ? undefined : await sidedLock(lockBible, subject);
   const handednessRoute = routes[HANDEDNESS_OPERATION] as Route;
   const handednessCalls = sided
-    ? steps.flatMap(() =>
+    ? directionSpecs.flatMap(() =>
         sided.features.map(() => ({
           operation: HANDEDNESS_OPERATION,
           model: handednessRoute.model,
@@ -286,8 +287,9 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
       : {};
   // A cast's reads hold every image of the bible; its calls send only the locks'.
-  const lockSends =
-    lock?.cast && lockBible !== undefined
+  const lockSends = !inputs
+    ? {}
+    : lock?.cast && lockBible !== undefined
       ? await bibleReads(
           "lockBible",
           lockBible,
@@ -296,7 +298,14 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       : lockReads;
   // Every handedness call sends the lock's turnaround, whatever the identity mode.
   const sidedReads =
-    sided && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
+    sided && lockBible !== undefined && handednessCalls.length
+      ? {
+          [`lockBible/${sided.turnaround.path}`]: resolve(
+            dirname(lockBible),
+            sided.turnaround.path,
+          ),
+        }
+      : {};
   const judged = routesFor(jobs, [
     IDENTITY_CAST_OPERATION,
     "identity",
@@ -343,11 +352,11 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
         "lockBible/identity-thresholds": lock.recordPath,
       }),
     },
-    promptText: [
+    ...promptsForJobs(jobs, [
       subjectOf(spec.value),
       ...motionTemplates.flatMap((t) => motionLines(t, undefined)),
       ...directionSpecs.flatMap(facingLines),
-    ],
+    ]),
     jobs,
     capUsd,
     capSource,

@@ -918,7 +918,7 @@ test("mixed-budget fits two handedness decisions beside a free mirror", async ()
   assert.equal(dry.code, 0, dry.stdout);
   const { jobs, forecastUsd } = JSON.parse(dry.stdout);
   assert.equal(jobs.find((j: { operation: string }) => j.operation === "handedness").count, 2);
-  assert.equal(forecastUsd.toFixed(4), "0.5023");
+  assert.equal(forecastUsd, 0.502328);
 });
 
 test("generated-policy checks the same file and direction text once before generation", async () => {

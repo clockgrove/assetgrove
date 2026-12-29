@@ -45,7 +45,7 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 
 ## Handedness: mirrors fail by construction, the decision is measured
 
-- **A mirror fails with no model asked.** Flipping swaps left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.
+- **A mirror fails with no model asked.** Only generated or rendered directions plan a handedness call per feature, using the turnaround and candidate. With no model jobs, fill and animation QA omit prompt text because nothing leaves the machine. Flipping swaps left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.
 - **The decision does not say the expected side:** it asks which side of the body the feature is on, or that it is not shown.
 - **It does not qualify.** On `bench/handedness/` (72 cases, 3 repeats on `perplexity/pplx-decider-v1.2`) it passed 9 of 36 wrong-sided cases and failed 9 of 36 right-sided ones, against bars of 5% and 10%. So `handedness` stays advisory; fill a character with one-sided features with `generateFacings` and look at each direction.
 - **Re-measure** when the route's model or question changes: `node scripts/handedness-set.ts measure` reuses the committed images and labels.
