@@ -41,6 +41,7 @@ import { rasterEngine } from "./raster-engine.ts";
 import type { RunOptions, TransformRecord } from "./run.ts";
 
 export interface RenditionOptions extends Pick<RunOptions, "style" | "frame" | "engines"> {
+  profile?: string;
   recipes: string;
   recipe: string;
   source: string;
@@ -351,6 +352,7 @@ export async function buildRendition(options: RenditionOptions) {
   const files = plan.plannedFiles.map((file, i) => ({ ...file, path: outputs[i]!.path }));
   if (!options.preview) {
     const protectedPaths = [...records.inputs, recipePath];
+    if (options.profile) protectedPaths.push(options.profile);
     const protectedStats = await Promise.all(protectedPaths.map((p) => stat(p)));
     // Check all existing targets before writing anything, including links to an input.
     for (const file of [

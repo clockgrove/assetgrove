@@ -1,3 +1,4 @@
+import { protectInputs } from "../file-identity.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { disclose, disclosureMarkdown } from "../disclosure.ts";
@@ -42,7 +43,9 @@ Spends nothing; nothing is written without --out.`,
   effect: { readOnly: false, spends: "never", writes: "out" },
   async run(args, ctx) {
     const root = resolve(args.root ?? ".");
+    const inputFiles = new Set<string>();
     const summary = await disclose(root, {
+      inputFiles,
       settings: ctx.settings,
       kinds: ctx.extensions ?? CORE_REGISTRY,
       ...(args.selected !== undefined && { selected: args.selected }),
@@ -52,6 +55,7 @@ Spends nothing; nothing is written without --out.`,
       if (isAbsolute(args.out) || args.out.split(/[\\/]/).includes(".."))
         throw new InputError("--out must be a path inside the current directory");
       const file = resolve(args.out);
+      await protectInputs([...inputFiles], [file]);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, disclosureMarkdown(summary));
     }

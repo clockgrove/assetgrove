@@ -4,7 +4,7 @@
 
 Operations are declared once, by name and parameter schema, in `src/transform/operations.ts`. Engines implement them behind the `ImageEngine` adapter. The in-house engine `assetgrove-raster` bumps its version whenever an operation's output bytes change, so provenance names what made each file.
 
-- Before writing any result, compare every destination, including provenance and previews, with every source by device and inode. Linked directories, hard links and alternate case can all name the original. For new files use the real path of the nearest existing ancestor so a linked parent remains usable.
+- Before writing any result, compare every destination, including provenance and previews, with every source by device and inode. Sources include mask files supplied through material step parameters in op and recipe. For materials, plan every scale, compressed file, report and preview before clearing the old report or starting derivation. A repainted map may live among the previous results. Linked directories, hard links and alternate case can all name the original. For new files use the real path of the nearest existing ancestor so a linked parent remains usable.
 - Recipes are JSON (`assetgrove-recipe/1`). Parameter schemas use a small JSON Schema subset kept in the repository, so recipes need no parser or validator dependency.
 - Provenance chains steps by pixel hashes, so intermediate images are never encoded. Sources and written files also record their file SHA-256. The record holds no time, so reruns are byte-identical.
 - WebP output is lossless VP8L from an in-house encoder: it is deterministic and needs no native dependency.

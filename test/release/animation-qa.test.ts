@@ -649,3 +649,15 @@ test("the contact sheet's QA flags judge a family by the spec's declared templat
   // Declared as walk, the floating frame is flagged as it is for walk itself.
   assert.ok(stripQaFlags(frames, spec("walk-right", "walk"), profile).includes(3));
 });
+
+test("a single moving stride weights each planted footprint by its time", () => {
+  const template = { ...templateFor("walk", templatesFor({}))!, strides: 1 };
+  const result = checkAnimation(
+    { ...pawStrip([40, 40, 52, 52]), family: "walk", durationsMs: [300, 300, 100, 100] },
+    { template, thresholds: thresholdsFor({}), threshold: 128 },
+  );
+  assert.deepEqual(
+    footFails(result).map((r) => r.frames),
+    [[3], [4]],
+  );
+});

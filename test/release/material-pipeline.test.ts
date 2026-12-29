@@ -1,7 +1,17 @@
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -215,6 +225,70 @@ const FLICKER_ENTRY = {
   measuredBy: "a synthetic fixture",
   labelledSetSha256: "0".repeat(64),
 };
+
+test("materials-refusal preserves the repainted roughness map and every previous output", async () => {
+  const { options, provider } = await setup();
+  const first = await runMaterials(options);
+  assert.equal(first.passed, true);
+  const calls = provider.calls.length;
+  const file = join(options.outDir, "roughness@2x.png");
+  const painted = decodeImage(await readFile(file));
+  setPixel(painted, 0, 0, [100, 100, 100, 255]);
+  const bytes = encodePng(painted);
+  await writeFile(file, bytes);
+  options.derivation.maps.roughness!.path = "out/../out/roughness@2x.png";
+  const snapshot = async () =>
+    Promise.all(
+      (await readdir(options.outDir))
+        .sort()
+        .map(async (name) => [name, await readFile(join(options.outDir, name))]),
+    );
+  const before = await snapshot();
+  await assert.rejects(runMaterials(options), { name: "InputError" });
+  assert.deepEqual(new Uint8Array(await readFile(file)), new Uint8Array(bytes));
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(provider.calls.length, calls);
+});
+
+test("materials-refusal checks linked outputs and sidecars before derivation", async () => {
+  const { options, provider, dir } = await setup({ model: true, compression: true });
+  const out = options.outDir;
+  await mkdir(out);
+  const alias = join(dir, "alias");
+  await symlink(await realpath(out), alias, "junction");
+  const mask = join(dir, "zero.png");
+  options.derivation.lightSources = [{ name: "lamp", mask: "zero.png" }];
+  options.derivation.maps.emissive!.path = "height.png";
+  options.derivation.maps.wind!.path = "height.png";
+  for (const name of [
+    "materials.json",
+    "albedo@1x.png",
+    "height@2x.png.provenance.json",
+    "wind@2x.ktx2",
+    "normal@1x.ktx2.provenance.json",
+    "night.png",
+    "dusk-rain.png.provenance.json",
+    "preview.html",
+    "preview.html.provenance.json",
+  ]) {
+    const file = join(out, name);
+    const source = name === "materials.json" ? options.albedoPath : mask;
+    const bytes = await readFile(source);
+    await link(source, file);
+    await assert.rejects(
+      runMaterials({
+        ...options,
+        spec: { ...options.spec, fields: { lightSources: ["lamp"] } },
+        outDir: alias,
+      }),
+      { name: "InputError" },
+    );
+    assert.deepEqual(await readdir(out), [name]);
+    assert.deepEqual(await readFile(file), bytes);
+    assert.equal(provider.calls.length, 0);
+    await unlink(file);
+  }
+});
 
 test("material pipeline emits aligned native 1x/2x maps, provenance and lit review", async () => {
   const f = await setup();

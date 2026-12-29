@@ -163,7 +163,7 @@ function spriteOf(ctx: PresetContext): Sprite {
   if (layout?.direction) names.direction = layout.direction;
   const timing = {
     durationsMs: layout?.durationsMs,
-    durationMs: frameDurationMs(layout?.durationMs, ctx.profile),
+    durationMs: frameDurationMs(layout, ctx.profile),
   };
   return {
     id,

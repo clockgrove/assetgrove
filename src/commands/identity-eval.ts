@@ -1,8 +1,9 @@
+import { protectInputs } from "../file-identity.ts";
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { loadBible } from "../bible.ts";
-import { recordIdentityThreshold } from "../identity.ts";
+import { IDENTITY_THRESHOLDS_FILE, recordIdentityThreshold } from "../identity.ts";
 import { sha256 } from "../request.ts";
 import { evaluateIdentity, planEvaluation } from "../identity-eval.ts";
 import type { Breakdown, MediumReport } from "../identity-eval.ts";
@@ -125,7 +126,7 @@ async function prepare(args: IdentityEvalArgs, ctx: RunContext) {
     providers: provider,
     candidates: 0,
   });
-  return { profile, provider, work };
+  return { profile, provider, work, reads: set.reads };
 }
 
 export const identityEvalCommand = defineCommand<IdentityEvalArgs>({
@@ -189,12 +190,24 @@ hold a game's private art. See docs/generation-knobs.md.`,
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
-    const { profile, provider, work } = await prepare(args, ctx);
+    const { profile, provider, work, reads } = await prepare(args, ctx);
     if (args.dryRun)
       return dryRunOutcome(
         work,
         formatWork("identity-eval", work),
         spendLedger(ctx, args.workItem),
+      );
+    const outputs = args.log ? [args.log] : [];
+    if (args.record && args.bible)
+      outputs.push(resolve((await loadBible(args.bible)).dir, IDENTITY_THRESHOLDS_FILE));
+    if (outputs.length)
+      await protectInputs(
+        [
+          args.cases,
+          ...Object.values(reads),
+          ...[args.profile, args.bible, args.providerScript].filter((x) => x !== undefined),
+        ],
+        outputs,
       );
     const report = await evaluateIdentity({
       ...(args.bible !== undefined && { biblePath: args.bible }),

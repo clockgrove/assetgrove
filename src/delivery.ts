@@ -12,6 +12,7 @@
  * selected placeholder, a third-party asset whose supplier's terms do not allow it, and what the
  * profile's `release` policy refuses, is a problem; a preview or a draft reports the same release findings without refusing on them.
  */
+import { protectInputs } from "./file-identity.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -37,6 +38,7 @@ export interface DeliveryOptions extends Pick<RunOptions, "style" | "frame" | "e
   fetch?: "explicit" | "on-demand";
   /** The selection JSON file. */
   selection: string;
+  profilePath?: string;
   /** The delivery root directory. */
   out: string;
   /** A dry run: never writes and never creates a directory. */
@@ -267,6 +269,8 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
     );
   }
   const { recipes, items } = parseSelection(value, options.selection);
+  const sources = new Set([selectionPath]);
+  if (options.profilePath) sources.add(options.profilePath);
   const base = dirname(selectionPath);
   const recipesDir = resolve(base, recipes);
   const out = resolve(options.out);
@@ -292,6 +296,7 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
         problem("asset_missing", (error as Error).message, item.asset);
         continue;
       }
+      sources.add(loaded.cardPath).add(loaded.mediaPath).add(loaded.reviewPath);
       partial.asset = loaded.assetId;
       let version;
       try {
@@ -343,6 +348,7 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
         continue;
       }
       const recipeFile = join(recipesDir, `${item.recipe}.json`);
+      sources.add(recipeFile);
       if (!existsSync(recipeFile)) {
         problem("recipe_missing", `recipe ${item.recipe} not found at ${recipeFile}`, item.recipe);
         continue;
@@ -440,6 +446,10 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
 
   const written = problems.length === 0 && options.preview !== true;
   if (written) {
+    await protectInputs(
+      [...sources],
+      [...entries, manifestEntry].map((entry) => join(out, ...entry.rel.split("/"))),
+    );
     await mkdir(out, { recursive: true });
     for (const entry of [...entries, manifestEntry]) {
       const path = join(out, ...entry.rel.split("/"));
