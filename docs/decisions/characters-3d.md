@@ -12,6 +12,12 @@ The CPU renderer, detail-level copier and rig check share a synchronous accessor
 
 Measure and budget triangles over the active scene. Simplify each triangle list once, charging its share and its small-part allowance for every node that draws it. Divide the excess by the largest part’s draw count and round up because each removed triangle saves one per draw. Keep up to 16 triangles per part and let QA reject a level that cannot fit. Strips and fans count in QA but are copied intact. Meshes referenced only outside the scene keep their own ratio targets so they still shrink without affecting the scene’s budget.
 
+## Vertex paint follows the posed geometry
+
+Rig writes the decoded RGB or RGBA as floats in vertex order. Surface and fur samples multiply the base colour by interpolated paint. Look-dev bakes vertex paint and material tint into the albedo for projected and unseen texels alike. Repaint keeps both alpha multipliers and clears the baked RGB multipliers so later views apply the colour once. Painted UVs without a texture start on white.
+
+The [phone writer](handoff.md) folds the factor into vertex colour and opacity and binds primvar readers on painted meshes. A textured surface needs two varying inputs multiplied together, so the preview keeps the texture and the run reports the omitted paint.
+
 ## Turntable view numbers
 
 Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. For sets without plain camera names, compare uses filename order and keeps prefixed side views. Change requests match the new camera to the full-detail render or the first staged season so both sides show the same angle.

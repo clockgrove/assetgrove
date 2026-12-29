@@ -207,6 +207,13 @@ export function clipFields(glb: Glb, source: "rig" | "provider" | "file" | Prove
   });
 }
 
+/** Consume each name in file order, even when the requested list is partial or reordered. */
+export function clipMatcher(glb: Glb): (name: string) => Clip | undefined {
+  // Reverse once so each pop returns the earliest unused occurrence.
+  const byName = Map.groupBy(clips(glb).reverse(), (clip) => clip.name);
+  return (name) => byName.get(name)?.pop();
+}
+
 interface Track {
   node: number;
   path: "translation" | "rotation" | "scale";
@@ -296,6 +303,28 @@ export interface PosedPrimitive {
   colors?: Float64Array;
   indices: Uint32Array;
   material?: number;
+}
+
+/** Linear vertex paint at a surface sample. RGB implies opaque alpha. */
+export function paintAt(
+  prim: PosedPrimitive,
+  a: number,
+  b: number,
+  c: number,
+  wa: number,
+  wb: number,
+  wc: number,
+  channel: number,
+): number {
+  const colors = prim.colors;
+  if (!colors) return 1;
+  const width = colors.length / (prim.positions.length / 3);
+  if (channel >= width) return 1;
+  return (
+    wa * colors[a * width + channel]! +
+    wb * colors[b * width + channel]! +
+    wc * colors[c * width + channel]!
+  );
 }
 
 function triangleIndices(glb: Glb, primitive: { indices?: number; mode?: number }, count: number) {

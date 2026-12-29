@@ -64,10 +64,11 @@ import { TURNTABLE_VIEWS, turntableFiles } from "../model3d/render.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
+import { pickedRecord } from "../library/picked.ts";
 import { currentProvenance, freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
-import { anchorMembers, checkAnchor, versionExtent } from "../library/extent.ts";
+import { anchorMembers, checkAnchor, versionExtent, frameLayoutOf } from "../library/extent.ts";
 import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
@@ -285,6 +286,9 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     throw new InputError("stage another line with the picked cast and revised transcript");
   const isAudio = generators.find((g) => g.kind === source.spec.kind)?.media === "audio";
   const kind = jobKind(regions, is3d, isAudio);
+  const picked = kind === "frame" ? pickedRecord(asset.mediaPath, asset.assetId) : undefined;
+  const layout = frameLayoutOf(picked?.record?.parameters);
+  const stripFrame = layout && { width: layout.width, height: layout.height };
   const profile = withSettingsLoudness(source.profile, ctx.settings.audio?.loudness);
   if (kind === "audio") {
     const extent = await versionExtent(asset, version);
@@ -394,7 +398,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
         throw new InputError(
           "For a still with paintedWords, give regions without frame numbers so the edited picture can be checked",
         );
-      checkFrames(frames, imageSize(bytes), profileFrame(source.profile));
+      checkFrames(frames, imageSize(bytes), stripFrame ?? profileFrame(source.profile));
       // This same choice supplies the mask to fixFrame when the forecast is run.
       frameMasks = providers.declares(route, "mask");
       promptText.push(
@@ -486,6 +490,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     }
   }
   const reads: Record<string, string> = {};
+  if (picked) reads["provenance"] = picked.path;
   regions.forEach((r, i) => {
     if (r.shape.kind === "mask") reads[`region${i + 1}/mask`] = r.shape.path;
     r.refs.forEach((path, j) => (reads[`region${i + 1}/ref${j + 1}`] = path));
@@ -592,6 +597,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     profile,
     sourceCandidate,
     sourceProvenance,
+    stripFrame,
     adoptedSteps: made !== version ? sourceProvenance?.steps : undefined,
     providers,
     capUsd,
@@ -672,6 +678,7 @@ async function recordRequests(
   prepared: {
     asset: LoadedAsset;
     version: Version;
+    stripFrame?: Size;
     regions: Region[];
     bytes: Uint8Array;
     source: RunRecord;
@@ -706,7 +713,7 @@ async function recordRequests(
       const selector = selectorOf(
         region,
         region.frame !== undefined
-          ? profileFrame(prepared.source.profile)
+          ? (prepared.stripFrame ?? profileFrame(prepared.source.profile))
           : imageSize(prepared.bytes),
       );
       const input = {
@@ -1064,7 +1071,10 @@ version is appended with answers naming the requests. The run that made the asse
       const family = source.spec.animationFamily ?? "strip";
       const subject = source.spec.subject ?? source.spec.assetId ?? asset.assetId;
       // Only a frame fix reads the profile's frame size: a profile with none edits a still whole.
-      const frame = job === "fix-frame" ? profileFrame(source.profile) : { width: 0, height: 0 };
+      const frame =
+        job === "fix-frame"
+          ? (prepared.stripFrame ?? profileFrame(source.profile))
+          : { width: 0, height: 0 };
       // The motion-template decision is shared by every candidate: asked once, on the first
       // candidate's caller, before the others start. Each candidate reuses its answer, or its failure.
       const templates = new TemplateChooser(templatesFor(source.profile), callers[0]);

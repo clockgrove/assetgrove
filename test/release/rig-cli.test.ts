@@ -14,7 +14,8 @@ import { createRaster, decodePng, encodePng, getPixel } from "../../src/image/ra
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli as runCli } from "../../src/testing/cli.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
-import { clips as clipsOf } from "../../src/model3d/scene.ts";
+import { appendBufferView } from "../../src/model3d/lookdev/edit.ts";
+import { posedPrimitives, clips as clipsOf } from "../../src/model3d/scene.ts";
 import { sha256 } from "../../src/request.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
@@ -521,6 +522,55 @@ test("an unreadable rig template is refused before any provider call", async () 
   const [runId] = await readdir(w.runs);
   const record = JSON.parse(await readFile(join(w.runs, runId!, "run.json"), "utf8"));
   assert.equal(record.spentUsd, 0);
+});
+
+test("paint1540-1 rig --model keeps every red vertex and renders red", async () => {
+  const w = await world();
+  const model = join(w.dir, "paint.glb");
+  const record = join(w.dir, "record.json");
+  const g = parseGlb(syntheticQuadruped({ providerRig: true }));
+  const p = g.json.meshes![0]!.primitives[0]!;
+  const accessors = g.json.accessors!;
+  const count = accessors[p.attributes["POSITION"]!]!.count;
+  const red = new Float32Array(count * 3).map((_, i) => (i % 3 === 0 ? 1 : 0));
+  p.attributes["COLOR_0"] =
+    accessors.push({
+      bufferView: appendBufferView(g, new Uint8Array(red.buffer)),
+      count,
+      type: "VEC3",
+      componentType: 5126,
+    }) - 1;
+  delete g.json.materials![0]!.pbrMetallicRoughness!.baseColorTexture;
+  await writeFile(model, writeGlb(g));
+  await writeFile(
+    record,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human }),
+  );
+  const r = await runCli([
+    "rig",
+    "--model",
+    model,
+    "--provenance",
+    record,
+    "--spec",
+    w.files.spec,
+    "--profile",
+    w.files.profile,
+    "--runs",
+    w.runs,
+    "--json",
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const dir = JSON.parse(r.stdout).runDir;
+  const output = parseGlb(await readFile(join(dir, "c1.glb")));
+  assert.deepEqual(
+    posedPrimitives(output).map((p) => p.colors),
+    [Float64Array.from(red)],
+  );
+  const { data } = decodePng(await readFile(join(dir, "c1-character-3d", "front.png")));
+  assert.ok(
+    data.some((v, i) => i % 4 === 0 && v > 100 && v > 2 * data[i + 1]! && v > 2 * data[i + 2]!),
+  );
 });
 
 test("1329-2 rig records IPTC codes and URIs as URIs and refuses unknown codes", async () => {

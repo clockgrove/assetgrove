@@ -9,6 +9,7 @@ import {
   mirrorImport,
   readMirrorSource,
   readSourceStrip,
+  familyReads,
   renderedImport,
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
@@ -44,7 +45,7 @@ import { clips } from "../model3d/scene.ts";
 import { libraryConfig, libraryFile } from "../library/write.ts";
 import {
   chooseStyleReferences,
-  fileHashes,
+  sentReferenceHashes,
   subjectReferencePaths,
   routesFor,
   stillSends,
@@ -278,7 +279,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     operations: directionSpecs.length > 0 && !rendering ? ["sheet"] : [],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    own: await fileHashes(subjectPaths),
+    own: await sentReferenceHashes(bible.value, subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined
@@ -335,7 +336,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...choice.reads,
       ...specReads("spec", spec),
       ...(rendering && { model: rendering.path }),
-      ...Object.fromEntries(existing.map((e) => [`existing/${e.facing}/${e.assetId}`, e.strip])),
+      ...familyReads(existing),
       ...lockReads,
       ...sidedReads,
       ...(lock?.recordPath !== undefined && {

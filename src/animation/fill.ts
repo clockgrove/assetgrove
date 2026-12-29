@@ -13,6 +13,8 @@ import {
 } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
 import { originSourceType } from "../origin.ts";
+import { recordLocation, pickedRecord } from "../library/picked.ts";
+import { stripParameters } from "../library/extent.ts";
 import { readFile } from "node:fs/promises";
 import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
@@ -95,6 +97,19 @@ export function libraryFamilies(root: string, subject: string, action: string): 
   );
 }
 
+/** Both the pixels and the file describing them affect a direction request. */
+export function familyReads(families: ExistingFamily[]) {
+  return Object.fromEntries(
+    families.flatMap((f) => {
+      const key = `existing/${f.facing}/${f.assetId}`;
+      return [
+        [key, f.strip],
+        [key + "/provenance", recordLocation(f.strip, f.assetId).path],
+      ];
+    }),
+  );
+}
+
 /** What a mirror of a library strip needs from the source family's own records. */
 export interface MirrorSourceStrip {
   /** The source family's frame size and count: its provenance's, else the request's frame width. */
@@ -108,7 +123,7 @@ export interface MirrorSourceStrip {
 }
 
 /**
- * Reads a library strip a mirror is made from, with its provenance (`<strip>.provenance.json`) when
+ * Reads a library strip a mirror is made from, with its provenance when
  * there is one: the frame size and count it was written at and its digital source type. Refuses,
  * naming the source, a strip that is not a PNG, that is not a whole number of frames, or whose
  * source type neither its bytes nor its provenance declare (write-families would refuse it).
@@ -141,7 +156,7 @@ export async function readMirrorSource(
 }
 
 /**
- * A library strip and what its provenance (`<strip>.provenance.json`, when there is one) says of
+ * A library strip and what its provenance (when there is one) says of
  * it: the frame size and count it was written at (else the fallback frame and the count that
  * fits), the ground point it was registered at (when whole and inside the frame) and its declared digital source type, if any. Refuses a strip that is not a PNG.
  */
@@ -172,29 +187,16 @@ export async function readSourceStrip(
     });
   }
   const local = noteRead(source.strip, source.strip, bytes);
-  let provenance: Record<string, unknown> = {};
-  try {
-    provenance = JSON.parse(await readFile(`${source.strip}.provenance.json`, "utf8"));
-  } catch {
-    // No sidecar: the fallback frame applies and only the bytes can declare a source type.
-  }
-  const parameters = (provenance["parameters"] ?? {}) as Record<string, unknown>;
-  const recorded = parameters["frame"] as Partial<Size> | undefined;
+  const provenance = pickedRecord(source.strip, source.assetId).record ?? {};
+  const { frame: recorded, count, anchor: point } = stripParameters(provenance["parameters"]);
+  const widthPx = recorded?.["width"];
+  const heightPx = recorded?.["height"];
   const frame = {
-    width:
-      typeof recorded?.width === "number" && recorded.width > 0
-        ? recorded.width
-        : fallbackFrame.width,
-    height:
-      typeof recorded?.height === "number" && recorded.height > 0
-        ? recorded.height
-        : fallbackFrame.height,
+    width: typeof widthPx === "number" && widthPx > 0 ? widthPx : fallbackFrame.width,
+    height: typeof heightPx === "number" && heightPx > 0 ? heightPx : fallbackFrame.height,
   };
-  const frameCount =
-    typeof parameters["frameCount"] === "number"
-      ? (parameters["frameCount"] as number)
-      : Math.round(width / frame.width);
-  const at = parameters["anchor"] as Partial<Point> | undefined;
+  const frameCount = typeof count === "number" ? count : Math.round(width / frame.width);
+  const at = point as Partial<Point> | undefined;
   const anchor =
     Number.isInteger(at?.x) &&
     Number.isInteger(at?.y) &&

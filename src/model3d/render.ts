@@ -5,7 +5,7 @@
 import { basename } from "node:path";
 import { materialEmission } from "./glb.ts";
 import type { Glb } from "./glb.ts";
-import { boundsOf, clips, imageBytes, posedPrimitives, samplePose } from "./scene.ts";
+import { boundsOf, clips, imageBytes, paintAt, posedPrimitives, samplePose } from "./scene.ts";
 import type { Bounds, Pose, PosedPrimitive } from "./scene.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -558,8 +558,6 @@ export function renderViewWithDepth(
           ? material["alphaCutoff"]
           : 0.5
         : undefined;
-    const colors = prim.colors;
-    const channels = colors ? colors.length / count : 0;
     const gloss = unlit
       ? 0
       : glossStrength(
@@ -651,15 +649,12 @@ export function renderViewWithDepth(
           let g = factor[1] ?? 1;
           let b = factor[2] ?? 1;
           let alpha = factor[3] ?? 1;
-          if (colors) {
-            const color = (channel: number) =>
-              b0 * colors[i0 * channels + channel]! +
-              b1 * colors[i1 * channels + channel]! +
-              b2 * colors[i2 * channels + channel]!;
+          if (prim.colors) {
+            const color = (channel: number) => paintAt(prim, i0, i1, i2, b0, b1, b2, channel);
             r *= color(0);
             g *= color(1);
             b *= color(2);
-            if (channels === 4) alpha *= color(3);
+            alpha *= color(3);
           }
           if (texture && uvs) {
             sampleTexture(
@@ -931,6 +926,11 @@ function drawFur(
             let r = factor[0] ?? 1;
             let g = factor[1] ?? 1;
             let b = factor[2] ?? 1;
+            if (prim.colors) {
+              r *= paintAt(prim, i0, i1, i2, b0, b1, b2, 0);
+              g *= paintAt(prim, i0, i1, i2, b0, b1, b2, 1);
+              b *= paintAt(prim, i0, i1, i2, b0, b1, b2, 2);
+            }
             if (texture) {
               sampleTexture(texture, u, w, texel);
               r *= texel[0];

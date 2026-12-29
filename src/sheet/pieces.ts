@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { decodePng, decodeImage, encodePng, opaqueBox, type Raster } from "../image/raster.ts";
+import {
+  decodePng,
+  decodeImage,
+  encodePng,
+  opaqueBox,
+  type Raster,
+  stripBounds,
+} from "../image/raster.ts";
 import { crop } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
 import { provenanceOf, writeRun } from "../loop.ts";
@@ -167,7 +174,7 @@ function register(
     y: frame.height - scale * (box.y + box.height),
   };
   const pixels = resampleTo(decodePng(png), scale, offset, frame, style.edges);
-  const bounds = opaqueBox(pixels, undefined, 128);
+  const bounds = stripBounds(pixels, frame, 1, style.alpha.threshold);
   if (!bounds) return;
   return { pixels, anchor, bounds, scale, offset };
 }

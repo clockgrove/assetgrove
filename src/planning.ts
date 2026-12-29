@@ -2207,13 +2207,13 @@ function familyOf(model: string): string {
   return model.split("/").at(-1) ?? model;
 }
 
-/** The file sha256 of each reference a planned call sends as its own, for the style-reference choice. */
+/** Sent hashes of a planned call's own references, for the style-reference choice. */
 export async function plannedReferenceHashes(
   doc: BibleDocument,
   spec: AssetSpec,
   specDir: string,
 ): Promise<string[]> {
-  return (await referencesFor(doc, spec, specDir)).references.map((r) => sourceRecord(r).sha256);
+  return (await referencesFor(doc, spec, specDir)).references.map((r) => r.sha256);
 }
 
 /** Whether the bible marks the image at `path` (as the bible writes it) `use: local`. */

@@ -767,8 +767,20 @@ export function provenanceLayout(write: TargetWrite, mediaRel: string): string |
   }
 }
 
+// An adopt has no run. Give run-dependent record paths an identity per edit
+// without claiming a new run on the review version or moving the media.
+function recordContext(write: TargetWrite, context: Record<string, unknown>, mediaRel: string) {
+  if (!write.adopt) return context;
+  const key = JSON.stringify([mediaRel, write.replaces]);
+  return { ...context, run: { ...write.run, runId: `adopt-${sha256(Buffer.from(key))}` } };
+}
+
 function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolean): string {
-  const context = layoutContext(write, write.provenance, write.output);
+  const context = recordContext(
+    write,
+    layoutContext(write, write.provenance, write.output),
+    mediaRel,
+  );
   const layout = layoutFor(write.profile, write.spec);
   return (
     ownProvenanceRel(layout, context, mediaRel, embedsRecord) ??
@@ -1476,8 +1488,13 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   }
   const mediaRel = renderString(layout.media, context, "layout.media");
   if (sign && canCarryCredentials(output.mediaType)) signed.push(mediaRel);
-  const manifestRel = renderString(layout.manifest, context, "layout.manifest");
-  const provenanceRel = ownProvenanceRel(layout, context, mediaRel, embedsRecord);
+  const destination = recordContext(write, context, mediaRel);
+  const manifestRel = renderString(
+    layout.manifest,
+    embedsRecord ? destination : context,
+    "layout.manifest",
+  );
+  const provenanceRel = ownProvenanceRel(layout, destination, mediaRel, embedsRecord);
   if (dirname(resolve(targetDir, provenanceRel ?? manifestRel)) !== recordDir) {
     // The mark already carries the sha256 of calls whose paths are relative to recordDir.
     throw new InputError(

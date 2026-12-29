@@ -102,7 +102,8 @@ import {
   baseColorImage,
   compactBin,
   nodePositions,
-  replaceImage,
+  paintCanvas,
+  repaint,
   setEmissiveAt,
   splitEyes,
 } from "./edit.ts";
@@ -1299,12 +1300,16 @@ export async function lookDev(
 
   const sourceSha256 = sha256(options.model.bytes);
   // A handed-off model may be meshopt-compressed: look-dev reads its decoded geometry.
-  const modelBytes = await uncompressedGlb(options.model.bytes);
+  let modelBytes = await uncompressedGlb(options.model.bytes);
   const glb = parseGlb(modelBytes, []);
   if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
     throw new InputError(
       "the model's textures are KTX2; look-dev reads the staged candidate or a model handed off without ktx2",
     );
+  }
+  const maxPx = profileBudgets(profile, spec).budgets.textureMaxPx;
+  if (!baseColorImage(glb.json) && paintCanvas(glb, Math.min(look.sizePx ?? 1024, maxPx))) {
+    modelBytes = writeGlb(glb);
   }
   const textured = baseColorImage(glb.json);
   if (!textured) throw new InputError("the model has no base-colour texture to look-dev");
@@ -1316,10 +1321,7 @@ export async function lookDev(
   const heightM = framing.max[1] - framing.min[1];
   const facingDeg = (yawBetween("+z", settings.forward) * 180) / Math.PI;
   const forward = AXIS_VECTORS[settings.forward]!;
-  const textureSize = Math.min(
-    Math.max(sourceTexture.width, sourceTexture.height),
-    profileBudgets(profile, spec).budgets.textureMaxPx,
-  );
+  const textureSize = Math.min(Math.max(sourceTexture.width, sourceTexture.height), maxPx);
   const groomSize = look.sizePx ?? textureSize;
 
   // Spend: the whole forecast must fit the cap and the cross-run limits before the first call.
@@ -1354,7 +1356,11 @@ export async function lookDev(
     new ReferenceViewCache(options.stateDir),
   );
 
-  const texels = bakeTexels(glb, textureSize, textured.image);
+  const source =
+    sourceTexture.width === textureSize && sourceTexture.height === textureSize
+      ? sourceTexture
+      : resize(sourceTexture, textureSize, textureSize);
+  const texels = bakeTexels(glb, textureSize, textured.image, source);
   const skeleton = groomSkeleton(glb, rig, forward);
   const regions = texelRegions(texels, skeleton);
   const focus = headFocus(texels, regions, framing, forward);
@@ -1535,10 +1541,6 @@ export async function lookDev(
   // painted, so it extends their markings instead of placing its own (restyled
   // independently, the side view put the eye mask where the three-quarter view put pale coat,
   // and the blend averaged the two to grey).
-  const source =
-    sourceTexture.width === textureSize && sourceTexture.height === textureSize
-      ? sourceTexture
-      : resize(sourceTexture, textureSize, textureSize);
   const projected = [];
   const depths: Float32Array[] = [];
   const registration: Record<string, number> = {};
@@ -1613,10 +1615,11 @@ export async function lookDev(
     if (k < restyleViews.length - 1) {
       const sofar = projectViews(glb, texels, projected, depths);
       painted = parseGlb(modelBytes);
-      replaceImage(painted, textured.image, {
-        bytes: encodePng(dilate(fillUnseen(sofar, texels, source), texels.covered, 8)),
-        mediaType: "image/png",
-      });
+      repaint(
+        painted,
+        textured.image,
+        encodePng(dilate(fillUnseen(sofar, texels, source), texels.covered, 8)),
+      );
     }
     const view = paths.views[k]!;
     await writeFile(join(runDir, view.render), encodePng(flat));
@@ -1628,7 +1631,7 @@ export async function lookDev(
   const albedoPng = encodePng(albedo);
 
   // The new albedo goes into the model before the close-ups are made.
-  replaceImage(glb, textured.image, { bytes: albedoPng, mediaType: "image/png" });
+  repaint(glb, textured.image, albedoPng);
 
   // 3. Groom: each season's maps.
   const reasons: Reason[] = [];
@@ -1748,6 +1751,7 @@ export async function lookDev(
   // 5. After: per season, turntables with map-driven shell fur, and the close-up; and the phone
   // preview of the textured model.
   const phone = await phonePreview(written, {
+    reasons,
     candidate: id,
     spec,
     bible,

@@ -17,7 +17,7 @@ import { InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { KindTraits } from "../frames.ts";
 import { BIBLE_PATH } from "../init.ts";
-import { findProvenance } from "../paths.ts";
+import { pickedRecord } from "../library/picked.ts";
 import { machineFieldsOf } from "../library/card.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { logEntriesFromReview, renderLog } from "../library/folder.ts";
@@ -390,9 +390,7 @@ function readBytes(path: string | undefined): Uint8Array | undefined {
 function shapeOf(view: View, asset: Asset): ThumbShape {
   const { project, traits } = view;
   if (!isStripKind(asset.kind, traits)) return "image";
-  const path = sourcePath(project, asset, "provenance");
-  // The record may be the file itself or embedded in a manifest, as `library check` finds it.
-  const record = path === undefined ? undefined : findProvenance(readJson(path));
+  const { record } = pickedRecord(mediaPath(project, asset), asset.id);
   return stripShape(asset.kind, record?.parameters, traits);
 }
 

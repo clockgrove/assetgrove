@@ -40,6 +40,7 @@ export interface PlannedStyleReference {
   /** asset id, for an asset */
   asset?: string;
   kind?: string;
+  /** Hash of the bytes sent to the provider, as in the call record. */
   sha256: string;
 }
 
@@ -95,7 +96,7 @@ export async function editStyleReferences(input: {
     stateDir: input.stateDir,
     routes: { edit: input.route },
     operations: ["edit"],
-    own: await fileHashes(input.ownPaths),
+    own: await sentReferenceHashes(bible.value, input.ownPaths),
   });
   if (!input.biblePath) choice.reads["bible"] = path;
   return choice;
@@ -127,7 +128,7 @@ export async function resolveStyleReferences(
           source: "anchor",
           path,
           ...(entry.kind !== undefined && { kind: entry.kind }),
-          sha256: sourceRecord(loaded).sha256,
+          sha256: loaded.sha256,
         },
       });
       return;
@@ -182,7 +183,7 @@ export async function resolveStyleReferences(
         path,
         asset: entry.ref,
         ...(kind !== undefined && { kind }),
-        sha256: sourceRecord(loaded).sha256,
+        sha256: loaded.sha256,
       },
     });
   };
@@ -210,7 +211,7 @@ export async function chooseStyleReferences(input: {
   /** To open the project for assets. */
   stateDir: string;
   /**
-   * The file sha256 of each reference the request's calls already send as their own (anchors, subject
+   * Sent hashes of the request's own references (anchors, subject
    * references, key pose): such an entry is left out before the cut, so the recorded choice is what
    * the calls send and a library asset takes its place.
    */
@@ -280,14 +281,18 @@ export async function chooseStyleReferences(input: {
   };
 }
 
-/** The sha256 of each file, for `chooseStyleReferences`' `own`; a file that cannot be read is skipped. */
-export async function fileHashes(paths: readonly string[]): Promise<string[]> {
+/** Compare the same bytes as Caller. The plan step reports unreadable subject files. */
+export async function sentReferenceHashes(
+  bible: StyleBible,
+  paths: readonly string[],
+): Promise<string[]> {
+  if (!bible.styleReferences?.length) return [];
   const hashes: string[] = [];
   for (const path of paths) {
     try {
-      hashes.push(sha256(new Uint8Array(await readFile(path))));
+      hashes.push((await loadReference(path, "subject", ".")).sha256);
     } catch {
-      // A missing subject file is the plan step's own refusal, reported where it is loaded.
+      // Leave the refusal to the command so it can report all missing inputs together.
     }
   }
   return hashes;

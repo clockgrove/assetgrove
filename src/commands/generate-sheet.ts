@@ -1,7 +1,7 @@
 import { resolveStyle } from "../style.ts";
 import {
   chooseStyleReferences,
-  fileHashes,
+  sentReferenceHashes,
   subjectReferencePaths,
   routesFor,
   stillSends,
@@ -152,7 +152,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     operations: video ? [] : ["sheet"],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    own: await fileHashes(subjectPaths),
+    own: await sentReferenceHashes(bible.value, subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined
