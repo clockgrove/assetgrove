@@ -90,7 +90,7 @@ export interface HandedOffFamily {
   facing?: string;
   /**
    * This hand-off's output or the earlier strip verified against its card. Absent when
-   * that earlier file is missing locally or a hand-made context omits it.
+   * the earlier file is missing or edited locally, or a hand-made context omits it.
    */
   content?: Uint8Array;
   /**

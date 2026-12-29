@@ -24,10 +24,10 @@ before spending. Leave the final media hash to the write because hand-off can ch
 
 Earlier family strips and pages used to repack an atlas go through the target path guard and
 `readMedia`. A local LFS object must match its pointer, and family bytes must match the card
-before a preset can use them. Otherwise an engine could import pointer text or a different
-version of the strip. A changed file fails the preset check (exit 6) during preparation,
-so a corrupt strip still reports a failed check without reaching the engine. An unavailable
-or mismatched LFS object is invalid input (exit 2). An absent strip still leaves the card available to metadata-only
+before they enter family content. An ordinary hand edit can still supply dimensions for
+the recorded layout. Leaving its content out lets people adopt sibling edits in either
+order and lets engines check the working file themselves. An unavailable or mismatched
+LFS object is invalid input (exit 2). An absent strip still leaves the card available to metadata-only
 presets, without content or layout. A replacement uses the new bytes. Presets request
 media explicitly, including previous pictures used to detect edits and image or audio
 dependencies imported into Godot. Indexes and text resources stay literal.

@@ -307,26 +307,14 @@ function targetPath(guard: TargetGuard, rel: string): string {
 }
 
 /** Only media inputs resolve pointers. A missing object must never look like an absent file. */
-async function targetMedia(
-  path: string,
-  family?: { sha256: string; preset: string; file: string },
-): Promise<Uint8Array> {
-  const media = await readMedia(path, { sha256: family?.sha256 });
+async function targetMedia(path: string, sha256?: string) {
+  const media = await readMedia(path, { sha256 });
   if (media.kind === "lfs-pointer") {
     throw new InputError(
       `The Git LFS object for "${path}" is unavailable. Fetch it with \`${lfsPullCommand(path, "file")}\`.`,
     );
   }
-  if (family && media.matches === false) {
-    const problem = `The sha256 of "${family.file}" differs from its library card`;
-    // A changed output on disk fails the preset's check. A pointer naming the wrong
-    // object is invalid input, even when that object is available locally.
-    if (media.kind === "file") {
-      throw new HandoffCheckError([{ preset: family.preset, file: family.file, problem }]);
-    }
-    throw new InputError(problem);
-  }
-  return media.bytes;
+  return media;
 }
 
 /**
@@ -345,7 +333,8 @@ function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
       const why = error instanceof Error ? error.message : String(error);
       throw new InputError(`a preset may not read "${rel}": ${why}`, { cause: error });
     }
-    const content = kind === "media" ? targetMedia(path) : readFile(path);
+    const content =
+      kind === "media" ? targetMedia(path).then((media) => media.bytes) : readFile(path);
     return content.then(
       (bytes) => new Uint8Array(bytes),
       (error: unknown) => {
@@ -915,15 +904,14 @@ function byAsset(prepared: readonly PreparedTargetWrite[]): PreparedTargetWrite[
  * family for presets that need only metadata. A pointer on disk is a media input, so
  * failure to resolve it or verify its digest must reach the caller.
  */
-async function earlierStrip(
-  guard: TargetGuard,
-  media: string,
-  sha256: string,
-  preset: string,
-): Promise<Uint8Array | undefined> {
+async function earlierStrip(guard: TargetGuard, media: string, sha256: string) {
   const path = targetPath(guard, media);
   try {
-    return await targetMedia(path, { sha256, preset, file: media });
+    const strip = await targetMedia(path, sha256);
+    if (strip.kind === "lfs-object" && strip.matches === false) {
+      throw new InputError(`The sha256 of "${media}" differs from its library card`);
+    }
+    return strip;
   } catch (error) {
     if (error instanceof MediaMissingError) return undefined;
     throw error;
@@ -938,7 +926,6 @@ async function earlierStrip(
  */
 async function handedOffFamilies(
   group: readonly PreparedTargetWrite[],
-  preset: string,
 ): Promise<HandedOffFamily[]> {
   const last = group.at(-1) as PreparedTargetWrite;
   const { spec } = last.write;
@@ -951,9 +938,11 @@ async function handedOffFamilies(
     if (card.sha256 === undefined || card.resource === undefined) continue;
     const file = join(card.dir, card.resource);
     const media = relativeRecordPath(last.targetDir, file);
-    const content = await earlierStrip(last.guard, media, card.sha256, preset);
+    const strip = await earlierStrip(last.guard, media, card.sha256);
+    // Two hand edits must be adoptable in either order. Measure the working file
+    // for layout, but only supply bytes that belong to the recorded version.
     const layout = card.frames;
-    const size = layout && content && imageSize(content);
+    const size = layout && strip && imageSize(strip.bytes);
     families.set(name, {
       name,
       id: card.id,
@@ -965,7 +954,7 @@ async function handedOffFamilies(
       sha256: card.sha256,
       ...(card.action !== undefined &&
         card.facing !== undefined && { action: card.action, facing: card.facing }),
-      ...(content !== undefined && { content }),
+      ...(strip?.matches && { content: strip.bytes }),
     });
   }
   for (const p of group) {
@@ -1008,7 +997,7 @@ async function runFamilyPresets(prepared: readonly PreparedTargetWrite[]): Promi
       const ctx: FamiliesContext = {
         profile: last.write.profile,
         assetId: last.write.spec.assetId,
-        families: await handedOffFamilies(group, preset.name),
+        families: await handedOffFamilies(group),
         run: last.runnerOf(i),
       };
       const ran = last.toolSteps[i]?.length ?? 0;

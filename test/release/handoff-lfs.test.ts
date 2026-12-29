@@ -12,30 +12,13 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { writeToTarget } from "../../src/handoff.ts";
-import { flat } from "../fixtures/request-change.ts";
+import { flat, syntheticProvenance } from "../fixtures/request-change.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
-import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
-import type { AssetSpec, Provenance } from "../../src/types.ts";
+import type { AssetSpec } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
-const provenance: Provenance = {
-  digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
-  generator: "sprite-strip",
-  route: "scripted",
-  models: ["scripted"],
-  prompt: "a grey fox",
-  parameters: {},
-  requestIds: [],
-  referenceHashes: [],
-  bibleVersion: "synthetic-1",
-  license: "MIT",
-  providerTerms: [],
-  startedAt: "2026-01-01T00:00:00.000Z",
-  finishedAt: "2026-01-01T00:00:01.000Z",
-  costUsd: 0,
-  calls: [],
-};
+const provenance = { ...syntheticProvenance, generator: "sprite-strip" };
 const strip = (n: number) => encodePng(flat(64, 8, [n, n, n]));
 const idle = "assets/source/fern/idle.png";
 const page = "atlas/sprites-0.png";
@@ -130,12 +113,21 @@ test("atlas-pack repacks a local page object and preserves both sprites", async 
   assert.deepEqual((await f.check()).sprites, ["fern-idle", "fern-walk"]);
 });
 
-test("a corrupt on-disk strip fails the hand-off check before the preset runs", async () => {
+test("edited sibling keeps its layout without passing unverified content", async () => {
   const f = await setup();
-  await writeFile(f.path(idle), "broken");
-  const before = f.families();
-  await assert.rejects(f.walk(), { code: "handoff_check_failed" });
-  assert.equal(f.families(), before);
+  const edit = strip(90);
+  await writeFile(f.path(idle), edit);
+  await f.walk();
+  const [prior, next] = f.families();
+  assert.deepEqual(prior, {
+    name: "idle",
+    id: "fern-idle",
+    media: idle,
+    sha256: sha256Hex(f.bytes),
+    frames,
+  });
+  assert.deepEqual(await readFile(f.path(idle)), Buffer.from(edit));
+  assert.equal(sha256Hex(await readFile(f.path(next!.media))), next!.sha256);
 });
 
 test("card mismatch stops a family hand-off even for a valid local object", async () => {
@@ -148,15 +140,17 @@ test("card mismatch stops a family hand-off even for a valid local object", asyn
   );
 });
 
-test("absent strip keeps its family metadata and allows the next write", async () => {
-  const f = await setup();
-  await unlink(f.path(idle));
-  await f.walk();
-  const [prior, next] = f.families();
-  const sha256 = sha256Hex(f.bytes);
-  assert.deepEqual(prior, { name: "idle", id: "fern-idle", media: idle, sha256 });
-  assert.equal(sha256Hex(await readFile(f.path(next!.media))), next!.sha256);
-});
+for (const state of ["absent", "undecodable"])
+  test(`${state} strip keeps its family metadata and allows the next write`, async () => {
+    const f = await setup();
+    if (state === "absent") await unlink(f.path(idle));
+    else await writeFile(f.path(idle), "broken");
+    await f.walk();
+    const [prior, next] = f.families();
+    const sha256 = sha256Hex(f.bytes);
+    assert.deepEqual(prior, { name: "idle", id: "fern-idle", media: idle, sha256 });
+    assert.equal(sha256Hex(await readFile(f.path(next!.media))), next!.sha256);
+  });
 
 test("ordinary strips keep their files and family content", async () => {
   const f = await setup();
