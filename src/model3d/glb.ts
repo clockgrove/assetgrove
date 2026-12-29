@@ -89,6 +89,8 @@ export interface GltfAccessor {
 }
 
 export interface Glb {
+  /** Side images keyed by decoded relative name. Never serialized into the GLB. */
+  readonly resources?: Readonly<Record<string, Uint8Array>>;
   json: GltfDocument;
   /** The binary chunk; empty when the file has none. */
   bin: Uint8Array;
