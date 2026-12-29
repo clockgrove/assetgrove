@@ -8,6 +8,7 @@ import { pickCommand, pickGuard, pickRequest } from "../../src/commands/pick.ts"
 import { runCommand } from "../../src/commands/runner.ts";
 import { pick, plannedMedia } from "../../src/handoff.ts";
 import { readRun } from "../../src/loop.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
@@ -19,6 +20,7 @@ async function setup(t: TestContext, folder: string, manifest?: string) {
   const target = realpathSync(gitTarget(world.targetDir));
   configureStill(world.profile, "assets/" + folder, manifest);
   world.profile.layout.media = "assets/" + folder + "/{{spec.assetId}}.png";
+  world.profile.layout.provenance = "assets/records/{{spec.assetId}}.json";
   world.profile.values = { style: "retro" };
   if (folder === "{{profile.style.edges}}") world.profile.style = { edges: "crisp" };
   const args = await stageArgs(world, { kind: "still", assetId: "fern", subject: "fern" });
@@ -46,8 +48,9 @@ for (const [name, folder, rendered] of [
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, "original");
     const shown: unknown[] = [];
+    useAttended();
     const result = await runCommand(pickCommand, args, {
-      settings: useAttended(),
+      settings: loadSettings(),
       log: () => {},
       prompt: {
         method: "tty",
@@ -57,7 +60,7 @@ for (const [name, folder, rendered] of [
         },
       },
     });
-    assert.deepEqual(shown, [media]);
+    assert.deepEqual(shown, [media], result.error?.message);
     assert.equal(result.exitCode, 0, result.error?.message);
     assert.notEqual(await readFile(path, "utf8"), "original");
   });
