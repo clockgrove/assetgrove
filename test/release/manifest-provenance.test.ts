@@ -61,16 +61,23 @@ test("disclosure counts list, deep and plain picks once each", async () => {
 
 test("deep records supply credits, rebuild and adoption", async () => {
   const { targetDir, profile, pick } = await library();
-  const record = await pick("shelter", { history: { a: { b: { c: { d: token } } } } });
+  const record = await pick("shelter", {
+    made: { route: "{{provenance.route}}", models: "{{provenance.models}}" },
+    history: { a: { b: { c: { d: token } } } },
+  });
   assert.deepEqual((await disclose(targetDir)).providers, [{ name: "scripted", assets: 1 }]);
   const card = join(targetDir, "assets/source/fern/fern-shelter.md");
   const asset = await loadAsset(locateAsset(card));
-  const credit = creditsAsset(asset.config.root, asset.dir, asset.assetId, asset.card.data);
-  assert.deepEqual(credit.models, [...record.models].sort());
   const path = join(targetDir, "assets/manifests/fern/shelter.json");
   const manifest = await json(path);
   manifest.history.a.b.c.d.bibleVersion = "v99";
+  manifest.history.a.b.c.d.calls.push({
+    outputGrant: { license: "MIT", plan: "test", attribution: "Example Artist" },
+  });
   await writeFile(path, JSON.stringify(manifest));
+  const credit = creditsAsset(asset.config.root, asset.dir, asset.assetId, asset.card.data);
+  assert.deepEqual(credit.models, [...record.models].sort());
+  assert.ok(credit.attribution.includes("Example Artist"));
   const config = join(targetDir, "profile.json");
   await writeFile(config, JSON.stringify(profile));
   const rebuilt = await cli(["library", "rebuild", "--target", targetDir, "--profile", config]);
@@ -111,7 +118,10 @@ test("missing records and unrelated objects leave the card without provenance", 
   const path = join(targetDir, "assets/manifests/fern/shelter.json");
   await writeFile(
     path,
-    JSON.stringify({ history: [{ route: "other", license: "MIT" }, { models: [] }] }),
+    JSON.stringify({
+      made: { route: "other", models: [] },
+      history: [{ route: "other", license: "MIT" }, { models: [] }],
+    }),
   );
   const report = await disclose(targetDir);
   assert.deepEqual(report.withoutProvenance, [
