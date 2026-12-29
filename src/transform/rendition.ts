@@ -28,7 +28,7 @@ import {
   sourceDeclaration,
 } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
-import { checkProvenance } from "../provenance-binding.ts";
+import { checkProvenance, isRawTransformRecord } from "../provenance-binding.ts";
 import { sniffMediaType } from "../request.ts";
 import type { Provenance } from "../types.ts";
 import { assetgroveVersion } from "../library/write.ts";
@@ -163,7 +163,7 @@ export async function buildRendition(options: RenditionOptions) {
   let disclosure = readDigitalSourceType(sourceBytes, sniffMediaType(sourceBytes));
   if (provenanceBytes !== undefined) {
     sourceProvenance = json(provenanceBytes, sidecar);
-    if (sourceProvenance.generator === "transform") {
+    if (isRawTransformRecord(sourceProvenance)) {
       const outputs = sourceProvenance.outputs;
       const matched = Array.isArray(outputs)
         ? (outputs.find(

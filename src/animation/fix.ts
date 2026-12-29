@@ -22,6 +22,7 @@ import { pixelHash, runOperation, runRecipe } from "../transform/run.ts";
 import type { TransformRecord } from "../transform/run.ts";
 import type { ImageItem, TransformStep } from "../transform/types.ts";
 import { grantOf, grantProblems } from "../license.ts";
+import { isRawTransformRecord } from "../provenance-binding.ts";
 import { parseOrigin } from "../origin.ts";
 import type {
   CallRecord,
@@ -300,7 +301,7 @@ export function fixBaseProvenance(
   value: unknown,
   input: { strip: Raster; source: string; license: string; bibleVersion?: string; at: string },
 ): Provenance {
-  if (isObject(value) && value["generator"] === "transform") {
+  if (isRawTransformRecord(value)) {
     const problems: string[] = [];
     for (const key of ["sources", "steps", "outputs"]) {
       if (!Array.isArray(value[key])) problems.push(`the transform record's ${key} is not a list`);

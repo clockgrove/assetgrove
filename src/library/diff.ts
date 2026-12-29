@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import { withoutVariables } from "../env.ts";
 import { InputError } from "../errors.ts";
+import { isRawTransformRecord } from "../provenance-binding.ts";
 import { isCardText, parseCard } from "./card.ts";
 import { canonicalJson, sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
@@ -100,7 +101,7 @@ export function libraryDiff(target: string, base: string, head: string) {
         } catch {
           return [];
         }
-        return record?.generator === "transform" &&
+        return isRawTransformRecord(record) &&
           Array.isArray(record.sources) &&
           Array.isArray(record.outputs)
           ? [{ path, sources: record.sources, outputs: record.outputs }]
