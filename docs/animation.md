@@ -53,13 +53,15 @@ A template is data. Assetgrove ships `idle`, `walk`, `sniff`, `eat`, `play` and 
 - `description`: what the motion looks like, for the template decision.
 - `loop`: the last frame must flow into the first.
 - `frames`: the allowed frame count, `{ min, max }`. `cycleMs` (optional): the allowed cycle length.
-- `beats`: named moments, each `at` a fraction of the cycle, `contact: true` when the feet are down.
+- `beats`: named moments, each `at` a fraction of the motion (`0 ≤ at < 1`), `contact: true` when the feet are down.
 - `contact`: frames whose feet must sit on the ground line: `all`, `beats` or `none`.
 - `silhouette`: allowed change between consecutive frames, `1 − IoU` of their alpha masks.
 - `footprint`: `planted` (default) or `moving` (the contacts move by design). `strides`: contact-pattern repeats per cycle, default 1.
 - `footprintDrift` (optional): this template's drift bound, a fraction of figure height.
 - `footprintBand` (optional): measure the footprint over this bottom share of the figure, not the bottom two rows.
 - `gaits` (optional): per-gait overrides of the four footprint fields ([Gait](#gait)).
+
+The sheet prompt and QA number frames from 1. For a loop, the frame is `1 + (round(at × count) mod count)`, so a beat near the end can wrap to frame 1. For a one-shot, the frame is `1 + round(at × (count − 1))` because the first and last frames cover both ends of the action. At `0.9` in four frames, a loop wraps to frame 1 and a one-shot lands on frame 4.
 
 | Built-in  | Loop | Frames | Contact | Silhouette change | Beats                                      |
 | --------- | ---- | ------ | ------- | ----------------- | ------------------------------------------ |

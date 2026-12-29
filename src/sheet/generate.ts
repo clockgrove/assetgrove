@@ -55,7 +55,7 @@ import { SliceError } from "./slice.ts";
 import type { ImportIdentity, MatteLimits } from "./import.ts";
 import type { ImportRecord } from "./import.ts";
 import type { Grouping, SliceOptions } from "./types.ts";
-import { NO_TEMPLATE, templatesFor } from "../animation/templates.ts";
+import { beatFrameIndex, NO_TEMPLATE, templatesFor } from "../animation/templates.ts";
 import { planTemplateDecisions, TemplateChooser } from "../animation/template-choice.ts";
 import type { TemplateChoice, TemplateRequest } from "../animation/template-choice.ts";
 import type { MotionTemplate } from "../animation/types.ts";
@@ -218,14 +218,14 @@ const FACING_GLOSS: Record<string, string> = {
  * the action over every frame and draws every beat. None without beats or for one frame.
  */
 export function frameGuidance(template: MotionTemplate | undefined, count: number): string[] {
-  const beats = [...(template?.beats ?? [])].sort((a, b) => a.at - b.at);
-  if (beats.length === 0 || count < 2) return [];
+  if (!template || template.beats.length === 0 || count < 2) return [];
+  const beats = [...template.beats].sort((a, b) => a.at - b.at);
   const loop = promptLoops(template);
   const name = (b: { name: string }) => b.name.replace(/[-_]+/g, " ");
   // The frame each beat lands on; a beat whose frame an earlier beat took is left out.
   const at = new Map<number, (typeof beats)[number]>();
   for (const b of beats) {
-    const frame = loop ? Math.round(b.at * count) % count : Math.round(b.at * (count - 1));
+    const frame = beatFrameIndex(template, b, count);
     if (!at.has(frame)) at.set(frame, b);
   }
   const lines = [

@@ -5,11 +5,11 @@
  */
 import type { Point, Reason, Size } from "../types.ts";
 
-/** A named moment of the cycle. */
+/** A named moment of the motion. */
 export interface MotionBeat {
   /** For example "contact-left", "passing", "down", "up", "bite", "hold". */
   name: string;
-  /** Where the beat falls in the cycle, 0 (first frame) to 1 (exclusive end); maps to frame round(at × count) mod count. */
+  /** Fraction of the motion in [0, 1). See beatFrameIndex for loop and one-shot placement. */
   at: number;
   /** The feet touch the ground line on this beat. */
   contact?: boolean;

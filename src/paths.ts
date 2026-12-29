@@ -11,7 +11,7 @@ import { AUDIO_KINDS } from "./audio/profile.ts";
 import { InputError } from "./errors.ts";
 import { DEFAULT_HANDOFF } from "./handoff/presets/index.ts";
 import type { LibraryOrigin } from "./origin.ts";
-import { lookup } from "./template.ts";
+import { fillString, lookup } from "./template.ts";
 import { staticPrefix, within } from "./library/write.ts";
 import { libraryPath } from "./library/paths.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "./types.ts";
@@ -358,10 +358,9 @@ export function checkLayout(
   if (typeof layout?.media !== "string" || typeof layout.manifest !== "string") return;
   const context = layoutValues(profile, spec, kind);
   const stub = (template: string) =>
-    template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, path: string) => {
+    fillString(template, (path) => {
       const value = lookup(context, path);
-      if (value === undefined) return path;
-      return typeof value === "string" ? value : JSON.stringify(value);
+      return value === undefined ? path : value;
     });
   checkKindLayoutPaths(profile, spec.kind, stub);
   const media = stub(layout.media);

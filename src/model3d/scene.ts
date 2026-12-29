@@ -6,7 +6,7 @@ import { BufferUtils } from "@gltf-transform/core";
 import { imageSize } from "../image/size.ts";
 import { InputError } from "../errors.ts";
 import { bufferViewBytes, readAccessor, writeAccessorElement } from "./glb.ts";
-import type { Glb, GltfAccessor, GltfDocument, GltfNode } from "./glb.ts";
+import type { Glb, GltfAccessor, GltfDocument, GltfNode, GltfPrimitive } from "./glb.ts";
 
 export type Mat4 = Float64Array;
 export type Vec3 = [number, number, number];
@@ -478,21 +478,31 @@ export interface Measures {
   bounds?: Bounds;
 }
 
+/** Number of reachable nodes drawing each mesh in the active scene. */
+export function meshDrawCounts(json: GltfDocument): Map<number, number> {
+  const draws = new Map<number, number>();
+  for (const index of worldMatrices(json).keys()) {
+    const mesh = json.nodes?.[index]?.mesh;
+    if (mesh !== undefined && json.meshes?.[mesh]) draws.set(mesh, (draws.get(mesh) ?? 0) + 1);
+  }
+  return draws;
+}
+
+export function primitiveTriangles(json: GltfDocument, primitive: GltfPrimitive): number {
+  const accessor = primitive.indices ?? primitive.attributes["POSITION"];
+  const count = json.accessors?.[accessor ?? -1]?.count ?? 0;
+  const mode = primitive.mode ?? 4;
+  if (mode === 4) return Math.floor(count / 3);
+  return mode === 5 || mode === 6 ? Math.max(0, count - 2) : 0;
+}
+
 /** Counts what the target profile budgets. */
 export function measure(glb: Glb): Measures {
   const { json } = glb;
   let triangles = 0;
-  for (const index of worldMatrices(json).keys()) {
-    const node = json.nodes?.[index];
-    const mesh = node?.mesh === undefined ? undefined : json.meshes?.[node.mesh];
-    for (const primitive of mesh?.primitives ?? []) {
-      const mode = primitive.mode ?? 4;
-      const count =
-        primitive.indices !== undefined
-          ? (json.accessors?.[primitive.indices]?.count ?? 0)
-          : (json.accessors?.[primitive.attributes["POSITION"] ?? -1]?.count ?? 0);
-      if (mode === 4) triangles += Math.floor(count / 3);
-      else if (mode === 5 || mode === 6) triangles += Math.max(0, count - 2);
+  for (const [mesh, draws] of meshDrawCounts(json)) {
+    for (const primitive of json.meshes![mesh]!.primitives) {
+      triangles += draws * primitiveTriangles(json, primitive);
     }
   }
   let textureMaxPx = 0;

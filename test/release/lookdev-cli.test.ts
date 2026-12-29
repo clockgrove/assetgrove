@@ -233,6 +233,7 @@ async function riggedModel(w: Awaited<ReturnType<typeof world>>, env: Record<str
   await writeFile(riggedProvenance, JSON.stringify(run["candidates"][0].provenance));
   return {
     staged: doc(staged),
+    stagedIdentity: c.fields.identity,
     rigged: run,
     model,
     provenance: riggedProvenance,
@@ -638,12 +639,64 @@ test("look-dev reports a declared motion's clip as rig and stage do, staying put
   );
 });
 
-test("without declared seasons the maps are keyed by name and there is no tint", async () => {
-  const w = await world({ groom: { sizePx: 256 } });
+async function coatRequests(seasons?: string[]) {
+  const traits = { default: "short red coat", winter: "long pale coat" };
+  const w = await world({ groom: { sizePx: 256, seasons, traits } });
   const input = await riggedModel(w);
-  const r = await cli(lookDevArgs(w, input));
+  const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_MARKINGS: "figure" });
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const c = doc(r)["candidates"][0];
+  const calls: Array<{ operation: string; prompt: string }> = c.provenance.calls;
+  const prompts = (operation: string) =>
+    calls.filter((call) => call.operation === operation).map((call) => call.prompt);
+  return {
+    c,
+    runDir: doc(r)["runDir"],
+    groom: prompts("lookdev-groom"),
+    boxes: prompts("lookdev-markings"),
+    decisions: prompts("lookdev-marking"),
+  };
+}
+
+function coatData(prompt: string) {
+  return prompt.match(/\b(?:default|winter|short red coat|long pale coat)\b/g) ?? [];
+}
+
+test("default groom beside winter uses each coat's traits", async () => {
+  const { groom } = await coatRequests(["default", "winter"]);
+  assert.deepEqual(groom.map(coatData), [
+    ["default", "short red coat"],
+    ["winter", "long pale coat"],
+  ]);
+});
+
+test("default marking beside winter names each coat", async () => {
+  const { boxes, decisions } = await coatRequests(["default", "winter"]);
+  assert.deepEqual(boxes.map(coatData), Array(3).fill(["default", "winter"]));
+  assert.deepEqual(decisions.map(coatData), [
+    ["default"],
+    ["winter"],
+    ["default"],
+    ["winter"],
+    ["default"],
+    ["winter"],
+  ]);
+});
+
+test("default as the only coat is named in all requests", async () => {
+  const { groom, boxes, decisions } = await coatRequests(["default"]);
+  assert.deepEqual(groom.map(coatData), [["default", "short red coat"]]);
+  assert.deepEqual(boxes.map(coatData), Array(3).fill(["default"]));
+  assert.deepEqual(decisions.map(coatData), Array(3).fill(["default"]));
+});
+
+test("without declared seasons the maps are keyed by name and there is no tint", async () => {
+  const { c, runDir, groom, boxes, decisions } = await coatRequests();
+  assert.deepEqual([groom.length, boxes.length, decisions.length], [1, 3, 3]);
+  for (const prompt of [...groom, ...boxes, ...decisions]) {
+    assert.deepEqual(coatData(prompt), []);
+  }
+  assert.ok(c.sidecars.some((s: Doc) => s["name"] === "kit.groom.length.png"));
   const fields = c.sidecars.map((s: { field: string }) => s.field);
   for (const map of ["length", "direction", "density"]) {
     assert.ok(fields.includes(`groom.${map}`), map);
@@ -653,7 +706,7 @@ test("without declared seasons the maps are keyed by name and there is no tint",
   assert.equal(checks["groom-masks"]?.passed, true, checks["groom-masks"]?.reason);
   assert.equal(checks["groom-render"]?.passed, true, checks["groom-render"]?.reason);
   assert.equal(checks["groom-summer-masks"], undefined);
-  assert.ok(existsSync(join(doc(r)["runDir"], "c1.glb")));
+  assert.ok(existsSync(join(runDir, "c1.glb")));
 });
 
 test("a light head the locate call cannot see stops look-dev before any restyle is paid", async () => {
@@ -1188,6 +1241,70 @@ async function successful(args: string[]) {
   assert.equal(result.code, 0, result.stdout + result.stderr);
   return doc(result);
 }
+
+async function identityRun(references?: Record<string, string>) {
+  const w = await world({
+    groom: null,
+    identity: { mode: "enforce" },
+    ...(references && { references }),
+  });
+  const input = await riggedModel(w);
+  const run = async () => {
+    const candidate = (await successful(lookDevArgs(w, input)))["candidates"][0];
+    assert.deepEqual(candidate.fields.identity, candidate.provenance.identity);
+    return candidate;
+  };
+  const first = await run();
+  return { w, run, first, hash: first.fields.identity.lockSha256, staged: input.stagedIdentity };
+}
+
+test("look-dev identity matches the stage lock for the same references", async () => {
+  const { hash, staged, first } = await identityRun({
+    "turnaround-side": "left",
+    "turnaround-front": "front",
+    "turnaround-back": "back",
+  });
+  const [stage, look] = first.provenance.calls.filter(
+    (c: { operation: string }) => c.operation === "identity",
+  );
+  const [, front, side, back] = stage.referenceHashes;
+  assert.deepEqual(look.referenceHashes.slice(1), [side, front, back]);
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.equal(hash, staged.lockSha256);
+});
+
+test("look-dev identity tracks replacement front image bytes at the same path", async () => {
+  const { w, hash, run } = await identityRun();
+  await writeFile(join(w.dir, "refs", "turnaround-front.png"), encodePng(drawSubject(64, 12)));
+  assert.notEqual((await run()).fields.identity.lockSha256, hash);
+});
+
+test("look-dev identity includes the palette at the same bible version", async () => {
+  const { w, hash, run } = await identityRun();
+  const bible = (await loadStyleBible(w.files.bible)).value;
+  await writeStyleBible(w.files.bible, { ...bible, palette: [...bible.palette, "#abcdef"] });
+  assert.notEqual((await run()).fields.identity.lockSha256, hash);
+});
+
+test("look-dev identity repeats the lock for unchanged inputs", async () => {
+  const { hash, run } = await identityRun();
+  assert.equal((await run()).fields.identity.lockSha256, hash);
+});
+
+test("look-dev identity preserves the prompt, ordered references, score and shadow mode", async () => {
+  const { first } = await identityRun();
+  const calls = first.provenance.calls.filter(
+    (c: { operation: string }) => c.operation === "identity",
+  );
+  assert.equal(calls.length, 2);
+  const [stage, look] = calls;
+  assert.equal(look.prompt, stage.prompt);
+  assert.deepEqual(look.referenceHashes.slice(1), stage.referenceHashes.slice(1));
+  const identity = first.fields.identity;
+  assert.equal(identity.score, 0.9);
+  assert.equal(identity.mode, "shadow");
+  assert.equal(identity.filtered, false);
+});
 
 async function lodProfile(w: Awaited<ReturnType<typeof world>>) {
   const profile = JSON.parse(await readFile(w.files.profile, "utf8"));

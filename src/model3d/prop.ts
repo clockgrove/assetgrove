@@ -48,6 +48,7 @@ import { PROP_3D_SPEC_SCHEMA } from "./spec-schema.ts";
 import { PHONE_PAINT_CHECK, phonePreview } from "./usdz.ts";
 import {
   ReferenceViewCache,
+  frontFirst,
   loadReferenceViews,
   planReferenceViews,
   requireFront,
@@ -86,7 +87,7 @@ async function subjectReferences(
     cache,
   );
   requireFront(viewed);
-  return [...viewed.filter((r) => r.view === "front"), ...viewed.filter((r) => r.view !== "front")];
+  return frontFirst(viewed);
 }
 
 function prompt(spec: AssetSpec, bible: StyleBible, size: PropSize): string {

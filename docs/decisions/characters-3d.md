@@ -8,6 +8,10 @@ Lit sprites, model reviews and USDZ previews share the glTF emission rule. The f
 
 The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
+## Detail levels count every draw
+
+Measure and budget triangles over the active scene. Simplify each triangle list once, charging its share and its small-part allowance for every node that draws it. Divide the excess by the largest part’s draw count and round up because each removed triangle saves one per draw. Keep up to 16 triangles per part and let QA reject a level that cannot fit. Strips and fans count in QA but are copied intact. Meshes referenced only outside the scene keep their own ratio targets so they still shrink without affecting the scene’s budget.
+
 ## Vertex paint follows the posed geometry
 
 Rig writes the decoded RGB or RGBA as floats in vertex order. Surface and fur samples multiply the base colour by interpolated paint. Look-dev bakes vertex paint and material tint into the albedo for projected and unseen texels alike. Repaint keeps both alpha multipliers and clears the baked RGB multipliers so later views apply the colour once. Painted UVs without a texture start on white.
@@ -96,6 +100,10 @@ A gait's QA samples can fall between keys, where a stance key blends into a swin
 ## Look-dev eye materials
 
 glTF material names can repeat. Bind and check the painted texture by index on the textured material and the material created for split triangles. Give that split material a unique name so the mask record and GLB extras identify the same surfaces to a game.
+
+## Look-dev coat names
+
+Only an omitted `seasons` gives an unnamed groom. Use the declared seasons for prompts, traits, map names and checks because the internal key `default` for a single unnamed groom is also a valid coat name.
 
 ## Look-dev files through rig and LOD
 
