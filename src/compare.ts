@@ -13,6 +13,7 @@ import { InputError } from "./errors.ts";
 import { drawDigits, textWidth } from "./image/digits.ts";
 import { createRaster, decodeImage, encodePng, setPixel, sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
+import { turntableFiles } from "./model3d/render.ts";
 import { boxRect, maskInside } from "./regions.ts";
 import type { Region } from "./regions.ts";
 import type { Reason } from "./types.ts";
@@ -66,10 +67,7 @@ export function turntableViews(address: string): string[] {
           .map((e) => join(dirname(address), e.name))
           .sort();
   return folders.flatMap((folder) =>
-    readdirSync(folder)
-      .filter((f) => f.endsWith(".png") && !f.startsWith("clip-"))
-      .sort()
-      .map((f) => join(folder, f)),
+    turntableFiles(readdirSync(folder)).map((f) => join(folder, f)),
   );
 }
 

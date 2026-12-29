@@ -190,7 +190,7 @@ test("a sprite-strip sheet has one key-frame row per candidate; a character-3d s
     ),
     [],
   );
-  assert.deepEqual(Array.from(three.data), Array.from(expected.raster.data));
+  assert.deepEqual(three.data, expected.raster.data);
 });
 
 test("a strip's key frames always include the frames QA flagged, the rest spread evenly", async () => {

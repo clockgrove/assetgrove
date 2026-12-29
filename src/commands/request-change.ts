@@ -57,6 +57,7 @@ import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
 import { imageSize } from "../model3d/scene.ts";
+import { turntableFiles } from "../model3d/render.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
@@ -923,21 +924,17 @@ version is appended with answers naming the requests. The run that made the asse
       run = staging.run;
       if (job === "audio-round") errors.push(...run.errors);
       else {
-        const renders = (c: StagedCandidate | undefined) =>
-          (c?.artifacts ?? [])
-            .filter((a) => a.endsWith(".png") && !basename(a).startsWith("clip-"))
-            .sort();
         const n = regions[0]!.view!;
         const viewRegions = regions.filter((r) => r.view === n);
         // The version's view: its turntable render in the library, else the one its run staged.
-        const sourceRender = renders(sourceCandidate)[n - 1];
+        const sourceRender = turntableFiles(sourceCandidate?.artifacts ?? [])[n - 1];
         const beforeView =
           turntableViews(asset.mediaPath)[n - 1] ??
           (sourceRender !== undefined
             ? join(resolve(args.runs ?? DEFAULT_RUNS), source.runId, sourceRender)
             : undefined);
         for (const [i, c] of run.candidates.entries()) {
-          const after = renders(c)[n - 1];
+          const after = turntableFiles(c.artifacts ?? [])[n - 1];
           if (beforeView === undefined || after === undefined) continue;
           const comparison = await compareRasters(
             decodeImage(new Uint8Array(await readFile(beforeView))),

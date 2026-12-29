@@ -24,18 +24,18 @@ async function character(t: TestContext, clip: string) {
   // Distinct pixels even for a symmetric model.
   const names = [
     ...views,
-    "clip-" + clip + "-0",
-    clip + "-frames",
-    clip + "-side",
-    clip + "-vs-reference",
+    `clip-${clip}-0`,
+    `${clip}-frames`,
+    `${clip}-side`,
+    `${clip}-vs-reference`,
   ];
   for (const [i, name] of names.entries())
-    await writeFile(join(folder, name + ".png"), encodePng(drawSubject(64, i * 2)));
+    await writeFile(join(folder, `${name}.png`), encodePng(drawSubject(64, i * 2)));
   return (n: number, expected: string) =>
     cli([
       "compare",
       model,
-      join(folder, expected + ".png"),
+      join(folder, `${expected}.png`),
       "--view",
       String(n),
       "--out",

@@ -6,6 +6,10 @@ A GLB can omit fallback geometry or images when an extension is required. Only p
 
 The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
+## Turntable view numbers
+
+Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. Sets without camera names use filename order. Clip frames, side strips and reference comparisons never count as views.
+
 ## A supplied model keeps its original bytes
 
 `stage-source` reads a self-contained `.glb` with the existing model checks and renders turntable views for review. It stages the input bytes because writing a decoded scene back can lose attachment nodes, extras and extensions. For a direct pick, hand-off adds metadata and skips profile compression to preserve these bytes. A supplied prop can animate nodes, so its manifest clips come from the model even though generation makes static props. Size and rig mismatches call for a corrected spec, profile or file. Import never changes the model to fit.

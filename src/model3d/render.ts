@@ -2,6 +2,7 @@
  * A deterministic CPU rasteriser for turntable views and clip frames of a `.glb` character: one fixed
  * perspective camera and light, a z-buffer, two-sided Lambert shading and base-colour textures.
  */
+import { basename } from "node:path";
 import { bufferViewBytes } from "./glb.ts";
 import type { Glb } from "./glb.ts";
 import { boundsOf, clips, posedPrimitives, samplePose } from "./scene.ts";
@@ -69,6 +70,27 @@ export const TURNTABLE_VIEWS = [
   { name: "side", yawDeg: 90 },
   { name: "back", yawDeg: 180 },
 ] as const;
+
+/** Number the available cameras in render order. Custom sets use filename order. */
+export function turntableFiles(files: readonly string[]): string[] {
+  const views = TURNTABLE_VIEWS.flatMap(({ name }) =>
+    files.filter((file) => basename(file) === `${name}.png`),
+  );
+  if (views.length > 0) return views;
+
+  return files
+    .filter((file) => {
+      const name = basename(file);
+      return (
+        name.endsWith(".png") &&
+        !name.startsWith("clip-") &&
+        !name.endsWith("-frames.png") &&
+        !name.endsWith("-side.png") &&
+        !name.endsWith("-vs-reference.png")
+      );
+    })
+    .sort();
+}
 
 const BACKGROUND = 0xd8;
 const ELEVATION = (15 * Math.PI) / 180;
