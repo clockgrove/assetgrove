@@ -11,7 +11,7 @@ A phone photo names where, when and on what device it is taken, and is stored tu
   - WebP keeps image, alpha, animation and `ICCP` chunks; `EXIF`, `XMP ` and unknown chunks go.
 - **With a turn to apply, and a HEIC or HEIF:** decoded and written again as the [HEIC entry](staging.md#a-heic-or-heif-reference-goes-on-as-a-jpeg-its-region-as-a-png) says; neither encoder writes metadata. Only a JPEG's ICC profile is carried over.
 - **The mark.** The digital source type mark is written back alone: `plan` reads a key pose's from the bytes sent. A file with only that mark, or no metadata, goes on unchanged.
-- **Records** name the file by its own sha256 and media type (`region`); a call's reference hash is of the bytes sent.
+- **File records** use `sourceRecord` (`src/image/region.ts`) for the original sha256 and media type. This lets `apply` compare the file on disk with the plan and detect even a metadata edit. A call’s `referenceHashes` identify the prepared bytes sent.
 - **Refused, not sent:** a file whose container does not read.
 
 ## No image leaves in a provider call with its metadata

@@ -35,7 +35,7 @@ import type {
 import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
 import { DEFAULT_THRESHOLDS } from "./templates.ts";
-import { regionFields } from "../image/region.ts";
+import { sourcePath } from "../image/region.ts";
 import { compositeMasked, fitsMaskedFrame, spliceMasked } from "../image/masked-edit.ts";
 
 export const DEFAULT_FIX_CAP_USD = 2;
@@ -718,11 +718,7 @@ function finishFix(
     neighbour !== undefined
       ? { neighbour }
       : {
-          keyPose: {
-            path: (first as LoadedReference).path,
-            sha256: (first as LoadedReference).region?.sha256 ?? (first as LoadedReference).sha256,
-            ...regionFields((first as LoadedReference).region),
-          },
+          keyPose: sourcePath(first),
         };
   const at = now().toISOString();
   const fix: FrameFix = {

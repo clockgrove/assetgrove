@@ -57,6 +57,7 @@ import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
 import { imageSize } from "../model3d/scene.ts";
+import { TURNTABLE_VIEWS, turntableFiles } from "../model3d/render.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
@@ -705,6 +706,22 @@ async function recordRequests(
   });
 }
 
+// Derived runs include several sets and comparison sheets. Match the new round's
+// camera to the full-detail model or the first staged season.
+function versionView(files: readonly string[], n: number): string | undefined {
+  const camera = TURNTABLE_VIEWS[n - 1]?.name;
+  if (camera === undefined) return undefined;
+  const image = `${camera}.png`;
+  return (
+    files.find((file) => basename(file) === image) ??
+    files.find((file) => basename(file) === `lod0-${image}`) ??
+    files.find(
+      (file) => basename(file).startsWith("after-") && basename(file).endsWith(`-${image}`),
+    ) ??
+    turntableFiles(files)[n - 1]
+  );
+}
+
 /** Where a region lies, in words for the prompt. */
 function whereOf(region: Region): string {
   if (region.shape.kind === "mask") return "in the area the mask marks";
@@ -924,21 +941,17 @@ version is appended with answers naming the requests. The run that made the asse
       run = staging.run;
       if (job === "audio-round") errors.push(...run.errors);
       else {
-        const renders = (c: StagedCandidate | undefined) =>
-          (c?.artifacts ?? [])
-            .filter((a) => a.endsWith(".png") && !basename(a).startsWith("clip-"))
-            .sort();
         const n = regions[0]!.view!;
         const viewRegions = regions.filter((r) => r.view === n);
         // The version's view: its turntable render in the library, else the one its run staged.
-        const sourceRender = renders(sourceCandidate)[n - 1];
+        const sourceRender = versionView(sourceCandidate?.artifacts ?? [], n);
         const beforeView =
-          turntableViews(asset.mediaPath)[n - 1] ??
+          versionView(turntableViews(asset.mediaPath), n) ??
           (sourceRender !== undefined
             ? join(resolve(args.runs ?? DEFAULT_RUNS), source.runId, sourceRender)
             : undefined);
         for (const [i, c] of run.candidates.entries()) {
-          const after = renders(c)[n - 1];
+          const after = turntableFiles(c.artifacts ?? [])[n - 1];
           if (beforeView === undefined || after === undefined) continue;
           const comparison = await compareRasters(
             decodeImage(new Uint8Array(await readFile(beforeView))),

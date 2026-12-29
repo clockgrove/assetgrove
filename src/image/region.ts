@@ -287,7 +287,7 @@ export async function loadSourceReference(
 }
 
 /** The record fields naming a source's region and mask beside the file: `region` and `mask`, each when given. */
-export function regionFields(region: SourceRegion | undefined): {
+function regionFields(region: SourceRegion | undefined): {
   region?: string;
   mask?: { path: string; sha256: string };
 } {
@@ -298,8 +298,22 @@ export function regionFields(region: SourceRegion | undefined): {
 }
 
 /** How a record names a source: the file's sha256 and media type, and the region and mask when given. */
-export function sourceRecord(ref: { sha256: string; mediaType: string; region?: SourceRegion }) {
+export function sourceRecord(ref: {
+  sha256: string;
+  mediaType: string;
+  region?: SourceRegion | undefined;
+}) {
   return ref.region
     ? { sha256: ref.region.sha256, mediaType: ref.region.mediaType, ...regionFields(ref.region) }
     : { sha256: ref.sha256, mediaType: ref.mediaType };
+}
+
+/** File provenance where the record carries a path and optional selection, without a media type. */
+export function sourcePath(ref: LoadedReference) {
+  const { mediaType: _, ...fields } = sourceRecord(ref);
+  return { path: ref.path, ...fields };
+}
+
+export function referenceRecord(ref: LoadedReference) {
+  return { role: ref.role, path: ref.path, sha256: sourceRecord(ref).sha256 };
 }

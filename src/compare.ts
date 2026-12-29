@@ -14,6 +14,7 @@ import { InputError } from "./errors.ts";
 import { drawDigits, textWidth } from "./image/digits.ts";
 import { createRaster, decodeImage, encodePng, setPixel, sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
+import { turntableFiles } from "./model3d/render.ts";
 import { boxRect, maskInside } from "./regions.ts";
 import type { Region } from "./regions.ts";
 import type { Reason } from "./types.ts";
@@ -67,18 +68,15 @@ export function turntableViews(address: string): string[] {
           .map((e) => join(dirname(address), e.name))
           .sort();
   return folders.flatMap((folder) =>
-    readdirSync(folder)
-      .filter((f) => f.endsWith(".png") && !f.startsWith("clip-"))
-      .sort()
-      .map((f) => join(folder, f)),
+    turntableFiles(readdirSync(folder)).map((f) => join(folder, f)),
   );
 }
 
 /**
  * The turntable renders of the asset at `media`, for a call that sends them: the pictures beside it
  * named as a view (`front.png`, `view-1.png`), but not its references (`<model>-refs/`,
- * `<model>-turnaround/`) and none of a model beside it with a longer name (`boat-house` beside `boat`). None when the asset is
- * no `.glb` or they cannot be read.
+ * `<model>-turnaround/`) nor the views of a model beside it with a longer name (`boat-house` beside
+ * `boat`). None when the asset is no `.glb` or they cannot be read.
  */
 export function rendersOf(media: string): string[] {
   if (extname(media).toLowerCase() !== ".glb") return [];

@@ -1,3 +1,4 @@
+import { referenceRecord, sourceRecord } from "../image/region.ts";
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
@@ -885,7 +886,7 @@ export const stillGenerator: Generator = {
             const { results, reasons } = await checkLandmarks(ctx.call, composition, strip);
             const image = {
               path: composition.reference.path,
-              sha256: composition.reference.sha256,
+              sha256: sourceRecord(composition.reference).sha256,
               ...composition.size,
             };
             const kept = results.every((r) => r.within);
@@ -981,7 +982,7 @@ export const spriteStripGenerator: Generator = {
     const frames = sents.map((sent, i) => asRaster(sent.image, `frame ${i + 1}`));
     const qaRefs = [...inputs.subject, inputs.perspective];
     return finish(ctx, grid, frames, qaRefs, prompt, {
-      keyPose: { role: keyPose.role, path: keyPose.path, sha256: keyPose.sha256 },
+      keyPose: referenceRecord(keyPose),
     });
   },
 };

@@ -3,6 +3,7 @@
  * character look on its own UVs, fur groom maps per season, and eyes that catch light, checks
  * them, and stages the result as a one-candidate run that `pick` hands off (docs/look-dev.md). The mesh, UVs and rig are never regenerated. Assetgrove never approves it.
  */
+import { referenceRecord } from "../../image/region.ts";
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join, posix, resolve } from "node:path";
@@ -2052,7 +2053,7 @@ export async function lookDev(
           proportions: bible.subjects?.[subject]?.description ?? subject,
           palette: bible.palette,
         },
-        references: references.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
+        references: references.map(referenceRecord),
       },
       references,
       candidate: {

@@ -5,6 +5,7 @@
  * provider's library has, and an identity call on the rendered views; all are reserved against the
  * cap before the run's first call. QA runs before the pick and is recorded per candidate.
  */
+import { referenceRecord } from "../image/region.ts";
 import { CORE_PROFILE_SCHEMA } from "../generators/spec-schema.ts";
 import { concurrentCalls } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -111,7 +112,7 @@ export function identityRecordOf(
     proportions: description,
     palette: bible.palette,
   };
-  const refs = references.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 }));
+  const refs = references.map(referenceRecord);
   return {
     subject,
     version: bible.version,
