@@ -1,3 +1,4 @@
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { InputError } from "../errors.ts";
 import { readFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
@@ -209,6 +210,7 @@ confirmation authorizes this generation spend; resulting assets remain pending r
     if (args.dryRun)
       return dryRunOutcome(work, formatWork("apply", work), ledger, undefined, color);
     const dir = ctx.run?.dir ?? work.runDir;
+    const promptPolicy = currentPromptPolicy(ctx.run?.promptPolicy);
     const result = await applyPlan(args.plan, {
       provider: providers,
       ledger,
@@ -217,7 +219,7 @@ confirmation authorizes this generation spend; resulting assets remain pending r
       promptAllow: ctx.settings.promptPolicy.allow,
       outDir: dirname(dir),
       ...(args.note !== undefined && { note: args.note }),
-      ...(ctx.run?.promptPolicy !== undefined && { promptPolicy: ctx.run.promptPolicy }),
+      ...(promptPolicy && { promptPolicy }),
       runId: basename(dir),
       ...(ctx.extensions && { kinds: ctx.extensions }),
       ...(choice.references.length > 0 && {

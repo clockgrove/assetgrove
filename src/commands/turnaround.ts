@@ -1,3 +1,4 @@
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { resolveStyle } from "../style.ts";
 import { requireVideoDecodeApproval } from "../animation/video-decode.ts";
 import { loadBible } from "../bible.ts";
@@ -423,7 +424,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         { runDir, frames: video.choices, spentUsd: budget.spentUsd },
         `no frame of the video shows the whole subject: ${usd(budget.spentUsd)} spent, no sheet made`,
       );
-    const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
+    const promptPolicy = currentPromptPolicy(work.promptPolicy);
     const record = await runTurnaround({
       subject: args.subject,
       photos: [...photos, ...video.photos],

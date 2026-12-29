@@ -1,3 +1,4 @@
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { basename, dirname } from "node:path";
 import { readJson, readModel, loadProfile, loadStyleBible } from "../inputs.ts";
 import {
@@ -185,6 +186,7 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
     }
     // The runner opened the request's run directory `<runs>/r-<16 hex>/`; look-dev runs in it.
     const dir = ctx.run?.dir ?? work.runDir;
+    const promptPolicy = currentPromptPolicy(work.promptPolicy);
     const { run, runDir, passed } = await lookDev({
       model: model!,
       provenance: provenance!,
@@ -202,7 +204,7 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
       capUsd,
       stateDir: ctx.settings.stateDir,
       log: ctx.log,
-      ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
+      ...(promptPolicy && { promptPolicy }),
     });
     const fields = { runDir, ...run };
     const human = formatRun(run, runDir);

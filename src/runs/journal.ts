@@ -414,3 +414,8 @@ export function withRunScope<T>(run: RunScope, body: () => Promise<T>): Promise<
 export function currentRunScope(): RunScope | undefined {
   return scope.getStore();
 }
+
+/** Record the check after model review and any human clearance, falling back to this request's plan. */
+export function currentPromptPolicy(fallback?: PromptPolicyRecord): PromptPolicyRecord | undefined {
+  return currentRunScope()?.promptPolicy ?? fallback;
+}

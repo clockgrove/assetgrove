@@ -149,6 +149,7 @@ test("weather keeps supplier terms", async (t) => {
   const report = await json(join("runs", basename(String(set["runDir"])), "versions.json"));
   const run = JSON.parse(await readFile(join(report.results[0].runDir, "run.json"), "utf8"));
   assert.deepEqual(run.candidates[0].provenance.origin, origin);
+  assert.equal(run.candidates[0].provenance.promptPolicy.probability, 0);
 });
 
 test("weather checks project limits before prompt policy", async (t) => {

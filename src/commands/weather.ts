@@ -1,3 +1,4 @@
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { sourceRecord } from "../image/region.ts";
 import { editedFields } from "../image/edited-fields.ts";
 import type { LoadedReference } from "../types.ts";
@@ -178,7 +179,7 @@ export async function makeWeather(
       const digitalSourceType = modelEditSourceType(candidate.provenance.digitalSourceType);
       const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
       const calls = caller.records;
-      const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
+      const promptPolicy = currentPromptPolicy(work.promptPolicy);
       const provenance: Provenance = bindProvenance(
         {
           weatherSet: { source, name, versions },

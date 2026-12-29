@@ -516,6 +516,7 @@ test("apply's run record carries the model check's answer on an ambiguous name i
   assert.equal(policy.probability, 0.1);
   for (const candidate of record["candidates"] as Doc[])
     assert.deepEqual(candidate["provenance"].promptPolicy, policy);
+  assert.ok(record["candidates"].length > 0);
 });
 
 test("each input file's prompt text is labelled by what it is, and the model is told what each label means", async () => {

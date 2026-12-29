@@ -1,3 +1,4 @@
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -249,6 +250,7 @@ export const generatePiecesCommand = defineCommand<Args>({
         resolveStyle(profile.value.style, request.bible.value.palette).color,
       );
     const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
+    const promptPolicy = currentPromptPolicy(ctx.run?.promptPolicy);
     budget.check(estimate, "drawing and identifying pieces including one repair pass");
     const caller = new Caller({
       provider: providers,
@@ -260,7 +262,7 @@ export const generatePiecesCommand = defineCommand<Args>({
       ...request,
       caller,
       target: resolve(args.target),
-      ...(ctx.run?.promptPolicy && { promptPolicy: ctx.run.promptPolicy }),
+      ...(promptPolicy && { promptPolicy }),
     });
     const fields = { ...result, spentUsd: budget.spentUsd, runDir: work.runDir };
     const human = [

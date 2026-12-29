@@ -97,7 +97,7 @@ import {
   specReads,
   styleBibleReads,
 } from "../runs/plan.ts";
-import { currentRunScope } from "../runs/journal.ts";
+import { currentPromptPolicy, currentRunScope } from "../runs/journal.ts";
 import type { PlanJob } from "../runs/plan.ts";
 import { roleOf } from "../routes.ts";
 import { estimateClause, estimatedUsd, ledgerFor } from "../spend.ts";
@@ -949,6 +949,7 @@ version is appended with answers naming the requests. The run that made the asse
         "",
       );
     const dir = ctx.run?.dir ?? work.runDir;
+    const promptPolicy = currentPromptPolicy(work.promptPolicy);
     const runId = basename(dir);
     const recorded = await recordRequests(args, ctx, prepared, runId);
     const answers = recorded.annotations.map((a) => a.id);
@@ -990,7 +991,7 @@ version is appended with answers naming the requests. The run that made the asse
         note,
         log: ctx.log,
         stateDir: ctx.settings.stateDir,
-        ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
+        ...(promptPolicy && { promptPolicy }),
       });
       run = staging.run;
       if (job === "3d-round") {
@@ -1203,7 +1204,7 @@ version is appended with answers naming the requests. The run that made the asse
       const editRecord = (): RunRecord => ({
         runId,
         runDir: dir,
-        ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
+        ...(promptPolicy && { promptPolicy }),
         createdAt,
         spec: source.spec,
         specDir: source.specDir,
@@ -1364,6 +1365,7 @@ version is appended with answers naming the requests. The run that made the asse
             const calls = caller.records;
             const provenance: Provenance = {
               ...(sourceProvenance ?? ({} as Provenance)),
+              ...(promptPolicy && { promptPolicy }),
               route: calls.map((c) => c.route).join(" + "),
               models: [...new Set(calls.map((c) => c.model))],
               prompt,
