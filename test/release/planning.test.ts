@@ -1,3 +1,4 @@
+import "../fixtures/env.ts";
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -52,6 +53,7 @@ import {
   encodePng,
   decodeImage,
   opaqueBox,
+  parseHex,
   setPixel,
 } from "../../src/image/raster.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
@@ -1225,11 +1227,7 @@ async function paletteRun(rule: "full" | "palette", palette = redBlue, twoColour
   const image = createRaster(32, 32);
   for (let y = 8; y < 24; y++)
     for (let x = 8; x < 24; x++) {
-      const rgb = twoColours
-        ? x < 16
-          ? ([10, 10, 10] as const)
-          : ([238, 238, 238] as const)
-        : ([255, 0, 0] as const);
+      const rgb = parseHex(palette[twoColours && x < 16 ? 1 : 0]!);
       setPixel(image, x, y, [...rgb, 255]);
     }
   const provider = scripted({ image });
