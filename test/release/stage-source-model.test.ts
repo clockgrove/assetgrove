@@ -246,17 +246,22 @@ test("glb6 a biped spec under a quadruped rig names both gaits", async (t) => {
 for (const second of ["open", "close"]) {
   const scenario = second === "open" ? "duplicateLOD" : "uniqueLOD";
   test(`${scenario} stage-source through lod and pick keeps both lengths`, async (t) => {
-    const source = syntheticCharacter({
-      triangles: 1200,
-      clips: [
-        { name: "open", durationS: 1.5, loopClosed: false },
-        { name: second, durationS: 2, loopClosed: false },
-      ],
-    });
+    const glb = parseGlb(
+      syntheticCharacter({
+        triangles: 1200,
+        clips: [
+          { name: "open", durationS: 1.5, loopClosed: false },
+          { name: second, durationS: 2, loopClosed: false },
+        ],
+      }),
+    );
+    const scene = glb.json.scenes![0]!;
+    scene.nodes = [glb.json.nodes!.push({ name: "root", children: scene.nodes }) - 1];
+    const source = writeGlb(glb);
     const { staged, target } = await setup(
       t,
       {
-        budgets: { lods: 2 },
+        budgets: { ...PROFILE_PRESETS["model-3d"]!().model3d!.budgets, lods: 2 },
         lods: [
           { level: 0, triangleRatio: 1, minScreenHeight: 0.1 },
           { level: 1, triangleRatio: 0.5, minScreenHeight: 0 },
@@ -266,8 +271,8 @@ for (const second of ["open", "close"]) {
     );
     const { result } = await staged(character);
     const clips = [
-      { name: "open", durationMs: 1500 },
-      { name: second, durationMs: 2000 },
+      { name: "open", durationMs: 1500, loop: false },
+      { name: second, durationMs: 2000, loop: false },
     ];
     assert.deepEqual(result.fields.clips, clips);
     const lod = await cli([

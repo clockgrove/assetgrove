@@ -12,7 +12,7 @@ import { compressGlb, compressionSettings, compresses, uncompressedGlb } from ".
 import type { CompressionRecord, ModelCompression } from "./compress.ts";
 import { replaceImage } from "./lookdev/edit.ts";
 import { validatorCheck } from "./qa.ts";
-import { boundsOf, clips, imageName, measure, posedPrimitives } from "./scene.ts";
+import { boundsOf, clipMatcher, imageName, measure, posedPrimitives } from "./scene.ts";
 
 export const SIDE_IMAGE_MODES = ["beside", "embedded"] as const;
 export type SideImageMode = (typeof SIDE_IMAGE_MODES)[number];
@@ -152,12 +152,12 @@ function embedSideImages(output: ModelHandoff): ModelHandoff {
  */
 function measuredDurations(glb: Glb, clipList: unknown): unknown {
   if (!Array.isArray(clipList)) return clipList;
-  const measured = new Map(clips(glb).map((c) => [c.name, c.durationS * 1000]));
+  const nextClip = clipMatcher(glb);
   return clipList.map((clip: Record<string, unknown>) => {
-    const durationMs = measured.get(clip["name"] as string);
-    return durationMs === undefined || clip["durationMs"] === undefined
+    const match = nextClip(clip["name"] as string);
+    return !match || clip["durationMs"] === undefined
       ? clip
-      : { ...clip, durationMs };
+      : { ...clip, durationMs: match.durationS * 1000 };
   });
 }
 

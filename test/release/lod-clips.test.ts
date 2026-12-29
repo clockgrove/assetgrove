@@ -22,7 +22,7 @@ test("sampleOccurrence checks each equal-length take's output accessor", () => {
     const level = model(2, 2);
     level.json.animations![index]!.samplers[0]!.output = level.json.accessors!.length;
     const check = clipsCheck(full, level, 1);
-    assert.equal(check.code, "lod-1-clips");
+    assert.equal(check.check, "lod-1-clips");
     assert.equal(check.passed, false);
   }
 });

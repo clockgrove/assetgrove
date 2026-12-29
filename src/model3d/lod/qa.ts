@@ -9,7 +9,7 @@ import { accessorElements, readAccessor } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { FRAMES_PER_CLIP } from "../profile.ts";
 import { renderViewWithDepth, TURNTABLE_VIEWS } from "../render.ts";
-import { clips, samplePose } from "../scene.ts";
+import { clipMatcher, clips, samplePose } from "../scene.ts";
 import type { Bounds, Pose } from "../scene.ts";
 import type { SimplifiedPrimitive } from "./simplify.ts";
 
@@ -220,9 +220,10 @@ export function rigCheck(
 /** Every clip of the full model plays on the level: present by name, same length, samples. */
 export function clipsCheck(full: Glb, level: Glb, levelIndex: number): Reason {
   const problems: string[] = [];
-  const own = clips(level);
-  for (const clip of clips(full)) {
-    const match = own.find((c) => c.name === clip.name);
+  const expected = clips(full);
+  const nextClip = clipMatcher(level);
+  for (const clip of expected) {
+    const match = nextClip(clip.name);
     if (!match) {
       problems.push(`no clip "${clip.name}"`);
       continue;
@@ -234,7 +235,7 @@ export function clipsCheck(full: Glb, level: Glb, levelIndex: number): Reason {
       problems.push(`"${clip.name}" does not sample`);
     }
   }
-  const names = clips(full).map((c) => c.name);
+  const names = expected.map((c) => c.name);
   return deterministic(
     `lod-${levelIndex}-clips`,
     problems.length === 0,

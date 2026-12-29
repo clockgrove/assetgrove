@@ -73,6 +73,10 @@ The selected frames carry their durations and the tag's direction through hand-o
 - **The check.** Each texture's full-size level is transcoded by the same build and compared with its source (RMSE over RGBA). The limit is `textures.ktx2.maxRmse`, by default 4 for UASTC and 12 for ETC1S (`DEFAULT_MAX_RMSE`). A texture above it is refused before anything is written. Mip levels are not compared.
 - KTX2 carries the AI mark in its `XMP` key-value entry and takes no C2PA manifest.
 
+## Matching 3D animations
+
+LOD checks and hand-off measurements match the nth occurrence of a clip name to the nth animation with that name in file order. Names can repeat, and a manifest can omit or reorder clips. Each match consumes one animation so a missing take cannot borrow another take’s length or samples.
+
 ## Compressed 3D hand-off: meshopt and KTX2 through glTF-Transform
 
 - **Libraries.** glTF-Transform's `EXTMeshoptCompression` (4.5.1) with meshoptimizer's WebAssembly (1.3.0), and `KHRTextureBasisu` with the `ktx2-encoder` build above. `gltfpack` optimises the whole scene, so the file checked would not be the file handed off; `@gltf-transform/functions` quantizes and shells out to native tools.
