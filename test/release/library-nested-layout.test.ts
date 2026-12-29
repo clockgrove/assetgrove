@@ -1,7 +1,7 @@
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { copyFile, mkdir, rename, rm } from "node:fs/promises";
+import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
@@ -51,7 +51,7 @@ async function picked(t: TestContext, field: string, folder = "ui/icons", hash =
       join(world.dir, "profile.json"),
       "--json",
     ]);
-  return { check, picture: join(target, "assets", folder, "lamp.png") };
+  return { check, target, world, picture: join(target, "assets", folder, "lamp.png") };
 }
 
 for (const [name, field] of [
@@ -109,5 +109,62 @@ test("literal-folder treats punctuation literally when pairing a missing picture
       (p: { file: string; code: string }) =>
         p.file === "lamp.json" && p.code === "manifest_without_media",
     ),
+  );
+});
+
+test("existing-layout ignores deeper references and game data", async (t) => {
+  const { check, target, world, picture } = await picked(t, "spec.area", "icons");
+  world.profile.kinds = {
+    strip: {
+      layout: {
+        media: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.{{output.extension}}",
+        manifest: "assets/data/{{spec.area}}/{{spec.assetId}}.json",
+      },
+    },
+  };
+  await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
+  for (const path of [
+    "assets/icons/refs/sketch.png",
+    "assets/source/lamp/refs/sketch.png",
+    "assets/data/icons/levels/one.json",
+  ]) {
+    await mkdir(dirname(join(target, path)), { recursive: true });
+    if (path.endsWith(".json")) await writeFile(join(target, path), "{}");
+    else await copyFile(picture, join(target, path));
+  }
+  const result = await check();
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+});
+
+test("missing-picture cannot borrow another card's media through an override", async (t) => {
+  const { check, target, world, picture } = await picked(t, "spec.area");
+  world.profile.library = { root: "assets" };
+  world.profile.kinds = { still: { layout: { ...world.profile.layout } } };
+  world.profile.layout = {
+    media: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.png",
+    manifest: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.json",
+  };
+  await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
+  const dir = join(target, "assets/source/walker");
+  await mkdir(dir, { recursive: true });
+  await rename(picture, join(dir, "lamp.png"));
+  await writeFile(
+    join(dir, "walker-lamp.md"),
+    "---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Walker\nkind: strip\nanimationFamily: lamp\nresource: lamp.png\n---\n",
+  );
+  const result = await check();
+  assert.equal(result.code, 6, result.stdout);
+  assert.ok(
+    !JSON.parse(result.stdout).error.problems.some((p: { code: string }) =>
+      ["card_invalid", "media_without_card"].includes(p.code),
+    ),
+    result.stdout,
+  );
+  assert.ok(
+    JSON.parse(result.stdout).error.problems.some(
+      (p: { file: string; code: string }) =>
+        p.file === "lamp.json" && p.code === "manifest_without_media",
+    ),
+    result.stdout,
   );
 });
