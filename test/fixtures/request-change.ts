@@ -107,6 +107,7 @@ const paint = (r) => {
 };
 export default {
   paid: true,
+  outputChecked: data.outputChecked,
   ...(data.mask === false && { capabilities: ["image", "edit", "vision", "decide"] }),
   image: data.held ? hold(paint) : paint,
   vision: () => ({ text: "ok" }),
@@ -129,6 +130,7 @@ export async function script(
     template?: string;
     held?: boolean;
     reply?: string;
+    outputChecked?: boolean;
   } = {},
 ) {
   const path = join(dir, `script-${options.mask === false ? "plain" : "mask"}.mjs`);

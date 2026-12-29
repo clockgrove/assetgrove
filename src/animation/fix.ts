@@ -449,7 +449,7 @@ export async function fixFrame(
   const steps: TransformStep[] = [];
   const edited = decodeImage(returned.bytes);
   if (options.mask !== undefined && maskRef !== undefined) {
-    if (!fitsMaskedFrame(bad, edited, record.output?.requested.aspectRatio))
+    if (!fitsMaskedFrame(bad, edited, record.output?.requested))
       throw new ProviderError(
         `cannot map edit ${edited.width}x${edited.height} onto masked frame ${bad.width}x${bad.height}`,
       );

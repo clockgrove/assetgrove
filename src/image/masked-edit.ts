@@ -3,7 +3,7 @@
  * image takes only the masked pixels from what it returns, so every pixel outside the mask, its
  * alpha included, is the version's own.
  */
-import { matchesAspectRatio, matchesRatio } from "../image-output.ts";
+import { matchesAspectRatio, matchesRatio, type RequestedOutput } from "../image-output.ts";
 import { maskInside } from "../regions.ts";
 import { createRaster, sizedTo } from "./raster.ts";
 import type { Raster } from "./raster.ts";
@@ -55,11 +55,16 @@ export function sameShape(before: Raster, result: Raster): boolean {
 }
 
 /** A masked frame can also be mapped back from the supported ratio sent for this edit. */
-export function fitsMaskedFrame(frame: Raster, result: Raster, requestedRatio?: string): boolean {
+export function fitsMaskedFrame(
+  frame: Raster,
+  result: Raster,
+  requested?: RequestedOutput,
+): boolean {
   return (
     sameShape(frame, result) ||
-    (requestedRatio !== undefined &&
-      matchesAspectRatio(result.width, result.height, requestedRatio))
+    requested?.size === `${result.width}x${result.height}` ||
+    (requested?.aspectRatio !== undefined &&
+      matchesAspectRatio(result.width, result.height, requested.aspectRatio))
   );
 }
 
