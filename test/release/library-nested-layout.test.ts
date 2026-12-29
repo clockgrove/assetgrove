@@ -12,6 +12,7 @@ import { configureStill, passingScript, stageArgs } from "../fixtures/library-st
 import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const id = "{{spec.assetId}}";
+const family = "{{spec.animationFamily}}";
 const ext = "{{output.extension}}";
 const sha = "{{output.sha256}}";
 const baseManifest = `assets/${id}.json`;
@@ -23,6 +24,7 @@ async function picked(
   media = `assets/{{${field}}}/${id}.png`,
   manifest = baseManifest,
   stillMedia?: string,
+  animationFamily?: string,
 ) {
   const world = await syntheticWorld();
   t.after(() => rm(world.dir, { recursive: true, force: true }));
@@ -35,7 +37,9 @@ async function picked(
   approve(passingScript);
   const fields = { area: folder };
   const spec = { kind: "still", assetId: "lamp", subject: "fern", fields } as const;
-  const staged = await cli(await stageArgs(world, spec));
+  const staged = await cli(
+    await stageArgs(world, animationFamily ? { ...spec, animationFamily } : spec),
+  );
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const run = JSON.parse(staged.stdout).runDir;
   const pick = await cli(["pick", "--run", run, "--candidate", "c1", "--target", target, "--json"]);
@@ -62,11 +66,6 @@ for (const [name, field] of [
   ["profile-folder", "profile.folder"],
   ["spec-folder", "spec.area"],
 ] as const) {
-  test(`${name} pairs the nested lamp with its manifest`, async (t) => {
-    const { passes } = await picked(t, field);
-    await passes();
-  });
-
   test(`missing-picture in ${name} leaves the lamp manifest stranded`, async (t) => {
     const { problems, picture } = await picked(t, field);
     await copyFile(picture, join(dirname(picture), "other.png"));
@@ -86,13 +85,23 @@ for (const [name, field] of [
   });
 }
 
-for (const hash of [false, true]) {
-  test(`existing-layout with single folder and ${hash ? "hash and extension" : "asset id"}`, async (t) => {
-    const media = hash ? `assets/{{spec.area}}/${sha}.${ext}` : undefined;
-    const manifest = hash ? `assets/${sha}.json` : baseManifest;
-    const { passes } = await picked(t, "spec.area", "icons", media, manifest);
-    await passes();
-  });
+for (const [name, field, folder, media, manifest, animation] of [
+  ["profile-folder pairs the nested lamp with its manifest", "profile.folder"],
+  ["spec-folder pairs the nested lamp with its manifest", "spec.area"],
+  ["existing-layout with single folder and asset id", "spec.area", "icons"],
+  [
+    "existing-layout with single folder and hash and extension",
+    "spec.area",
+    "icons",
+    `assets/{{spec.area}}/${sha}.${ext}`,
+    `assets/${sha}.json`,
+  ],
+  ["existing-layout with trailing slash", "profile.folder", "icons/"],
+  ["animated-folder pairs the nested lamp", "spec.area", "ui/icons", undefined, undefined, "walk"],
+] as const) {
+  test(name, async (t) =>
+    (await picked(t, field, folder, media, manifest, undefined, animation)).passes(),
+  );
 }
 
 test("literal-folder treats punctuation literally when pairing a missing picture", async (t) => {
@@ -157,16 +166,25 @@ test("existing-layout survives a later kind override", async (t) => {
   await passes();
 });
 
-test("existing-layout ignores game files beside a kind override", async (t) => {
-  const media = "assets/characters/{{spec.assetId}}/{{spec.assetId}}.png";
-  const manifest = "assets/{{spec.area}}/{{spec.assetId}}.json";
-  const { passes, target } = await picked(t, "spec.area", "icons", undefined, manifest, media);
-  const dir = join(target, "assets/characters/lamp");
-  await writeFile(join(dir, "stats.json"), "{}");
-  await copyFile(join(dir, "lamp.png"), join(dir, "ref.png"));
-  await passes();
-});
-
+for (const animation of [undefined, "walk"]) {
+  test(`existing-layout ignores game files beside a kind override ${animation ?? "still"}`, async (t) => {
+    const media = `assets/characters/${id}/${id}${animation ? `-${family}` : ""}.png`;
+    const manifest = "assets/{{spec.area}}/{{spec.assetId}}.json";
+    const { passes, target } = await picked(
+      t,
+      "spec.area",
+      "icons",
+      undefined,
+      manifest,
+      media,
+      animation,
+    );
+    const dir = join(target, "assets/characters/lamp");
+    await writeFile(join(dir, "stats.json"), "{}");
+    await copyFile(join(dir, animation ? "lamp-walk.png" : "lamp.png"), join(dir, "ref.png"));
+    await passes();
+  });
+}
 test("existing-layout detects a path collision with a literal null field before pick", () => {
   const profile = syntheticProfile({
     layout: { media: "assets/{{spec.area}}.json", manifest: "assets/null.json" },
