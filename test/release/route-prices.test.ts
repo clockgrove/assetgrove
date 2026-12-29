@@ -106,8 +106,8 @@ test("a turnaround dry run forecasts the listed price of its default run", async
   const listed = defaultRoutePrices().find(
     (p) => p.provider === "vercel-ai-gateway" && p.route === "turnaround",
   );
-  assert.equal(dry["plan"].calls, listed?.callsPerRun);
-  assert.ok(Math.abs(dry["plan"].estimateUsd - (listed?.runUsd ?? 0)) < 1e-9);
+  assert.equal(dry["plan"].calls, (listed?.callsPerRun ?? 0) + 1);
+  assert.ok(Math.abs(dry["plan"].estimateUsd - 0.001 - (listed?.runUsd ?? 0)) < 1e-9);
   assert.equal(dry["plan"].perCall[0].estimatedCostUsd, listed?.reservationUsd);
 });
 

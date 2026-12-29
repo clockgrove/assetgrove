@@ -568,7 +568,7 @@ test("a family with no library clip is reported missing and the candidate is kep
   );
   assert.deepEqual(
     doc(dry)["plan"].perRequest.map((c: { operation: string }) => c.operation),
-    ["clip-map"],
+    ["clip-map", "prompt-policy"],
   );
   const r = await cli([
     "stage",
@@ -595,7 +595,7 @@ test("a family that is not a library key is mapped by one clip-map decision per 
   const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
   assert.deepEqual(
     doc(dry)["plan"].perRequest.map((c: { operation: string }) => c.operation),
-    ["clip-map", "clip-map", "clip-map"],
+    ["clip-map", "clip-map", "clip-map", "prompt-policy"],
   );
   const run = async (map: Record<string, unknown>, runs: string) => {
     const r = await cli(
@@ -881,7 +881,7 @@ test("a subject the bible shows no front view of is refused at the plan step, dr
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.deepEqual(
     doc(r)["plan"].perRequest.map((c: { operation: string }) => c.operation),
-    ["reference-view"],
+    ["reference-view", "prompt-policy"],
   );
 });
 

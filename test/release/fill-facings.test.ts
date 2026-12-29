@@ -131,6 +131,10 @@ test("fill-facings --dry-run mirrors the west of the east that exists, generates
     ],
   );
   assert.equal(d.plan.sheets, 2);
+  assert.equal(d.plan.estimateUsd, d.forecastUsd);
+  const low = await cli([...args, "--dry-run", "--json", "--cap", String(d.forecastUsd - 0.0005)]);
+  assert.equal(low.code, 3);
+  assert.equal(JSON.parse(low.stdout).plan.withinCap, false);
   assert.equal(
     d.plan.perCall.filter((c: { operation: string }) => c.operation === "sheet").length,
     2,

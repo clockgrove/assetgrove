@@ -174,6 +174,25 @@ async function actionWorld(southExtra = 8) {
   return { w, put, out, args };
 }
 
+test("across-total refuses when only the across-direction calls exceed the cap", async () => {
+  const { args } = await actionWorld(0);
+  const dry = [...args, "--dry-run", "--json"];
+  const first = await cli(dry);
+  assert.equal(first.code, 0, first.stdout + first.stderr);
+  const { plan, forecastUsd } = JSON.parse(first.stdout);
+  assert.ok(plan.across.estimatedCostUsd > 0);
+  const cap = forecastUsd - plan.across.estimatedCostUsd;
+  const r = await cli([...dry, "--cap", String(cap)]);
+  assert.equal(r.code, 3, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  assert.equal(d.plan.withinCap, false);
+  assert.equal(d.plan.estimateUsd, forecastUsd);
+  assert.equal(
+    d.plan.calls,
+    d.jobs.reduce((n: number, j: { count: number }) => n + j.count, 0),
+  );
+});
+
 test("animation-qa --action checks the whole set and refuses on the direction that differs", async () => {
   const { out, args } = await actionWorld();
   const r = await cli([...args, "--no-vision", "--json"]);

@@ -127,7 +127,7 @@ test("plan prices the full audition and refuses a short cap before spend", async
   const command = await args(spec);
   const dry = await cli([...command, "--dry-run", "--cap", String(total)]);
   assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-  assert.equal(doc(dry)["plan"].estimateUsd, price);
+  assert.equal(doc(dry)["plan"].estimateUsd, total);
   assert.equal(doc(dry)["forecastUsd"], total);
   const low = await cli([...command, "--cap", String(total - 0.00001)]);
   assert.equal(low.code, 3, low.stdout + low.stderr);

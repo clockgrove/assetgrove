@@ -281,13 +281,19 @@ test("--dry-run prices only the calls a prop makes: no rig, clip or clip-map cal
     plan.perCandidate.map((c: { operation: string }) => c.operation),
     ["model3d", "model3d-facing", "identity"],
   );
-  assert.deepEqual(plan.perRequest, []);
+  assert.deepEqual(
+    plan.perRequest.map((c: { operation: string }) => c.operation),
+    ["prompt-policy"],
+  );
   assert.equal(plan.requested, 4);
   const perCandidate = plan.perCandidate.reduce(
     (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
     0,
   );
-  assert.ok(Math.abs(plan.estimateUsd - 4 * perCandidate) < 1e-9, `forecast ${plan.estimateUsd}`);
+  assert.ok(
+    Math.abs(plan.estimateUsd - 0.001 - 4 * perCandidate) < 1e-9,
+    `forecast ${plan.estimateUsd}`,
+  );
   assert.equal(existsSync(w.runs), false);
 });
 

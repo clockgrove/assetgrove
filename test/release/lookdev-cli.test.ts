@@ -277,6 +277,9 @@ test("look-dev forecasts its calls, refuses over the cap and needs a model3d pro
     plan.calls.filter((c: { operation: string }) => c.operation === op).length;
   // 7 turntable views and a close-up of the head (the detail pass).
   assert.equal(count("lookdev"), 8);
+  assert.equal(count("prompt-policy"), 1);
+  assert.equal(plan.estimateUsd, doc(r)["forecastUsd"]);
+  assert.equal(plan.withinCap, true);
   assert.equal(count("lookdev-locate"), 1);
   assert.equal(count("lookdev-groom"), 2);
   assert.equal(count("lookdev-markings"), 4);
@@ -288,6 +291,7 @@ test("look-dev forecasts its calls, refuses over the cap and needs a model3d pro
 
   const capped = await cli([...lookDevArgs(w, none), "--dry-run", "--cap", "0.5"]);
   assert.equal(capped.code, 3, capped.stdout + capped.stderr);
+  assert.equal(doc(capped)["plan"].withinCap, false);
   assert.equal(doc(capped)["error"].code, "cap_refused");
 
   const bare = await world({ model3d: false });

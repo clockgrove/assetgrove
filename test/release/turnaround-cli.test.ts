@@ -139,7 +139,11 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   );
   const forecast = doc(planned)["plan"].photoCheck;
   assert.equal(forecast.paid, true);
-  assert.equal(forecast.estimateUsd, doc(planned)["plan"].estimateUsd);
+  assert.equal(forecast.estimateUsd + 0.001, doc(planned)["plan"].estimateUsd);
+  assert.equal(doc(planned)["plan"].estimateUsd, doc(planned)["forecastUsd"]);
+  const low = await cli([...args, "--dry-run", "--json", "--cap", String(forecast.estimateUsd)]);
+  assert.equal(low.code, 3);
+  assert.equal(doc(low)["plan"].withinCap, false);
 
   const log = join(w.dir, "decisions.log");
   const r = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
