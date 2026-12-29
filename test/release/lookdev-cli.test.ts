@@ -1174,7 +1174,17 @@ for (const [kind, subject, expected] of [
   });
 }
 
-test("preview-preflight refuses colliding side files before the first look-dev call", async () => {
+test("preview-preflight refuses colliding side files before prompt policy", async () => {
+  const w = await world({ groom: { sizePx: 256, seasons: ["summer", "Summer"] } });
+  const input = await riggedModel(w);
+  const runs = join(w.dir, "lookdev-runs");
+  const result = await cli(lookDevArgs({ ...w, runs }, input));
+  assert.equal(result.code, 2, result.stdout + result.stderr);
+  assert.equal(doc(result)["error"].code, "invalid_input");
+  assert.equal(existsSync(runs), false, "no run or call journal was opened");
+});
+
+test("direct lookDev refuses colliding side files before reference analysis", async () => {
   const w = await world({ groom: { sizePx: 256, seasons: ["summer", "Summer"] } });
   const input = await riggedModel(w);
   const model = await readModel(input.model);
