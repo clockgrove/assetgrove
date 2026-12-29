@@ -40,7 +40,7 @@ import { licenseFields } from "./license.ts";
 import { parseJsonFile } from "./json.ts";
 import { loadProfile } from "./inputs.ts";
 import { loadVocabulary, tileKinds } from "./library/labels.ts";
-import { checkLayout, checkWrites, safeFileName, safeSegment } from "./paths.ts";
+import { artifactPaths, checkLayout, checkWrites, safeSegment } from "./paths.ts";
 import type { IdentityAgreement, IdentityRecordCheck } from "./identity.ts";
 import { applyStability, kindQaRegistry, mergeFiltering } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
@@ -381,35 +381,6 @@ export interface RunRecord {
 
 export const RUN_FILE = "run.json";
 
-/**
- * Run-relative record paths for a candidate's artifacts in `dir`: the last segment of each name,
- * made safe and unique ignoring case (`a.png`, `A.png` -> `a.png`, `A-2.png`). `artifactNames`
- * lists each file written under a name other than the name's last `/` segment, which is what was
- * written before names were mapped; so `sub\file.png` is listed and `dir/file.png` is not.
- */
-function artifactPaths(
-  dir: string,
-  named: ReadonlyArray<{ name: string }>,
-): { artifacts: string[]; artifactNames: Array<{ file: string; original: string }> } {
-  const used = new Set<string>();
-  const artifacts: string[] = [];
-  const artifactNames: Array<{ file: string; original: string }> = [];
-  for (const { name } of named) {
-    const given = name.split(/[\\/]/).pop() ?? "";
-    const safe = safeFileName(given);
-    let unique = safe;
-    const dot = safe.lastIndexOf(".");
-    const stem = dot > 0 ? safe.slice(0, dot) : safe;
-    const extension = dot > 0 ? safe.slice(dot) : "";
-    for (let n = 2; used.has(unique.toLowerCase()); n++) unique = `${stem}-${n}${extension}`;
-    used.add(unique.toLowerCase());
-    const file = posix.join(dir, unique);
-    artifacts.push(file);
-    if (unique !== name.split("/").pop()) artifactNames.push({ file, original: name });
-  }
-  return { artifacts, artifactNames };
-}
-
 export function provenanceOf(
   generator: Pick<Generator, "kind">,
   calls: CallRecord[],
@@ -678,7 +649,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       }
       const id = `c${index + 1}`;
       // Record paths use "/"; the candidate's writes are checked before the first one.
-      const { artifacts, artifactNames } = artifactPaths(
+      const { artifacts, artifactNames, add } = artifactPaths(
         `${id}-${artifactDir}`,
         generated.artifacts ?? [],
       );
@@ -730,12 +701,10 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
               })
           : undefined;
       if (proposal !== undefined) {
-        const named = [...(generated.artifacts ?? []), { name: "labels.json" }];
-        const labels = artifactPaths(`${id}-${artifactDir}`, named).artifacts.at(-1) as string;
+        const labels = add("labels.json");
         checkWrites([labels]);
         await mkdir(join(runDir, posix.dirname(labels)), { recursive: true });
         await writeFile(join(runDir, labels), `${JSON.stringify(proposal.labels, null, 2)}\n`);
-        artifacts.push(labels);
         log(`candidate ${index + 1}/${requested}: ${proposal.reason}`);
       }
       const finish = async (): Promise<{ bytes: Uint8Array; provenance: Provenance }> => {

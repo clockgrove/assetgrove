@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import { InputError } from "../../errors.ts";
-import { checkWrites } from "../../paths.ts";
+import { artifactPaths, checkWrites } from "../../paths.ts";
 import { embedDigitalSourceType, metadataStep } from "../../metadata.ts";
 import { readRun, writeRun } from "../../loop.ts";
 import type { RunRecord, StagedCandidate } from "../../loop.ts";
@@ -87,7 +87,8 @@ export async function rerig(
     `${now().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
   const runDir = resolve(options.runsDir, runId);
   const id = "c1";
-  const folder = posix.join(`${id}-${CHARACTER_3D_KIND}`, "files");
+  const dir = `${id}-${CHARACTER_3D_KIND}`;
+  const folder = posix.join(dir, "files");
   const phone = await phonePreview(candidate.written, {
     candidate: id,
     spec,
@@ -95,21 +96,12 @@ export async function rerig(
     ...(Object.keys(resources).length > 0 && { resources }),
   });
   candidate.artifacts.push(phone);
-  // The candidate's whole write set is checked before the first write.
-  checkWrites([
-    ...candidate.artifacts.map((artifact) =>
-      posix.join(`${id}-${CHARACTER_3D_KIND}`, basename(artifact.name)),
-    ),
-    ...sides.map((s) => posix.join(folder, s.name)),
-    `${id}.glb`,
-  ]);
-  await mkdir(runDir, { recursive: true });
-  const artifacts: string[] = [];
-  for (const artifact of candidate.artifacts) {
-    const name = posix.join(`${id}-${CHARACTER_3D_KIND}`, basename(artifact.name));
-    await mkdir(join(runDir, `${id}-${CHARACTER_3D_KIND}`), { recursive: true });
-    await writeFile(join(runDir, name), artifact.bytes);
-    artifacts.push(name);
+  const { artifacts, artifactNames } = artifactPaths(dir, candidate.artifacts);
+  const previews = { artifacts, ...(artifactNames.length && { artifactNames }) };
+  checkWrites([...artifacts, `${id}.glb`, ...sides.map((s) => posix.join(folder, s.name))]);
+  await mkdir(join(runDir, dir), { recursive: true });
+  for (const [i, artifact] of candidate.artifacts.entries()) {
+    await writeFile(join(runDir, artifacts[i]!), artifact.bytes);
   }
 
   const bytes = embedDigitalSourceType(candidate.bytes, GLB_MEDIA_TYPE, digitalSourceType);
@@ -183,12 +175,12 @@ export async function rerig(
       reasons: candidate.reasons,
       fields,
       provenance: record,
-      artifacts,
+      ...previews,
       ...(sidecars.length > 0 && { sidecars }),
     };
     run.candidates.push(staged);
   } else {
-    run.rejections = [{ candidate: 1, reasons: candidate.reasons, costUsd: 0, artifacts }];
+    run.rejections = [{ candidate: 1, reasons: candidate.reasons, costUsd: 0, ...previews }];
   }
   await writeRun(runDir, run);
   return { run, runDir, passed };
