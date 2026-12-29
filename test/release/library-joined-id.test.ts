@@ -23,7 +23,7 @@ async function library(t: TestContext, media: string) {
     const spec = {
       kind: "still" as const,
       assetId,
-      subject: "light",
+      subject: "fern",
       fields: { area: "cave", size: neighbour ? "64" : "64-wide" },
       ...(media.includes("animationFamily") && {
         animationFamily: neighbour ? "walk" : "walk-north",
