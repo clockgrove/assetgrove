@@ -83,6 +83,7 @@ export function setEmissiveAt(
   glb: Glb,
   materialIndex: number,
   png: Uint8Array,
+  name: string,
   eyeIndex?: number,
 ): number {
   const json = glb.json;
