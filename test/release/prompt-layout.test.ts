@@ -290,3 +290,65 @@ test("Gemini route: a faced sheet states its facing, the view to take and each f
   const plain = sheetLayout(spec as never, bible, grid, inputs, false);
   assert.doesNotMatch(plain.subject, /facing/);
 });
+async function sheetRequest(routes: Routes, template: string) {
+  const w = await syntheticWorld();
+  const settle = {
+    ...BUILTIN_TEMPLATES.find((t) => t.name === "idle")!,
+    name: "settle",
+    loop: false,
+  };
+  const provider = new ScriptedProvider({
+    image: () => {
+      throw new Error("captured");
+    },
+    vision: () => ({ text: "" }),
+  });
+  await assert.rejects(
+    generateSheet({
+      specDir: w.dir,
+      bible: w.bible,
+      bibleDir: w.bibleDir,
+      profile: { ...w.profile, animation: { templates: [settle] } },
+      spec: {
+        kind: "sprite-sheet",
+        assetId: "fern",
+        animationFamily: template,
+        template,
+        frames: { count: 6 },
+      },
+      routes,
+      provider,
+      importsDir: join(w.dir, "imports"),
+    }),
+  );
+  const [sent] = provider.calls;
+  assert.ok(sent?.kind === "image");
+  return sent.request;
+}
+
+for (const [layout, routes] of [
+  ["flat", flat],
+  ["Gemini", nb3],
+] as const) {
+  test(`one-shot sheet on the ${layout} route plays once and ends in its final pose`, async () => {
+    const request = await sheetRequest(routes, "settle");
+    assert.equal(request.parts !== undefined, routes === nb3);
+    assert.doesNotMatch(request.prompt, /cycle|loop|back into the first/i);
+    assert.ok(request.prompt.includes("The action plays once and ends in its final pose."));
+    if (routes === nb3) assert.ok(request.prompt.includes("Frame 1: rest."));
+  });
+}
+
+test("unchanged sheet prompts for looping and untemplated families", async () => {
+  const hashes = [];
+  for (const routes of [flat, nb3])
+    for (const template of ["idle", "none"])
+      hashes.push(hash(new TextEncoder().encode((await sheetRequest(routes, template)).prompt)));
+  // Full prompt hashes from before the one-shot change, in route then template order.
+  assert.deepEqual(hashes, [
+    "a3181f65b3a0c1a5aefe2993d5e0e3fa73c5448c507e905ffde60337d51baa15",
+    "bc9bc5448adc8a81d85662dd449a856f8bc81fc8fead6244cca8b85a91f72674",
+    "ec65ff1fcacb5d0fcdf231eb73268125a7249f56ab663bad5e3b420765a8d76c",
+    "2afe9635e8cb457a28508f057d9f71dffcc7dc74a69f1045663a1da31cee6fac",
+  ]);
+});
