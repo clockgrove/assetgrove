@@ -27,8 +27,9 @@ async function library() {
   const { targetDir, profile } = world;
   gitTarget(targetDir);
   delete profile.validator;
+  profile.library = { root: "assets", game: GAME };
   profile.review.write = false;
-  const pick = async (assetId: string, manifest: unknown) => {
+  const pick = async (animationFamily: string, manifest: unknown) => {
     profile.manifest = manifest;
     const { runDir, run } = await stage({
       ...world,
@@ -38,7 +39,7 @@ async function library() {
       providerName: "scripted",
       generators: imageGenerators,
       candidates: 1,
-      spec: { ...shelterSpec, assetId },
+      spec: { ...shelterSpec, animationFamily },
       provider: scriptedProvider(),
     });
     const picked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir]);
@@ -50,9 +51,9 @@ async function library() {
 
 test("disclosure counts list, deep and plain picks once each", async () => {
   const { targetDir, pick } = await library();
-  await pick("fern", { history: [token] });
-  await pick("oak", { history: { a: { b: { c: { d: token } } } } });
-  await pick("ash", {});
+  await pick("shelter", { history: [token] });
+  await pick("walk", { history: { a: { b: { c: { d: token } } } } });
+  await pick("idle", {});
   const report = await disclose(targetDir);
   assert.deepEqual(report.withoutProvenance, []);
   assert.deepEqual(report.providers, [{ name: "scripted", assets: 3 }]);
@@ -60,11 +61,11 @@ test("disclosure counts list, deep and plain picks once each", async () => {
 
 test("deep records supply credits, rebuild and adoption", async () => {
   const { targetDir, profile, pick } = await library();
-  const record = await pick("fern", { history: { a: { b: { c: { d: token } } } } });
+  const record = await pick("shelter", { history: { a: { b: { c: { d: token } } } } });
   const card = join(targetDir, "assets/source/fern/fern-shelter.md");
   const asset = await loadAsset(locateAsset(card));
   const credit = creditsAsset(asset.config.root, asset.dir, asset.assetId, asset.card.data);
-  assert.deepEqual(credit.models, record.models);
+  assert.deepEqual(credit.models, [...record.models].sort());
   const path = join(targetDir, "assets/manifests/fern/shelter.json");
   const manifest = await json(path);
   manifest.history.a.b.c.d.bibleVersion = "v99";
@@ -88,14 +89,14 @@ test("deep records supply credits, rebuild and adoption", async () => {
     original: await originalFile(updated, original),
     gate: { settings: loadSettings() },
   });
-  assert.equal((await json(path)).history.a.b.c.d.steps.at(-1).kind, "human-edit");
+  assert.equal((await json(path)).history.a.b.c.d.steps.at(-1).op, "human-edit");
 });
 
 test("ordinary root, keyed and standalone records remain readable", async () => {
   const { targetDir, pick } = await library();
-  await pick("fern", token);
-  await pick("oak", { record: token });
-  await pick("ash", {});
+  await pick("shelter", token);
+  await pick("walk", { record: token });
+  await pick("idle", {});
   const report = await disclose(targetDir);
   assert.deepEqual(report.withoutProvenance, []);
   assert.deepEqual(report.providers, [{ name: "scripted", assets: 3 }]);
@@ -103,7 +104,7 @@ test("ordinary root, keyed and standalone records remain readable", async () => 
 
 test("missing records and unrelated objects leave the card without provenance", async () => {
   const { targetDir, pick } = await library();
-  await pick("fern", { history: token });
+  await pick("shelter", { history: token });
   const path = join(targetDir, "assets/manifests/fern/shelter.json");
   await writeFile(
     path,
