@@ -31,6 +31,6 @@ A developer keeps working on a handed-off SpriteFrames: new animations, scenes, 
 
 Replacing an asset's media changes every scene and resource that refers to it, so `pick`'s confirmation shows which.
 
-- The pack's presets implement `usage`. It reads the asset's UID from its `.import`. It then scans the project's `.tscn` and `.tres` files as text for references by path or UID. A UID wins over a path, as in Godot. Unresolved and unreadable files are listed as such.
+- The pack's presets implement `usage`. Audio uses the same stream path as delivery and checks both the stream and any in-project master because a pick can replace both. It reads the asset's UID from its `.import`. It then scans the project's `.tscn` and `.tres` files as text for references by path or UID. A UID wins over a path, as in Godot. Unresolved and unreadable files are listed as such.
 - The scan's cache is in `<stateDir>/cache/usage/`, never the target, reused only while a file's size, mtime and ctime hold at the same Git revision.
 - Core calls `usage` only for `pick`'s replacement preview, outside the digest. A `usage` that throws shows as unknown and never stops the pick.

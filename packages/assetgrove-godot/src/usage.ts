@@ -164,21 +164,24 @@ async function readOrUndefined(read: TargetRead, path: string): Promise<Uint8Arr
 }
 
 /**
- * Scans the Godot project at `project` (relative to the target) for references to `ctx.media`, and
+ * Scans the Godot project at `project` (relative to the target) for references to the delivered file and its master, and
  * says which files it read and which it reused from the cache.
  */
 export async function scanUsage(
   ctx: UsageContext,
   project: string,
   read: TargetRead,
+  delivered = ctx.media,
 ): Promise<UsageScan> {
   const prefix = project === "" ? "" : `${project}/`;
   const reads: string[] = [];
   const reused: string[] = [];
-  if (!ctx.media.startsWith(prefix) || ctx.media === prefix) {
-    return { report: { asset: { path: ctx.media }, references: [] }, read: reads, reused };
+  const insideProject = (path: string) => path.startsWith(prefix) && path !== prefix;
+  const targets = new Set([delivered, ctx.media].filter(insideProject));
+  if (targets.size === 0) {
+    return { report: { asset: { path: delivered }, references: [] }, read: reads, reused };
   }
-  const assetPath = `res://${ctx.media.slice(prefix.length)}`;
+
   const entries = (await ctx.list(project)).filter((entry) => {
     const inside = entry.path.slice(prefix.length);
     return inside !== ".godot" && !inside.startsWith(".godot/");
@@ -245,7 +248,7 @@ export async function scanUsage(
     }
   }
   const uids = new Map<string, string>();
-  let assetUid: string | undefined;
+
   for (const [file, parsed] of parsedOf) {
     if (parsed.uid === undefined) continue;
     const owner = file.endsWith(".import")
@@ -255,15 +258,28 @@ export async function scanUsage(
         : resPath(file);
     uids.set(parsed.uid, owner);
   }
-  const imported = await readOrUndefined(read, `${ctx.media}.import`);
-  if (imported !== undefined) assetUid = importUid(imported);
+  // The cache holds parses only. A changed delivery option can select a different import.
+  const paths = new Set<string>();
+  const targetUids = new Set<string>();
+  const asset: UsageReport["asset"] = {
+    path: insideProject(delivered) ? resPath(delivered) : delivered,
+  };
+  for (const target of targets) {
+    paths.add(resPath(target));
+    const imported = await readOrUndefined(read, `${target}.import`);
+    if (imported === undefined) continue;
+    const uid = importUid(imported);
+    if (uid === undefined) continue;
+    targetUids.add(uid);
+    if (target === delivered) asset.uid = uid;
+  }
 
   const decide = (fullPath: string | undefined, uid: string | undefined) => {
     // `res://x.tscn::Sub_1` names a sub-resource of `res://x.tscn`: it resolves as that file does.
     const path = fullPath === undefined ? undefined : filePart(fullPath);
     const owner = uid === undefined ? undefined : uids.get(uid);
-    if (uid !== undefined && assetUid !== undefined && uid === assetUid) return "resolved";
-    if (path === assetPath && (uid === undefined || owner === undefined)) return "resolved";
+    if (uid !== undefined && targetUids.has(uid)) return "resolved";
+    if (path !== undefined && paths.has(path) && owner === undefined) return "resolved";
     if (owner !== undefined) return undefined;
     if (path !== undefined && known.has(path)) return undefined;
     return "unresolved";
@@ -307,8 +323,6 @@ export async function scanUsage(
     a.file !== b.file ? (a.file < b.file ? -1 : 1) : (a.line ?? 0) - (b.line ?? 0),
   );
 
-  const asset: UsageReport["asset"] = { path: assetPath };
-  if (assetUid !== undefined) asset.uid = assetUid;
   return { report: { asset, references }, read: reads, reused };
 }
 
@@ -317,6 +331,7 @@ export async function godotUsage(
   ctx: UsageContext,
   project: string,
   read: TargetRead,
+  delivered = ctx.media,
 ): Promise<UsageReport> {
-  return (await scanUsage(ctx, project, read)).report;
+  return (await scanUsage(ctx, project, read, delivered)).report;
 }
