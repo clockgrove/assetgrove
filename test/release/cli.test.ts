@@ -400,11 +400,15 @@ test("sheet-boundary includes policy in the cap verdict and displayed forecast",
   assert.equal(result.code, 3);
   assert.equal(d.plan.withinCap, false);
   assert.equal(d.plan.estimateUsd, d.forecastUsd);
+  assert.equal(d.error.code, "cap_refused");
+  assert.equal(d.capSource, "flag");
+  assert.equal(d.capUsd, 0.25);
+  assert.equal(d.forecastUsd.toFixed(6), "0.250664");
   const text = await kitCli(args);
-  assert.ok(
-    text.stdout
-      .split(/\r?\n/)
-      .includes("forecast $0.2507 against a $0.25 cap (--cap) (over the cap)"),
+  const line = text.stdout.split(/\r?\n/).find((line) => line.includes("--cap"));
+  assert.deepEqual(
+    line?.match(/\$[\d.]+/g),
+    [`$${d.forecastUsd.toFixed(4)}`, `$${d.capUsd.toFixed(2)}`],
     text.stdout,
   );
 });

@@ -195,8 +195,17 @@ test("frame-total includes policy in the forecast line and verdict", async () =>
   const d = doc(r);
   assert.equal(d.plan.estimateUsd, d.forecastUsd);
   assert.equal(d.plan.withinCap, false);
+  assert.equal(d.error.code, "cap_refused");
+  assert.equal(d.capSource, "flag");
+  assert.equal(d.capUsd, 0.132);
+  assert.equal(d.forecastUsd.toFixed(6), "0.132848");
   const text = await cli(args);
-  assert.ok(text.stdout.includes("forecast $0.1328 "), text.stdout);
+  const line = text.stdout.split(/\r?\n/).find((line) => line.includes("--cap"));
+  assert.deepEqual(
+    line?.match(/\$[\d.]+/g),
+    [`$${d.forecastUsd.toFixed(4)}`, `$${d.capUsd.toFixed(2)}`],
+    text.stdout,
+  );
   assert.ok(text.stdout.includes("prompt-policy"));
 });
 
