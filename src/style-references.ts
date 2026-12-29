@@ -95,7 +95,7 @@ export async function editStyleReferences(input: {
     stateDir: input.stateDir,
     routes: { edit: input.route },
     operations: ["edit"],
-    own: await fileHashes(input.ownPaths),
+    own: await sentReferenceHashes(input.ownPaths),
   });
   if (!input.biblePath) choice.reads["bible"] = path;
   return choice;
@@ -127,7 +127,7 @@ export async function resolveStyleReferences(
           source: "anchor",
           path,
           ...(entry.kind !== undefined && { kind: entry.kind }),
-          sha256: sourceRecord(loaded).sha256,
+          sha256: loaded.sha256,
         },
       });
       return;
@@ -182,7 +182,7 @@ export async function resolveStyleReferences(
         path,
         asset: entry.ref,
         ...(kind !== undefined && { kind }),
-        sha256: sourceRecord(loaded).sha256,
+        sha256: loaded.sha256,
       },
     });
   };
@@ -210,7 +210,7 @@ export async function chooseStyleReferences(input: {
   /** To open the project for assets. */
   stateDir: string;
   /**
-   * The file sha256 of each reference the request's calls already send as their own (anchors, subject
+   * The sha256 of the sent bytes of each reference the request's calls already send as their own (anchors, subject
    * references, key pose): such an entry is left out before the cut, so the recorded choice is what
    * the calls send and a library asset takes its place.
    */
@@ -280,12 +280,12 @@ export async function chooseStyleReferences(input: {
   };
 }
 
-/** The sha256 of each file, for `chooseStyleReferences`' `own`; a file that cannot be read is skipped. */
-export async function fileHashes(paths: readonly string[]): Promise<string[]> {
+/** Compare the same bytes as Caller. The plan step reports unreadable subject files. */
+export async function sentReferenceHashes(paths: readonly string[]): Promise<string[]> {
   const hashes: string[] = [];
   for (const path of paths) {
     try {
-      hashes.push(sha256(new Uint8Array(await readFile(path))));
+      hashes.push((await loadReference(path, "subject", ".")).sha256);
     } catch {
       // A missing subject file is the plan step's own refusal, reported where it is loaded.
     }

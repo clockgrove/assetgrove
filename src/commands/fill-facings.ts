@@ -45,7 +45,7 @@ import { clips } from "../model3d/scene.ts";
 import { libraryConfig, libraryFile } from "../library/write.ts";
 import {
   chooseStyleReferences,
-  fileHashes,
+  sentReferenceHashes,
   subjectReferencePaths,
   routesFor,
   stillSends,
@@ -279,7 +279,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     operations: directionSpecs.length > 0 && !rendering ? ["sheet"] : [],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    own: await fileHashes(subjectPaths),
+    own: await sentReferenceHashes(subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined
