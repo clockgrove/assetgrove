@@ -30,6 +30,8 @@ async function setup(t: TestContext) {
   assert.equal(init.code, 0, init.stdout);
   const files: { role: string; path: string }[] = JSON.parse(init.stdout).files;
   const bible = files.find((f) => f.role === "bible")!.path;
+  const options = join(dir, "options.json");
+  await writeFile(options, JSON.stringify({ candidates: 1 }));
   const profile = join(dir, "profile.json");
   const spec = join(dir, "spec.json");
   const plan = join(dir, "plan.json");
@@ -69,25 +71,13 @@ async function setup(t: TestContext) {
       }),
     );
   }
+  const inputs = ["--spec", spec, "--profile", profile, "--bible", bible, "--run-options", options];
   return {
     spec,
     plan,
     called,
     writeSpec,
-    compile: (...args: string[]) =>
-      cli([
-        "plan",
-        "--spec",
-        spec,
-        "--profile",
-        profile,
-        "--bible",
-        bible,
-        "--out",
-        plan,
-        ...provider,
-        ...args,
-      ]),
+    compile: (...args: string[]) => cli(["plan", ...inputs, "--out", plan, ...provider, ...args]),
     apply: (...args: string[]) =>
       cli(["apply", plan, "--out", join(dir, "runs"), ...provider, ...args]),
   };
