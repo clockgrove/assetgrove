@@ -12,12 +12,11 @@ import {
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { writeToTarget } from "../../src/handoff.ts";
-import type { TargetWrite } from "../../src/handoff.ts";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -40,13 +39,10 @@ const provenance: Provenance = {
   costUsd: 0,
   calls: [],
 };
-/** A strip of `count` 16x8 frames, each its own colour. */
-function strip(seed: number, count: number) {
-  const r = createRaster(16 * count, 8);
-  for (let i = 0; i < count; i++)
-    for (let y = 0; y < 8; y++)
-      for (let x = 0; x < 16; x++) setPixel(r, i * 16 + x, y, [seed + i * 7, x * 9, y * 9, 255]);
-  return encodePng(r);
+function strip(seed: number) {
+  const raster = createRaster(64, 8);
+  raster.data.fill(seed);
+  return encodePng(raster);
 }
 
 const idle = "assets/source/fern/idle.png";
@@ -80,10 +76,10 @@ async function setup(atlas = false) {
       spec: { ...shelterSpec, animationFamily: family } as AssetSpec,
       bibleVersion: "v1",
       output: {
-        bytes: strip(family === "idle" ? 10 : 60, 4),
+        bytes: strip(family === "idle" ? 10 : 60),
         mediaType: "image/png",
         extension: "png",
-        fields: { frames },
+        fields: { frames, anchor: {}, bounds: {} },
       },
       provenance,
       run: { runId: "r1", candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
@@ -96,7 +92,7 @@ async function setup(atlas = false) {
     const oid = sha256Hex(data);
     if (local) {
       const file = lfsObjectPath(path(".git"), oid);
-      await mkdir(join(file, ".."), { recursive: true });
+      await mkdir(dirname(file), { recursive: true });
       await writeFile(file, data);
     }
     await writeFile(
@@ -144,7 +140,7 @@ test("atlas-pack repacks a local page object and preserves both sprites", async 
 
 test("card mismatch stops a family hand-off even for a valid local object", async () => {
   const f = await setup();
-  await writeFile(f.path(idle), strip(90, 4));
+  await writeFile(f.path(idle), strip(90));
   await f.point(idle);
   await assert.rejects(
     f.walk(),
