@@ -85,23 +85,17 @@ for (const [name, field] of [
   });
 }
 
-for (const [name, field, folder, media, manifest, animation] of [
+const hashed = [`assets/{{spec.area}}/${sha}.${ext}`, `assets/${sha}.json`] as const;
+const animated = ["spec.area", "ui/icons", undefined, undefined, undefined, "walk"] as const;
+for (const [name, ...args] of [
   ["profile-folder pairs the nested lamp with its manifest", "profile.folder"],
   ["spec-folder pairs the nested lamp with its manifest", "spec.area"],
   ["existing-layout with single folder and asset id", "spec.area", "icons"],
-  [
-    "existing-layout with single folder and hash and extension",
-    "spec.area",
-    "icons",
-    `assets/{{spec.area}}/${sha}.${ext}`,
-    `assets/${sha}.json`,
-  ],
+  ["existing-layout with single folder and hash and extension", "spec.area", "icons", ...hashed],
   ["existing-layout with trailing slash", "profile.folder", "icons/"],
-  ["animated-folder pairs the nested lamp", "spec.area", "ui/icons", undefined, undefined, "walk"],
+  ["animated-folder pairs the nested lamp", ...animated],
 ] as const) {
-  test(name, async (t) =>
-    (await picked(t, field, folder, media, manifest, undefined, animation)).passes(),
-  );
+  test(name, async (t) => (await picked(t, ...args)).passes());
 }
 
 test("literal-folder treats punctuation literally when pairing a missing picture", async (t) => {
@@ -170,19 +164,11 @@ for (const animation of [undefined, "walk"]) {
   test(`existing-layout ignores game files beside a kind override ${animation ?? "still"}`, async (t) => {
     const media = `assets/characters/${id}/${id}${animation ? `-${family}` : ""}.png`;
     const manifest = "assets/{{spec.area}}/{{spec.assetId}}.json";
-    const { passes, target } = await picked(
-      t,
-      "spec.area",
-      "icons",
-      undefined,
-      manifest,
-      media,
-      animation,
-    );
-    const dir = join(target, "assets/characters/lamp");
+    const pick = await picked(t, "spec.area", "icons", undefined, manifest, media, animation);
+    const dir = join(pick.target, "assets/characters/lamp");
     await writeFile(join(dir, "stats.json"), "{}");
     await copyFile(join(dir, animation ? "lamp-walk.png" : "lamp.png"), join(dir, "ref.png"));
-    await passes();
+    await pick.passes();
   });
 }
 test("existing-layout detects a path collision with a literal null field before pick", () => {

@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import { layoutFor, layoutValues } from "../paths.ts";
 import { fillString, lookup } from "../template.ts";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
@@ -559,12 +559,19 @@ async function recordReferences(path: string, template: unknown, auxiliary: Set<
  */
 function nestedLayouts(profile: TargetProfile, known: Map<string, Asset>, target: string) {
   const values = layoutValues(profile);
-  const fill = (layout: TargetProfile["layout"], value: (field: string) => unknown) => ({
-    ...layout,
-    media: fillString(layout.media, value),
-    manifest: fillString(layout.manifest, value),
-    ...(layout.provenance !== undefined && { provenance: fillString(layout.provenance, value) }),
-  });
+  const fill = (layout: TargetProfile["layout"], value: (field: string) => unknown) => {
+    const expand = (template: string) => {
+      const path = fillString(template, value);
+      // Writing the path collapses separators at folder boundaries (e.g. "icons/").
+      return path === template ? template : posix.normalize(path);
+    };
+    return {
+      ...layout,
+      media: expand(layout.media),
+      manifest: expand(layout.manifest),
+      ...(layout.provenance !== undefined && { provenance: expand(layout.provenance) }),
+    };
+  };
   const nested = (value: unknown) =>
     typeof value === "string" && value.includes("/") ? value : undefined;
   const own = (layout: TargetProfile["layout"]) =>
@@ -579,14 +586,22 @@ function nestedLayouts(profile: TargetProfile, known: Map<string, Asset>, target
   const found = new Map<string, TargetProfile["layout"]>();
   for (const [path, asset] of known) {
     const name = relative(target, path).split(sep).join("/");
+    const data = asset.card?.parsed.data;
+    const family = data?.["animationFamily"];
+    // Undo assetIdOf only when the card confirms the suffix. An ID can itself contain hyphens.
+    const suffix = typeof family === "string" && family ? `-${family}` : undefined;
+    const assetId =
+      suffix && asset.id.endsWith(suffix) ? asset.id.slice(0, -suffix.length) : asset.id;
     const read = (layout: TargetProfile["layout"]) => {
-      const media = fillString(layout.media, (field) =>
-        field === "spec.assetId" ? asset.id : undefined,
-      );
+      const media = fillString(layout.media, (field) => {
+        if (field === "spec.assetId") return assetId;
+        if (field === "spec.animationFamily" && typeof family === "string") return family;
+        return undefined;
+      });
       const fields = layoutPattern(media, true).match(name);
       return fields && fill(layout, (field) => nested(fields.get(field)));
     };
-    const first = kinds.get(String(asset.card?.parsed.data["kind"])) ?? shared;
+    const first = kinds.get(String(data?.["kind"])) ?? shared;
     const match = read(first);
     for (const layout of match ? [match] : layouts.map(read))
       if (layout) found.set(JSON.stringify(layout), layout);
