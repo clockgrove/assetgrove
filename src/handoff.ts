@@ -71,6 +71,7 @@ import {
   checkSpecValues,
   checkKindLayoutPaths,
   layoutFor,
+  layoutValues,
   checkWrites,
   embedsProvenance,
   inGitDir,
@@ -696,17 +697,8 @@ function layoutContext(
   output: Pick<TargetWrite["output"], "bytes" | "mediaType" | "extension" | "fields">,
 ): Record<string, unknown> {
   const { profile, spec } = write;
-  const { kind } = originOf(provenance);
   return {
-    sourceKind: kind === "ai-generated" ? "generated" : kind,
-    spec: { ...spec.fields, ...spec },
-    profile: {
-      ...profile.values,
-      name: profile.name,
-      // The licence this output is declared under, so a template never relabels it.
-      license: provenance.license,
-      ...(profile.style !== undefined && { style: profile.style }),
-    },
+    ...layoutValues(profile, spec, originOf(provenance).kind, provenance.license),
     bible: { version: write.bibleVersion },
     output: {
       ...output.fields,
@@ -1136,6 +1128,25 @@ function knownPath(render: () => string | undefined): string | undefined {
   }
 }
 
+function candidateContext(
+  profile: TargetProfile,
+  run: Pick<RunRecord, "runId" | "spec" | "bibleVersion">,
+  candidate: StagedCandidate,
+  provenance = candidate.provenance,
+) {
+  return {
+    ...layoutValues(
+      profile,
+      run.spec,
+      provenance && originOf(provenance).kind,
+      provenance?.license ?? profile.license,
+    ),
+    bible: { version: run.bibleVersion },
+    run: { runId: run.runId, candidateId: candidate.id },
+    output: { extension: candidate.extension, mediaType: candidate.mediaType },
+  };
+}
+
 /**
  * The absolute path a pick of `candidate` writes its media to, or undefined when the layout needs a
  * value only the rendered output has. The write checks the path itself.
@@ -1146,18 +1157,7 @@ export function plannedMedia(
   candidate: StagedCandidate,
   targetDir: string,
 ): string | undefined {
-  const context = {
-    spec: { ...run.spec.fields, ...run.spec },
-    profile: {
-      ...profile.values,
-      name: profile.name,
-      license: candidate.provenance?.license ?? profile.license,
-      style: profile.style,
-    },
-    bible: { version: run.bibleVersion },
-    run: { runId: run.runId, candidateId: candidate.id },
-    output: { extension: candidate.extension, mediaType: candidate.mediaType },
-  };
+  const context = candidateContext(profile, run, candidate);
   const { media } = layoutFor(profile, run.spec);
   const rel = knownPath(() => renderString(media, context, "layout.media"));
   return rel === undefined ? undefined : resolve(targetDir, rel);
@@ -1220,18 +1220,7 @@ export async function preflightPick(
     const licensed = declaredOutput(profile, candidate.provenance, registry);
     for (const sidecar of candidate.sidecars ?? []) await stagedBytes(runDir, sidecar);
     await providerSource(runDir, candidate);
-    const context = {
-      spec: { ...spec.fields, ...spec },
-      profile: {
-        ...profile.values,
-        name: profile.name,
-        license: licensed.license,
-        style: profile.style,
-      },
-      bible: { version: run.bibleVersion },
-      run: { runId: run.runId, candidateId: candidate.id },
-      output: { extension: candidate.extension, mediaType: candidate.mediaType },
-    };
+    const context = candidateContext(profile, run, candidate, licensed);
     const layout = layoutFor(profile, spec);
     const media = knownPath(() => renderString(layout.media, context, "layout.media"));
     const rels: string[] = [];

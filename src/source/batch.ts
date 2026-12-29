@@ -9,7 +9,7 @@ import { InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { declarationOption, readJson } from "../inputs.ts";
 import { readRun, writeRun } from "../loop.ts";
-import { parseOrigin } from "../origin.ts";
+import { originOf, parseOrigin } from "../origin.ts";
 import { archiveStagedRun } from "../runs/execute.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { targetOf } from "../spend.ts";
@@ -120,7 +120,7 @@ export async function stageBatch(args: StageSourceArgs, ctx: RunContext) {
         const entry = entrySchema.parse(value);
         const prepared = await prepare(args, ctx, entry);
         const { runDir, run, candidate, files } = prepared;
-        checkLayout(run.profile, run.spec);
+        checkLayout(run.profile, run.spec, originOf(candidate.provenance).kind);
         checkFacing("the spec", run.spec);
         const target = entry.target ?? args.target;
         if (!target?.trim()) throw new InputError("target must be a non-empty path");

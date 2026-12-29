@@ -180,7 +180,7 @@ export function planStage(options: {
     generator.frames === "single",
     options.bible?.lockedSubjects?.includes(subjectOf(options.spec)),
   );
-  checkLayout(options.profile, options.spec);
+  checkLayout(options.profile, options.spec, "ai-generated");
   validateKindSpec(generator, options.spec);
   requireComposable(options.spec, generator.frames);
   requireFullFrameKind(options.spec, generator.frames);

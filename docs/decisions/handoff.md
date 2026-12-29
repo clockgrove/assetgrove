@@ -1,5 +1,12 @@
 # Hand-off formats
 
+## Layout checks and writes share template values
+
+A pick must name the same working file that the write checks under lock, even before a card exists.
+Use the profile's top-level style when present and otherwise keep `values.style`. Render the known
+origin as `sourceKind` (`generated` for AI generation). This also lets stage catch path collisions
+before spending. Leave the final media hash to the write because hand-off can change the bytes.
+
 ## A 3D candidate's phone preview is written as USDA, packed by `fflate`
 
 `src/model3d/usdz.ts` writes each 3D candidate's `.usdz`: one USDA layer with `UsdPreviewSurface` materials and the model's images, in a zip of stored entries, each starting on a 64-byte boundary.
