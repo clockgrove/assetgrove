@@ -1,11 +1,11 @@
 /**
  * QA of a detail level against the full model: its triangles within the level's
- * ratio, the same skeleton, skin and clips with every kept vertex's weights and UVs unchanged, and
+ * ratio, the same skeleton, skin and clips with every kept vertex's attributes and morph deltas unchanged, and
  * its silhouette in the turntable views and across every clip's frames.
  */
 import { isDeepStrictEqual } from "node:util";
 import type { Reason } from "../../types.ts";
-import { readAccessor } from "../glb.ts";
+import { accessorElements, readAccessor } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { FRAMES_PER_CLIP } from "../profile.ts";
 import { renderViewWithDepth, TURNTABLE_VIEWS } from "../render.ts";
@@ -95,10 +95,32 @@ export function trianglesCheck(
 }
 
 /**
- * Same skeleton, skin, animations and materials as the full model, and every kept vertex's
- * position, skin joints and weights and texture coordinates exactly its source vertex's, so the
- * level deforms with the same weights and lines up with the base colour and side maps.
+ * Compare the authored component bytes so even distinct codes that normalize to the same
+ * value remain distinguishable. Padding and the placement of sparse overrides are immaterial.
  */
+function changedVertices(
+  full: Glb,
+  level: Glb,
+  source: number,
+  kept: number,
+  vertices: Uint32Array,
+): boolean {
+  const a = accessorElements(full, source);
+  const b = accessorElements(level, kept);
+  if (
+    a.accessor.type !== b.accessor.type ||
+    a.accessor.componentType !== b.accessor.componentType ||
+    !!a.accessor.normalized !== !!b.accessor.normalized ||
+    b.accessor.count !== vertices.length
+  )
+    return true;
+  return vertices.some((from, i) => {
+    const bytes = b.bytes(i);
+    return a.bytes(from).some((value, c) => value !== bytes[c]);
+  });
+}
+
+/** Same skeleton, skin, animations, materials and kept vertex data as the full model. */
 export function rigCheck(
   full: Glb,
   level: Glb,
@@ -147,34 +169,39 @@ export function rigCheck(
   let attributes = new Set<string>();
   for (const [n, node] of (f.nodes ?? []).entries()) {
     const levelMesh = l.nodes?.[n]?.mesh;
-    if (node.mesh === undefined || levelMesh === undefined) continue;
+    if (node.mesh === undefined) continue;
     for (const [p, primitive] of (f.meshes?.[node.mesh]?.primitives ?? []).entries()) {
       const simplified = primitives.find((s) => s.mesh === node.mesh && s.primitive === p);
-      const target = l.meshes?.[levelMesh]?.primitives[p];
-      if (!simplified || !target) continue;
-      for (const [name, accessor] of Object.entries(primitive.attributes)) {
-        if (!/^(POSITION|TEXCOORD_\d+|JOINTS_\d+|WEIGHTS_\d+)$/.test(name)) continue;
-        const kept = target.attributes[name];
-        if (kept === undefined) {
-          problems.push(`mesh ${node.mesh} primitive ${p} lost ${name}`);
-          continue;
-        }
-        attributes.add(name);
-        const source = readAccessor(full, accessor);
-        const values = readAccessor(level, kept);
-        const width = source.length / (f.accessors![accessor]!.count || 1);
-        let differ = 0;
-        simplified.vertexSources.forEach((from, v) => {
-          for (let c = 0; c < width; c++) {
-            if (source[from * width + c] !== values[v * width + c]) {
-              differ++;
-              break;
-            }
+      if (!simplified) continue;
+      const target = levelMesh === undefined ? undefined : l.meshes?.[levelMesh]?.primitives[p];
+      const label = `mesh ${node.mesh} primitive ${p}`;
+      if (!target) {
+        problems.push(`missing ${label}`);
+        continue;
+      }
+      const compare = (
+        source: Record<string, number>,
+        kept: Record<string, number>,
+        prefix = "",
+      ) => {
+        for (const name of new Set([...Object.keys(source), ...Object.keys(kept)])) {
+          const a = source[name];
+          const b = kept[name];
+          attributes.add(prefix + name);
+          if (
+            a === undefined ||
+            b === undefined ||
+            changedVertices(full, level, a, b, simplified.vertexSources)
+          ) {
+            problems.push(`${label} changed ${prefix}${name}`);
           }
-        });
-        if (differ > 0) {
-          problems.push(`${differ} vertex(es) of mesh ${node.mesh} primitive ${p} changed ${name}`);
         }
+      };
+      compare(primitive.attributes, target.attributes);
+      if ((primitive.targets?.length ?? 0) !== (target.targets?.length ?? 0))
+        problems.push(`${label} target count differs`);
+      for (const [i, morph] of (primitive.targets ?? []).entries()) {
+        compare(morph, target.targets?.[i] ?? {}, `target ${i} `);
       }
       vertices += simplified.vertexSources.length;
     }

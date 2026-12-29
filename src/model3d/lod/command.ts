@@ -21,7 +21,7 @@ import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
 import { profileSha256 } from "../rig/candidate.ts";
-import { boundsOf, clips, imageSize, measure, posedPrimitives, yawBetween } from "../scene.ts";
+import { boundsOf, clips, measure, posedPrimitives, yawBetween } from "../scene.ts";
 import { buildChain, dropUnusedMeshes } from "./chain.ts";
 import { lodSettings } from "./settings.ts";
 import { type SideFile, sidesBeside, stageSideFiles } from "../side-files.ts";
@@ -237,18 +237,8 @@ export async function lodChain(
 
   // The main file is checked as every 3D candidate is, with its side images resolved.
   const main = parseGlb(chain.bytes);
-  const measures = measure(main);
   const resources = Object.fromEntries(source.sides.map((s) => [s.name, s.bytes]));
-  measures.unmeasuredImages = measures.unmeasuredImages.filter((index) => {
-    const uri = main.json.images?.[index]?.uri;
-    const size =
-      uri === undefined
-        ? undefined
-        : imageSize(resources[decodeURIComponent(uri)] ?? new Uint8Array());
-    if (!size) return true;
-    measures.textureMaxPx = Math.max(measures.textureMaxPx, size.width, size.height);
-    return false;
-  });
+  const measures = measure({ ...main, resources });
   const reasons = [
     await validatorCheck(chain.bytes, resources),
     hierarchyCheck(main, measures),

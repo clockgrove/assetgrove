@@ -250,7 +250,7 @@ async function write(
   const files: PresetFile[] = [];
   let bytes: Uint8Array | undefined;
   if (ogg || randomizer !== undefined || layers !== undefined) {
-    const master = ctx.mediaBytes ?? (await read(asset.media));
+    const master = ctx.mediaBytes ?? (await read(asset.media, "media"));
     if (master === undefined) throw new GodotInputError(`the audio ${asset.media} cannot be read`);
     bytes = master;
   }
@@ -312,7 +312,7 @@ async function write(
     for (const member of members!) {
       const memberAt = inProject(project, member.stream, "a layer");
       if (member.stream !== stream) {
-        const bytes = await read(member.stream);
+        const bytes = await read(member.stream, "media");
         if (bytes === undefined)
           throw new GodotInputError(
             `the layer ${member.stream} (${member.assetId}) cannot be read`,

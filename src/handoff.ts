@@ -30,6 +30,7 @@ import {
   stricter,
 } from "./storage.ts";
 import type { StorageField } from "./storage.ts";
+import { lfsPullCommand, readMedia, MediaMissingError } from "./library/lfs.ts";
 import { parseCard } from "./library/card.ts";
 import { originOf } from "./origin.ts";
 import { existsSync, realpathSync, statSync } from "node:fs";
@@ -305,13 +306,24 @@ function targetPath(guard: TargetGuard, rel: string): string {
   return full;
 }
 
+/** Only media inputs resolve pointers. A missing object must never look like an absent file. */
+async function targetMedia(path: string, sha256?: string) {
+  const media = await readMedia(path, { sha256 });
+  if (media.kind === "lfs-pointer") {
+    throw new InputError(
+      `The Git LFS object for "${path}" is unavailable. Fetch it with \`${lfsPullCommand(path, "file")}\`.`,
+    );
+  }
+  return media;
+}
+
 /**
  * What a preset's `write` reads the target through: a path the target-path rule refuses is refused
  * (exit 2); a missing file is undefined, and one that is there but cannot be read is refused (exit
  * 2), so no preset takes it for missing and replaces it.
  */
 function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
-  return async (rel) => {
+  return async (rel, kind) => {
     const planned = overlay?.get(rel.replaceAll("\\", "/"));
     if (planned !== undefined) return planned;
     let path: string;
@@ -321,9 +333,17 @@ function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
       const why = error instanceof Error ? error.message : String(error);
       throw new InputError(`a preset may not read "${rel}": ${why}`, { cause: error });
     }
-    return readFile(path).then(
+    const content =
+      kind === "media" ? targetMedia(path).then((media) => media.bytes) : readFile(path);
+    return content.then(
       (bytes) => new Uint8Array(bytes),
       (error: unknown) => {
+        if (
+          error instanceof MediaMissingError &&
+          (error.cause as NodeJS.ErrnoException).code === "ENOENT"
+        )
+          return undefined;
+        if (error instanceof InputError) throw error;
         const code = (error as NodeJS.ErrnoException).code;
         if (code === "ENOENT" || code === "ENOTDIR") return undefined;
         const why = error instanceof Error ? error.message : String(error);
@@ -880,6 +900,25 @@ function byAsset(prepared: readonly PreparedTargetWrite[]): PreparedTargetWrite[
 }
 
 /**
+ * A local or private strip may be absent on this machine. Its card still describes the
+ * family for presets that need only metadata. A pointer on disk is a media input, so
+ * failure to resolve it or verify its digest must reach the caller.
+ */
+async function earlierStrip(guard: TargetGuard, media: string, sha256: string) {
+  const path = targetPath(guard, media);
+  try {
+    const strip = await targetMedia(path, sha256);
+    if (strip.kind === "lfs-object" && strip.matches === false) {
+      throw new InputError(`The sha256 of "${media}" differs from its library card`);
+    }
+    return strip;
+  } catch (error) {
+    if (error instanceof MediaMissingError) return undefined;
+    throw error;
+  }
+}
+
+/**
  * Every family handed off for the asset of `group` so far: each library card that records an
  * `animationFamily` and whose id is `<the spec's assetId>-<that family>` (the id a hand-off of that
  * asset and family gives it; the library holds one card per id), with a locked version; the
@@ -891,14 +930,19 @@ async function handedOffFamilies(
   const last = group.at(-1) as PreparedTargetWrite;
   const { spec } = last.write;
   const families = new Map<string, HandedOffFamily>();
+  const replacing = new Set(group.map((p) => p.write.spec.animationFamily));
   for (const card of last.library.cards) {
     const name = card.animationFamily;
-    if (name === undefined || card.id !== `${spec.assetId}-${name}`) continue;
+    if (name === undefined || replacing.has(name) || card.id !== `${spec.assetId}-${name}`)
+      continue;
     if (card.sha256 === undefined || card.resource === undefined) continue;
     const file = join(card.dir, card.resource);
-    const content = await readFile(file).catch(() => undefined);
+    const media = relativeRecordPath(last.targetDir, file);
+    const strip = await earlierStrip(last.guard, media, card.sha256);
+    // Two hand edits must be adoptable in either order. Measure the working file
+    // for layout, but only supply bytes that belong to the recorded version.
     const layout = card.frames;
-    const size = layout && content && imageSize(content);
+    const size = layout && strip && imageSize(strip.bytes);
     families.set(name, {
       name,
       id: card.id,
@@ -906,11 +950,11 @@ async function handedOffFamilies(
         size &&
         layout.width * layout.count === size.width &&
         layout.height === size.height && { frames: layout }),
-      media: relativeRecordPath(last.targetDir, file),
+      media,
       sha256: card.sha256,
       ...(card.action !== undefined &&
         card.facing !== undefined && { action: card.action, facing: card.facing }),
-      ...(content !== undefined && { content }),
+      ...(strip?.matches && { content: strip.bytes }),
     });
   }
   for (const p of group) {

@@ -3,9 +3,8 @@
  * perspective camera and light, a z-buffer, two-sided Lambert shading and base-colour textures.
  */
 import { basename } from "node:path";
-import { bufferViewBytes } from "./glb.ts";
 import type { Glb } from "./glb.ts";
-import { boundsOf, clips, posedPrimitives, samplePose } from "./scene.ts";
+import { boundsOf, clips, imageBytes, posedPrimitives, samplePose } from "./scene.ts";
 import type { Bounds, Pose, PosedPrimitive } from "./scene.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -133,10 +132,10 @@ export function imageRaster(glb: Glb, source: number): Raster | null {
   if (!perGlb) textureCache.set(glb, (perGlb = new Map()));
   if (perGlb.has(source)) return perGlb.get(source) ?? null;
   let decoded: Raster | null = null;
-  const view = glb.json.images?.[source]?.bufferView;
-  if (view !== undefined) {
+  const bytes = imageBytes(glb, source);
+  if (bytes) {
     try {
-      decoded = decodeImage(bufferViewBytes(glb, view));
+      decoded = decodeImage(bytes);
     } catch {
       decoded = null;
     }

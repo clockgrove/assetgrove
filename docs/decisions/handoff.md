@@ -20,6 +20,18 @@ before spending. Leave the final media hash to the write because hand-off can ch
 - USDA, not binary `usdc`: a text layer is short to write and to check, and iPhones open both.
 - `test/release/usdz.test.ts` checks the package layout, the size and the textures. Pixar's `usd-core` reads the sample robot's preview with no validator error.
 
+## Existing pictures in a hand-off
+
+Earlier family strips and pages used to repack an atlas go through the target path guard and
+`readMedia`. A local LFS object must match its pointer, and family bytes must match the card
+before they enter family content. An ordinary hand edit can still supply dimensions for
+the recorded layout. Leaving its content out lets people adopt sibling edits in either
+order and lets engines check the working file themselves. An unavailable or mismatched
+LFS object is invalid input (exit 2). An absent strip still leaves the card available to metadata-only
+presets, without content or layout. A replacement uses the new bytes. Presets request
+media explicitly, including previous pictures used to detect edits and image or audio
+dependencies imported into Godot. Indexes and text resources stay literal.
+
 ## Atlas writers are hand-written
 
 The `atlas-json` and `aseprite-json` presets (`src/handoff/presets`) write their JSON themselves.

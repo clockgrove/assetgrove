@@ -5,6 +5,7 @@ import type { StagedCandidate } from "../loop.ts";
 import { isInside } from "../real-path.ts";
 import { sha256 } from "../request.ts";
 import { bufferViewBytes, type Glb } from "./glb.ts";
+import { imageName } from "./scene.ts";
 import { baseColorImage } from "./lookdev/edit.ts";
 
 export interface SideFile {
@@ -49,9 +50,9 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
     const uri = image.uri;
     if (uri === undefined || /^[a-z][a-z0-9+.-]*:/i.test(uri)) continue;
     let bytes: Uint8Array;
-    let path: string;
+    const path = imageName(uri);
+    if (!path) continue;
     try {
-      path = decodeURIComponent(uri);
       if (win32.isAbsolute(path) || path.includes(":") || path.split(/[\\/]/).includes(".."))
         continue;
       // Another look-dev pass appends images. Only the current indices carry fields.

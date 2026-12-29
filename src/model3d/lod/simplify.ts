@@ -7,7 +7,7 @@ import { MeshoptSimplifier } from "meshoptimizer";
 import type { SimplifierFlags } from "meshoptimizer";
 import { InputError } from "../../errors.ts";
 import type { Glb, GltfAccessor, GltfPrimitive } from "../glb.ts";
-import { readAccessor } from "../glb.ts";
+import { accessorElements, readAccessor } from "../glb.ts";
 import { compactBin, appendBufferView } from "../lookdev/edit.ts";
 import { measure } from "../scene.ts";
 
@@ -20,17 +20,6 @@ export interface SimplifiedPrimitive {
   vertexSources: Uint32Array;
   sourceTriangles: number;
 }
-
-const COMPONENTS: Record<string, number> = {
-  SCALAR: 1,
-  VEC2: 2,
-  VEC3: 3,
-  VEC4: 4,
-  MAT2: 4,
-  MAT3: 9,
-  MAT4: 16,
-};
-const SIZES: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 
 const NORMAL_WEIGHT = 0.5;
 const UV_WEIGHT = 1;
@@ -207,30 +196,17 @@ export async function simplifyPrimitives(glb: Glb, ratio: number): Promise<Simpl
 /** Copies the chosen elements of an accessor, byte for byte, into a new tightly packed accessor. */
 function copyAccessor(glb: Glb, index: number, sources: Uint32Array): number {
   const json = glb.json;
-  const accessor = json.accessors?.[index];
-  if (!accessor) throw new InputError(`accessor ${index} does not exist`);
-  const components = COMPONENTS[accessor.type];
-  const size = SIZES[accessor.componentType];
-  if (!components || !size) throw new InputError(`accessor ${index} has an unsupported type`);
-  const element = components * size;
+  const { accessor, element, bytes: raw } = accessorElements(glb, index);
   const stride = Math.ceil(element / 4) * 4;
   const clone: GltfAccessor = { ...structuredClone(accessor), count: sources.length };
   delete clone.byteOffset;
-  delete clone["sparse"];
+  delete clone.sparse;
   delete clone.bufferView;
   delete clone.min;
   delete clone.max;
-  if (accessor.bufferView !== undefined) {
-    const view = json.bufferViews?.[accessor.bufferView];
-    if (!view) throw new InputError(`accessor ${index} names a missing buffer view`);
-    if (view.buffer !== 0) throw new InputError(`accessor ${index} reads an external buffer`);
-    const sourceStride = view.byteStride ?? element;
-    const base = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  if (accessor.bufferView !== undefined || accessor.sparse) {
     const bytes = new Uint8Array(sources.length * stride);
-    for (const [i, source] of sources.entries()) {
-      const at = base + source * sourceStride;
-      bytes.set(glb.bin.subarray(at, at + element), i * stride);
-    }
+    for (const [i, source] of sources.entries()) bytes.set(raw(source), i * stride);
     const bufferView = appendBufferView(glb, bytes);
     Object.assign(json.bufferViews![bufferView]!, {
       target: 34962,
@@ -245,8 +221,8 @@ function copyAccessor(glb: Glb, index: number, sources: Uint32Array): number {
 function setMinMax(glb: Glb, index: number): void {
   const accessor = glb.json.accessors![index]!;
   const values = readAccessor(glb, index);
-  const width = COMPONENTS[accessor.type]!;
   if (accessor.bufferView === undefined || values.length === 0) return;
+  const width = values.length / accessor.count;
   const min = Array.from({ length: width }, () => Infinity);
   const max = Array.from({ length: width }, () => -Infinity);
   for (let i = 0; i < values.length; i++) {

@@ -7,7 +7,7 @@ import { validateBytes, version as validatorVersion } from "gltf-validator";
 import type { Reason } from "../types.ts";
 import type { Glb } from "./glb.ts";
 import type { ResolvedModel3d } from "./profile.ts";
-import { clips, loopError, samplePose } from "./scene.ts";
+import { clips, imageName, loopError, samplePose } from "./scene.ts";
 import type { Measures } from "./scene.ts";
 
 const deterministic = (check: string, passed: boolean, reason: string): Reason => ({
@@ -27,7 +27,8 @@ export async function validatorCheck(
     maxIssues: 50,
     ...(resources && {
       externalResourceFunction: (uri: string) => {
-        const found = resources[decodeURIComponent(uri)];
+        const name = imageName(uri);
+        const found = name !== undefined && Object.hasOwn(resources, name) && resources[name];
         return found
           ? Promise.resolve(found)
           : Promise.reject(new Error(`external resource ${uri} was not provided`));

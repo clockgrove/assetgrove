@@ -388,7 +388,7 @@ async function write(
   const atlas = tileSheet(ctx);
   const { project, resource } = layoutOf(atlas.assetId, options);
   const at = inProject(project, atlas.media, "the atlas");
-  const content = ctx.mediaBytes ?? (await read(atlas.media));
+  const content = ctx.mediaBytes ?? (await read(atlas.media, "media"));
   if (content === undefined) throw new GodotInputError(`the atlas ${atlas.media} cannot be read`);
   const files: Record<string, Uint8Array | string> = { ...projectFiles(), [at]: content };
   // An existing .import keeps its UID and options; it reaches scratch as data only.
@@ -402,7 +402,7 @@ async function write(
   let previous: string | undefined;
   if (before !== undefined) {
     files[resourceAt] = before;
-    const held = await read(atlas.media);
+    const held = await read(atlas.media, "media");
     if (held !== undefined && !Buffer.from(held).equals(Buffer.from(content))) {
       previous = `.assetgrove-godot/previous${posix.extname(at)}`;
       files[previous] = held;

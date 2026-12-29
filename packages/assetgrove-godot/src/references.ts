@@ -70,7 +70,7 @@ export async function dependencies(
     if (seen.has(path)) continue;
     seen.add(path);
     const target = project === "" ? path : `${project}/${path}`;
-    const content = await read(target);
+    const content = await read(target, TEXT_RESOURCE.test(path) ? undefined : "media");
     if (content === undefined) continue;
     files[path] = content;
     const imported = await read(`${target}.import`);
