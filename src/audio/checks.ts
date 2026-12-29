@@ -214,10 +214,8 @@ const DURATION = check("audio:duration", ({ input, audio, kind, settings }) => {
       frames === loop.frames,
       `the master is ${frames} frames, the loop is ${loop.frames} frames`,
     );
-  const want =
-    field(spec, "edit") !== undefined
-      ? editTargetDurationS(input.output.fields)
-      : num(field(spec, "durationS"));
+  // A local sound import has no generated edit target, so its spec still sets the length.
+  const want = editTargetDurationS(input.output.fields) ?? num(field(spec, "durationS"));
   if (want === undefined) return reason(name, true, "the spec sets no durationS");
   const tol = settings.durationToleranceS;
   return reason(
