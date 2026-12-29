@@ -2,6 +2,7 @@
  * Filling a character's facings: which missing facings are generated and which are the
  * horizontal mirror of one that exists, and the import of a mirrored strip.
  */
+import { existsSync } from "node:fs";
 import { extname, join } from "node:path";
 import { InputError } from "../errors.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
@@ -137,7 +138,11 @@ export async function libraryFamilies(
         { profile, spec, ...(registry && { registry }), context },
         relativeRecordPath(target, strip),
       );
-      if (rel !== undefined) path = libraryPath(target, target, rel, "profile provenance");
+      if (rel !== undefined) {
+        const configured = libraryPath(target, target, rel, "profile provenance");
+        // Older strips may still have a sidecar even under a profile that now embeds records.
+        if (existsSync(configured)) path = configured;
+      }
     }
     found.push({
       facing: card.facing,

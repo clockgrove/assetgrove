@@ -221,7 +221,11 @@ export interface StaleSubject {
 
 /** Plan the media and render sends with the local mark inherited by a derived thumbnail. */
 export function thumbnailSends(media: string, images: LoadedReference[]): ImageSend[] {
-  const local = images.find((image) => image.path === media)?.local;
+  // A turntable inherits its mark from a render already checked separately below.
+  const local =
+    extname(media).toLowerCase() === ".glb"
+      ? undefined
+      : images.find((image) => image.path === media)?.local;
   return [{ path: media, ...(local && { local }) }, ...rendersOf(media).map((path) => ({ path }))];
 }
 
