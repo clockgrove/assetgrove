@@ -45,7 +45,7 @@ import { LOOP_PREVIEW_CHECK, loopFile, loopFiles, renderTurntable, renderView } 
 import { boundsOf, keepClips, measure, normalize, posedPrimitives, yawBetween } from "./scene.ts";
 import type { Axis } from "./scene.ts";
 import { PROP_3D_SPEC_SCHEMA } from "./spec-schema.ts";
-import { phonePreview } from "./usdz.ts";
+import { PHONE_PAINT_CHECK, phonePreview } from "./usdz.ts";
 import {
   ReferenceViewCache,
   loadReferenceViews,
@@ -182,6 +182,7 @@ export const PROP_3D_CHECKS: KindCheck[] = [
     "mesh-hierarchy",
     "turntable",
     LOOP_PREVIEW_CHECK,
+    PHONE_PAINT_CHECK,
     "budget-*",
   ].map((name): KindCheck => ({ name, mode: "exact", source: "deterministic" })),
   { name: "facing", mode: "gated", source: "decision" },
@@ -328,7 +329,7 @@ export const prop3dGenerator: Generator = {
         ),
       },
     ]);
-    const phone = await phonePreview(written, {
+    const phone = await phonePreview(written, {reasons,
       candidate: `c${context.index + 1}`,
       spec,
       bible,

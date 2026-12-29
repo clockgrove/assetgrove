@@ -6,7 +6,7 @@
  */
 import { encodePng } from "../image/raster.ts";
 import { sniffMediaType, subjectOf } from "../request.ts";
-import type { AssetSpec, StyleBible } from "../types.ts";
+import type { AssetSpec, Reason, StyleBible } from "../types.ts";
 import { materialEmission } from "./glb.ts";
 import type { EmissiveMaterial, Glb } from "./glb.ts";
 import {
@@ -19,6 +19,7 @@ import {
 } from "./scene.ts";
 import type { Axis, Bounds, PosedPrimitive } from "./scene.ts";
 
+export const PHONE_PAINT_CHECK = "phone-preview-paint-omitted";
 export const USDZ_MEDIA_TYPE = "model/vnd.usdz+zip";
 
 /** The size the preview stands at: a height, or a box it fits inside, uniformly. */
@@ -48,6 +49,7 @@ export function phonePreviewName(spec: AssetSpec, candidate: string): string {
 export async function phonePreview(
   glb: Glb,
   options: {
+    reasons: Reason[];
     candidate: string;
     spec: AssetSpec;
     bible?: StyleBible;
@@ -61,10 +63,15 @@ export async function phonePreview(
     ...(size !== undefined && { size }),
     ...(options.resources !== undefined && { resources: options.resources }),
   });
+  if (usdz.paintOmitted) options.reasons.push({
+    check: PHONE_PAINT_CHECK, passed:true, source:"deterministic",
+    reason:"The phone preview omits vertex paint on surfaces with a base colour texture.",
+  });
   return { name: phonePreviewName(options.spec, options.candidate), bytes: usdz.bytes };
 }
 
 export interface Usdz {
+  paintOmitted?: true;
   bytes: Uint8Array;
   /** The preview's bounds in metres, front towards +z, standing on y = 0. */
   bounds: Bounds;
@@ -108,12 +115,12 @@ export async function usdzOf(
   const textures = await textureFiles(
     options.resources ? { ...glb, resources: options.resources } : glb,
   );
-  const layer = usda(glb, meshes, bounds, textures);
+  const { layer, paintOmitted } = usda(glb, meshes, bounds, textures);
   const files: Array<[string, Uint8Array]> = [
     ["model.usda", new TextEncoder().encode(layer)],
     ...[...textures.values()].map((t): [string, Uint8Array] => [t.path, t.bytes]),
   ];
-  return { bytes: await pack(files), bounds, scale };
+  return { bytes: await pack(files), bounds, scale, ...(paintOmitted && {paintOmitted:true as const}) };
 }
 
 function scaleTo(extent: number[], size: RealSize | undefined): number {
@@ -221,10 +228,20 @@ function usda(
   meshes: PosedPrimitive[],
   bounds: Bounds,
   textures: Map<number, TextureFile>,
-): string {
+) {
   const materials = (glb.json.materials ?? []) as Material[];
-  const used = [...new Set(meshes.map((m) => m.material ?? -1))].sort((a, b) => a - b);
-  const materialPath = (i: number) => `/Root/Materials/${i < 0 ? "Default" : `Material_${i}`}`;
+  let paintOmitted = false;
+  const bindings = meshes.map(mesh => {
+    const index = mesh.material ?? -1;
+    const m = materials[index] ?? {};
+    const texture = m.pbrMetallicRoughness?.baseColorTexture;
+    const textured = texture && textures.has(imageOf(glb.json.textures?.[texture.index]));
+    const painted = !!mesh.colors && !textured;
+    if (mesh.colors && textured) paintOmitted = true;
+    const name = index < 0 ? "Default" : `Material_${index}`;
+    return {index, m, painted, path:`/Root/Materials/${name}${painted ? "_Paint" : ""}`};
+  });
+  const used = [...new Map(bindings.map(b=>[b.path,b])).values()].sort((a,b)=>a.index-b.index);
   const lines = [
     "#usda 1.0",
     "(",
@@ -242,12 +259,13 @@ function usda(
     "",
     '    def Scope "Materials"',
     "    {",
-    ...used.flatMap((i) => material(glb, materials[i] ?? {}, materialPath(i), textures)),
+    ...used.flatMap(({m,path,painted}) => material(glb,m,path,textures,painted)),
     "    }",
   ];
   meshes.forEach((mesh, i) => {
     const box = boundsOf([mesh])!;
-    const doubleSided = (materials[mesh.material ?? -1] ?? {}).doubleSided === true;
+    const {m,path,painted} = bindings[i]!;
+    const doubleSided = m.doubleSided === true;
     lines.push(
       "",
       `    def Mesh "Mesh_${i}" (`,
@@ -258,7 +276,8 @@ function usda(
       `        float3[] extent = [${tuple(box.min, 0, 3)}, ${tuple(box.max, 0, 3)}]`,
       `        int[] faceVertexCounts = [${new Array(mesh.indices.length / 3).fill(3).join(", ")}]`,
       `        int[] faceVertexIndices = [${Array.from(mesh.indices).join(", ")}]`,
-      `        rel material:binding = <${materialPath(mesh.material ?? -1)}>`,
+      `        rel material:binding = <${path}>`,
+      ...(painted ? vertexPaint(mesh,m) : []),
       ...(mesh.normals
         ? [
             `        normal3f[] normals = ${tuples(mesh.normals, 3)} (`,
@@ -283,7 +302,26 @@ function usda(
     );
   });
   lines.push("}", "");
-  return lines.join("\n");
+  return {layer:lines.join("\n"),paintOmitted};
+}
+
+// Multiply the constant factor before interpolation, leaving one primvar per shader input.
+function vertexPaint(mesh:PosedPrimitive,m:Material):string[] {
+  const colors=mesh.colors!;
+  const count=mesh.positions.length/3;
+  const width=colors.length/count;
+  const factor=m.pbrMetallicRoughness?.baseColorFactor;
+  const rgb=new Float64Array(count*3);
+  const opacity = m.alphaMode==="MASK" || m.alphaMode==="BLEND" ? new Float64Array(count) : undefined;
+  for(let v=0;v<count;v++){
+    for(let k=0;k<3;k++) rgb[v*3+k]=colors[v*width+k]!*(factor?.[k]??1);
+    if(opacity) opacity[v]=(width===4?colors[v*width+3]!:1)*(factor?.[3]??1);
+  }
+  const vertex=['            interpolation = "vertex"',"        )"];
+  return [
+    `        color3f[] primvars:displayColor = ${tuples(rgb,3)} (`, ...vertex,
+    ...(opacity?[`        float[] primvars:displayOpacity = [${Array.from(opacity,num).join(", ")}] (`,...vertex]:[])
+  ];
 }
 
 /** One glTF metallic-roughness material as a UsdPreviewSurface with UsdUVTexture readers. */
@@ -292,6 +330,7 @@ function material(
   m: Material,
   path: string,
   textures: Map<number, TextureFile>,
+  painted:boolean,
 ): string[] {
   const pbr = m.pbrMetallicRoughness ?? {};
   const base = pbr.baseColorFactor ?? [1, 1, 1, 1];
@@ -336,15 +375,22 @@ function material(
     return `${path}/${name}`;
   };
 
+  function primvar(name:string,type:string){
+    shaders.push("",`        def Shader "${name}"`,"        {",
+      `            uniform token info:id = "UsdPrimvarReader_${type}"`,
+      `            string inputs:varname = "${name}"`,
+      `            ${type} outputs:result`, "        }");
+    return `<${path}/${name}.outputs:result>`;
+  }
   const color = texture("BaseColor", pbr.baseColorTexture, "sRGB", base);
   inputs.push(
-    color
+    painted ? `        color3f inputs:diffuseColor.connect = ${primvar("displayColor","float3")}` : color
       ? `        color3f inputs:diffuseColor.connect = <${color}.outputs:rgb>`
       : `        color3f inputs:diffuseColor = ${tuple(base, 0, 3)}`,
   );
   if (m.alphaMode === "BLEND" || m.alphaMode === "MASK") {
     inputs.push(
-      color
+      painted ? `        float inputs:opacity.connect = ${primvar("displayOpacity","float")}` : color
         ? `        float inputs:opacity.connect = <${color}.outputs:a>`
         : `        float inputs:opacity = ${num(base[3] ?? 1)}`,
     );

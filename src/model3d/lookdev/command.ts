@@ -1749,7 +1749,7 @@ export async function lookDev(
 
   // 5. After: per season, turntables with map-driven shell fur, and the close-up; and the phone
   // preview of the textured model.
-  const phone = await phonePreview(written, {
+  const phone = await phonePreview(written, {reasons,
     candidate: id,
     spec,
     bible,

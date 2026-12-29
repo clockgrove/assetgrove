@@ -62,7 +62,7 @@ import { LOOP_PREVIEW_CHECK, clipPreviews, renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
 import { profileSha256, riggedCandidate } from "./rig/candidate.ts";
 import { declaresRig, loadRig, rigProfileOf } from "./rig/template.ts";
-import { phonePreview } from "./usdz.ts";
+import { PHONE_PAINT_CHECK, phonePreview } from "./usdz.ts";
 import {
   clips,
   appendAnimation,
@@ -166,6 +166,7 @@ export const CHARACTER_3D_CHECKS: KindCheck[] = [
     "skeleton",
     "turntable",
     LOOP_PREVIEW_CHECK,
+    PHONE_PAINT_CHECK,
     "budget-*",
     "clip-*",
     "loop-*",
@@ -487,7 +488,7 @@ export const character3dGenerator: Generator = {
       reasons.push(identityReason(identity));
     }
 
-    const phone = await phonePreview(rigged ? rigged.written : built!.written, {
+    const phone = await phonePreview(rigged ? rigged.written : built!.written, {reasons,
       candidate: `c${context.index + 1}`,
       spec,
       bible,
