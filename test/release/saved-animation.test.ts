@@ -94,7 +94,14 @@ lock: ${JSON.stringify({ sha256: sha256(bytes), ...lock })}
     ...runs,
     ...["--bible", await syntheticBibleMd(w), "--imports", join(w.dir, "imports")],
   ];
-  return { qa, fill, root, target: w.targetDir };
+  const strip = join(root, "fern-walk-east.png");
+  const direct = [
+    "animation-qa",
+    ...["--profile", path, "--spec", spec],
+    ...runs,
+    ...["--strip", strip, "--family", "walk-east", "--no-vision", "--out", join(w.dir, "direct")],
+  ];
+  return { qa, direct, fill, root, target: w.targetDir };
 }
 
 async function check(args: string[]) {
@@ -119,6 +126,11 @@ async function mirror(args: string[], durationMs: number) {
 test("saved walk passes at exactly 1200 ms on row 27", async () => {
   const { qa } = await walk({ durationMs: 100 });
   await check(qa);
+});
+
+test("direct strip QA uses the matching card time and picked ground point", async () => {
+  const { direct } = await walk({ durationMs: 100 });
+  await check(direct);
 });
 
 test("mirror preserves east timing in the import and written west card", async () => {

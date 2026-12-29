@@ -233,7 +233,12 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
     sends,
-    ...(args.strip && { reads: { provenance: recordLocation(args.strip).path } }),
+    ...(args.strip && {
+      reads: {
+        provenance: recordLocation(args.strip).path,
+        ...(targets[0]?.cardPath && { card: targets[0].cardPath }),
+      },
+    }),
     // Each library strip the run reads, its card and provenance, so a changed set is a new run.
     ...(across && {
       reads: {

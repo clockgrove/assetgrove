@@ -14,7 +14,7 @@ import {
 import type { DigitalSourceType } from "../metadata.ts";
 import { originSourceType } from "../origin.ts";
 import { recordLocation, pickedRecord } from "../library/picked.ts";
-import { stripParameters } from "../library/extent.ts";
+import { stripGeometry } from "../library/extent.ts";
 import { readFile } from "node:fs/promises";
 import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
@@ -202,24 +202,8 @@ export async function readSourceStrip(
   }
   const local = noteRead(source.strip, source.strip, bytes);
   const provenance = pickedRecord(source.strip, source.assetId).record ?? {};
-  const { frame: recorded, count, anchor: point } = stripParameters(provenance["parameters"]);
-  const widthPx = recorded?.["width"];
-  const heightPx = recorded?.["height"];
-  const frame = {
-    width: typeof widthPx === "number" && widthPx > 0 ? widthPx : fallbackFrame.width,
-    height: typeof heightPx === "number" && heightPx > 0 ? heightPx : fallbackFrame.height,
-  };
+  const { frame, count, anchor } = stripGeometry(provenance["parameters"], () => fallbackFrame);
   const frameCount = typeof count === "number" ? count : Math.round(width / frame.width);
-  const at = point as Partial<Point> | undefined;
-  const anchor =
-    Number.isInteger(at?.x) &&
-    Number.isInteger(at?.y) &&
-    (at?.x as number) >= 0 &&
-    (at?.x as number) < frame.width &&
-    (at?.y as number) >= 0 &&
-    (at?.y as number) < frame.height
-      ? (at as Point)
-      : undefined;
   const declared = (provenance["sourceDeclaration"] ?? {}) as Record<string, unknown>;
   const digitalSourceType = [
     readDigitalSourceType(bytes, "image/png"),
@@ -233,7 +217,7 @@ export async function readSourceStrip(
     frame,
     frameCount,
     ...(source.frames?.durationMs !== undefined && { durationMs: source.frames.durationMs }),
-    ...(anchor && { anchor: { x: anchor.x, y: anchor.y } }),
+    ...(anchor && { anchor }),
     ...(digitalSourceType !== undefined && { digitalSourceType }),
     sha256: sha256(bytes),
     ...(local && { local }),

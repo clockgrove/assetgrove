@@ -8,6 +8,7 @@
  * repository's header reader, KTX2 through ktx-parse. Bytes neither reader nor music-metadata
  * measures are named as unmeasured, so a refusal says the type could not be measured.
  */
+import type { Size, Point } from "../types.ts";
 import { readFile } from "node:fs/promises";
 import { read as readKtx2 } from "ktx-parse";
 import { InputError } from "../errors.ts";
@@ -67,6 +68,28 @@ export function stripParameters(parameters: unknown) {
   const count = top["frameCount"] ?? post["frameCount"];
   const anchor = top["anchor"] ?? post["anchor"] ?? top["groundPoint"] ?? post["groundPoint"];
   return { frame, count, anchor };
+}
+
+/** Registration can be recovered even from a sidecar without a frame count. */
+export function stripGeometry(parameters: unknown, fallbackFrame: () => Size) {
+  const { frame: recorded, count, anchor: point } = stripParameters(parameters);
+  const widthPx = recorded?.["width"];
+  const heightPx = recorded?.["height"];
+  const frame = {
+    width: typeof widthPx === "number" && widthPx > 0 ? widthPx : fallbackFrame().width,
+    height: typeof heightPx === "number" && heightPx > 0 ? heightPx : fallbackFrame().height,
+  };
+  const at = point as Partial<Point> | undefined;
+  const anchor =
+    Number.isInteger(at?.x) &&
+    Number.isInteger(at?.y) &&
+    (at?.x as number) >= 0 &&
+    (at?.x as number) < frame.width &&
+    (at?.y as number) >= 0 &&
+    (at?.y as number) < frame.height
+      ? (at as Point)
+      : undefined;
+  return { frame, count, ...(anchor && { anchor: { x: anchor.x, y: anchor.y } }) };
 }
 
 /** A complete layout is required to address a frame in review or a thumbnail. */

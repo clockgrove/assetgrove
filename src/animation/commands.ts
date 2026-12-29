@@ -9,13 +9,15 @@ import {
   ProvenanceError,
 } from "../provenance-binding.ts";
 import { access, appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { Budget } from "../budget.ts";
 import { ledgerFor } from "../spend.ts";
 import type { SpendLedger } from "../spend.ts";
 import { Caller, concurrentCalls } from "../calls.ts";
-import { pickedRecord, recordLocation } from "../library/picked.ts";
-import { frameLayoutOf } from "../library/extent.ts";
+import { matchingCard, pickedRecord, recordLocation } from "../library/picked.ts";
+import { stripGeometry } from "../library/extent.ts";
+import { frameLayoutOf } from "../frames.ts";
 import { findProvenance } from "../manifest.ts";
 import { protectInputs } from "../file-identity.ts";
 import { InputError } from "../errors.ts";
@@ -90,6 +92,7 @@ export function fixedBackgrounds(
 
 /** One strip to check: where it is and how to read it. */
 export interface StripTarget {
+  cardPath?: string;
   family: string;
   path: string;
   frame: Size;
@@ -254,18 +257,25 @@ export function stripTarget(options: {
   template?: string;
   saved?: { frame: Size; anchor?: Point; durationMs?: number };
 }): StripTarget {
-  const layout = options.saved
-    ? undefined
-    : frameLayoutOf(pickedRecord(options.path).record?.parameters);
-  const frame =
-    options.saved?.frame ??
-    (layout ? { width: layout.width, height: layout.height } : profileFrame(options.profile));
-  const durationMs = options.saved?.durationMs ?? options.profile.frames?.durationMs;
+  const card =
+    !options.saved && existsSync(options.path)
+      ? matchingCard(dirname(resolve(options.path)), basename(options.path))
+      : undefined;
+  const geometry =
+    options.saved ??
+    stripGeometry(pickedRecord(options.path, card?.id).record?.parameters, () =>
+      profileFrame(options.profile),
+    );
+  const durationMs =
+    options.saved?.durationMs ??
+    frameLayoutOf(card?.data["lock"])?.durationMs ??
+    options.profile.frames?.durationMs;
   return {
     family: options.family,
     path: options.path,
-    frame,
-    anchor: options.anchor ?? options.saved?.anchor ?? defaultAnchor(frame),
+    ...(card && { cardPath: card.path }),
+    frame: geometry.frame,
+    anchor: options.anchor ?? geometry.anchor ?? defaultAnchor(geometry.frame),
     ...(durationMs !== undefined && { durationMs }),
     style: qaStyle(options.profile),
     profile: options.profile,

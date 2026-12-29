@@ -114,7 +114,11 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     ],
     ...(keyPoseHash !== undefined && { hashes: { keyPose: keyPoseHash } }),
     // Without --provenance the fix follows the picked record, then a loose sidecar.
-    reads: { ...choice.reads, provenance: args.provenance ?? recordLocation(args.strip).path },
+    reads: {
+      ...choice.reads,
+      ...(target.cardPath && { card: target.cardPath }),
+      provenance: recordLocation(args.strip).path,
+    },
     // The edit prompt names the family and the subject and carries the note.
     promptText: [args.family, args.subject, args.note].filter((t) => t !== undefined),
     jobs,
