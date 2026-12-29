@@ -60,22 +60,19 @@ async function stage(t: TestContext, mode: string, type = "digitalCreation") {
   const edit = [...runs, "--provider-script", provider.path];
   const pick = (dir: string) =>
     cli("pick", "--run", dir, "--candidate", "c1", "--target", project.dir);
-  const vary = async () => {
-    const result = await cli("vary", "--run", run, "--candidate", "c1", "--count", "1", ...edit);
+  const vary = async (...options: string[]) => {
+    const result = await cli("vary", "--run", run, "--candidate", "c1", ...edit, ...options);
     return String(result["runDir"]);
   };
   const change = async () => {
-    await pick(run);
-    const region = "0,0,16,16" + (strip ? " frame 3" : "") + " : paint red";
-    const result = await cli(
-      "request-change",
-      "assets/leaf.md",
-      "--region",
-      region,
-      "--candidates",
-      "1",
-      ...edit,
+    const picked = await pick(run);
+    const review = (picked["library"] as { files: string[] }).files.find((path) =>
+      path.endsWith(".review.json"),
     );
+    assert.ok(review);
+    const region = "0,0,16,16" + (strip ? " frame 3" : "") + " : paint red";
+    const args = ["request-change", review, "--region", region, "--candidates", "1"];
+    const result = await cli(...args, ...edit);
     assert.equal(result["job"], strip ? "fix-frame" : mode === "whole" ? "edit" : "masked-edit");
     return String(result["runDir"]);
   };
@@ -94,8 +91,26 @@ for (const [name, type, expected] of [
 ] as const)
   test(name, async (t) => {
     const { vary } = await stage(t, name, type);
-    await checkOutput(await vary(), "v1", expected);
+    await checkOutput(await vary("--count", "1"), "v1", expected);
   });
+
+test("weather preserves a fully model-made source", async (t) => {
+  const { file, pick, run, vary } = await stage(t, "weather", "trainedAlgorithmicMedia");
+  await pick(run);
+  const versions = [{ name: "rain", description: "light rain" }];
+  await writeFile(
+    file("set.json"),
+    JSON.stringify({ source: "assets/leaf.md", words: [], versions }),
+  );
+  const dir = await vary("--versions", "set.json");
+  const report = await json(join(dir, "versions.json"));
+  const version = report.results[0].runDir;
+  assert.equal(await mark(join(version, "c1.png")), types.generated);
+  assert.equal(
+    (await json(join(version, "run.json"))).candidates[0].provenance.digitalSourceType,
+    types.generated,
+  );
+});
 
 test("boundaries for undeclared legacy inputs", async (t) => {
   const { run, vary } = await stage(t, "legacy");
@@ -105,7 +120,7 @@ test("boundaries for undeclared legacy inputs", async (t) => {
   delete source.sourceDeclaration;
   source.digitalSourceType = "undeclared";
   await writeFile(path, JSON.stringify(record));
-  await checkOutput(await vary(), "v1", types.composite);
+  await checkOutput(await vary("--count", "1"), "v1", types.composite);
 });
 
 for (const mode of ["masked", "whole", "frame"])
