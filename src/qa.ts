@@ -78,7 +78,10 @@ export function deterministicChecks(strip: Raster, expected: SpecExpectation): R
     }
     frames =
       empty > 0
-        ? det("frame-count", false, `frame ${empty} of ${frameCount} is empty`)
+        ? {
+            ...det("frame-count", false, `frame ${empty} of ${frameCount} is empty`),
+            emptyFrame: { index: empty, count: frameCount },
+          }
         : det(
             "frame-count",
             true,
