@@ -9,7 +9,7 @@ import { InputError } from "../../errors.ts";
 import type { Glb, GltfAccessor, GltfPrimitive } from "../glb.ts";
 import { accessorElements, readAccessor } from "../glb.ts";
 import { compactBin, appendBufferView } from "../lookdev/edit.ts";
-import { measure } from "../scene.ts";
+import { measure, meshDrawCounts, primitiveTriangles } from "../scene.ts";
 
 export interface SimplifiedPrimitive {
   mesh: number;
@@ -30,7 +30,8 @@ const ATTEMPTS: Array<{ error: number; flags: SimplifierFlags[] }> = [
   { error: 100, flags: ["Permissive", "Prune"] },
 ];
 
-function usedMeshes(glb: Glb): number[] {
+/** File rewriting must also retain meshes referenced only outside the active scene. */
+function referencedMeshes(glb: Glb): number[] {
   const used = new Set<number>();
   for (const node of glb.json.nodes ?? []) {
     if (node.mesh !== undefined && glb.json.meshes?.[node.mesh]) used.add(node.mesh);
@@ -40,12 +41,6 @@ function usedMeshes(glb: Glb): number[] {
 
 /** Triangles a part may keep however small its share: enough to keep an eye an eye. */
 const MIN_TRIANGLES = 16;
-
-function triangleCount(glb: Glb, primitive: GltfPrimitive): number {
-  const accessor =
-    primitive.indices !== undefined ? primitive.indices : primitive.attributes["POSITION"]!;
-  return Math.floor((glb.json.accessors?.[accessor]?.count ?? 0) / 3);
-}
 
 function isTriangleList(primitive: GltfPrimitive): boolean {
   return (primitive.mode ?? 4) === 4 && primitive.attributes["POSITION"] !== undefined;
@@ -148,11 +143,7 @@ function attributeData(
   return { data, stride, weights };
 }
 
-/**
- * Every triangle-list primitive (mode 4, indexed or not) of every mesh used by a node, simplified
- * to at most floor(ratio × its triangles) where the simplifier can get there. Ratio 1 returns the
- * primitives unchanged (all vertices, same triangles).
- */
+/** Simplify each scene triangle list once, budgeting every draw. Ratio 1 keeps all triangles. */
 export async function simplifyPrimitives(glb: Glb, ratio: number): Promise<SimplifiedPrimitive[]> {
   await MeshoptSimplifier.ready;
   const parts: Array<{
@@ -160,31 +151,40 @@ export async function simplifyPrimitives(glb: Glb, ratio: number): Promise<Simpl
     primitive: number;
     source: GltfPrimitive;
     triangles: number;
+    draws: number;
   }> = [];
-  for (const mesh of usedMeshes(glb)) {
+  const counts = meshDrawCounts(glb.json);
+  for (const mesh of [...counts.keys()].sort((a, b) => a - b)) {
+    const draws = counts.get(mesh)!;
     for (const [p, primitive] of glb.json.meshes![mesh]!.primitives.entries()) {
       if (!isTriangleList(primitive)) continue;
       parts.push({
         mesh,
         primitive: p,
         source: primitive,
-        triangles: triangleCount(glb, primitive),
+        triangles: primitiveTriangles(glb.json, primitive),
+        draws,
       });
     }
   }
   // Each part gets its share of the level's triangles, but a small part keeps a few (up to
   // MIN_TRIANGLES), paid for by the largest part, so the level stays within its ratio.
-  const total = parts.reduce((n, part) => n + part.triangles, 0);
+  const total = parts.reduce((n, part) => n + part.triangles * part.draws, 0);
   const targets = parts.map((part) =>
     Math.max(Math.floor(ratio * part.triangles), Math.min(part.triangles, MIN_TRIANGLES)),
   );
-  const excess = targets.reduce((n, t) => n + t, 0) - Math.floor(ratio * total);
+  const excess =
+    targets.reduce((n, t, i) => n + t * parts[i]!.draws, 0) - Math.floor(ratio * total);
   if (excess > 0 && parts.length > 0) {
     const largest = parts.reduce(
       (best, part, i) => (part.triangles > parts[best]!.triangles ? i : best),
       0,
     );
-    targets[largest] = Math.max(0, targets[largest]! - excess);
+    // Removing one triangle from this mesh saves one per draw.
+    const part = parts[largest]!;
+    // Preserve the original donor target for models without instancing.
+    const floor = parts.some((p) => p.draws > 1) ? Math.min(part.triangles, MIN_TRIANGLES) : 0;
+    targets[largest] = Math.max(floor, targets[largest]! - Math.ceil(excess / part.draws));
   }
   return parts.map((part, i) => ({
     mesh: part.mesh,
@@ -358,7 +358,7 @@ export async function levelGlb(
   const glb: Glb = { json: structuredClone(source.json), bin: new Uint8Array(source.bin) };
   const oldCount = glb.json.meshes?.length ?? 0;
   const replacement = new Map<number, number>();
-  for (const mesh of usedMeshes(source)) {
+  for (const mesh of referencedMeshes(source)) {
     replacement.set(mesh, appendSimplifiedMesh(glb, mesh, primitives, level) - oldCount);
   }
   if (glb.json.meshes) glb.json.meshes = glb.json.meshes.slice(oldCount);
