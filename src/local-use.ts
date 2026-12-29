@@ -15,7 +15,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { InputError } from "./errors.ts";
 import { splitImageArg } from "./image/region.ts";
 
@@ -144,33 +144,73 @@ function markOf(key: string): Mark | undefined {
 }
 
 /**
- * The mark of the file at `file`: a loaded bible's, or that of the image it was made from, which
- * its provenance names (`sheet`, `sourceFile`), or the import record of a strip under `preview/`.
+ * The mark of the file at `file`: a loaded bible's, or that of an image it was made from, which
+ * the record of the file names (`madeFrom`).
  */
 export function localMarkOf(file: string): Mark | undefined {
   const key = fileKey(file);
   const mark = markOf(key);
   if (mark) return mark;
-  for (const record of [`${key}.provenance.json`, join(dirname(dirname(key)), "import.json")]) {
-    let made: { sheet?: MadeFrom; sourceFile?: MadeFrom };
-    try {
-      made = JSON.parse(readFileSync(record, "utf8"));
-    } catch {
-      continue;
-    }
-    for (const from of [made?.sheet, made?.sourceFile]) {
-      if (from?.use === "local") return { path: file, from: { record } };
-      const source = typeof from?.path === "string" ? markOf(fileKey(from.path)) : undefined;
-      if (source) return source;
-    }
+  for (const { record, from } of madeFrom(key)) {
+    if (from.use === "local") return { path: file, from: { record } };
+    const source =
+      typeof from.path === "string"
+        ? markOf(fileKey(resolve(dirname(record), from.path)))
+        : undefined;
+    if (source) return source;
   }
   return undefined;
 }
 
-/** What a record says of the file its media was made from. */
+/** What a record says of a file its media was made from. */
 interface MadeFrom {
   path?: unknown;
   use?: unknown;
+}
+
+/** The parts of a record that name such files, whichever command wrote it. */
+interface MediaRecord {
+  sheet?: MadeFrom;
+  sourceFile?: MadeFrom;
+  sources?: MadeFrom[];
+  outputs?: { path?: unknown }[];
+  candidates?: { file?: unknown; provenance?: MediaRecord }[];
+}
+
+/**
+ * The files the media at `file` was made from, by its record: the provenance beside it or, for the
+ * outputs of one transform, in their folder; the import that holds it; the run that staged it.
+ */
+function madeFrom(file: string): { record: string; from: MadeFrom }[] {
+  const dir = dirname(file);
+  const name = basename(file);
+  const read = (record: string, pick: (r: MediaRecord) => MediaRecord | undefined) => {
+    try {
+      const made = pick(JSON.parse(readFileSync(record, "utf8")));
+      return [made?.sheet, made?.sourceFile, ...(made?.sources ?? [])].flatMap((from) =>
+        from ? [{ record, from }] : [],
+      );
+    } catch {
+      // No record, or none that can be read: it names no file.
+      return [];
+    }
+  };
+  const importDir =
+    name === "contact.png"
+      ? dir
+      : ["preview", "frames"].includes(basename(dir))
+        ? dirname(dir)
+        : undefined;
+  return [
+    ...read(`${file}.provenance.json`, (r) => r),
+    ...read(join(dir, "provenance.json"), (r) =>
+      r.outputs?.some((o) => typeof o.path === "string" && basename(o.path) === name)
+        ? r
+        : undefined,
+    ),
+    ...(importDir === undefined ? [] : read(join(importDir, "import.json"), (r) => r)),
+    ...read(join(dir, "run.json"), (r) => r.candidates?.find((c) => c.file === name)?.provenance),
+  ];
 }
 
 /** The mark of library asset `id`, when a loaded bible's style reference marks it local. */
@@ -235,6 +275,12 @@ export function noteRead(
 export function localImageAt(file: string): LocalImage | undefined {
   const mark = localMarkOf(file);
   return mark && { path: mark.path, sha256: fileSha256(file), use: "local", from: mark.from };
+}
+
+/** The local image a call's reference names by path: a file, or a part of one (`walk.png#frame-2`). */
+export function localImageNamed(path: string): LocalImage | undefined {
+  const at = path.lastIndexOf("#");
+  return localImageAt(path) ?? (at < 0 ? undefined : localImageAt(path.slice(0, at)));
 }
 
 /** Notes a local image read elsewhere (a library asset's file). */

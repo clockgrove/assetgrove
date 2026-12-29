@@ -4,6 +4,7 @@
  * record. The CLI's `op` and `recipe` commands call `transformFiles`, and agents (MCP) and
  * campaigns call the same functions.
  */
+import { localMarkOf } from "../local-use.ts";
 import { declarer, portablePaths } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -250,6 +251,8 @@ export interface SourceFile {
   pixels: string;
   /** The engine that decoded the file. */
   decodedBy: { name: string; version: string };
+  /** `local` when the file is marked so: its outputs are local too. */
+  use?: "local";
 }
 
 export interface OutputFile {
@@ -354,6 +357,7 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
         options.digitalSourceType ??
         DIGITAL_SOURCE_TYPES.undeclared,
       decodedBy: { name: decoder.name, version: decoder.version },
+      ...(localMarkOf(path) && { use: "local" as const }),
     });
     // An item keeps its source's media type when an engine can encode it; otherwise (JPEG today)
     // it is written as PNG unless a `convert` step says otherwise.

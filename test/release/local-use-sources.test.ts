@@ -12,7 +12,7 @@ import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import type { ArtBible } from "../../src/bible.ts";
 import { BIBLE_PATH } from "../../src/init.ts";
 import { markProjectBible } from "../../src/local-marks.ts";
-import { localMarkOf, noteRead } from "../../src/local-use.ts";
+import { localImageNamed, localMarkOf, noteRead } from "../../src/local-use.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { rendersOf } from "../../src/compare.ts";
@@ -304,4 +304,60 @@ test("a strip cut from a sheet marked local is refused wherever its frames would
     );
     assert.notEqual(measured.code, 2, measured.stdout + measured.stderr);
   }
+});
+
+test("a file is local when its record names a local image, and no other file is", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const put = async (path: string, content: unknown = "png") => {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(
+      join(root, path),
+      typeof content === "string" ? content : JSON.stringify(content),
+    );
+  };
+  const local = { use: "local" };
+  await put("in/import.json", { sheet: { path: "/none/sheet.png", ...local } });
+  await put("run/run.json", {
+    candidates: [
+      { file: "c1.png", provenance: { sourceFile: local } },
+      { file: "c2.png", provenance: {} },
+    ],
+  });
+  await put("op/provenance.json", {
+    sources: [{ path: "in.png", ...local }],
+    outputs: [{ path: "op/a.png" }],
+  });
+  await put("one.png.provenance.json", { sources: [{ path: "in.png", ...local }] });
+  await put("part#1.png");
+  await put("part#1.png.provenance.json", { sourceFile: local });
+  for (const [i, broken] of ["null", "{", "[]", '"x"', '{"sheet":null,"sources":7}'].entries())
+    await put(`broken-${i}.png.provenance.json`, broken);
+  const marked = (path: string) => localImageNamed(join(root, path)) !== undefined;
+  for (const path of [
+    ...["in/preview/walk.png", "in/frames/f001.png", "in/contact.png", "run/c1.png", "op/a.png"],
+    ...["one.png", "one.png#frame-2", "part#1.png", "part#1.png#frame-2"],
+  ])
+    assert.ok(marked(path), path);
+  for (const path of [
+    ...["in/notes/own.png", "in/own.png", "run/c2.png", "op/b.png", "two.png"],
+    ...["broken-0.png", "broken-1.png", "broken-2.png", "broken-3.png", "broken-4.png"],
+  ])
+    assert.ok(!marked(path), path);
+});
+
+test("a transform of a local image is refused by the command that would send it", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const flags = await importFlags(root, join(root, "out.png"));
+  await markLocal(root, join(root, "sheet.png"));
+  const made = await cli(
+    [
+      ...["op", "crop", join(root, "sheet.png"), "--out", join(root, "out.png")],
+      ...["--params", JSON.stringify({ x: 0, y: 0, width: 64, height: 64 }), "--json"],
+    ],
+    { cwd: root },
+  );
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  const out = await cli([...flags, "--dry-run"], { cwd: root });
+  assert.equal(out.code, 2, out.stdout + out.stderr);
+  assert.equal(JSON.parse(out.stdout).error.localImages.length, 1);
 });

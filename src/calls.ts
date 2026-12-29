@@ -27,7 +27,7 @@ import {
 } from "./errors.ts";
 import { leaving } from "./image/sent.ts";
 import { extensionModelReference } from "./extension/reference.ts";
-import { currentCommand, refuseLocal, localImageAt } from "./local-use.ts";
+import { currentCommand, refuseLocal, localImageNamed } from "./local-use.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
 import type {
@@ -233,8 +233,7 @@ export class Caller {
       [...references, ...(styleSent ?? [])].flatMap((r) => {
         // A reference named by its file, or as a frame of it (`walk.png#frame-2`), is looked up
         // too, should its maker have lost the mark.
-        const image =
-          r.local ?? (isAbsolute(r.path) ? localImageAt(r.path.replace(/#[^/]*$/, "")) : undefined);
+        const image = r.local ?? (isAbsolute(r.path) ? localImageNamed(r.path) : undefined);
         return image ? [[`${image.sha256}\0${image.path}`, image] as const] : [];
       }),
     );

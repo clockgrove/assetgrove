@@ -7,7 +7,7 @@ import { OutputSettingsError } from "../image-output.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { type Caller, collectCalls } from "../calls.ts";
 import type { PlannedCall } from "../generators/generator.ts";
-import { localImageAt } from "../local-use.ts";
+import { localImageNamed } from "../local-use.ts";
 import { partReference } from "../request.ts";
 import { decodeImage, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -193,7 +193,7 @@ type FixedProvenance = Provenance & { fixes?: FrameFix[] };
 
 function pngReference(raster: Raster, role: string, path: string): LoadedReference {
   const bytes = encodeModelPng(raster);
-  return partReference({ role, path, bytes }, { local: localImageAt(path.replace(/#[^/]*$/, "")) });
+  return partReference({ role, path, bytes }, { local: localImageNamed(path) });
 }
 
 /** The first row holding a pixel at or above the alpha threshold (measureFrame's baseline is the last). */

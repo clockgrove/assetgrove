@@ -205,6 +205,11 @@ test("audit passes a variant set of one-shots under 400 ms, judged by true peak 
     item.channels = item.channels.map((c) => c.slice(0, frames));
     await writeFile(file, encodeWav(item));
   }
+  // Loudness is measured here, so a sound made from a local file is measured too.
+  await writeFile(
+    `${wavOf(p.target, "footstep-01")}.provenance.json`,
+    JSON.stringify({ sourceFile: { name: "step.wav", use: "local" } }),
+  );
   const run = await audit(p, "--checks", "loudness");
   assert.equal(run.code, 0, run.stdout + run.stderr);
   const reasons = doc(run).loudness[0].reasons as { passed: boolean; reason: string }[];
