@@ -15,7 +15,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { splitFrontMatter } from "../bible.ts";
 import type { Caller } from "../calls.ts";
-import { turntableViews } from "../compare.ts";
+import { rendersOf } from "../compare.ts";
 import { ProviderError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { isStripKind } from "../frames.ts";
@@ -27,6 +27,9 @@ import { findProvenance } from "./adopt.ts";
 import type { LoadedReference } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
 import { readMedia } from "./lfs.ts";
+import { partReference } from "../request.ts";
+import { noteRead } from "../local-use.ts";
+import type { LocalImage } from "../local-use.ts";
 
 /** The `version` of a JSON or Markdown style bible's text; undefined when it has none. */
 export function bibleVersionOfText(text: string, json: boolean): string | undefined {
@@ -236,16 +239,13 @@ export async function stalenessThumbnail(
 ): Promise<LoadedReference[]> {
   const budget = 4 * 1024 * 1024;
   let png: Uint8Array | undefined;
+  let local: LocalImage | undefined;
   if (extname(subject.media).toLowerCase() === ".glb") {
-    let frames: string[];
-    try {
-      frames = turntableViews(subject.media);
-    } catch {
-      frames = [];
-    }
-    const images = frames.flatMap((f) => {
+    const images = rendersOf(subject.media).flatMap((f) => {
       try {
-        return [new Uint8Array(readFileSync(f))];
+        const render = new Uint8Array(readFileSync(f));
+        local ??= noteRead(f, f, render);
+        return [render];
       } catch {
         return [];
       }
@@ -254,22 +254,16 @@ export async function stalenessThumbnail(
   } else {
     try {
       const media = await readMedia(subject.media);
-      if (media.kind !== "lfs-pointer")
+      if (media.kind !== "lfs-pointer") {
+        local = noteRead(subject.media, subject.media, media.bytes);
         png = thumbnail([media.bytes], stalenessShape(subject, traits), budget);
+      }
     } catch {
       png = undefined;
     }
   }
   if (png === undefined) return [];
-  return [
-    {
-      role: "thumbnail",
-      path: subject.media,
-      mediaType: "image/png",
-      bytes: png,
-      sha256: sha256Hex(png),
-    },
-  ];
+  return [partReference({ role: "thumbnail", path: subject.media, bytes: png }, { local })];
 }
 
 /** The text the staleness call is given. */

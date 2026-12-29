@@ -4,6 +4,7 @@
  * Numbers only: no text from any request input is drawn, so the sheet changes only when an image
  * does. It reuses the raster code of the contact sheet.
  */
+import { TURNTABLE_VIEWS } from "./model3d/render.ts";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -69,6 +70,34 @@ export function turntableViews(address: string): string[] {
   return folders.flatMap((folder) =>
     turntableFiles(readdirSync(folder)).map((f) => join(folder, f)),
   );
+}
+
+/**
+ * The turntable renders of the asset at `media`, for a call that sends them: the pictures beside it
+ * named as a view (`front.png`, `view-1.png`), but not its references (`<model>-refs/`,
+ * `<model>-turnaround/`) nor the views of a model beside it with a longer name (`boat-house` beside
+ * `boat`). None when the asset is no `.glb` or they cannot be read.
+ */
+export function rendersOf(media: string): string[] {
+  if (extname(media).toLowerCase() !== ".glb") return [];
+  try {
+    const stem = basename(media, extname(media));
+    const others = readdirSync(dirname(media))
+      .filter((f) => extname(f).toLowerCase() === ".glb" && f.startsWith(`${stem}-`))
+      .map((f) => `${basename(f, extname(f))}-`);
+    return turntableViews(media).filter((f) => {
+      const folder = basename(dirname(f));
+      const name = basename(f, ".png");
+      return (
+        (TURNTABLE_VIEWS.some((v) => v.name === name) || /^view-\d+$/.test(name)) &&
+        folder !== `${stem}-refs` &&
+        folder !== `${stem}-turnaround` &&
+        !others.some((other) => folder.startsWith(other))
+      );
+    });
+  } catch {
+    return [];
+  }
 }
 
 /** The image an address shows: the file, a strip's named frame, or a 3D asset's named view. */

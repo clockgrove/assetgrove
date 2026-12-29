@@ -25,6 +25,8 @@ import { basename } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { FACINGS, FACING_SETS, checkGenerate, isFacing, mirrorFacing } from "./facing.ts";
 import type { Facing, FacingRequirement } from "./facing.ts";
+import type { LocalImage } from "../local-use.ts";
+import { noteRead } from "../local-use.ts";
 
 export type FillStep =
   | { facing: Facing; how: "generate" }
@@ -155,6 +157,8 @@ export async function readSourceStrip(
   anchor?: Point;
   digitalSourceType?: DigitalSourceType;
   sha256: string;
+  /** Set when the strip is marked `use: local`: no frame of it may be sent. */
+  local?: LocalImage;
 }> {
   const name = `the ${source.assetId} strip (${source.strip})`;
   let bytes: Uint8Array;
@@ -167,6 +171,7 @@ export async function readSourceStrip(
       cause: error,
     });
   }
+  const local = noteRead(source.strip, source.strip, bytes);
   let provenance: Record<string, unknown> = {};
   try {
     provenance = JSON.parse(await readFile(`${source.strip}.provenance.json`, "utf8"));
@@ -214,6 +219,7 @@ export async function readSourceStrip(
     ...(anchor && { anchor: { x: anchor.x, y: anchor.y } }),
     ...(digitalSourceType !== undefined && { digitalSourceType }),
     sha256: sha256(bytes),
+    ...(local && { local }),
   };
 }
 

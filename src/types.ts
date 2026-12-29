@@ -588,6 +588,8 @@ export interface SheetSource {
   mediaType: string;
   /** The model or tool that made the sheet. */
   tool: string;
+  /** `local` when the sheet was marked so: neither it nor a frame of it is ever sent. */
+  use?: "local";
 }
 
 /** An editable artwork file a strip was rendered from, and the part of it that was read. */

@@ -12,7 +12,7 @@ import type { RuleFinding } from "../project-rules.ts";
 import type { TargetProfile } from "../types.ts";
 import type { Card } from "./card.ts";
 import { projectOf } from "./adopt.ts";
-import { turntableViews } from "../compare.ts";
+import { rendersOf } from "../compare.ts";
 import { InputError } from "../errors.ts";
 import { thumbnail } from "../tree/thumbs.ts";
 import type { LoadedReference } from "../types.ts";
@@ -25,6 +25,8 @@ import { summaryEntry, summaryState } from "./summary.ts";
 import type { CardSummary } from "./summary.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
 import { scanCards } from "./write.ts";
+import { partReference } from "../request.ts";
+import { noteRead } from "../local-use.ts";
 
 /** One card to describe, with the image views its call is shown. */
 export interface DescribeSubject {
@@ -58,24 +60,18 @@ export async function describeViews(
   }[];
   const provenance = sources.find((s) => s.id === "provenance")?.resource;
   if (extname(asset.mediaPath).toLowerCase() === ".glb") {
-    let frames: string[];
-    try {
-      frames = turntableViews(asset.mediaPath);
-    } catch {
-      frames = [];
-    }
     const views: LoadedReference[] = [];
-    for (const frame of frames) {
+    for (const frame of rendersOf(asset.mediaPath)) {
       try {
-        const png = thumbnail([new Uint8Array(readFileSync(frame))], "image", 1024 * 1024);
+        const file = new Uint8Array(readFileSync(frame));
+        const png = thumbnail([file], "image", 1024 * 1024);
         if (png !== undefined)
-          views.push({
-            role: "view",
-            path: frame,
-            mediaType: "image/png",
-            bytes: png,
-            sha256: sha256Hex(png),
-          });
+          views.push(
+            partReference(
+              { role: "view", path: frame, bytes: png },
+              { local: noteRead(frame, frame, file) },
+            ),
+          );
       } catch {
         // An unreadable render is no view.
       }

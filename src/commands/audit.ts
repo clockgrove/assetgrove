@@ -200,12 +200,15 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
     }
   }
   for (const m of scored) reads[`member/${m.address}`] = m.image!.path;
+  // Loudness is measured here: a sound is read, never sent.
+  const sends = Object.values(reads).map((path) => ({ path }));
   for (const m of loudness) reads[`member/${m.address}`] = m.audio!.path;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(auditCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: [],
     reads,
+    sends,
     // The spread every set is judged within is the profile's, so a changed spread is a new request.
     ...(loudness.length > 0 && {
       hashes: {

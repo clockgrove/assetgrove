@@ -98,7 +98,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   const profile = await loadProfile(args.profile);
   const providers = await providerSet(args.providerScript, ctx);
   const doc = await loadBible(args.bible);
-  const bible = withoutLocalStyle(styleBibleOf(doc));
+  const bible = withoutLocalStyle(doc);
   const missing =
     framesOf(spec.value?.kind, ctx.extensions ?? CORE_REGISTRY) === "single"
       ? new StillInputs()

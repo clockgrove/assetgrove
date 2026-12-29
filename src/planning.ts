@@ -533,7 +533,7 @@ async function prepare(
       const allowed = rule.values ? ` to one of ${JSON.stringify(rule.values)}` : "";
       inputsMissing.add(field, `${ruleFailure(finding)}. Set ${field}${allowed}.`);
     }
-    inputsMissing.check(spec, profile, withoutLocalStyle(styleBibleOf(doc)), "plan");
+    inputsMissing.check(spec, profile, withoutLocalStyle(doc), "plan");
   }
   enforceProjectRules(ruleFindings);
   checkLayout(profile, spec);
@@ -2253,12 +2253,15 @@ export function leftOutImages(
 }
 
 /** The style view without its local references: none of them is chosen. */
-export function withoutLocalStyle(view: StyleBible): StyleBible {
+export function withoutLocalStyle(doc: BibleDocument): StyleBible {
+  const view = styleBibleOf(doc);
   return {
     ...view,
-    references: view.references.filter((r) => r.use !== "local"),
+    references: view.references.filter((r) => r.use !== "local" && !isLocal(doc, r.path)),
     ...(view.styleReferences && {
-      styleReferences: view.styleReferences.filter((r) => r.use !== "local"),
+      styleReferences: view.styleReferences.filter(
+        (r) => r.use !== "local" && !(r.source === "anchor" && isLocal(doc, r.ref)),
+      ),
     }),
   };
 }

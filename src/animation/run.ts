@@ -29,6 +29,7 @@ import { templatesFor, thresholdsFor } from "./templates.ts";
 import { recordedTemplate, templateWithoutCall } from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
 import type { AnimationReport, FlickerDecision, HoleDecision } from "./types.ts";
+import type { LocalImage } from "../local-use.ts";
 
 export const DEFAULT_DURATION_MS = 120;
 export const FLICKER_LOG = "flicker.jsonl";
@@ -147,6 +148,8 @@ export interface StripQaOptions {
     routes: Routes;
     subject: string;
     subjectDescription?: string;
+    /** The strip's mark, when it is `use: local`: its frames are then refused. */
+    local?: LocalImage;
     now?: () => Date;
   };
 }
@@ -230,6 +233,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
           loop,
           cutoff: base.thresholds.flickerCutoff,
           call: v.call,
+          ...(v.local && { local: v.local }),
           ...(v.now !== undefined && { now: v.now }),
         });
       },
@@ -243,6 +247,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
           cutoff: base.thresholds.holeCutoff,
           ...(options.holeSources !== undefined && { sources: options.holeSources }),
           call: v.call,
+          ...(v.local && { local: v.local }),
           ...(v.now !== undefined && { now: v.now }),
         });
       },

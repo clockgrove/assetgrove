@@ -152,14 +152,24 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     lock && lockBible !== undefined
       ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
       : {};
-  const startReads =
-    startLock && !lock && lockBible !== undefined
-      ? await bibleReads("lockBible", lockBible, [subject])
-      : {};
+  // A cast's reads hold every image of the bible; its calls send only the locks'.
+  const lockSends =
+    lock?.cast && lockBible !== undefined
+      ? await bibleReads(
+          "lockBible",
+          lockBible,
+          lock.cast.map((m) => m.record.subject),
+        )
+      : lockReads;
+  // The subject's own references: the reads of a cast's lock start with the bible's anchors.
+  const startFrom =
+    startLock && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
+  const startReads = lock ? {} : startFrom;
   const baseDir = spec.dir;
   const toVideo = routesFor(jobs, [VIDEO_OPERATION]);
+  // These paths are the caller's, not the spec folder's: no baseDir.
   const frame = (path: string | undefined, option: string) =>
-    path === undefined ? [] : [{ path, baseDir, option, ...toVideo }];
+    path === undefined ? [] : [{ path, option, ...toVideo }];
   const identityOperations = [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION];
   const sends: ImageSend[] = [
     ...(video
@@ -169,13 +179,13 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
             : frame(args.firstFrame, "--first-frame")),
           ...frame(args.lastFrame, "--last-frame"),
           // With neither a key pose nor a first frame, the clip starts from the lock's first reference.
-          ...Object.values(startLock ? (lock ? lockReads : startReads) : {})
+          ...Object.values(startFrom)
             .slice(0, 1)
             .map((path) => ({ path, ...toVideo })),
         ]
       : stillSends({ spec, bible, jobs, operations: ["sheet"], choice })),
     ...groupingSends(inputs.subject, bible.dir, jobs),
-    ...Object.values(lockReads).map((path) => ({
+    ...Object.values(lockSends).map((path) => ({
       path,
       ...routesFor(jobs, identityOperations),
     })),

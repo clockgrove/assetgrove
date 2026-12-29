@@ -55,6 +55,8 @@ import {
 } from "./run.ts";
 import type { StripQaResult } from "./run.ts";
 import { matteBackground } from "./halo.ts";
+import type { LocalImage } from "../local-use.ts";
+import { noteRead } from "../local-use.ts";
 
 /**
  * Per frame of a fixed strip, the background its matte removed: from the frames' own transforms (a
@@ -124,7 +126,9 @@ export function parseAnchor(text: string | undefined): Point | undefined {
   return { x: Number(m[1]), y: Number(m[2]) };
 }
 
-async function readStrip(path: string): Promise<{ raster: Raster; origin?: DigitalSourceType }> {
+async function readStrip(
+  path: string,
+): Promise<{ raster: Raster; origin?: DigitalSourceType; local?: LocalImage }> {
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await readFile(path));
@@ -142,7 +146,8 @@ async function readStrip(path: string): Promise<{ raster: Raster; origin?: Digit
     });
   }
   const origin = readDigitalSourceType(bytes, sniffMediaType(bytes));
-  return { raster, ...(origin !== undefined && { origin }) };
+  const local = noteRead(path, path, bytes);
+  return { raster, ...(origin !== undefined && { origin }), ...(local && { local }) };
 }
 
 /**
@@ -445,7 +450,7 @@ export async function runAnimationQa(options: {
   };
   const judging = concurrentCalls(
     options.targets.map((t, i) => async () => {
-      const { raster, origin } = await readStrip(t.path);
+      const { raster, origin, local } = await readStrip(t.path);
       const holeSources =
         call && vision
           ? await readHoleSources(t, Math.floor(raster.width / t.frame.width))
@@ -484,6 +489,7 @@ export async function runAnimationQa(options: {
               call,
               routes: options.routes,
               subject: t.subject,
+              ...(local && { local }),
               ...(options.now !== undefined && { now: options.now }),
             },
           }),

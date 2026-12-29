@@ -9,12 +9,13 @@
  * held in that scope; outside a command, one process-wide scope is used. The readers (`loadReference`, `readSourceImage`, `loadSourceReference`) tag a local image
  * and note the read, so provenance can record it. A request that would send one is refused, exit 2
  * `invalid_input`: by its plan step before anything is reserved (src/runs/plan.ts), and by
- * `Caller.record` for any image a plan step did not declare (src/calls.ts).
+ * `Caller.record` for any image a plan step did not declare (src/calls.ts). A frame, crop or
+ * thumbnail made from an image keeps its mark (`partReference`, src/request.ts).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { InputError } from "./errors.ts";
 import { splitImageArg } from "./image/region.ts";
 
@@ -25,9 +26,12 @@ export type ImageUse = (typeof IMAGE_USES)[number];
 /** The suffix part that marks a source option's image local. */
 export const LOCAL_SUFFIX = "use=local";
 
-/** Where an image's `use: local` came from: a bible entry, or an option's suffix. */
+/** Where an image's `use: local` came from: a bible entry, an option's suffix or a file's record. */
 export type LocalSource =
-  { bible: string; entry: string } | { suffix: `#${typeof LOCAL_SUFFIX}`; option: string };
+  | { bible: string; entry: string }
+  | { suffix: `#${typeof LOCAL_SUFFIX}`; option: string }
+  /** The provenance or import record of a file made from a local image. */
+  | { record: string };
 
 /** A local image a command read: its path as written, the sha256 of its file, its use and its source. */
 export interface LocalImage {
@@ -139,9 +143,74 @@ function markOf(key: string): Mark | undefined {
   return undefined;
 }
 
-/** The mark of the file at `file`, when a loaded bible marks it local. */
+/**
+ * The mark of the file at `file`: a loaded bible's, or that of an image it was made from, which
+ * the record of the file names (`madeFrom`).
+ */
 export function localMarkOf(file: string): Mark | undefined {
-  return markOf(fileKey(file));
+  const key = fileKey(file);
+  const mark = markOf(key);
+  if (mark) return mark;
+  for (const { record, from } of madeFrom(key)) {
+    if (from.use === "local") return { path: file, from: { record } };
+    const source =
+      typeof from.path === "string"
+        ? markOf(fileKey(resolve(dirname(record), from.path)))
+        : undefined;
+    if (source) return source;
+  }
+  return undefined;
+}
+
+/** What a record says of a file its media was made from. */
+interface MadeFrom {
+  path?: unknown;
+  use?: unknown;
+}
+
+/** The parts of a record that name such files, whichever command wrote it. */
+interface MediaRecord {
+  sheet?: MadeFrom;
+  sourceFile?: MadeFrom;
+  sources?: MadeFrom[];
+  outputs?: { path?: unknown }[];
+  candidates?: { file?: unknown; provenance?: MediaRecord }[];
+}
+
+/**
+ * The files the media at `file` was made from, by its record: the provenance beside it or, for the
+ * outputs of one transform, in their folder; the import that holds it; the run that staged it.
+ */
+function madeFrom(file: string): { record: string; from: MadeFrom }[] {
+  const dir = dirname(file);
+  const name = basename(file);
+  const read = (record: string, pick: (r: MediaRecord) => MediaRecord | undefined) => {
+    try {
+      const made = pick(JSON.parse(readFileSync(record, "utf8")));
+      return [made?.sheet, made?.sourceFile, ...(made?.sources ?? [])].flatMap((from) =>
+        from ? [{ record, from }] : [],
+      );
+    } catch {
+      // No record, or none that can be read: it names no file.
+      return [];
+    }
+  };
+  const importDir =
+    name === "contact.png"
+      ? dir
+      : ["preview", "frames"].includes(basename(dir))
+        ? dirname(dir)
+        : undefined;
+  return [
+    ...read(`${file}.provenance.json`, (r) => r),
+    ...read(join(dir, "provenance.json"), (r) =>
+      r.outputs?.some((o) => typeof o.path === "string" && basename(o.path) === name)
+        ? r
+        : undefined,
+    ),
+    ...(importDir === undefined ? [] : read(join(importDir, "import.json"), (r) => r)),
+    ...read(join(dir, "run.json"), (r) => r.candidates?.find((c) => c.file === name)?.provenance),
+  ];
 }
 
 /** The mark of library asset `id`, when a loaded bible's style reference marks it local. */
@@ -200,6 +269,18 @@ export function noteRead(
   };
   current().reads.set(`${image.sha256}\0${image.path}`, image);
   return image;
+}
+
+/** The local image at `file`, when it is marked (`localMarkOf`), for pixels taken from it earlier. */
+export function localImageAt(file: string): LocalImage | undefined {
+  const mark = localMarkOf(file);
+  return mark && { path: mark.path, sha256: fileSha256(file), use: "local", from: mark.from };
+}
+
+/** The local image a call's reference names by path: a file, or a part of one (`walk.png#frame-2`). */
+export function localImageNamed(path: string): LocalImage | undefined {
+  const at = path.lastIndexOf("#");
+  return localImageAt(path) ?? (at < 0 ? undefined : localImageAt(path.slice(0, at)));
 }
 
 /** Notes a local image read elsewhere (a library asset's file). */
@@ -272,7 +353,9 @@ export function localSends(
 export function sourceText(from: LocalSource): string {
   return "bible" in from
     ? `${from.bible} (${from.entry})`
-    : `the ${from.option} suffix ${from.suffix}`;
+    : "record" in from
+      ? `the record ${from.record} of the local image it was made from`
+      : `the ${from.option} suffix ${from.suffix}`;
 }
 
 /** A request that would send a local image: exit 2 `invalid_input`, naming each one. */

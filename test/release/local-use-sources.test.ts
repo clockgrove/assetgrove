@@ -1,9 +1,9 @@
 /** The commands that send an image refuse exactly the local ones they would send. */
-import { approve } from "../fixtures/env.ts";
+import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +12,15 @@ import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import type { ArtBible } from "../../src/bible.ts";
 import { BIBLE_PATH } from "../../src/init.ts";
 import { markProjectBible } from "../../src/local-marks.ts";
-import { localMarkOf } from "../../src/local-use.ts";
+import { localImageNamed, localMarkOf, noteRead } from "../../src/local-use.ts";
+import { Budget } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { rendersOf } from "../../src/compare.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { partReference } from "../../src/request.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { sentFrame } from "../../src/sheet/video.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -157,4 +165,199 @@ test("a project's BIBLE.md that is a link marks the images beside the link and b
   assert.ok(localMarkOf(join(own, "fern-turnaround.png")), "beside the link");
   assert.ok(localMarkOf(join(shared, "fern-turnaround.png")), "beside the target");
   assert.equal(localMarkOf(join(own, "bram-turnaround.png")), undefined);
+});
+
+test("card describe refuses a render marked local beside a model", async () => {
+  const lib = fixtureLibrary();
+  const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
+  approve(script);
+  // A boat with no description yet, whose renders lie beside it.
+  writeFileSync(
+    join(lib.root, "boat.md"),
+    readFileSync(join(lib.root, "rock.md"), "utf8").replaceAll("rock.png", "boat.glb"),
+  );
+  // A reference beside the renders is none, nor is a render of a model with a longer name.
+  for (const [folder, name] of [
+    ["boat-refs", "print.png"],
+    ["boat-house-views", "view-1.png"],
+  ] as const) {
+    mkdirSync(join(lib.root, folder));
+    writeFileSync(join(lib.root, folder, name), syntheticSheet().png);
+  }
+  writeFileSync(join(lib.root, "boat-house.glb"), "glb");
+  const renders = rendersOf(join(lib.root, "boat.glb"));
+  assert.deepEqual(
+    renders.map((f) => f.slice(lib.root.length + 1)),
+    ["boat-views/view-1.png", "boat-views/view-2.png", "boat-views/view-3.png"],
+  );
+  const [view] = renders;
+  await markLocal(lib.dir, view!);
+  const out = await cli([
+    ...["card", "describe", join(lib.root, "boat.md"), "--target", lib.dir],
+    ...["--provider-script", script, "--json", "--dry-run"],
+  ]);
+  assert.equal(out.code, 2, out.stdout + out.stderr);
+  assert.equal(JSON.parse(out.stdout).error.localImages.length, 1);
+});
+
+test("the Caller refuses a frame, crop or thumbnail of a local picture, marked or named by its file", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const file = join(root, "strip.png");
+  const bytes = syntheticSheet().png;
+  await writeFile(file, bytes);
+  await markLocal(root, file);
+  await markProjectBible(root);
+  const local = noteRead(file, file, bytes);
+  const crop = encodePng(createRaster(32, 32));
+  const marked = partReference({ role: "frame 1", path: "frame-1.png", bytes: crop }, { local });
+  const call = new Caller({
+    provider: new ScriptedProvider({
+      image: () => ({ images: [] }),
+      vision: () => ({ text: "" }),
+      decide: () => ({ answer: { type: "boolean", probability: 0.1 } }),
+    }),
+    budget: new Budget(1),
+    routes: defaultRoutes,
+  });
+  for (const reference of [marked, { ...marked, path: file, local: undefined as never }])
+    await assert.rejects(
+      call.decide("flicker", "same?", [reference], {
+        type: "boolean",
+        instructions: "Same?",
+        whenTrue: "yes",
+        whenFalse: "no",
+      }),
+      /strip\.png .* marked use: local/,
+    );
+  // A video's frame is encoded again, and keeps the mark.
+  assert.equal(sentFrame({ ...marked, bytes }, "first frame", 10_000_000).local, local);
+});
+
+test("a strip cut from a sheet marked local is refused wherever its frames would go, and still measured", async () => {
+  for (const by of ["suffix", "bible"]) {
+    const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+    const sheet = join(root, "sheet.png");
+    const flags = await importFlags(root, by === "suffix" ? `${sheet}#use=local` : sheet);
+    // A clean sheet: importing it makes no call.
+    const clean = createRaster(640, 64);
+    clean.data.fill(255);
+    for (let f = 0; f < 10; f++)
+      for (let y = 12; y < 52; y++)
+        for (let x = 20; x < 40; x++) setPixel(clean, f * 64 + x, y, [180, 40, 40, 255]);
+    await writeFile(sheet, encodePng(clean));
+    if (by === "bible") await markLocal(root, sheet);
+    // A target whose manifest leaves the record out keeps it beside the strip.
+    const profileData = {
+      ...syntheticProfile(),
+      manifest: { path: "{{output.path}}", review: { status: "pending" } },
+      validator: { command: [process.execPath, "-e", "0", "{{manifest}}"] },
+    };
+    await writeFile(join(root, "profile.json"), JSON.stringify(profileData));
+    approveProfile(profileData, { targetDir: root });
+    const at = { cwd: root };
+    const imported = await cli(
+      [...flags, "--no-propose", "--digital-source-type", "digitalCreation"],
+      at,
+    );
+    assert.equal(imported.code, 0, imported.stdout + imported.stderr);
+    const { importDir } = JSON.parse(imported.stdout);
+    const grouping = join(root, "grouping.json");
+    await writeFile(
+      grouping,
+      JSON.stringify({
+        status: "confirmed",
+        families: [{ name: "walk", frames: [5, 6, 7, 8, 9, 10], reason: "walks" }],
+        unassigned: [1, 2, 3, 4],
+      }),
+    );
+    const wrote = await cli(
+      ["write-families", "--import", importDir, "--target", root, "--grouping", grouping, "--json"],
+      at,
+    );
+    assert.equal(wrote.code, 0, wrote.stdout + wrote.stderr);
+    const profile = ["--profile", join(root, "profile.json")];
+    const strips = [
+      join(importDir, "preview", "walk.png"),
+      ...(await readdir(root, { recursive: true }))
+        .filter((f) => f.endsWith(".png.provenance.json"))
+        .map((f) => join(root, f.slice(0, -".provenance.json".length))),
+    ];
+    assert.equal(strips.length, 2, "the preview and the strip in the library");
+    const requests = [
+      ["animation-qa", "--import", importDir],
+      ...strips.flatMap((strip) => [
+        ["animation-qa", "--strip", strip, "--family", "walk", ...profile],
+        ["fix-frame", "--strip", strip, "--family", "walk", ...profile, "--frame", "3"].concat([
+          "--from",
+          "2",
+        ]),
+      ]),
+    ];
+    for (const request of requests) {
+      const out = await cli([...request, "--out", join(root, "out"), "--dry-run", "--json"], at);
+      assert.equal(out.code, 2, `${by} ${request.join(" ")}\n${out.stdout}${out.stderr}`);
+      assert.ok(JSON.parse(out.stdout).error.localImages.length > 0);
+    }
+    const measured = await cli(
+      [...requests[0]!, "--out", join(root, "out"), "--no-vision", "--json"],
+      at,
+    );
+    assert.notEqual(measured.code, 2, measured.stdout + measured.stderr);
+  }
+});
+
+test("a file is local when its record names a local image, and no other file is", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const put = async (path: string, content: unknown = "png") => {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(
+      join(root, path),
+      typeof content === "string" ? content : JSON.stringify(content),
+    );
+  };
+  const local = { use: "local" };
+  await put("in/import.json", { sheet: { path: "/none/sheet.png", ...local } });
+  await put("run/run.json", {
+    candidates: [
+      { file: "c1.png", provenance: { sourceFile: local } },
+      { file: "c2.png", provenance: {} },
+    ],
+  });
+  await put("op/provenance.json", {
+    sources: [{ path: "in.png", ...local }],
+    outputs: [{ path: "op/a.png" }],
+  });
+  await put("one.png.provenance.json", { sources: [{ path: "in.png", ...local }] });
+  await put("part#1.png");
+  await put("part#1.png.provenance.json", { sourceFile: local });
+  for (const [i, broken] of ["null", "{", "[]", '"x"', '{"sheet":null,"sources":7}'].entries())
+    await put(`broken-${i}.png.provenance.json`, broken);
+  const marked = (path: string) => localImageNamed(join(root, path)) !== undefined;
+  for (const path of [
+    ...["in/preview/walk.png", "in/frames/f001.png", "in/contact.png", "run/c1.png", "op/a.png"],
+    ...["one.png", "one.png#frame-2", "part#1.png", "part#1.png#frame-2"],
+  ])
+    assert.ok(marked(path), path);
+  for (const path of [
+    ...["in/notes/own.png", "in/own.png", "run/c2.png", "op/b.png", "two.png"],
+    ...["broken-0.png", "broken-1.png", "broken-2.png", "broken-3.png", "broken-4.png"],
+  ])
+    assert.ok(!marked(path), path);
+});
+
+test("a transform of a local image is refused by the command that would send it", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const flags = await importFlags(root, join(root, "out.png"));
+  await markLocal(root, join(root, "sheet.png"));
+  const made = await cli(
+    [
+      ...["op", "crop", join(root, "sheet.png"), "--out", join(root, "out.png")],
+      ...["--params", JSON.stringify({ x: 0, y: 0, width: 64, height: 64 }), "--json"],
+    ],
+    { cwd: root },
+  );
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  const out = await cli([...flags, "--dry-run"], { cwd: root });
+  assert.equal(out.code, 2, out.stdout + out.stderr);
+  assert.equal(JSON.parse(out.stdout).error.localImages.length, 1);
 });

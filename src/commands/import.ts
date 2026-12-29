@@ -348,6 +348,15 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     lock && lockBible !== undefined
       ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
       : {};
+  // A cast's reads hold every image of the bible; its calls send only the locks'.
+  const lockSends =
+    lock?.cast && lockBible !== undefined
+      ? await bibleReads(
+          "lockBible",
+          lockBible,
+          lock.cast.map((m) => m.record.subject),
+        )
+      : lockReads;
   const routesFor = (operations: readonly string[]) =>
     routesOf(jobs.filter((j) => operations.includes(j.operation)));
   // The sheet goes to a provider only when a call is made; the grouping call also sends the
@@ -362,7 +371,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
           jobs,
         )
       : []),
-    ...Object.values(lockReads).map((path) => ({
+    ...Object.values(lockSends).map((path) => ({
       path,
       routes: routesFor([IDENTITY_OPERATION, IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION]),
     })),
@@ -698,6 +707,7 @@ strip. --asset must be the spec's assetId.`,
     const { record, importDir, grouping } = await importSheet({
       sheet,
       sheetPath: resolve(image.path),
+      ...(image.local && { local: image.local }),
       ...(image.region && { sheetRegion: image.region }),
       ...(origin && { origin }),
       tool: args.tool,

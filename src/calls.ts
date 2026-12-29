@@ -6,7 +6,7 @@ import { modelDeclarationRecord } from "./model-declarations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, isAbsolute } from "node:path";
 import { requireInsideProject } from "./bible.ts";
 import { checkAudioParameters } from "./audio-parameters.ts";
 import { mp3Signature } from "./audio/mp3.ts";
@@ -27,7 +27,7 @@ import {
 } from "./errors.ts";
 import { leaving } from "./image/sent.ts";
 import { extensionModelReference } from "./extension/reference.ts";
-import { currentCommand, refuseLocal } from "./local-use.ts";
+import { currentCommand, refuseLocal, localImageNamed } from "./local-use.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
 import type {
@@ -230,9 +230,12 @@ export class Caller {
     const name = `${served.id}:${operation}:${route.model}`;
     // The backstop for an image no plan step declared: refused before it is reserved.
     const local = new Map(
-      [...references, ...(styleSent ?? [])].flatMap((r) =>
-        r.local ? [[`${r.local.sha256}\0${r.local.path}`, r.local] as const] : [],
-      ),
+      [...references, ...(styleSent ?? [])].flatMap((r) => {
+        // A reference named by its file, or as a frame of it (`walk.png#frame-2`), is looked up
+        // too, should its maker have lost the mark.
+        const image = r.local ?? (isAbsolute(r.path) ? localImageNamed(r.path) : undefined);
+        return image ? [[`${image.sha256}\0${image.path}`, image] as const] : [];
+      }),
     );
     refuseLocal(
       [...local.values()].map((image) => ({

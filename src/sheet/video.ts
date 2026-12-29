@@ -37,6 +37,7 @@ import {
   styleNotes,
   subjectOf,
   withNote,
+  partReference,
 } from "../request.ts";
 import type { FrameGrid } from "../request.ts";
 import {
@@ -174,11 +175,7 @@ export function sentFrame(
   }
   const fits = (bytes: Uint8Array) => Math.ceil(bytes.length / 3) * 4 <= inlineBytes;
   const frame = (bytes: Uint8Array, mediaType: string, encoding: SentFrame["encoding"]) => ({
-    role,
-    path: reference.path,
-    mediaType,
-    bytes,
-    sha256: sha256(bytes),
+    ...partReference({ role, path: reference.path, mediaType, bytes }, reference),
     encoding,
   });
   const png = encodeReferencePng(raster);

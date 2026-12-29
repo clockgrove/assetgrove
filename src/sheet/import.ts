@@ -66,6 +66,8 @@ import type {
   Transform,
 } from "../types.ts";
 import { checkConfirmed, familyFrames, proposeGrouping } from "./group.ts";
+import { partReference } from "../request.ts";
+import { localImageAt, type LocalImage } from "../local-use.ts";
 import { judgeBlobs } from "./blobs.ts";
 import type { JudgedBlobs } from "./blobs.ts";
 import { SliceError } from "./slice.ts";
@@ -310,6 +312,8 @@ export interface ImportOptions {
   sheetPath: string;
   /** Set when the sheet bytes are a region of the file at `sheetPath`. */
   sheetRegion?: SourceRegion;
+  /** The sheet's mark, when a source option's suffix makes it local; a bible's is looked up. */
+  local?: LocalImage;
   /** The model or tool that made the sheet, for example "image generator". */
   tool: string;
   assetId: string;
@@ -422,6 +426,11 @@ function frameFile(id: number): string {
   return `frames/f${String(id).padStart(3, "0")}.png`;
 }
 
+/** The mark of an import's sheet, which every frame and view made from it keeps. */
+function sheetLocal(options: ImportOptions): LocalImage | undefined {
+  return options.local ?? localImageAt(options.sheetPath);
+}
+
 function sourceFile(id: number): string {
   return `frames/f${String(id).padStart(3, "0")}.source.png`;
 }
@@ -508,7 +517,7 @@ export async function importSheet(
   if (options.blobs) {
     const judging = options.blobs;
     blobs = await collectCalls(calls, () =>
-      judgeBlobs(judging, raster, slice, options.subject ?? options.assetId),
+      judgeBlobs(judging, raster, slice, options.subject ?? options.assetId, sheetLocal(options)),
     );
     if (blobs.verdicts.length > 0) slice = { ...slice, blobs: blobs.verdicts };
   }
@@ -626,6 +635,7 @@ export async function importSheet(
         region: options.sheetRegion,
       }),
       tool: options.tool,
+      ...(sheetLocal(options) && { use: "local" as const }),
     },
     profile,
     bibleVersion: options.bible?.version ?? "none",
@@ -665,13 +675,10 @@ export async function importSheet(
   function contactRef(): LoadedReference {
     if (!reference) {
       const bytes = markedContact(encodeReferencePng);
-      reference = {
-        role: "contact sheet",
-        path: CONTACT_FILE,
-        mediaType: "image/png",
-        bytes,
-        sha256: sha256(bytes),
-      };
+      reference = partReference(
+        { role: "contact sheet", path: CONTACT_FILE, bytes },
+        { local: sheetLocal(options) },
+      );
     }
     return reference;
   }
@@ -815,6 +822,7 @@ async function keepRefusedSheet(
       path: options.sheetPath,
       ...sourceRecord({ sha256: sha256(options.sheet), mediaType, region: options.sheetRegion }),
       tool: options.tool,
+      ...(sheetLocal(options) && { use: "local" as const }),
     },
     digitalSourceType,
     generation: options.generation,

@@ -73,7 +73,7 @@ async function savedPlanStyleReferences(
   const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
   if (strip && !takesEditStyle(routes.edit)) return none;
   return chooseStyleReferences({
-    bible: withoutLocalStyle(styleBibleOf(doc)),
+    bible: withoutLocalStyle(doc),
     bibleDir: doc.dir,
     spec: spec.value,
     operations: ["planned"],

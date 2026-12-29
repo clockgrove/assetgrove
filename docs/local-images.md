@@ -40,7 +40,13 @@ A command that would send a local image's pixels to a provider, as a reference, 
 }
 ```
 
-`from` is the bible and its entry, or `{ "suffix": "#use=local", "option": "--sheet" }`. `route` is `provider:operation:model`; when the plan cannot tell which of its calls would carry the image, it lists each.
+`from` is the bible and its entry, `{ "suffix": "#use=local", "option": "--sheet" }`, or `{ "record": "<file>" }`, the record of a file made from a local image. `route` is `provider:operation:model`; when the plan cannot tell which of its calls would carry the image, it lists each.
+
+A frame, crop or thumbnail of a local image is local too: a library strip whose frames `fill-facings` or `animation-qa` would show a model, the renders `look-dev`, `card describe` and `library judge-stale` make or read of a model.
+
+A file made from a local image is local as well. Its record names the image (`sheet`, `sourceFile` or `sources`) with `use: local`: the provenance beside it, the record of the `op` or `transform` that wrote it, or the `import.json` or `run.json` of the folder that holds it. So a strip cut from a local sheet is refused with no mark of its own.
+
+A direction `fill-facings` mirrors sends nothing, so a local strip can be mirrored.
 
 A local image that the request would not send does not stop it: a still of another subject goes ahead.
 
@@ -48,4 +54,4 @@ A local image that the request would not send does not stop it: a still of anoth
 
 Commands that only read an image keep working on it: `bible describe`, `bible swatch`, `look segment` and the other local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
 
-As a last guard, the call layer refuses any local image a plan step did not declare, before that call is reserved.
+As a last guard, the call layer refuses any local image a plan step did not declare, or a picture made from one, before that call is reserved.

@@ -1966,6 +1966,7 @@ export async function lookDev(
         const refCrop = {
           ...png(encodeModelPng(markingCrop(refImage, refBoxes))),
           role: `reference crop: ${m.name}, ${view.name}`,
+          ...(ref.local && { local: ref.local }),
         };
         const measures = await concurrentCalls(
           crops.map((crop, k) => async () => {

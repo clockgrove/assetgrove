@@ -12,8 +12,13 @@ const sha = async (path: string) =>
     .update(await readFile(path))
     .digest("hex");
 
-async function planWith(edit: Parameters<typeof syntheticBibleMd>[1], profileEdit = {}) {
+async function planWith(
+  edit: Parameters<typeof syntheticBibleMd>[1],
+  profileEdit = {},
+  before: (bibleDir: string) => Promise<void> = async () => {},
+) {
   const w = await syntheticWorld();
+  await before(w.bibleDir);
   // An image no anchor names, only a lock.
   await writeFile(
     join(w.bibleDir, "refs/extra.png"),
@@ -125,4 +130,24 @@ test("plan leaves another subject's local lock out of the identity cast and list
   const den = (fields.leftOut ?? []).find((i) => i["path"] === "refs/extra.png");
   assert.deepEqual(den?.["from"], { bible, entry: "identities.den" });
   assert.match(String(den?.["route"]), /:still:/);
+});
+
+test("plan leaves out a style reference whose own record says it was made from a local image", async () => {
+  const { saved, fields } = await planWith(
+    (b) => {
+      b.styleReferences = [{ anchor: "refs/den.png", rights: "own" }];
+    },
+    {},
+    (dir) =>
+      writeFile(
+        join(dir, "refs/den.png.provenance.json"),
+        JSON.stringify({ sourceFile: { name: "print.jpg", use: "local" } }),
+      ),
+  );
+  assert.ok(!Object.values(saved.inputs).some((i) => i.path.endsWith("den.png")));
+  assert.ok(
+    (fields.leftOut ?? []).some(
+      (i) => i["path"] === "refs/den.png" || String(i["path"]).endsWith("/den.png"),
+    ),
+  );
 });

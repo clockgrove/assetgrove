@@ -384,3 +384,22 @@ test("judge-stale sends one held call per distinct (sha256, version), all in fli
     writeBible("3", "amber");
   }
 });
+
+test("judge-stale refuses a model whose render was made from a local picture", async () => {
+  writeBible("5", "green");
+  git(lib.dir, "commit", "-q", "-am", "bible 5");
+  const args = ["library", "judge-stale", ...target, ...runs, "--provider-script", script];
+  const open = await cli([...args, "--dry-run", "--json"]);
+  assert.equal(open.code, 0, open.stdout + open.stderr);
+  const [asset] = [join(lib.root, "boat-views", "view-2.png")];
+  writeFileSync(
+    `${asset}.provenance.json`,
+    JSON.stringify({ sourceFile: { name: "print.jpg", use: "local" } }),
+  );
+  const refused = await cli([...args, "--dry-run", "--json"]);
+  assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+  assert.deepEqual(
+    doc(refused)["error"].localImages.map((i: Doc) => i.path),
+    [asset],
+  );
+});
