@@ -63,3 +63,36 @@ test("animation-qa refuses a linked preview before writing the onion sheet", asy
   assert.deepEqual(await readFile(file), bytes);
   assert.deepEqual((await readdir(root)).sort(), before);
 });
+
+test("material mask inputs survive output collisions", async (t) => {
+  for (const command of ["op", "recipe"]) {
+    await t.test(command, async () => {
+      const root = await realpath(await mkdtemp(join(tmpdir(), "mask-input-")));
+      const source = join(root, "albedo.png");
+      const path = join(root, "roughness.png");
+      const bytes = Buffer.from(encodePng(createRaster(16, 16)));
+      await writeFile(source, bytes);
+      await writeFile(path, bytes);
+      const op = "material-roughness";
+      const params = {
+        grid: { width: 16, height: 16, count: 1 },
+        method: "mask-extraction",
+        version: "1",
+        path,
+      };
+      const recipe = join(root, "recipe.json");
+      await writeFile(
+        recipe,
+        JSON.stringify({ format: "assetgrove-recipe/1", steps: [{ op, params }] }),
+      );
+      const args =
+        command === "op"
+          ? [command, op, source, "--params", JSON.stringify(params)]
+          : [command, recipe, source];
+      const result = await cli([...args, "--out", path]);
+      assert.equal(result.code, 2);
+      assert.deepEqual(await readFile(path), bytes);
+      await assert.rejects(readFile(path + ".provenance.json"), { code: "ENOENT" });
+    });
+  }
+});
