@@ -6,7 +6,12 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { CORE_ADAPTERS, scriptedAdapter } from "../../src/providers/adapter.ts";
-import { resolveRoute } from "../../src/routes.ts";
+import { Budget } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { InputError } from "../../src/errors.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import tone from "../fixtures/audio-script.ts";
+import { resolveRoute, STABILITY_DEFAULT_ROUTES } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
 import { useSigning } from "../fixtures/signing.ts";
@@ -19,7 +24,13 @@ const effect = (maxDurationS: number) => ({ kind: "sfx", maxDurationS });
 const ledger = () => (existsSync(ledgerPath) ? readFileSync(ledgerPath, "utf8") : "");
 
 // Resolve the provider's actual route, then serve it offline with paid scripted calls.
-async function stage(provider: string, model: string | undefined, spec: object, dry: boolean) {
+async function stage(
+  provider: string,
+  model: string | undefined,
+  spec: object,
+  dry: boolean,
+  valid = false,
+) {
   const adapter = CORE_ADAPTERS.find((a) => a.id === provider)!;
   const audio = resolveRoute(
     { roles: model ? { audio: { provider, model } } : {}, routes: {} },
@@ -31,7 +42,7 @@ async function stage(provider: string, model: string | undefined, spec: object, 
   await writeFile(
     script,
     `import tone from "${pathToFileURL(AUDIO_SCRIPT).href}";
-    export default { ...tone, paid:true, audio(req) { return {...tone.audio(req), costUsd:${audio.estimatedCostUsd}}; } };`,
+    export default { ...tone, paid:true, audio(req) { ${valid ? "" : 'throw new Error("unexpected call");'} return {...tone.audio(req), costUsd:${audio.estimatedCostUsd}}; } };`,
   );
   approve(script);
   await useSigning();
@@ -40,20 +51,8 @@ async function stage(provider: string, model: string | undefined, spec: object, 
   try {
     const file = await p.spec({ assetId: "sample", brief: "gentle wind", ...spec });
     const r = await cli([
-      "stage",
-      "--spec",
-      file,
-      "--profile",
-      p.profilePath,
-      "--bible",
-      p.bible,
-      "--runs",
-      p.runs,
-      "--candidates",
-      "1",
-      "--provider-script",
-      script,
-      "--json",
+      ...["stage", "--spec", file, "--profile", p.profilePath, "--bible", p.bible],
+      ...["--runs", p.runs, "--candidates", "1", "--provider-script", script, "--json"],
       ...(dry ? ["--dry-run"] : []),
     ]);
     return { code: r.code, doc: JSON.parse(r.stdout), detail: r.stdout + r.stderr };
@@ -143,11 +142,27 @@ for (const [provider, model, spec, estimate] of [
     assert.equal(dry.code, 0, dry.detail);
     const job = dry.doc.jobs.find((j: { operation: string }) => j.operation === "audio");
     assert.equal(job.estimatedCostUsd, estimate);
-    const made = await stage(provider, model, input, false);
+    const made = await stage(provider, model, input, false, true);
     assert.equal(made.code, 0, made.detail);
     const run = JSON.parse(readFileSync(join(made.doc.runDir, "run.json"), "utf8"));
     const [call] = run.candidates[0].provenance.calls;
     assert.equal(call.model, job.model);
+    const entries = ledger()
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line));
+    const held = entries.findLast((e) => e.op === "reserve" && e.route.includes(":audio:"));
+    assert.equal(held.amountUsd, estimate);
     if (seeded) assert.equal(call.seed, 42);
   });
 }
+
+test("a direct Stability call refuses a short clip before generation", async () => {
+  const provider = new ScriptedProvider(tone);
+  const caller = new Caller({ provider, budget: new Budget(1), routes: STABILITY_DEFAULT_ROUTES });
+  await assert.rejects(
+    caller.audio("audio", "wind", { parameters: { durationS: 0.5 } }),
+    InputError,
+  );
+  assert.deepEqual(provider.calls, []);
+});

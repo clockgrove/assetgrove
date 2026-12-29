@@ -15,7 +15,12 @@ export const LYRIA_4 = { minDurationS: 45, maxDurationS: 307 };
 export const SOUND_MAX_S = 180;
 
 export function fitsDuration(seconds: number, range: AudioDuration): boolean {
-  return seconds > 0 && seconds >= range.minDurationS && seconds <= range.maxDurationS;
+  return (
+    Number.isFinite(seconds) &&
+    seconds > 0 &&
+    seconds >= range.minDurationS &&
+    seconds <= range.maxDurationS
+  );
 }
 
 export function checkAudioDuration(
