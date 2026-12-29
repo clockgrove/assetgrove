@@ -153,7 +153,6 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     ...choice.reads,
   };
   const work: WorkPlan = await buildWorkPlan(planCommand, args, {
-    spendProfile: () => profile.value,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     inputs: ["spec", "bible", "profile", "brief", "runOptions", "template"],
     reads,

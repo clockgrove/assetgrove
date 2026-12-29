@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,7 +24,7 @@ import type { Routes } from "../../src/routes.ts";
 import { executeRun } from "../../src/runs/execute.ts";
 import { Journal, jobKey, withRunScope } from "../../src/runs/journal.ts";
 import type { Clearance, RunScope } from "../../src/runs/journal.ts";
-import type { WorkPlan } from "../../src/runs/plan.ts";
+import { buildWorkPlan, type WorkPlan } from "../../src/runs/plan.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { HOLDS_FILE, SpendLedger, appendHold, holdOf } from "../../src/spend.ts";
 import type { LoadedReference } from "../../src/types.ts";
@@ -687,9 +687,14 @@ test("a job record left beside its journaled answer is no open job, and the jour
 test("a paid run whose profile cannot be read reports that error and starts no paid work", async () => {
   const dir = await runDir();
   let ran = false;
-  const outcome = await executeRun({
-    command: "jobs-test",
-    plan: {
+  const profile = join(dir, "profile.json");
+  writeFileSync(profile, "{}");
+  const command = "jobs-test";
+  const plan = await buildWorkPlan(
+    { name: command, input: { type: "object", properties: {}, additionalProperties: false } },
+    { profile, runs: dir },
+    {
+      inputs: ["profile"],
       jobs: [
         {
           operation: "model3d",
@@ -700,17 +705,16 @@ test("a paid run whose profile cannot be read reports that error and starts no p
         },
       ],
       candidates: 1,
-      forecastUsd: ESTIMATE,
       capUsd: 5,
       paid: true,
-      inputs: {},
-      options: {},
-      policyTextSha256: "",
-      digest: "f".repeat(64),
-      runDir: dir,
+      providers: { routes, get: () => undefined },
     },
+  );
+  rmSync(profile);
+  const outcome = await executeRun({
+    command,
+    plan,
     ctx: { settings: loadSettings(), log: () => {} },
-    profile: join(dir, "missing-profile.json"),
     toOutcome: errorOutcome,
     run: () => {
       ran = true;

@@ -197,7 +197,6 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(generateSheetCommand, args, {
-    spendProfile: () => profile.value,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends,
     promptAllow: ctx.settings.promptPolicy.allow,

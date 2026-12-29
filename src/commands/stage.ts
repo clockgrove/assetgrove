@@ -247,7 +247,6 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const candidates = variants[0]!.plan.requested;
   const requestArgs = { ...args, candidates };
   const work: WorkPlan = await buildWorkPlan(built?.command ?? stageCommand, requestArgs, {
-    spendProfile: () => profile.value,
     ...(style && {
       styleReferences: {
         ...style,

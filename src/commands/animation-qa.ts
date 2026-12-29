@@ -227,7 +227,9 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
       : []),
   ];
   const work = await buildWorkPlan(animationQaCommand, args, {
-    spendProfile: () => across?.profile ?? targets[0]!.profile,
+    // All families of an import share the snapshot read from its one import record.
+    ...(args.import !== undefined &&
+      args.action === undefined && { spendProfile: () => targets[0]!.profile }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
     sends,

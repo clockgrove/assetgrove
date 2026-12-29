@@ -12,6 +12,7 @@ import type { BibleDocument } from "../bible.ts";
 import { bibleReferences, loadBible } from "../bible.ts";
 import type { CapSource } from "../budget.ts";
 import { refuseKeySend } from "../env.ts";
+import { loadProfile } from "../inputs.ts";
 import { InputError } from "../errors.ts";
 import { localSends, refuseLocal } from "../local-use.ts";
 import type { ImageSend } from "../local-use.ts";
@@ -270,7 +271,7 @@ export function forecastOf(jobs: readonly PlanJob[]): number {
 
 /** What a command gives `buildWorkPlan` beside its name, schema and arguments. */
 export interface WorkPlanParts {
-  /** The paying profile, resolved lazily so staged runs can refresh their project limit. */
+  /** Overrides the profile input when the project comes from a saved plan, run or import, or a tree. */
   spendProfile?: () => TargetProfile | Promise<TargetProfile>;
   /** The argument names that are input files; their values are hashed, not listed as options. */
   inputs: readonly string[];
@@ -585,7 +586,11 @@ export async function buildWorkPlan(
     digest,
     runDir: runDirOf(resolve(runs), digest),
   };
+  // A profile input pays for the work. A profile option used only to locate cards does not.
+  const profile = paths["profile"];
   if (parts.spendProfile) spendProfiles.set(plan, parts.spendProfile);
+  else if (profile !== undefined)
+    spendProfiles.set(plan, async () => (await loadProfile(profile)).value);
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;

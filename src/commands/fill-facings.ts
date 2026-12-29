@@ -327,7 +327,6 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(fillFacingsCommand, args, {
-    spendProfile: () => profile.value,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends,
     promptAllow: ctx.settings.promptPolicy.allow,

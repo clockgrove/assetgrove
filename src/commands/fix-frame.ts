@@ -95,7 +95,6 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     ownPaths: args.keyPose ? [args.keyPose] : [],
   });
   const work = await buildWorkPlan(fixFrameCommand, args, {
-    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["strip", "profile", "spec", "keyPose", "provenance", "bible"],
     // The key pose goes to the edit call alone.

@@ -377,7 +377,6 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(importCommand, args, {
-    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
     sends,

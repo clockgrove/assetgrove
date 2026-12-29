@@ -8,7 +8,7 @@ import { ledger, promptTarget } from "./fixtures/project-spend.ts";
 import { approve, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { compareRasters, renderCompare } from "../src/compare.ts";
 import { parseRegion } from "../src/regions.ts";
 import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -1144,7 +1144,7 @@ test("request-change spends under the target its source run.json keeps, so the p
   const p = await project();
   const s = await script(p.dir);
   const file = join(p.runs, "r1", "run.json");
-  const target = join(p.dir, "profile.json");
+  const target = join(realpathSync(p.dir), "profile.json");
   const run = JSON.parse(await readFile(file, "utf8"));
   await writeFile(file, JSON.stringify({ ...run, target }));
   // The limit is set in the profile's file after the run was staged: the file's limit applies.

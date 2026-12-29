@@ -107,7 +107,6 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   ];
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(turnaroundCommand, args, {
-    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile"],
     sends: [

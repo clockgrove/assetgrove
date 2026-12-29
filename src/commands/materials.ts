@@ -132,7 +132,6 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
   });
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(materialsCommand, args, {
-    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["albedo", "spec", "profile", "derivation"],
     reads: {

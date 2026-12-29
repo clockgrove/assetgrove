@@ -76,7 +76,6 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   lookdevPaths(spec.value, look);
   const { seasons, traits } = look;
   const work = await buildWorkPlan(lookDevCommand, args, {
-    spendProfile: () => profile.value,
     // Renders of the model, and the subject's own references, go to the restyling and view calls;
     // the rest of the bible stays.
     sends: [

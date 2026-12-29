@@ -162,7 +162,6 @@ async function prepare(args: Args, ctx: RunContext) {
   ];
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(generatePiecesCommand, args, {
-    spendProfile: () => profile.value,
     inputs: ["spec", "bible", "profile", "palette"],
     ...(picked && { reads: picked.reads, hashes: picked.hashes }),
     promptText: [
