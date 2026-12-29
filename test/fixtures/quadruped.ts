@@ -270,7 +270,7 @@ export function addBox(mesh: Mesh, c: Vec[]): void {
 }
 
 /** Moves each part's 0-1 UVs into its own cell of a square grid, with a margin. */
-function atlas(mesh: Mesh): void {
+export function atlas(mesh: Mesh): void {
   const parts = mesh.parts ?? [0];
   const grid = Math.ceil(Math.sqrt(parts.length));
   const cell = 1 / grid;

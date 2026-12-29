@@ -623,10 +623,10 @@ test("look-dev gives a rigged model its look, maps and eyes; pick hands it all o
 });
 
 test("suppliedBiped keeps gait through rig, look-dev and pick", async () => {
-  const w = await world();
+  const w = await world({ groom: null });
   const { spec, profile } = w.files;
   const source = join(w.dir, "biped.glb");
-  await writeFile(source, syntheticBiped({ offset: [0, 0, 0] }));
+  await writeFile(source, syntheticBiped({ atlasUvs: true, offset: [0, 0, 0] }));
   await writeFile(
     spec,
     JSON.stringify({ kind: "character-3d", assetId: "kit", subject: "kit", gait: "biped" }),

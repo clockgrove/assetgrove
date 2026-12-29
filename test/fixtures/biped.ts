@@ -8,6 +8,7 @@ import {
   UINT,
   addBox,
   addTube,
+  atlas,
   densify,
   floats,
   limits,
@@ -22,6 +23,7 @@ export interface BipedOptions {
   offset?: Vec;
   /** Sides of each tube. */
   segments?: number;
+  atlasUvs?: boolean;
 }
 
 /** Joint positions in the model's own units (about 0.5 m tall), facing +z with +x its left. */
@@ -111,6 +113,7 @@ export function syntheticBiped(options: BipedOptions = {}): Uint8Array {
     ]);
   }
 
+  if (options.atlasUvs) atlas(mesh);
   const positions = mesh.positions.map((v, i) => v * scale + offset[i % 3]!);
   const count = positions.length / 3;
   const buffer = new Buffer3d();
@@ -144,10 +147,19 @@ export function syntheticBiped(options: BipedOptions = {}): Uint8Array {
     target: 34963,
   });
 
-  const texture = createRaster(8, 8);
-  for (let y = 0; y < 8; y++) {
-    for (let x = 0; x < 8; x++) {
-      setPixel(texture, x, y, (x + y) % 2 === 0 ? [150, 150, 150, 255] : [70, 70, 80, 255]);
+  const size = options.atlasUvs ? 128 : 8;
+  const square = size / 8;
+  const texture = createRaster(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      setPixel(
+        texture,
+        x,
+        y,
+        (Math.floor(x / square) + Math.floor(y / square)) % 2 === 0
+          ? [150, 150, 150, 255]
+          : [70, 70, 80, 255],
+      );
     }
   }
   const image = buffer.view(encodePng(texture));
