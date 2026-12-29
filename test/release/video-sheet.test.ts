@@ -185,7 +185,9 @@ test("video grouping dry run names the local turnaround and vision route", async
 test("video grouping refuses before reserving the prompt check or clip", async () => {
   const { world, base } = await localTurnaround();
   const before = existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : "";
-  const r = await cli(["generate-sheet", ...base, "--technique", "video", "--json"]);
+  const r = executable
+    ? (await videoRun(world.dir, base, await syntheticClip(world.dir))).r
+    : await cli(["generate-sheet", ...base, "--technique", "video", "--json"]);
   checkRefusal(r, world.bibleDir, ["vision"]);
   assert.equal(existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : "", before);
   assert.equal(existsSync(world.runsDir), false);
