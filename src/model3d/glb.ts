@@ -271,8 +271,9 @@ function sparseView(glb: Glb, part: { bufferView: number; byteOffset?: number },
 export function accessorElements(glb: Glb, index: number) {
   const { accessor, components, size, view } = layout(glb, index);
   const element = components * size;
-  const overrides = accessor.sparse ? new Map<number, number>() : undefined;
-  if (accessor.sparse && overrides) {
+  let overrides: Map<number, number> | undefined;
+  if (accessor.sparse) {
+    overrides = new Map();
     const { count, indices, values } = accessor.sparse;
     const type = indices.componentType;
     if (
@@ -297,10 +298,16 @@ export function accessorElements(glb: Glb, index: number) {
   }
   const offset = (i: number) =>
     overrides?.get(i) ?? (view ? view.start + i * view.stride : undefined);
+  const { bin } = glb;
   const zero = new Uint8Array(element);
   const bytes = (i: number) => {
     const at = offset(i);
-    return at === undefined ? zero : new Uint8Array(glb.bin.buffer, at, element);
+    if (at === undefined) return zero;
+    // The binary chunk may be a slice of a larger backing buffer.
+    if (at < bin.byteOffset || at + element > bin.byteOffset + bin.byteLength) {
+      throw new InputError(`accessor ${index} element ${i} outside the binary chunk`);
+    }
+    return new Uint8Array(bin.buffer, at, element);
   };
   return { accessor, components, size, element, offset, bytes };
 }

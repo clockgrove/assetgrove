@@ -128,6 +128,7 @@ test("rig-QA rejects changed colour and morph channels independently", async () 
   color();
   p.targets = [{ NORMAL: p.attributes["NORMAL"]! }];
   const { glb, primitives } = await levelGlb(g, 0.5, 1);
+  assert.equal(rigCheck(g, glb, 1, primitives).passed, true);
   const target = primitive(glb);
   for (const index of [target.attributes["COLOR_0"]!, target.targets![0]!["NORMAL"]!]) {
     const bytes = bufferViewBytes(glb, glb.json.accessors![index]!.bufferView!);
@@ -154,4 +155,5 @@ test("dense base with invalid sparse indices is refused", async () => {
   const sparse = g.json.accessors![p.attributes["COLOR_0"]!]!.sparse!;
   bufferViewBytes(g, sparse.indices.bufferView).fill(0);
   assert.throws(() => readAccessor(g, p.attributes["COLOR_0"]!), InputError);
+  await assert.rejects(levelGlb(g, 0.5, 1), InputError);
 });
