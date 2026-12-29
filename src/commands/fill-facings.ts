@@ -42,7 +42,7 @@ import { declarer } from "../machine-identity.ts";
 import { assertGlbPath } from "../model3d/glb.ts";
 import { parseSpriteGlb } from "../sprite/render.ts";
 import { clips } from "../model3d/scene.ts";
-import { libraryConfig, libraryFile } from "../library/write.ts";
+import { libraryFile } from "../library/write.ts";
 import {
   chooseStyleReferences,
   fileHashes,
@@ -183,7 +183,9 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const requirement = facingRequirement(profile.value);
   if (!requirement) throw new InputError("the profile sets no animation.facings");
   const existing = await libraryFamilies(
-    libraryConfig(profile.value, resolve(args.target)).root,
+    profile.value,
+    resolve(args.target),
+    ctx.extensions,
     subject,
     action,
   );

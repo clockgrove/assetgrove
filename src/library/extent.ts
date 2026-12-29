@@ -81,12 +81,17 @@ export async function readStripRecord(path: string) {
   return { path, data: {} as Record<string, unknown> };
 }
 
-async function currentParameters(asset: LoadedAsset): Promise<unknown> {
+export function cardRecordPath(asset: LoadedAsset) {
   const resource = provenanceResource(asset.card);
-  if (resource === undefined) return undefined;
+  return resource === undefined
+    ? undefined
+    : libraryPath(asset.config.root, asset.dir, resource, asset.cardPath);
+}
+
+async function currentParameters(asset: LoadedAsset): Promise<unknown> {
   try {
-    const path = libraryPath(asset.config.root, asset.dir, resource, asset.cardPath);
-    return (await readStripRecord(path)).data["parameters"];
+    const path = cardRecordPath(asset);
+    return path && (await readStripRecord(path)).data["parameters"];
   } catch {
     return undefined;
   }

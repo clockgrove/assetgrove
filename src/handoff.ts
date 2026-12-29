@@ -736,7 +736,12 @@ function ownProvenanceRel(
  * provenance, relative to the target: its own file, else the manifest that embeds it. Rendered as
  * `prepareTargetWrite` renders it; undefined when the layout cannot be rendered from `write`.
  */
-export function provenanceLayout(write: TargetWrite, mediaRel: string): string | undefined {
+export function provenanceLayout(
+  write:
+    | TargetWrite
+    | (Pick<TargetWrite, "profile" | "spec" | "registry"> & { context: Record<string, unknown> }),
+  mediaRel: string,
+): string | undefined {
   try {
     const presets = presetsFor(resolveHandoff(write.profile, write.registry), write.spec.kind, {
       kinds: write.registry?.kinds ?? CORE_REGISTRY.kinds,
@@ -747,8 +752,13 @@ export function provenanceLayout(write: TargetWrite, mediaRel: string): string |
   }
 }
 
-function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolean): string {
-  const context = layoutContext(write, write.provenance, write.output);
+function recordLayout(
+  write: Parameters<typeof provenanceLayout>[0],
+  mediaRel: string,
+  embedsRecord: boolean,
+): string {
+  const context =
+    "context" in write ? write.context : layoutContext(write, write.provenance, write.output);
   const layout = layoutFor(write.profile, write.spec);
   return (
     ownProvenanceRel(layout, context, mediaRel, embedsRecord) ??

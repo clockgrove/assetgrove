@@ -66,7 +66,13 @@ import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/
 import { currentProvenance, freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
-import { anchorMembers, checkAnchor, versionExtent } from "../library/extent.ts";
+import {
+  anchorMembers,
+  cardRecordPath,
+  checkAnchor,
+  readStripRecord,
+  versionExtent,
+} from "../library/extent.ts";
 import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
@@ -517,11 +523,17 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     ownPaths: [asset.mediaPath, ...regionImages],
   });
   Object.assign(reads, choice.reads);
+  const recordPath = cardRecordPath(asset);
+  const mediaRecord = recordPath ? await readStripRecord(recordPath) : undefined;
   const sends: ImageSend[] = [
     ...(choice.sends ?? []),
     ...(kind !== "3d" && kind !== "audio"
       ? [
-          { path: asset.mediaPath, ...(kind !== "frame" && { routes: editRoutes }) },
+          {
+            path: asset.mediaPath,
+            ...(mediaRecord && { record: mediaRecord }),
+            ...(kind !== "frame" && { routes: editRoutes }),
+          },
           ...regionImages.map((path) => ({ path, routes: editRoutes })),
         ]
       : []),
@@ -587,6 +599,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     source,
     profile,
     sourceCandidate,
+    mediaRecord,
     sourceProvenance,
     adoptedSteps: made !== version ? sourceProvenance?.steps : undefined,
     providers,
@@ -1009,7 +1022,13 @@ version is appended with answers naming the requests. The run that made the asse
         bytes: prepared.bytes,
         sha256: version.sha256,
         ...((local) => local && { local })(
-          noteRead(asset.mediaPath, asset.resource, prepared.bytes),
+          noteRead(
+            asset.mediaPath,
+            asset.resource,
+            prepared.bytes,
+            undefined,
+            prepared.mediaRecord,
+          ),
         ),
       };
       const refs: LoadedReference[] = [];

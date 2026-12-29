@@ -307,6 +307,8 @@ export function localReads(): LocalImage[] {
 
 /** An image a request would send: a file (resolved against `baseDir`), or an option's value as given. */
 export interface ImageSend {
+  /** A thumbnail or other derived view already marked when its source was read. */
+  local?: LocalImage;
   record?: MediaProvenance;
   path: string;
   baseDir?: string;
@@ -346,7 +348,7 @@ export function localSends(
     const file = resolve(send.baseDir ?? process.cwd(), path);
     const mark = marked
       ? { path, from: suffixSource(send.option as string) }
-      : localMarkOf(file, send.record);
+      : (send.local ?? localMarkOf(file, send.record));
     if (mark === undefined) continue;
     const route = (send.routes ?? routes).join(", ");
     const key = `${fileKey(file)}\0${route}`;

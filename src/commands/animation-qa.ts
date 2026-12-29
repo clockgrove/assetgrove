@@ -66,7 +66,7 @@ interface AnimationQaArgs {
 }
 
 /** The action's directions in the library: one strip target each, and the strips' frames. */
-async function actionTargets(args: AnimationQaArgs, subject: string | undefined) {
+async function actionTargets(args: AnimationQaArgs, subject: string | undefined, ctx: RunContext) {
   const conflict = (["strip", "import", "family"] as const).filter((n) => args[n] !== undefined);
   if (conflict.length > 0)
     throw new InputError(`--action checks a library action: do not give --${conflict[0]}`);
@@ -79,8 +79,9 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
   const action = args.action as string;
   const profile = (await loadProfile(args.profile as string)).value;
   const anchor = parseAnchor(args.anchor);
-  const root = libraryConfig(profile, resolve(args.target as string)).root;
-  const found = await libraryFamilies(root, subject as string, action);
+  const target = resolve(args.target as string);
+  const root = libraryConfig(profile, target).root;
+  const found = await libraryFamilies(profile, target, ctx.extensions, subject as string, action);
   // One family per facing, the first by asset id; the others are named in the report, not dropped
   // without a word.
   const families = found.filter((f, i) => found.findIndex((g) => g.facing === f.facing) === i);
@@ -102,7 +103,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
     const t = {
       ...stripTarget({ path: f.strip, family, profile, subject: subject as string }),
       frame: read.frame,
-      anchor: anchor ?? read.anchor ?? defaultAnchor(read.frame),
+      anchor: anchor ?? defaultAnchor(read.frame),
     };
     targets.push(t);
     directions.push({
@@ -136,7 +137,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   let across: Omit<Awaited<ReturnType<typeof actionTargets>>, "targets"> | undefined;
   const subject = args.subject ?? spec.subject;
   if (args.action !== undefined) {
-    const found = await actionTargets(args, subject);
+    const found = await actionTargets(args, subject, ctx);
     targets = found.targets;
     const { targets: _, ...rest } = found;
     across = rest;

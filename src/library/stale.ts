@@ -18,18 +18,16 @@ import type { Caller } from "../calls.ts";
 import { rendersOf } from "../compare.ts";
 import { ProviderError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
-import { isStripKind } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { STALENESS_OPERATION } from "../routes.ts";
 import { stripShape, thumbnail } from "../tree/thumbs.ts";
-import type { ThumbShape } from "../tree/thumbs.ts";
-import { findProvenance } from "./adopt.ts";
+import { readStripRecord } from "./extent.ts";
 import type { LoadedReference } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
 import { readMedia } from "./lfs.ts";
 import { partReference } from "../request.ts";
 import { noteRead } from "../local-use.ts";
-import type { LocalImage } from "../local-use.ts";
+import type { ImageSend, LocalImage } from "../local-use.ts";
 
 /** The `version` of a JSON or Markdown style bible's text; undefined when it has none. */
 export function bibleVersionOfText(text: string, json: boolean): string | undefined {
@@ -221,15 +219,10 @@ export interface StaleSubject {
   tags: string[];
 }
 
-/** How a strip is cut, as the tree's thumbnail cuts it: the frames its provenance records. */
-function stalenessShape(subject: StaleSubject, traits: KindTraits): ThumbShape {
-  if (!isStripKind(subject.kind, traits) || subject.provenance === undefined) return "image";
-  try {
-    const record = findProvenance(JSON.parse(readFileSync(subject.provenance, "utf8")));
-    return stripShape(subject.kind, record?.parameters, traits);
-  } catch {
-    return "image";
-  }
+/** Plan the media and render sends with the local mark inherited by a derived thumbnail. */
+export function thumbnailSends(media: string, images: LoadedReference[]): ImageSend[] {
+  const local = images.find((image) => image.path === media)?.local;
+  return [{ path: media, ...(local && { local }) }, ...rendersOf(media).map((path) => ({ path }))];
 }
 
 /** The thumbnail the call is shown: 512 px at most, a strip's key frames, a 3D asset's turntable. */
@@ -255,8 +248,13 @@ export async function stalenessThumbnail(
     try {
       const media = await readMedia(subject.media);
       if (media.kind !== "lfs-pointer") {
-        local = noteRead(subject.media, subject.media, media.bytes);
-        png = thumbnail([media.bytes], stalenessShape(subject, traits), budget);
+        const record = subject.provenance ? await readStripRecord(subject.provenance) : undefined;
+        local = noteRead(subject.media, subject.media, media.bytes, undefined, record);
+        png = thumbnail(
+          [media.bytes],
+          stripShape(subject.kind, record?.data["parameters"], traits),
+          budget,
+        );
       }
     } catch {
       png = undefined;
