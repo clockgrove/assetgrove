@@ -44,17 +44,14 @@ async function stage(t: TestContext, mode: string, type = "digitalCreation") {
   );
   await writeFile(file("leaf.png"), encodePng(strip ? walkStrip() : flat(32, 32)));
   const runs = ["--runs", file("runs")];
+  const inputs = ["--spec", "spec.json", "--profile", "profile.json", ...runs];
   const source = await cli(
     "stage-source",
     "--source",
     "leaf.png",
     "--digital-source-type",
     type,
-    "--spec",
-    "spec.json",
-    "--profile",
-    "profile.json",
-    ...runs,
+    ...inputs,
   );
   const run = String(source["runDir"]);
   const edit = [...runs, "--provider-script", provider.path];
@@ -112,16 +109,17 @@ test("weather preserves a fully model-made source", async (t) => {
   );
 });
 
-test("boundaries for undeclared legacy inputs", async (t) => {
-  const { run, vary } = await stage(t, "legacy");
-  const path = join(run, "run.json");
-  const record = await json(path);
-  const source = record.candidates[0].provenance;
-  delete source.sourceDeclaration;
-  source.digitalSourceType = "undeclared";
-  await writeFile(path, JSON.stringify(record));
-  await checkOutput(await vary("--count", "1"), "v1", types.composite);
-});
+for (const value of ["undeclared", undefined])
+  test(`boundaries for legacy inputs with type ${value}`, async (t) => {
+    const { run, vary } = await stage(t, "legacy");
+    const path = join(run, "run.json");
+    const record = await json(path);
+    const source = record.candidates[0].provenance;
+    delete source.sourceDeclaration;
+    source.digitalSourceType = value;
+    await writeFile(path, JSON.stringify(record));
+    await checkOutput(await vary("--count", "1"), "v1", types.composite);
+  });
 
 for (const mode of ["masked", "whole", "frame"])
   test(mode, async (t) => {
