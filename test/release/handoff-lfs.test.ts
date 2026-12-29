@@ -6,13 +6,14 @@ import { failureOutcome } from "../../src/commands/result.ts";
 import { lfsObjectPath } from "../../src/library/lfs.ts";
 import type { FamiliesPreset, HandedOffFamily } from "../../src/handoff/presets/index.ts";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { writeToTarget } from "../../src/handoff.ts";
-import { createRaster, encodePng } from "../../src/image/raster.ts";
+import { flat } from "../fixtures/request-change.ts";
+import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -35,12 +36,7 @@ const provenance: Provenance = {
   costUsd: 0,
   calls: [],
 };
-function strip(seed: number) {
-  const raster = createRaster(64, 8);
-  raster.data.fill(seed);
-  return encodePng(raster);
-}
-
+const strip = (n: number) => encodePng(flat(64, 8, [n, n, n]));
 const idle = "assets/source/fern/idle.png";
 const page = "atlas/sprites-0.png";
 const frames = { width: 16, height: 8, count: 4, durationMs: 90 };
@@ -138,9 +134,20 @@ test("card mismatch stops a family hand-off even for a valid local object", asyn
   const f = await setup();
   await writeFile(f.path(idle), strip(90));
   await f.point(idle);
-  const mismatch = (e: unknown) =>
-    failureOutcome(e).exitCode === 2 && String(e).includes("idle.png");
-  await assert.rejects(f.walk(), mismatch);
+  await assert.rejects(
+    f.walk(),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("idle.png"),
+  );
+});
+
+test("absent strip keeps its family metadata and allows the next write", async () => {
+  const f = await setup();
+  await unlink(f.path(idle));
+  await f.walk();
+  const [prior, next] = f.families();
+  const sha256 = sha256Hex(f.bytes);
+  assert.deepEqual(prior, { name: "idle", id: "fern-idle", media: idle, sha256 });
+  assert.equal(sha256Hex(await readFile(f.path(next!.media))), next!.sha256);
 });
 
 test("ordinary strips keep their files and family content", async () => {

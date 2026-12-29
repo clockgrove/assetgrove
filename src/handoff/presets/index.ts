@@ -67,7 +67,7 @@ export interface PresetFile {
  * Reads a file in the target by its path relative to the target: its bytes, or undefined when it
  * is missing. A path core's target-path rule refuses (outside the target, through a link out of it,
  * in `.git`, in the settings or state, a file the validator names) is refused (exit 2), as is a
- * file that is there but cannot be read. During preparation, request "media" for a picture
+ * file that is there but cannot be read. During preparation, request "media" for an input
  * whose Git LFS pointer must resolve to a local object. Other reads return the file as stored.
  */
 export type TargetRead = (path: string, kind?: "media") => Promise<Uint8Array | undefined>;
@@ -89,8 +89,8 @@ export interface HandedOffFamily {
   action?: string;
   facing?: string;
   /**
-   * The bytes of its current media: this hand-off's own for its families. Core always sets it;
-   * optional so a hand-made context compiles.
+   * This hand-off's output or the earlier strip verified against its card. Absent when
+   * that earlier file is missing locally or a hand-made context omits it.
    */
   content?: Uint8Array;
   /**

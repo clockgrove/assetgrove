@@ -902,6 +902,25 @@ function byAsset(prepared: readonly PreparedTargetWrite[]): PreparedTargetWrite[
 }
 
 /**
+ * A local or private strip may be absent on this machine. Its card still describes the
+ * family for presets that need only metadata. A pointer on disk is a media input, so
+ * failure to resolve it or verify its digest must reach the caller.
+ */
+async function earlierStrip(
+  guard: TargetGuard,
+  media: string,
+  sha256: string,
+): Promise<Uint8Array | undefined> {
+  const path = targetPath(guard, media);
+  try {
+    return await targetMedia(path, sha256);
+  } catch (error) {
+    if (error instanceof MediaMissingError) return undefined;
+    throw error;
+  }
+}
+
+/**
  * Every family handed off for the asset of `group` so far: each library card that records an
  * `animationFamily` and whose id is `<the spec's assetId>-<that family>` (the id a hand-off of that
  * asset and family gives it; the library holds one card per id), with a locked version; the
@@ -921,9 +940,9 @@ async function handedOffFamilies(
     if (card.sha256 === undefined || card.resource === undefined) continue;
     const file = join(card.dir, card.resource);
     const media = relativeRecordPath(last.targetDir, file);
-    const content = await targetMedia(targetPath(last.guard, media), card.sha256);
+    const content = await earlierStrip(last.guard, media, card.sha256);
     const layout = card.frames;
-    const size = layout && imageSize(content);
+    const size = layout && content && imageSize(content);
     families.set(name, {
       name,
       id: card.id,
@@ -935,7 +954,7 @@ async function handedOffFamilies(
       sha256: card.sha256,
       ...(card.action !== undefined &&
         card.facing !== undefined && { action: card.action, facing: card.facing }),
-      content,
+      ...(content !== undefined && { content }),
     });
   }
   for (const p of group) {

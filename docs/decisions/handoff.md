@@ -25,8 +25,10 @@ before spending. Leave the final media hash to the write because hand-off can ch
 Earlier family strips and pages used to repack an atlas go through the target path guard and
 `readMedia`. A local LFS object must match its pointer, and family bytes must match the card
 before a preset can use them. Otherwise an engine could import pointer text or a different
-version of the strip. A family replaced in this batch uses the new bytes directly. Presets
-request media explicitly so an index or other text file is read verbatim.
+version of the strip. An absent strip still leaves the card available to metadata-only
+presets, without content or layout. A replacement uses the new bytes. Presets request
+media explicitly, including previous pictures used to detect edits and image or audio
+dependencies imported into Godot. Indexes and text resources stay literal.
 
 ## Atlas writers are hand-written
 
