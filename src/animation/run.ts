@@ -3,7 +3,8 @@
  * motion template, the optional identity-flicker and holes decisions, and the onion-skin sheet
  * and looping preview the person picking looks at.
  */
-import { frameSize } from "../frames.ts";
+import { webpFrameMs } from "../image/webp.ts";
+import { frameDurationMs, frameSize } from "../frames.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { concurrentCalls } from "../calls.ts";
@@ -31,7 +32,6 @@ import type { TemplateChoice } from "./template-choice.ts";
 import type { AnimationReport, FlickerDecision, HoleDecision } from "./types.ts";
 import type { LocalImage } from "../local-use.ts";
 
-export const DEFAULT_DURATION_MS = 120;
 export const FLICKER_LOG = "flicker.jsonl";
 
 /** The bottom centre of the frame, as the sheet import's default anchor. */
@@ -107,7 +107,7 @@ export interface StripQaOptions {
   frame?: Size;
   /** Defaults to the bottom centre of the frame. */
   anchor?: Point;
-  /** Defaults to the profile's frame duration, else 120 ms. */
+  /** Defaults to the profile's frame duration, else 100 ms. */
   durationMs?: number;
   /** The subject's gait from its asset spec; defaults to the profile's `animation.gait`. */
   gait?: string;
@@ -191,7 +191,8 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   if (anchor.x < 0 || anchor.x >= frame.width || anchor.y < 0 || anchor.y >= frame.height) {
     throw new InputError(`anchor ${anchor.x},${anchor.y} lies outside the frame`);
   }
-  const durationMs = options.durationMs ?? profile.frames?.durationMs ?? DEFAULT_DURATION_MS;
+  const durationMs = frameDurationMs(options.durationMs, profile);
+  webpFrameMs(durationMs);
   const split = splitStrip(options.strip, frame);
   // Validate templates and thresholds before any spend.
   thresholdsFor(profile);

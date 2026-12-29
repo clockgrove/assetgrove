@@ -1,4 +1,12 @@
+import { roundedFrameMs } from "../frames.ts";
 import type { Raster } from "./raster.ts";
+
+const MAX_FRAME_MS = (1 << 24) - 1;
+
+/** Preflight the same 24-bit ANMF field that the preview will write. */
+export function webpFrameMs(durationMs: number): number {
+  return roundedFrameMs(durationMs, "WebP", MAX_FRAME_MS);
+}
 
 const MAX_DIMENSION = 16384;
 const MAX_CODE_LENGTH = 15;
@@ -300,8 +308,8 @@ export function encodeAnimatedWebp(
     throw new Error("Animated WebP frames must all share one size");
   }
   const { durationMs, loopCount = 0, background = [0, 0, 0, 0] } = options;
-  if (!Number.isInteger(durationMs) || durationMs < 0 || durationMs >= 1 << 24) {
-    throw new Error(`WebP frame duration must be 0..16777215 ms, got ${durationMs}`);
+  if (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > MAX_FRAME_MS) {
+    throw new Error(`WebP frame duration must be 0..${MAX_FRAME_MS} ms, got ${durationMs}`);
   }
   if (!Number.isInteger(loopCount) || loopCount < 0 || loopCount > 0xffff) {
     throw new Error(`WebP loop count must be 0..65535, got ${loopCount}`);
