@@ -17,9 +17,13 @@ export interface SideFile {
 
 export const EYE_MASK_SUFFIX = ".eyes.mask.png";
 
+export function baseColorName(asset: string): string {
+  return `${asset}.baseColor.png`;
+}
+
 export function baseColorSide(asset: string, bytes: Uint8Array): SideFile {
   return {
-    name: `${asset}.baseColor.png`,
+    name: baseColorName(asset),
     field: "textures.baseColor",
     mediaType: "image/png",
     bytes,
@@ -99,13 +103,17 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
   return out;
 }
 
+export function sideFilePath(folder: string, name: string): string {
+  if (win32.isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
+    throw new InputError(`invalid side file path "${name}"`);
+  }
+  return posix.join(folder, name);
+}
+
 export async function stageSideFiles(runDir: string, folder: string, sides: SideFile[]) {
   const sidecars: NonNullable<StagedCandidate["sidecars"]> = [];
   for (const { name, bytes, ...fields } of sides) {
-    if (win32.isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
-      throw new InputError(`invalid side file path "${name}"`);
-    }
-    const file = posix.join(folder, name);
+    const file = sideFilePath(folder, name);
     await mkdir(dirname(join(runDir, file)), { recursive: true });
     await writeFile(join(runDir, file), bytes);
     sidecars.push({ file, name, ...fields, sha256: sha256(bytes) });

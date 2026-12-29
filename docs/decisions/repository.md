@@ -51,6 +51,7 @@ Runs, targets and shared files move between Linux, macOS and Windows. `src/paths
 
 - Relative paths in records and JSON output use `/` on every OS, and readers accept `/` only.
 - A provenance record names its paths relative to its own directory, so a committed record carries no home path. A reader matches a reference by its hash.
+- Stage, rig, lod and look-dev use the last segment of each artifact name (either slash), make it portable and number collisions ignoring case. This keeps subject names usable on every OS. Look-dev checks the planned paths before paying for any call. Side files keep their exact names because models reference them.
 - Before a hand-off or staged candidate writes anything, its whole write set is checked. Two paths differing only by case, or a segment holding `:`, exit 2 `invalid_input` on every OS.
 - Windows cannot start a process in a working directory past 260 characters, which limits a target's validator; Node's own file I/O is not limited.
 

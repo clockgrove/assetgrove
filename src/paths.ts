@@ -79,6 +79,34 @@ export function safeFileName(name: string): string {
 }
 
 /**
+ * Run-relative record paths for a candidate's artifacts in `dir`: the last segment of each name,
+ * made safe and unique ignoring case (`a.png`, `A.png` -> `a.png`, `A-2.png`). `artifactNames`
+ * lists each file written under a name other than the name's last `/` segment, which is what was
+ * written before names were mapped; so `sub\file.png` is listed and `dir/file.png` is not.
+ */
+export function artifactPaths(dir: string, named: ReadonlyArray<{ name: string }> = []) {
+  const used = new Set<string>();
+  const artifacts: string[] = [];
+  const artifactNames: Array<{ file: string; original: string }> = [];
+  function add(name: string): string {
+    const given = name.split(/[\\/]/).pop() ?? "";
+    const safe = safeFileName(given);
+    let unique = safe;
+    const dot = safe.lastIndexOf(".");
+    const stem = dot > 0 ? safe.slice(0, dot) : safe;
+    const extension = dot > 0 ? safe.slice(dot) : "";
+    for (let n = 2; used.has(unique.toLowerCase()); n++) unique = `${stem}-${n}${extension}`;
+    used.add(unique.toLowerCase());
+    const file = posix.join(dir, unique);
+    artifacts.push(file);
+    if (unique !== name.split("/").pop()) artifactNames.push({ file, original: name });
+    return file;
+  }
+  for (const { name } of named) add(name);
+  return { artifacts, artifactNames, add };
+}
+
+/**
  * Refuses, before anything is written, a set of `/`-separated relative paths in which two name the
  * same file or differ only by case, or a segment Windows cannot hold: one with `<>:"|?*`, a
  * backslash or a control character, one ending in a dot or a space, or a device name such as `con`

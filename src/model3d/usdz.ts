@@ -30,6 +30,10 @@ export function realSize(spec: AssetSpec, bible?: StyleBible): RealSize | undefi
   return look === undefined ? undefined : { box: look };
 }
 
+export function phonePreviewName(spec: AssetSpec, candidate: string): string {
+  return `${subjectOf(spec)}-${candidate}.usdz`;
+}
+
 /**
  * A candidate's phone preview, `<subject>-<candidate>.usdz`, at `realSize`: an artifact written
  * beside its renders, which `pick` lists under `details.previews`.
@@ -50,7 +54,7 @@ export async function phonePreview(
     ...(size !== undefined && { size }),
     ...(options.resources !== undefined && { resources: options.resources }),
   });
-  return { name: `${subjectOf(options.spec)}-${options.candidate}.usdz`, bytes: usdz.bytes };
+  return { name: phonePreviewName(options.spec, options.candidate), bytes: usdz.bytes };
 }
 
 export interface Usdz {

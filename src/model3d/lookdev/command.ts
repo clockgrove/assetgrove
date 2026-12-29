@@ -14,7 +14,7 @@ import { InputError, ProviderError } from "../../errors.ts";
 import { LookDevStopError } from "./stop.ts";
 import type { LookDevStopPart } from "./stop.ts";
 import { PREVIEW_MIN_PX } from "../../contact.ts";
-import { checkWrites } from "../../paths.ts";
+import { artifactPaths, checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
 import { identityReason, identitySettings3d, scoreIdentity } from "../../identity.ts";
 import type { IdentityScore } from "../../identity.ts";
@@ -28,7 +28,14 @@ import {
 import type { Raster } from "../../image/raster.ts";
 import { grantOf } from "../../license.ts";
 import { writeRun } from "../../loop.ts";
-import { EYE_MASK_SUFFIX, baseColorSide, type SideFile, stageSideFiles } from "../side-files.ts";
+import {
+  EYE_MASK_SUFFIX,
+  baseColorName,
+  baseColorSide,
+  sideFilePath,
+  type SideFile,
+  stageSideFiles,
+} from "../side-files.ts";
 import type { RunRecord } from "../../loop.ts";
 import { thinkingLevelOf } from "../../image-output.ts";
 import {
@@ -62,7 +69,7 @@ import type {
 } from "../../types.ts";
 import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
-import { phonePreview } from "../usdz.ts";
+import { phonePreview, phonePreviewName } from "../usdz.ts";
 import type { Glb } from "../glb.ts";
 import { CHARACTER_3D_KIND, characterSpec, model3dSettings, profileBudgets } from "../profile.ts";
 import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
@@ -1173,6 +1180,50 @@ function resolveLighting(
   return { ...lighting, exposure: lit > 0 ? unlit / lit : 1 };
 }
 
+/** Reserve even optional tint files before reference analysis can spend anything. */
+function lookdevPaths(spec: AssetSpec, look: LookdevSettings, seasons: string[]) {
+  const id = "c1";
+  const dir = `${id}-${CHARACTER_3D_KIND}`;
+  const file = `${id}.glb`;
+  const locate = posix.join(dir, "lookdev-locate-render.png");
+  const reply = posix.join(dir, "lookdev-locate-reply.txt");
+  const { add, artifacts, artifactNames } = artifactPaths(dir);
+  const views = [...LOOKDEV_VIEWS, ...LOOKDEV_DETAIL_VIEWS].map(({ name }) => ({
+    render: add(`lookdev-view-${name}-render.png`),
+    restyled: add(`lookdev-view-${name}-restyled.png`),
+  }));
+  const phone = add(phonePreviewName(spec, id));
+  const comparisons = [...TURNTABLE_VIEWS.map((v) => v.name), "close-up"].map((name) => ({
+    name,
+    compare: add(`compare-${name}.png`),
+    before: add(`before-${name}.png`),
+    after: seasons.map((season) => add(`after-${season}-${name}.png`)),
+  }));
+  const unlit = TURNTABLE_VIEWS.map(({ name }) => ({
+    before: add(`unlit-before-${name}.png`),
+    after: add(`unlit-after-${name}.png`),
+  }));
+  const asset = spec.assetId;
+  const eyes = asset + EYE_MASK_SUFFIX;
+  const groom = seasons.map((season) => {
+    const key = look.seasons ? `${season}.` : "";
+    const maps = look.maps.map((map) => ({
+      map,
+      name: `${asset}.groom.${key}${map}.png`,
+      field: `groom.${key}${map}`,
+    }));
+    return { maps, tint: look.seasons ? `${asset}.tint.${season}.png` : undefined };
+  });
+  const sides = [
+    eyes,
+    baseColorName(asset),
+    ...groom.flatMap(({ maps, tint }) => [...maps.map((m) => m.name), ...(tint ? [tint] : [])]),
+  ];
+  checkWrites([file, locate, reply, ...artifacts, ...sides.map((name) => sideFilePath(dir, name))]);
+  const previews = { artifacts, ...(artifactNames.length && { artifactNames }) };
+  return { id, dir, file, locate, reply, views, phone, comparisons, unlit, eyes, groom, previews };
+}
+
 export async function lookDev(
   options: LookdevOptions,
 ): Promise<{ run: RunRecord; runDir: string; passed: boolean; plan: LookdevPlan }> {
@@ -1251,8 +1302,8 @@ export async function lookDev(
     options.runId ??
     `${now().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
   const runDir = resolve(options.runsDir, runId);
-  const id = "c1";
-  const dir = `${id}-${CHARACTER_3D_KIND}`;
+  const paths = lookdevPaths(spec, look, plan.seasons);
+  const { id, dir, file, previews } = paths;
   await mkdir(join(runDir, dir), { recursive: true });
 
   // Which view each reference shows; no front view refuses the look-dev before the first restyle.
@@ -1329,7 +1380,7 @@ export async function lookDev(
   const lightHead =
     figureLuminance(firstLocate.raster, figureMask(firstLocate.depth)) >= LIGHT_HEAD_LUMINANCE;
   const locateRender = lightHead ? locateView(LOCATE_DARK_BACKGROUND).raster : firstLocate.raster;
-  const locatePath = join(runDir, dir, "lookdev-locate-render.png");
+  const locatePath = join(runDir, paths.locate);
   await writeFile(locatePath, encodeModelPng(locateRender));
   // The locate call also says which bare parts the character has, from its references.
   const subjectName = subjectOf(spec);
@@ -1344,7 +1395,7 @@ export async function lookDev(
       ].slice(0, 3),
     ],
   );
-  const locateReplyPath = join(runDir, dir, "lookdev-locate-reply.txt");
+  const locateReplyPath = join(runDir, paths.reply);
   await writeFile(locateReplyPath, locateText);
   const has = parseHas(locateText);
   let markers: { eyes: SurfaceMarker[]; nose: SurfaceMarker[] };
@@ -1455,7 +1506,6 @@ export async function lookDev(
   const projected = [];
   const depths: Float32Array[] = [];
   const registration: Record<string, number> = {};
-  const viewArtifacts: Array<{ name: string; bytes: Uint8Array }> = [];
   let painted = glb;
   // The turntable views framed on the figure's own outline, then the detail pass.
   const positions = posedPrimitives(glb).map((p) => p.positions);
@@ -1533,11 +1583,9 @@ export async function lookDev(
         encodePng(dilate(fillUnseen(sofar, texels, source), texels.covered, 8)),
       );
     }
-    viewArtifacts.push(
-      { name: `lookdev-view-${v.name}-render.png`, bytes: encodePng(flat) },
-      { name: `lookdev-view-${v.name}-restyled.png`, bytes: encodePng(aligned) },
-    );
-    for (const a of viewArtifacts.slice(-2)) await writeFile(join(runDir, dir, a.name), a.bytes);
+    const view = paths.views[k]!;
+    await writeFile(join(runDir, view.render), encodePng(flat));
+    await writeFile(join(runDir, view.restyled), encodePng(aligned));
     log(`look-dev: restyled the ${v.name} view`);
   }
   const projection = projectViews(glb, texels, projected, depths);
@@ -1550,7 +1598,6 @@ export async function lookDev(
   // 3. Groom: each season's maps.
   const reasons: Reason[] = [];
   const sidecars: SideFile[] = [];
-  const asset = spec.assetId;
   const seasonGrooms: Record<string, SeasonGroom> = {};
   const seasonMaps: Record<string, GroomMaps> = {};
   const groomReferences = references.slice(0, 4);
@@ -1583,20 +1630,20 @@ export async function lookDev(
         unrequired,
       source: "deterministic",
     });
-    const key = look.seasons ? `${season}.` : "";
-    for (const map of look.maps) {
+    const files = paths.groom[s]!;
+    for (const { map, name, field } of files.maps) {
       sidecars.push({
         mediaType: "image/png",
-        name: `${asset}.groom.${key}${map}.png`,
-        field: `groom.${key}${map}`,
+        name,
+        field,
         bytes: encodePng(maps[map]),
         ...(map === "length" && { extra: { maxLengthM: round(maps.maxLengthM) } }),
       });
     }
-    if (maps.tint && look.seasons) {
+    if (maps.tint && files.tint) {
       sidecars.push({
         mediaType: "image/png",
-        name: `${asset}.tint.${season}.png`,
+        name: files.tint,
         field: `textures.tint.${season}`,
         bytes: encodePng(maps.tint),
       });
@@ -1635,12 +1682,12 @@ export async function lookDev(
   const eyeMaskTexture = markerMask(texels, markers.eyes);
   sidecars.push({
     mediaType: "image/png",
-    name: asset + EYE_MASK_SUFFIX,
+    name: paths.eyes,
     field: "eyes",
     bytes: encodePng(greyMask(eyeMaskTexture, textureSize)),
     extra: { material: EYE_MATERIAL },
   });
-  sidecars.push(baseColorSide(asset, albedoPng));
+  sidecars.push(baseColorSide(spec.assetId, albedoPng));
 
   // Budgets are measured on the embedded model; the external maps are checked by their own size.
   compactBin(glb);
@@ -1686,16 +1733,14 @@ export async function lookDev(
 
   // 5. After: per season, turntables with map-driven shell fur, and the close-up; and the phone
   // preview of the textured model.
-  const artifacts: Array<{ name: string; bytes: Uint8Array }> = [
-    ...viewArtifacts,
-    await phonePreview(written, {
-      candidate: id,
-      spec,
-      bible,
-      forward: settings.forward,
-      resources: Object.fromEntries(sidecars.map((side) => [side.name, side.bytes])),
-    }),
-  ];
+  const phone = await phonePreview(written, {
+    candidate: id,
+    spec,
+    bible,
+    forward: settings.forward,
+    resources: Object.fromEntries(sidecars.map((side) => [side.name, side.bytes])),
+  });
+  const artifacts = [{ file: paths.phone, bytes: phone.bytes }];
   const afterBySeason: Record<string, Raster[]> = {};
   const afterMaskBySeason: Record<string, Uint8Array[]> = {};
   const afterClose: Record<string, Raster> = {};
@@ -2080,27 +2125,24 @@ export async function lookDev(
     }
     return ref ? decodeImage(ref.bytes) : undefined;
   };
-  const compareNames = [...TURNTABLE_VIEWS.map((v) => v.name), "close-up"];
-  compareNames.forEach((name, i) => {
+  paths.comparisons.forEach(({ name, compare, before: beforeFile, after }, i) => {
     const before = i < 4 ? beforeViews[i]! : beforeClose;
     const afters = plan.seasons.map((s) => (i < 4 ? afterBySeason[s]![i]! : afterClose[s]!));
     const ref = refFor(name, referenceViewFor(name));
     const height = before.height;
     artifacts.push({
-      name: `compare-${name}.png`,
+      file: compare,
       bytes: encodePng(
         sideBySide([...(ref ? [ref] : []), before, ...afters], Math.max(height, PREVIEW_MIN_PX)),
       ),
     });
-    artifacts.push({ name: `before-${name}.png`, bytes: encodePng(before) });
-    plan.seasons.forEach((s, k) =>
-      artifacts.push({ name: `after-${s}-${name}.png`, bytes: encodePng(afters[k]!) }),
-    );
+    artifacts.push({ file: beforeFile, bytes: encodePng(before) });
+    after.forEach((file, k) => artifacts.push({ file, bytes: encodePng(afters[k]!) }));
   });
 
-  TURNTABLE_VIEWS.forEach((v, i) => {
-    artifacts.push({ name: `unlit-before-${v.name}.png`, bytes: encodePng(unlitBefore[i]!) });
-    artifacts.push({ name: `unlit-after-${v.name}.png`, bytes: encodePng(unlitAfter[i]!) });
+  paths.unlit.forEach(({ before, after }, i) => {
+    artifacts.push({ file: before, bytes: encodePng(unlitBefore[i]!) });
+    artifacts.push({ file: after, bytes: encodePng(unlitAfter[i]!) });
   });
 
   const views = references.map((r) => r.view);
@@ -2122,18 +2164,7 @@ export async function lookDev(
     source: "deterministic",
   });
 
-  // Stage the candidate. Its whole write set is checked first; the per-view renders already written
-  // above (names fixed by Assetgrove) are among the artifacts and are checked with it.
-  checkWrites([
-    ...artifacts.map((a) => posix.join(dir, a.name)),
-    ...sidecars.map((s) => posix.join(dir, s.name)),
-    `${id}.glb`,
-  ]);
-  const artifactNames: string[] = [];
-  for (const a of artifacts) {
-    await writeFile(join(runDir, dir, a.name), a.bytes);
-    artifactNames.push(posix.join(dir, a.name));
-  }
+  for (const a of artifacts) await writeFile(join(runDir, a.file), a.bytes);
   const stagedSidecars = await stageSideFiles(runDir, dir, sidecars);
 
   const bytes = embedDigitalSourceType(raw, GLB_MEDIA_TYPE, digitalSourceType);
@@ -2284,7 +2315,6 @@ export async function lookDev(
     filtering: [markingsState],
   };
   if (passed) {
-    const file = `${id}.glb`;
     await writeFile(join(runDir, file), bytes);
     run.candidates.push({
       id,
@@ -2295,13 +2325,11 @@ export async function lookDev(
       reasons,
       fields,
       provenance: record,
-      artifacts: artifactNames,
+      ...previews,
       sidecars: stagedSidecars,
     });
   } else {
-    run.rejections = [
-      { candidate: 1, reasons, costUsd: round(budget.spentUsd), artifacts: artifactNames },
-    ];
+    run.rejections = [{ candidate: 1, reasons, costUsd: round(budget.spentUsd), ...previews }];
   }
   await writeRun(runDir, run);
   return { run, runDir, passed, plan };
