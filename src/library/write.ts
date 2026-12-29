@@ -963,7 +963,11 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
   }
   // The same media can have a new sidecar, for example when a validator's answer changes.
   if (!appended && input.provenanceBytes !== undefined) {
-    record.versions.at(-1)!.provenanceSha256 = sha256Hex(input.provenanceBytes);
+    // The new record's path can depend on the handoff, even for identical media.
+    const current = record.versions.at(-1)!;
+    current.run = input.run;
+    current.candidate = input.candidate;
+    current.provenanceSha256 = sha256Hex(input.provenanceBytes);
   }
   // A change in playback alone has the same strip bytes and updates the current version.
   if (input.frames) record.versions.at(-1)!["frameLayout"] = input.frames;

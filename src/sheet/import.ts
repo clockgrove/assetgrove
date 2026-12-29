@@ -882,6 +882,63 @@ export function familyFieldsOf(
   return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
+/** Rebuild the spec used by the handoff without decoding or registering the strip. */
+export function writtenFamilySpec(
+  record: ImportRecord,
+  family: string,
+  direction?: { action: string; facing: Facing },
+): AssetSpec | undefined {
+  const written = record.written?.findLast((entry) => entry.families.includes(family));
+  const count = written?.frames[family]?.length;
+  if (!count) return undefined;
+  return familySpec(
+    record,
+    family,
+    count,
+    direction,
+    familyLayout(record, family),
+    writtenFields(record, family),
+  );
+}
+
+function familySpec(
+  record: ImportRecord,
+  family: string,
+  count: number,
+  facing: { action: string; facing: Facing } | undefined,
+  { frame, anchor, durationMs }: { frame: Size; anchor: Point; durationMs?: number },
+  own?: Record<string, unknown>,
+): AssetSpec {
+  // The requesting spec's own values belong to the family it asked for.
+  const asked =
+    record.spec !== undefined && (record.spec.writtenAs ?? record.spec.animationFamily) === family
+      ? record.spec
+      : undefined;
+  const faced =
+    facing ??
+    (asked?.action !== undefined && asked.facing !== undefined
+      ? { action: asked.action, facing: asked.facing }
+      : undefined);
+  const specFields = { ...record.fields, ...asked?.fields, ...own };
+  return {
+    kind: "sprite-strip",
+    assetId: record.assetId,
+    ...(record.subject !== undefined && { subject: record.subject }),
+    ...(record.gait !== undefined && { gait: record.gait }),
+    animationFamily: family,
+    ...(faced && { action: faced.action, facing: faced.facing }),
+    // The import's, the requesting spec's and the family's own target fields, in that order.
+    ...(Object.keys(specFields).length > 0 && { fields: specFields }),
+    frames: {
+      count,
+      width: frame.width,
+      height: frame.height,
+      ...(durationMs !== undefined && { durationMs }),
+    },
+    anchor,
+  };
+}
+
 /**
  * The spec and output fields one family of an import hands off with, for its strip of `count`
  * frames: the frames and anchor, the union of the frames' visible boxes, the palette colours the
@@ -899,37 +956,10 @@ export function familyHandoff(
   own?: Record<string, unknown>,
 ): { spec: AssetSpec; fields: Record<string, unknown> } {
   const { style } = record;
-  const { frame, anchor, durationMs } = layout;
+  const { frame, anchor } = layout;
   const union = stripBounds(strip, frame, count, style.alpha.threshold);
   if (!union) throw new InputError(`family ${family} has no visible pixel`);
-  // The requesting spec's own values belong to the family it asked for.
-  const asked =
-    record.spec !== undefined && (record.spec.writtenAs ?? record.spec.animationFamily) === family
-      ? record.spec
-      : undefined;
-  const faced =
-    facing ??
-    (asked?.action !== undefined && asked.facing !== undefined
-      ? { action: asked.action, facing: asked.facing }
-      : undefined);
-  const specFields = { ...record.fields, ...asked?.fields, ...own };
-  const spec: AssetSpec = {
-    kind: "sprite-strip",
-    assetId: record.assetId,
-    ...(record.subject !== undefined && { subject: record.subject }),
-    ...(record.gait !== undefined && { gait: record.gait }),
-    animationFamily: family,
-    ...(faced && { action: faced.action, facing: faced.facing }),
-    // The import's, the requesting spec's and the family's own target fields, in that order.
-    ...(Object.keys(specFields).length > 0 && { fields: specFields }),
-    frames: {
-      count,
-      width: frame.width,
-      height: frame.height,
-      ...(durationMs !== undefined && { durationMs }),
-    },
-    anchor,
-  };
+  const spec = familySpec(record, family, count, facing, layout, own);
   const fields = {
     frames: spec.frames,
     anchor,

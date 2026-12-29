@@ -1,3 +1,5 @@
+import { syntheticSheet } from "../fixtures/sheet.ts";
+import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -12,8 +14,10 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const fern = { kind: "sprite-strip", assetId: "fern", action: "walk" };
 const save = (path: string, data: unknown) => writeFile(path, JSON.stringify(data));
-const layouts = ["beside", "folder", "manifest"] as const;
+const custom = ["folder", "manifest"] as const;
+const layouts = ["beside", ...custom] as const;
 type Layout = (typeof layouts)[number] | "outside";
+const action = ["--subject", "fern", "--action", "walk"];
 const frame = { width: 16, height: 32 };
 const parameters = { frame, frameCount: 4, anchor: { x: 5, y: 28 } };
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
@@ -27,18 +31,17 @@ async function run(args: string[], expected = 0) {
 async function world(layout: Layout | "none", linked = false, template?: string) {
   const w = await syntheticWorld();
   const outside = layout === "outside";
+  const suffix = "{{spec.assetId}}-{{spec.animationFamily}}.json";
   const profile = {
     ...w.profile,
     ...((linked || outside) && { library: { root: "assets" } }),
     animation: { facings: { set: "four" } },
     layout: {
       media: "assets/source/{{spec.assetId}}-{{spec.animationFamily}}.png",
-      manifest: "assets/manifests/{{spec.assetId}}-{{spec.animationFamily}}.json",
+      manifest: "assets/manifests/" + suffix,
       ...(template && { provenance: template }),
-      ...(outside && { provenance: "records/{{spec.assetId}}-{{spec.animationFamily}}.json" }),
-      ...(layout === "folder" && {
-        provenance: "assets/records/{{spec.assetId}}-{{spec.animationFamily}}.json",
-      }),
+      ...(outside && { provenance: "records/" + suffix }),
+      ...(layout === "folder" && { provenance: "assets/records/" + suffix }),
     },
     manifest: layout === "manifest" ? { generated: "{{provenance}}" } : { id: "{{spec.assetId}}" },
   };
@@ -85,13 +88,10 @@ async function world(layout: Layout | "none", linked = false, template?: string)
   approveProfile(profile, { targetDir: w.targetDir });
   const args = ["--target", w.targetDir, "--profile", path, "--spec", spec, "--runs", w.runsDir];
   const bible = await syntheticBibleMd(w);
-  const imports = join(w.dir, "imports");
-  const fill = ["fill-facings", ...args, "--bible", bible, "--imports", imports];
-  const action = ["--subject", "fern", "--action", "walk"];
+  const fill = ["fill-facings", ...args, "--bible", bible, "--imports", join(w.dir, "imports")];
   const qa = ["animation-qa", ...args, ...action, "--out", join(w.dir, "qa")];
   return { fill, qa, put };
 }
-
 async function mirror(layout: Layout, linked = false) {
   const { fill } = await world(layout, linked);
   const { imports } = await run(fill);
@@ -111,10 +111,8 @@ test("mirror-outside", () => mirror("outside"));
 test("mirror-folder", () => mirror("folder"));
 test("mirror-manifest", () => mirror("manifest"));
 test("card-linked", async () => {
-  await mirror("folder", true);
-  await mirror("manifest", true);
+  for (const layout of custom) await mirror(layout, true);
 });
-
 async function check(layout: Layout | "none", template?: string) {
   const { qa } = await world(layout, false, template);
   const { directions } = await run([...qa, "--no-vision"]);
@@ -126,12 +124,10 @@ async function check(layout: Layout | "none", template?: string) {
   }
 }
 test("across-layouts", async () => {
-  await check("folder");
-  await check("manifest");
+  for (const layout of custom) await check(layout);
 });
 test("qa-outside", () => check("outside"));
 test("no-record", () => check("none"));
-
 test("existing-layouts", async (t) => {
   await mirror("beside");
   await check("beside");
@@ -150,7 +146,6 @@ test("existing-layouts", async (t) => {
     assert.deepEqual(result.annotation.anchor.frames, { from: 3, to: 3 });
   }
 });
-
 for (const layout of [...layouts, "outside"] as const)
   test("record-digest-" + layout, async () => {
     const { qa, fill, put } = await world(layout);
@@ -170,7 +165,6 @@ test("local-source", async () => {
     assert.equal(error.localImages.length, 1);
   }
 });
-
 function describe(card: string, dir: string) {
   return ["card", "describe", card, "--propose", "--target", dir];
 }
@@ -198,14 +192,51 @@ async function external(field = "{{sourceKind}}") {
   await save(record, { ...(await json(record)), sourceFile: { use: "local" } });
   return { ...p, path };
 }
-async function localTemplate(field?: string) {
-  const { dir, path } = await external(field);
+async function localQA({ dir, path }: { dir: string; path: string }, missing = false) {
   const qa = ["animation-qa", "--profile", path, "--target", dir];
-  const { error } = await run([...qa, "--subject", "fern", "--action", "walk", "--dry-run"], 2);
-  assert.equal(error.localImages.length, 1);
+  const { error } = await run([...qa, ...action, "--dry-run"], 2);
+  if (!missing) assert.equal(error.localImages.length, 1);
 }
-test("local-template", () => localTemplate());
-test("staged-spec", () => localTemplate("{{spec.variant}}"));
+test("local-template", async () => localQA(await external()));
+test("staged-spec", async () => localQA(await external("{{spec.variant}}")));
+test("missing-run", async () => {
+  const p = await external("{{spec.variant}}");
+  await rm(p.runs, { recursive: true });
+  await localQA(p, true);
+  await run([...describe(p.card, p.dir), "--dry-run"], 2);
+});
+for (const last of ["first", "repeat"])
+  test(last + "-import", async () => {
+    const { targetDir: dir } = await syntheticWorld();
+    const profile = libraryProfile();
+    profile.layout.provenance = "records/{{run.runId}}/{{spec.variant}}.json";
+    const path = join(dir, "profile.json");
+    await save(path, profile);
+    approveProfile(profile, { targetDir: dir });
+    const importsDir = join(dir, ".assetgrove/imports");
+    const frames = [1, 2, 3, 4];
+    const facing = "east" as const;
+    const family = { name: facing, frames, reason: "walk", action: "walk", facing };
+    for (const importId of new Set(["first", last])) {
+      const { importDir, record } = await importSheet({
+        profile,
+        importsDir,
+        importId,
+        sheet: syntheticSheet().png,
+        sheetPath: "sheet.png",
+        assetId: "fern",
+        tool: "synthetic",
+        digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+        fields: { variant: "summer" },
+      });
+      const unassigned = record.frames.slice(4).map((f) => f.id);
+      const grouping = { status: "confirmed" as const, families: [family], unassigned };
+      await writeFamilies({ importDir, targetDir: dir, grouping });
+    }
+    const record = join(dir, "records", last, "summer.json");
+    await save(record, { ...(await json(record)), sourceFile: { use: "local" } });
+    await localQA({ dir, path });
+  });
 test("local-library-sends", async () => {
   const { dir, card, runs } = await external();
   for (const args of [
@@ -217,8 +248,7 @@ test("local-library-sends", async () => {
   }
 });
 test("frame-edit", async () => {
-  const profile = libraryProfile();
-  profile.frames = { width: 64, height: 32 };
+  const profile = { ...libraryProfile(), frames: { width: 64, height: 32 } };
   const spec = { kind: "sprite-strip", assetId: "fern", animationFamily: "walk" };
   const recorded = { frame: { width: 32, height: 32 }, frameCount: 4 };
   const { card, runs, dir } = await project(spec, walkStrip(), { profile, parameters: recorded });
@@ -228,7 +258,6 @@ test("frame-edit", async () => {
   const image = decodePng(await readFile(join(result.runDir, result.candidates[0].file)));
   assert.equal(image.data[64 * 4], 250);
 });
-
 test("manual-no-run", () => check("none", "assets/records/{{run.runId}}/{{spec.assetId}}.json"));
 test("manual-sidecar", () => check("beside", "records/{{spec.variant}}.json"));
 test("missing-profile", async () => {

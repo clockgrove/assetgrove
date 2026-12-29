@@ -27,7 +27,9 @@ import { readRun, RUN_FILE } from "../loop.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
 import { handoffRun, latestRunVersion, type ReviewRecord } from "./review.ts";
 import { projectRoot } from "../bible.ts";
-import { findProvenance, targetFromLibrary } from "./adopt.ts";
+import { isFacing } from "../animation/facing.ts";
+import { IMPORT_FILE, readImport, writtenFamilySpec } from "../sheet/import.ts";
+import { DEFAULT_IMPORTS, findProvenance, targetFromLibrary } from "./adopt.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
@@ -110,14 +112,30 @@ interface RecordContext {
 }
 
 /** A card omits custom spec fields. A retained pick can still supply them after an edit. */
-async function stagedSpec(target: string, id: string, review: ReviewRecord) {
+async function stagedSpec(target: string, card: FoundCard, review: ReviewRecord) {
   const picked = latestRunVersion(review);
   if (!picked || !/^(?!\.{1,2}$)[A-Za-z0-9._-]+$/.test(picked.run)) return undefined;
   const dir = libraryPath(target, target, DEFAULT_RUNS + "/" + picked.run, "picked run");
-  if (!existsSync(join(dir, RUN_FILE))) return undefined;
-  const run = await readRun(dir);
-  if (run.runId !== picked.run || !run.spec || assetIdOf(run.spec) !== id) return undefined;
-  return run.spec;
+  // Match adoptSource: a staged run takes precedence over an import with the same id.
+  if (existsSync(join(dir, RUN_FILE))) {
+    const run = await readRun(dir);
+    if (run.runId !== picked.run || !run.spec || assetIdOf(run.spec) !== card.id) return undefined;
+    return run.spec;
+  }
+
+  const family = picked.candidate;
+  if (!family) return undefined;
+  const importDir = libraryPath(target, target, DEFAULT_IMPORTS + "/" + picked.run, "sheet import");
+  if (!existsSync(join(importDir, IMPORT_FILE))) return undefined;
+  const record = await readImport(importDir);
+  if (record.importId !== picked.run) return undefined;
+  const { action, facing } = card;
+  const spec = writtenFamilySpec(
+    record,
+    family,
+    action && isFacing(facing) ? { action, facing } : undefined,
+  );
+  return spec && assetIdOf(spec) === card.id ? spec : undefined;
 }
 
 /** Handoff may link a plain manifest when the record is outside the library. */
@@ -139,6 +157,7 @@ export async function resolveRecord(
     const linked = await readStripRecord(link, sidecar);
     if (linked.found) return linked;
   }
+  let unresolved = !layout;
   if (layout) {
     const { profile, target, registry } = layout;
     const family = card.animationFamily;
@@ -176,9 +195,10 @@ export async function resolveRecord(
     };
     let rel = render(spec);
     if (rel === undefined && !layout.spec && review) {
-      const staged = await stagedSpec(target, card.id, review);
+      const staged = await stagedSpec(target, card, review);
       if (staged) rel = render(staged);
     }
+    unresolved = rel === undefined;
     if (rel !== undefined) {
       const path = libraryPath(target, target, rel, "profile provenance");
       const configured = await readStripRecord(path, sidecar);
@@ -186,9 +206,11 @@ export async function resolveRecord(
     }
   }
   const adjacent = await readStripRecord(sidecar);
-  if (!adjacent.found && !layout && review && latestRunVersion(review)) {
+  if (!adjacent.found && unresolved && review && latestRunVersion(review)) {
     throw new InputError(
-      `Give --profile to locate the provenance of picked asset ${card.id} before sending it`,
+      layout
+        ? `Cannot locate provenance for picked asset ${card.id}. Restore its staged run or sheet import to resolve the profile layout.`
+        : `Give --profile to locate the provenance of picked asset ${card.id} before sending it`,
     );
   }
   return adjacent;
