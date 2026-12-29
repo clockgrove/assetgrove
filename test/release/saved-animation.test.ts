@@ -165,3 +165,10 @@ for (const playback of [
     const r = await cli([...fill, "--dry-run"]);
     assert.equal(r.code, 2, r.stdout + r.stderr);
   });
+
+test("per-frame timing wins over a saved uniform time even when all cells agree", async () => {
+  const { qa, direct, fill } = await walk({ durationMs: 200, durationsMs: Array(12).fill(100) });
+  await check(qa);
+  await check(direct);
+  assert.equal((await cli([...fill, "--dry-run"])).code, 2);
+});

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import type { AnimationReason } from "../../src/animation/types.ts";
 import { BLOCK } from "../../src/gitlfs.ts";
+import { scanCards } from "../../src/library/write.ts";
 import { asepriteFile, tempProject } from "../../src/testing/index.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 
@@ -91,8 +92,11 @@ for (const [name, times] of [
       "--json",
     ]);
     assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+    const [card] = scanCards(file("assets"));
+    assert.ok(card?.resource);
+    assert.deepEqual(card.frames?.durationsMs, times);
     for (const [out, ...args] of [
-      ["direct", "--strip", file("assets/fern-walk-east.png"), "--family", "walk-east"],
+      ["direct", "--strip", join(card.dir, card.resource), "--family", "walk-east"],
       ["library", "--target", project.dir, "--subject", "fern", "--action", "walk"],
     ]) {
       const result = await project.cli([
