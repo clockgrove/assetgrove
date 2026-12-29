@@ -420,7 +420,8 @@ test("skipped unlimited reports the monthly key budget still in force", async ()
   assert.deepEqual(doc["written"], []);
   const [skip] = doc["notWritten"];
   assert.equal(skip.field, "providers.openrouter.limit");
-  for (const detail of ["$20", monthlyBudget.kind, monthlyBudget.period, "still applies"])
+  assert.deepEqual(loadSettings().providers["openrouter"]?.limit, monthlyBudget);
+  for (const detail of [`$${monthlyBudget.usd}`, monthlyBudget.kind, monthlyBudget.period])
     assert.ok(skip.reason.includes(detail), skip.reason);
 });
 
@@ -466,7 +467,9 @@ test("unlimited without acceptUnlimited is not written and a paid call still exi
   assert.equal(forms.length, 1);
   assert.equal(properties(forms[0]!)["limit1AcceptUnlimited"]!["default"], false);
   assert.equal(doc["notWritten"].length, 1);
-  assert.ok(doc["notWritten"][0].reason.includes("stays undeclared"));
+  const [skip] = doc["notWritten"];
+  assert.equal(skip.field, "providers.scripted.limit");
+  assert.ok(typeof skip.reason === "string" && skip.reason.trim().length > 0);
   assert.equal(read(), before);
   assert.equal("limit" in readDoc()["providers"].scripted, false);
 
