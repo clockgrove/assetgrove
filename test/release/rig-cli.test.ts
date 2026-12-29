@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import jpeg from "jpeg-js";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, decodePng, encodePng, getPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli as runCli } from "../../src/testing/cli.ts";
@@ -220,31 +222,38 @@ test("gait-reference-replacement renders the changed frame in a new run", async 
 });
 
 test("gait-reference-membership includes image names and ignores notes", async () => {
-  const { dir, frame, stage } = await referenceWorld();
+  const { dir, stage } = await referenceWorld();
+  const frame = join(dir, "01.JPEG");
   const digest = async () => (await stage("--dry-run"))["digest"];
   const initial = await digest();
   await writeFile(join(dir, "note.txt"), "note");
   assert.equal(await digest(), initial);
-  await writeFile(frame, encodePng(drawSubject(48, 3)));
+  await writeFile(frame, jpeg.encode(drawSubject(48, 3), 90).data);
   const added = await digest();
   assert.notEqual(added, initial);
-  const jpeg = join(dir, "02.JPEG");
-  await rename(frame, jpeg);
+  const second = join(dir, "02.JPEG");
+  await rename(frame, second);
   const renamed = await digest();
   assert.notEqual(renamed, added);
   assert.notEqual(renamed, initial);
-  await rm(jpeg);
+  await rm(second);
   assert.equal(await digest(), initial);
 });
 
-test("gait-reference-reuse returns the finished run without another ledger entry", async () => {
+test("gait-reference-reuse returns the finished run without another ledger entry", async (t) => {
+  const model = t.mock.method(ScriptedProvider.prototype, "generateModel");
+  const decide = t.mock.method(ScriptedProvider.prototype, "decide");
+  const calls = () => [model.mock.callCount(), decide.mock.callCount()];
   const { stage } = await referenceWorld();
   const first = await stage();
   const ledger = () => (existsSync(ledgerPath) ? readFile(ledgerPath) : undefined);
   const spent = await ledger();
+  const before = calls();
+  assert.ok(before.every((n) => n > 0));
   const again = await stage();
   assert.equal(again["runId"], first["runId"]);
   assert.equal(again["reused"], true);
+  assert.deepEqual(calls(), before);
   assert.deepEqual(await ledger(), spent);
 });
 
