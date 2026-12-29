@@ -105,10 +105,17 @@ export function bakeTexels(glb: Glb, sizePx: number, image?: number, source?: Ra
   // Unseen texels fall back to the original painted surface. Read pristine bytes
   // even when an exact hit replaces a triangle near miss.
   const primitives = texturedPrimitives(glb, image);
-  const original = primitives.some((p) => p.colors) ? source?.data.slice() : undefined;
+  // Repaint clears the tint on each painted material, including on UV islands
+  // that share that material but have no vertex colours of their own.
+  const painted = new Set(primitives.filter((p) => p.colors).map((p) => p.material));
+  const original = painted.size ? source?.data.slice() : undefined;
   for (const prim of primitives) {
     const { positions, normals, uvs, indices, dominantJoint } = prim;
     if (!uvs) continue;
+    const factor =
+      prim.material !== undefined && painted.has(prim.material)
+        ? glb.json.materials?.[prim.material]?.pbrMetallicRoughness?.baseColorFactor
+        : undefined;
     const count = positions.length / 3;
     for (let t = 0; t + 2 < indices.length; t += 3) {
       const a = indices[t]!;
@@ -182,7 +189,7 @@ export function bakeTexels(glb: Glb, sizePx: number, image?: number, source?: Ra
             if (original && source) {
               const offset = at * 4 + k;
               source.data[offset] = Math.round(
-                original[offset]! * paintAt(prim, a, b, c, w0, w1, w2, k),
+                original[offset]! * (factor?.[k] ?? 1) * paintAt(prim, a, b, c, w0, w1, w2, k),
               );
             }
             position[at * 3 + k] = w0 * p[a * 3 + k]! + w1 * p[b * 3 + k]! + w2 * p[c * 3 + k]!;

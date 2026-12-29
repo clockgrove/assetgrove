@@ -10,7 +10,7 @@ The CPU renderer, detail-level copier and rig check share a synchronous accessor
 
 ## Vertex paint follows the posed geometry
 
-Rig writes the decoded RGB or RGBA as floats in vertex order. Surface and fur samples multiply the base colour by interpolated paint. Look-dev projects that colour into its albedo, including paint on unseen texels, so repainted primitives keep only the vertex alpha multiplier. Painted UVs without a texture start on white.
+Rig writes the decoded RGB or RGBA as floats in vertex order. Surface and fur samples multiply the base colour by interpolated paint. Look-dev bakes vertex paint and material tint into the albedo for projected and unseen texels alike. Repaint keeps both alpha multipliers and clears the baked RGB multipliers so later views apply the colour once. Painted UVs without a texture start on white.
 
 The [phone writer](handoff.md) folds the factor into vertex colour and opacity and binds primvar readers on painted meshes. A textured surface needs two varying inputs multiplied together, so the preview keeps the texture and the run reports the omitted paint.
 

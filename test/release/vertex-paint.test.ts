@@ -143,6 +143,8 @@ test("paint1540-7 look-dev consumes RGB once and preserves vertex opacity", () =
 
 test("look-dev gives painted UVs a canvas without texturing a sibling that shares the material", async () => {
   const g = painted();
+  const tint = [0.5, 0.25, 0.75, 0.625];
+  g.json.materials![0]!.pbrMetallicRoughness!.baseColorFactor = tint;
   delete g.json.materials![0]!.pbrMetallicRoughness!.baseColorTexture;
   const ps = g.json.meshes![0]!.primitives;
   const plain = structuredClone(ps[0]!);
@@ -161,6 +163,15 @@ test("look-dev gives painted UVs a canvas without texturing a sibling that share
   const map = bakeTexels(g, 32, image, red);
   assert.ok(map.covered.includes(1));
   edit.repaint(g, image, encodePng(red));
+  assert.deepEqual(
+    g.json.materials![material]!.pbrMetallicRoughness!.baseColorFactor,
+    [1, 1, 1, 0.625],
+  );
+  assert.deepEqual(
+    g.json.materials![plain.material!]!.pbrMetallicRoughness!.baseColorFactor,
+    [0.5, 0.25, 0.75, 0.625],
+  );
+  assert.equal(red.data[map.covered.indexOf(1) * 4], 128);
   assert.equal(ps[0]!.attributes["COLOR_0"], undefined);
   const files = unzipSync((await usdzOf(g, { forward: "+z" })).bytes);
   assert.equal(sha256(files[`textures/image_${image}.png`]!), sha256(encodePng(red)));

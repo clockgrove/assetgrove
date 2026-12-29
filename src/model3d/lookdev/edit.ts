@@ -112,7 +112,7 @@ export function paintCanvas(glb: Glb, size: number): boolean {
   return true;
 }
 
-/** Projected views already include RGB. Keep separate vertex alpha for cutouts. */
+/** Projected views include material and vertex RGB. Keep both alpha multipliers for cutouts. */
 export function repaint(glb: Glb, image: number, png: Uint8Array): void {
   replaceImage(glb, image, { bytes: png, mediaType: "image/png" });
   const { json } = glb;
@@ -127,8 +127,10 @@ export function repaint(glb: Glb, image: number, png: Uint8Array): void {
         p.attributes["TEXCOORD_0"] === undefined
       )
         continue;
-      const texture = json.materials?.[p.material]?.pbrMetallicRoughness?.baseColorTexture;
+      const pbr = json.materials?.[p.material]?.pbrMetallicRoughness;
+      const texture = pbr?.baseColorTexture;
       if (!texture || json.textures?.[texture.index]?.source !== image) continue;
+      pbr.baseColorFactor?.fill(1, 0, 3);
       const accessors = json.accessors!;
       const accessor = accessors[color]!;
       if (accessor.type === "VEC3") {
