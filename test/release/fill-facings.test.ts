@@ -363,15 +363,28 @@ test("a mirror the grouping model proposed for a generated direction is replaced
   );
 });
 
+async function proposedGrouping(families: object[]) {
+  const { w, args } = await world(["north", "south"]);
+  const log = join(w.dir, "image-calls.jsonl");
+  const path = await script(w.dir, [png], log, families);
+  const r = await cli([...args, "--provider-script", path, "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
+  const g = JSON.parse(await readFile(join(made?.importDir as string, "grouping.json"), "utf8"));
+  return g;
+}
+
+test("multi-source-mirror keeps the facing spec choice before grouping confirmation", async () => {
+  const g = await proposedGrouping([
+    { name: "walk", frames: [1, 2, 3, 4, 5] },
+    { name: "turn", frames: [6] },
+  ]);
+  assert.equal(g.families.find((f: { name: string }) => f.name === "walk-west").template, "none");
+});
+
 test("a generated sheet's only family named for its mirror's facing is renamed to the source's, and a dropped family's frames are unassigned", async () => {
   const fill = async (families: object[]) => {
-    const { w, args } = await world(["north", "south"]);
-    const log = join(w.dir, "image-calls.jsonl");
-    const path = await script(w.dir, [png], log, families);
-    const r = await cli([...args, "--provider-script", path, "--json"]);
-    assert.equal(r.code, 0, r.stdout + r.stderr);
-    const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
-    const g = JSON.parse(await readFile(join(made?.importDir as string, "grouping.json"), "utf8"));
+    const g = await proposedGrouping(families);
     return {
       families: g.families.map((f: { name: string; mirrorOf?: string; frames?: number[] }) => [
         f.name,
@@ -1076,7 +1089,7 @@ async function renamedWalk() {
     families.map((f) => f.name),
     ["walk", "walk-west"],
   );
-  return { importDir, families };
+  return { importDir, families, spec: files.spec };
 }
 
 test("renamed-write keeps both generated facings explicitly without a template", async () => {
@@ -1087,17 +1100,31 @@ test("renamed-write keeps both generated facings explicitly without a template",
   }
 });
 
-test("renamed-qa passes both three-frame facings offline", async () => {
-  const { importDir } = await renamedWalk();
-  const result = await cli([
+function offlineQa(dir: string, ...options: string[]) {
+  return cli([
     "animation-qa",
     "--import",
-    importDir,
+    dir,
     "--out",
-    join(importDir, "qa"),
+    join(dir, "qa"),
     "--no-vision",
     "--json",
+    ...options,
   ]);
+}
+
+test("explicit-spec applies to the renamed import source alone", async () => {
+  const { importDir, spec } = await renamedWalk();
+  await writeFile(spec, JSON.stringify({ animationFamily: "walk-east", template: "walk" }));
+  const result = await offlineQa(importDir, "--spec", spec);
+  assert.equal(result.code, 5, result.stderr);
+  const [east, west] = JSON.parse(result.stdout).families;
+  assert.equal(east.template, "walk");
+  assert.equal(west.template, undefined);
+});
+
+test("renamed-qa passes both three-frame facings offline", async () => {
+  const result = await offlineQa((await renamedWalk()).importDir);
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(
     JSON.parse(result.stdout).families.map((f: { family: string }) => f.family),
