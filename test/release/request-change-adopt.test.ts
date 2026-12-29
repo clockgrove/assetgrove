@@ -21,7 +21,7 @@ import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import type { Provenance } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { context, project, script } from "../fixtures/request-change.ts";
+import { context, project, script, walkStrip } from "../fixtures/request-change.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const extensions = new ExtensionRegistry([
@@ -210,7 +210,7 @@ async function editedQA() {
   profile.layout.provenance = "records/{{spec.assetId}}-{{run.runId}}.json";
   const base = { kind: "sprite-strip", assetId: "fern", animationFamily: "walk-east" };
   const spec = { ...base, action: "walk", facing: "east" };
-  const { dir, card } = await project(spec, undefined, { profile });
+  const { dir, card } = await project(spec, walkStrip(), { profile });
   await adopt(dir, card);
   const path = join(dir, "profile.json");
   await writeFile(path, JSON.stringify(profile));

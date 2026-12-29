@@ -42,7 +42,7 @@ async function world(layout: Layout | "none", linked = false, template?: string)
     },
     manifest: layout === "manifest" ? { generated: "{{provenance}}" } : { id: "{{spec.assetId}}" },
   };
-  const root = join(w.targetDir, "assets", "source");
+  const root = join(w.targetDir, "assets/source");
   await mkdir(root, { recursive: true });
   const folder = outside ? "../../records" : layout === "manifest" ? "../manifests" : "../records";
   await mkdir(join(root, folder), { recursive: true });
@@ -65,12 +65,8 @@ async function world(layout: Layout | "none", linked = false, template?: string)
   for (const facing of ["east", "north", "south"]) {
     const id = `fern-walk-${facing}`;
     const png = encodePng(strip);
-    await writeFile(
-      join(root, `${id}.png`),
-      layout !== "manifest"
-        ? embedDigitalSourceType(png, "image/png", DIGITAL_SOURCE_TYPES.human)
-        : png,
-    );
+    const marked = embedDigitalSourceType(png, "image/png", DIGITAL_SOURCE_TYPES.human);
+    await writeFile(join(root, id + ".png"), layout === "manifest" ? png : marked);
     if (layout !== "none") await put(id);
     if (outside) await writeFile(join(root, id + ".json"), JSON.stringify({ id }));
     const sources =
@@ -175,14 +171,9 @@ test("local-source", async () => {
   }
 });
 
-const describe = (card: string, dir: string) => [
-  "card",
-  "describe",
-  card,
-  "--propose",
-  "--target",
-  dir,
-];
+function describe(card: string, dir: string) {
+  return ["card", "describe", card, "--propose", "--target", dir];
+}
 test("local-thumbnail", async (t) => {
   const { dir, root } = fixtureLibrary();
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -195,10 +186,11 @@ test("local-thumbnail", async (t) => {
   assert.equal(error.localImages.length, 1);
 });
 
-async function external() {
+async function external(field = "{{sourceKind}}") {
   const profile = libraryProfile();
-  profile.layout.provenance = "records/{{run.runId}}/{{sourceKind}}.json";
-  const spec = { ...fern, animationFamily: "walk-east", facing: "east" };
+  profile.layout.provenance = `records/{{run.runId}}/${field}.json`;
+  const fields = { variant: "generated" };
+  const spec = { ...fern, animationFamily: "walk-east", facing: "east", fields };
   const p = await project(spec, createRaster(64, 32), { profile, parameters });
   const path = join(p.dir, ".assetgrove", "profile.json");
   await save(path, profile);
@@ -206,12 +198,14 @@ async function external() {
   await save(record, { ...(await json(record)), sourceFile: { use: "local" } });
   return { ...p, path };
 }
-test("local-template", async () => {
-  const { dir, path } = await external();
+async function localTemplate(field?: string) {
+  const { dir, path } = await external(field);
   const qa = ["animation-qa", "--profile", path, "--target", dir];
   const { error } = await run([...qa, "--subject", "fern", "--action", "walk", "--dry-run"], 2);
   assert.equal(error.localImages.length, 1);
-});
+}
+test("local-template", () => localTemplate());
+test("staged-spec", () => localTemplate("{{spec.variant}}"));
 test("local-library-sends", async () => {
   const { dir, card, runs } = await external();
   for (const args of [
