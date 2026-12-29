@@ -95,10 +95,7 @@ test("a sheet marked local is staged with its mark", async () => {
   const outcome = await importSheet({ grid: BOUGHT_GRID });
   assert.equal(outcome.exitCode, 0, outcome.human);
   const run = join(outcome.fields["runDir"] as string, "run.json");
-  assert.equal(
-    JSON.parse(readFileSync(run, "utf8")).candidates[0].provenance.sheet.use,
-    "local",
-  );
+  assert.equal(JSON.parse(readFileSync(run, "utf8")).candidates[0].provenance.sheet.use, "local");
 });
 
 test("without a stated grid the grid read from the sheet is handed back to confirm, and nothing is staged", async () => {

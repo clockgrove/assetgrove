@@ -1,3 +1,4 @@
+import { protectInputs } from "../file-identity.ts";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { frameSize } from "../frames.ts";
 import { declarer, portablePath, portablePaths, portableText } from "../machine-identity.ts";
@@ -100,6 +101,8 @@ function parseLit(text: string): Reason[] {
 
 export async function runMaterials(options: {
   albedoPath: string;
+  /** Input files already loaded by the command. */
+  inputFiles?: string[];
   digitalSourceType?: DigitalSourceType;
   spec: AssetSpec;
   profile: TargetProfile;
@@ -121,11 +124,35 @@ export async function runMaterials(options: {
 }> {
   const startedAt = new Date().toISOString();
   const outDir = resolve(options.outDir);
-  await mkdir(outDir, { recursive: true });
   const reportPath = join(outDir, "materials.json");
-  await rm(reportPath, { force: true });
   const { spec, profile, derivation, call } = options;
   const config = resolveMaterialProfile(profile.style?.materials);
+  const scenes = ["dusk-rain", "night"];
+  const htmlPath = join(outDir, "preview.html");
+  const renditions = (["albedo", ...config.channels] as const).map((channel) =>
+    config.scales.map((scale) => {
+      const stem = join(outDir, `${channel}@${scale}x`);
+      return { channel, scale, path: stem + ".png", compressed: stem + ".ktx2" };
+    }),
+  );
+  const products = [
+    ...renditions
+      .flat()
+      .flatMap(({ path, compressed }) => (config.compression ? [path, compressed] : [path])),
+    ...scenes.map((scene) => join(outDir, `${scene}.png`)),
+    htmlPath,
+  ];
+  const inputs = [options.albedoPath, ...(options.inputFiles ?? [])];
+  for (const map of Object.values(derivation.maps ?? {}))
+    if (map?.path) inputs.push(resolve(options.baseDir, map.path));
+  for (const light of derivation.lightSources ?? [])
+    inputs.push(resolve(options.baseDir, light.mask));
+  await protectInputs(inputs, [
+    reportPath,
+    ...products.flatMap((path) => [path, `${path}.provenance.json`]),
+  ]);
+  await mkdir(outDir, { recursive: true });
+  await rm(reportPath, { force: true });
   // Before any paid call: every command the profile style names runs only with an approval.
   const commandDir = options.profileDir ?? options.baseDir;
   const gate = options.gate ?? defaultGate();
@@ -533,8 +560,8 @@ export async function runMaterials(options: {
   };
   try {
     try {
-      for (const channel of ["albedo", ...config.channels] as const)
-        for (const scale of config.scales) {
+      for (const scales of renditions)
+        for (const { channel, scale, path, compressed } of scales) {
           const source = channel === "albedo" ? albedo : mapSources.get(channel)!.raster;
           const rendition = await recipe(
             "material-rendition",
@@ -557,7 +584,6 @@ export async function runMaterials(options: {
               return writeReport();
             }
           }
-          const path = join(outDir, `${channel}@${scale}x.png`);
           const digitalSourceType = origins.get(rendition) ?? DIGITAL_SOURCE_TYPES.undeclared;
           const bytes = embedDigitalSourceType(
             encodePng(rendition),
@@ -610,7 +636,7 @@ export async function runMaterials(options: {
             requireDeclared(digitalSourceType);
             entry.job = {
               path,
-              compressed: path.replace(/\.png$/, ".ktx2"),
+              compressed,
               output,
               sidecar,
               steps: [...steps],
@@ -627,7 +653,7 @@ export async function runMaterials(options: {
     if (!config.preview?.version?.trim() || !previewStep)
       throw new InputError("target preview command and version are required");
     const previews: LoadedReference[] = [ref];
-    for (const scene of ["dusk-rain", "night"]) {
+    for (const scene of scenes) {
       const path = join(outDir, `${scene}.png`);
       // The preview runs in the report's directory, so the report's relative paths resolve.
       const execution = portableCommand(
@@ -689,14 +715,13 @@ export async function runMaterials(options: {
     reasons.push(...lit.reasons);
     litComplete = true;
     await writeFile(
-      join(outDir, "preview.html"),
+      htmlPath,
       '<!doctype html><meta charset="utf-8"><title>Material review</title><p>Review pending</p><div style="display:flex;gap:1em">' +
         ["albedo@1x.png", "dusk-rain.png", "night.png"]
           .map((name) => `<figure><img src="${name}"><figcaption>${name}</figcaption></figure>`)
           .join("") +
         "</div>",
     );
-    const htmlPath = join(outDir, "preview.html");
     sidecars.set(`${htmlPath}.provenance.json`, {
       ...common,
       path: htmlPath,

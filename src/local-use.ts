@@ -14,10 +14,10 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { InputError } from "./errors.ts";
-import { pickedRecord } from "./library/picked.ts";
+import { pickedRecord, sideFileAsset } from "./library/picked.ts";
 import { splitImageArg } from "./image/region.ts";
 
 /** The uses an image can be marked with; unset, it may be sent. */
@@ -180,13 +180,23 @@ interface MediaRecord {
   /** The sounds of a mixed scene. */
   parts?: MadeFrom[];
   outputs?: { path?: unknown }[];
-  candidates?: { file?: unknown; artifacts?: unknown; provenance?: MediaRecord }[];
+  candidates?: StagedRecord[];
+  rejections?: StagedRecord[];
+}
+
+/** One candidate in a run's record, staged or rejected. */
+interface StagedRecord {
+  file?: unknown;
+  artifacts?: unknown;
+  sidecars?: { file?: unknown }[];
+  provenance?: MediaRecord;
 }
 
 /**
  * The files the media at `file` was made from, by its record: the provenance beside it or, for the
  * outputs of one transform or scene, in their folder; the import that holds it; the run that staged
- * it. A run's renders are made from their candidate, and its other sheets from every candidate.
+ * it. A run's renders and side files are made from their candidate, and its other sheets from every
+ * candidate. A picked asset's side files (`prop.lod1.glb`) are made from what the asset was.
  */
 function madeFrom(file: string): { record: string; from: MadeFrom }[] {
   const dir = dirname(file);
@@ -216,13 +226,18 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
     } catch {
       return [];
     }
-    const all = Array.isArray(run?.candidates) ? run.candidates : [];
+    const all = [run?.candidates, run?.rejections].flatMap((c) => (Array.isArray(c) ? c : []));
     const own = all.filter(
-      (c) => c.file === path || (Array.isArray(c.artifacts) && c.artifacts.includes(path)),
+      (c) =>
+        c.file === path ||
+        (Array.isArray(c.artifacts) && c.artifacts.includes(path)) ||
+        (Array.isArray(c.sidecars) && c.sidecars.some((s) => s?.file === path)),
     );
     return (own.length > 0 ? own : all).flatMap((c) => sources(record, c.provenance));
   };
-  const picked = pickedRecord(file);
+  let picked = pickedRecord(file);
+  const asset = picked.record ? undefined : sideFileAsset(dir, name);
+  if (asset !== undefined) picked = pickedRecord(file, asset);
   const importDir =
     name === "contact.png"
       ? dir
@@ -237,7 +252,7 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
         : undefined,
     ),
     ...(importDir === undefined ? [] : read(join(importDir, "import.json"), (r) => r)),
-    ...[dir, dirname(dir)].flatMap((runDir) => {
+    ...[dir, dirname(dir), dirname(dirname(dir))].flatMap((runDir) => {
       const path = relative(runDir, file).split(sep).join("/");
       return staged(join(runDir, "run.json"), path);
     }),
@@ -246,7 +261,7 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
 
 /**
  * Keeps the mark on a sheet a command has written from `inputs` (paths, or images already read as
- * local): a record beside it names each local one. A sheet of other images replaces that record.
+ * local): a record beside it names each local one. A sheet of other images has none.
  */
 export function recordLocalSources(
   file: string,
@@ -254,11 +269,12 @@ export function recordLocalSources(
 ): void {
   const sources = inputs.flatMap((input) => {
     const image = typeof input === "string" ? localImageAt(resolve(input)) : input;
-    return image ? [{ path: resolve(image.path), sha256: image.sha256, use: image.use }] : [];
+    const path = typeof input === "string" ? resolve(input) : image?.path;
+    return image ? [{ path, sha256: image.sha256, use: image.use }] : [];
   });
   const record = `${file}.provenance.json`;
-  if (sources.length > 0 || existsSync(record))
-    writeFileSync(record, `${JSON.stringify({ sources }, null, 2)}\n`);
+  if (sources.length > 0) writeFileSync(record, `${JSON.stringify({ sources }, null, 2)}\n`);
+  else rmSync(record, { force: true });
 }
 
 /** The mark of library asset `id`, when a loaded bible's style reference marks it local. */

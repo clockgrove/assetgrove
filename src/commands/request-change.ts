@@ -124,8 +124,8 @@ import {
 } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
-import { musicSends } from "../audio/music-inputs.ts";
-import { noteRead } from "../local-use.ts";
+import { musicSends } from "../audio/music-sends.ts";
+import { noteRead, recordLocalSources } from "../local-use.ts";
 
 export const DEFAULT_CHANGE_CANDIDATES = 2;
 
@@ -1477,6 +1477,7 @@ version is appended with answers naming the requests. The run that made the asse
     run.changeRequest = changeRequest;
     await writeRun(dir, run);
     const compareSheet = rows.length > 0 ? await writeCompareSheet(dir, rows) : undefined;
+    if (compareSheet) recordLocalSources(compareSheet, [asset.mediaPath]);
     const fields = {
       runDir: dir,
       asset: asset.assetId,

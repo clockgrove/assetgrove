@@ -48,6 +48,26 @@ export function matchingCard(dir: string, file: string) {
   return undefined;
 }
 
+/**
+ * The asset in `dir` whose side file `file` is: side files are named after their asset
+ * (`prop.lod1.glb`, `prop.normal.png`). None for a file with a card of its own.
+ */
+export function sideFileAsset(dir: string, file: string): string | undefined {
+  const parts = file.split(".");
+  for (let n = parts.length - 1; n > 0; n--) {
+    const id = parts.slice(0, n).join(".");
+    const path = join(dir, `${id}.md`);
+    if (id === "" || !existsSync(path)) continue;
+    try {
+      const { resource } = parseCard(readFileSync(path, "utf8"), path).data;
+      if (typeof resource === "string") return cardFor(dir, file) === undefined ? id : undefined;
+    } catch {
+      // Not a card.
+    }
+  }
+  return undefined;
+}
+
 /** A missing or unreadable card cannot remove restrictions on the picked file. */
 function reviewedAsset(dir: string, file: string): string | undefined {
   for (const name of readdirSync(dir)) {

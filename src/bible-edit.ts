@@ -2,6 +2,7 @@
  * Commands that change a bible's reference images, and the palette swatch as image models get it. The front matter is edited in place (comments and key order kept), the edited bible is
  * validated before anything is written, and `version` is never touched: bumping it is the caller's.
  */
+import { protectInputs } from "./file-identity.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -155,6 +156,7 @@ export async function writeBibleSwatch(options: { biblePath: string; out: string
   const out = resolve(options.out);
   const preview = renderPaletteSwatch(palette);
   const previewPath = `${out.slice(0, out.length - extname(out).length)}.preview.png`;
+  await protectInputs([document.path], [out, previewPath]);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, swatch.bytes);
   await writeFile(previewPath, preview);

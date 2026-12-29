@@ -180,7 +180,9 @@ export async function rerig(
     };
     run.candidates.push(staged);
   } else {
-    run.rejections = [{ candidate: 1, reasons: candidate.reasons, costUsd: 0, ...previews }];
+    run.rejections = [
+      { candidate: 1, reasons: candidate.reasons, costUsd: 0, provenance: record, ...previews },
+    ];
   }
   await writeRun(runDir, run);
   return { run, runDir, passed };

@@ -2,7 +2,7 @@ import { StillInputs, checkStageInputs } from "../still-inputs.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
-import { musicSends } from "../audio/music-inputs.ts";
+import { musicSends } from "../audio/music-sends.ts";
 import { withSettingsLoudness } from "../audio/profile.ts";
 import { InputError } from "../errors.ts";
 import { canonicalJson, sha256Hex } from "../library/canonical.ts";

@@ -1,3 +1,4 @@
+import { protectInputs } from "./file-identity.ts";
 import { sourceRecord } from "./image/region.ts";
 import { unanswered } from "./picture-check.ts";
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
@@ -1379,6 +1380,10 @@ export async function planJobs(
 }
 
 export async function savePlan(plan: SavedPlan, path: string): Promise<void> {
+  await protectInputs(
+    Object.values(plan.inputs).map((input) => input.path),
+    [path],
+  );
   await mkdir(dirname(resolve(path)), { recursive: true });
   await writeFile(path, `${JSON.stringify(plan, null, 2)}\n`);
 }

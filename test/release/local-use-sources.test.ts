@@ -327,10 +327,29 @@ test("a file is local when its record names a local image, and no other file is"
   });
   await put("run/run.json", {
     candidates: [
-      { file: "c1.png", artifacts: ["c1-views/front.png"], provenance: { sourceFile: local } },
+      {
+        file: "c1.png",
+        artifacts: ["c1-views/front.png"],
+        sidecars: [{ file: "c1-lod/files/a.lod1.glb" }],
+        provenance: { sourceFile: local },
+      },
       { file: "c2.png", artifacts: ["c2-views/front.png"], provenance: {} },
     ],
   });
+  await put("failed/run.json", {
+    candidates: [],
+    rejections: [{ artifacts: ["c1-lod/front.png"], provenance: { sourceFile: local } }],
+  });
+  // A picked asset's side files have its record, except one with a card of its own.
+  const card = (file: string) =>
+    `---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: t\nresource: ${file}\nkind: prop-3d\nsources:\n  - { id: provenance, resource: ${file}.provenance.json }\n---\n`;
+  const made = { route: "r", models: [], bibleVersion: "none", license: "MIT", finishedAt: "x" };
+  await put("lib/prop.md", card("prop.glb"));
+  await put("lib/prop.glb.provenance.json", { ...made, sourceFile: local });
+  await put("lib/prop.lod1.glb");
+  await put("lib/prop.own.md", card("prop.own.glb"));
+  await put("lib/prop.own.glb");
+  await put("lib/prop.own.glb.provenance.json", { ...made });
   await put("op/provenance.json", {
     sources: [{ path: "in.png", ...local }],
     outputs: [{ path: "op/a.png" }],
@@ -345,12 +364,13 @@ test("a file is local when its record names a local image, and no other file is"
     ...["in/preview/walk.png", "in/frames/f001.png", "in/contact.png", "run/c1.png", "op/a.png"],
     ...["filled/contact.png", "filled/frames/f001.png", "scene/scene.wav"],
     ...["run/c1-views/front.png", "run/contact.png"],
+    ...["run/c1-lod/files/a.lod1.glb", "failed/c1-lod/front.png", "lib/prop.lod1.glb"],
     ...["one.png", "one.png#frame-2", "part#1.png", "part#1.png#frame-2"],
   ])
     assert.ok(marked(path), path);
   for (const path of [
     ...["in/notes/own.png", "in/own.png", "run/c2.png", "op/b.png", "two.png"],
-    ...["run/c2-views/front.png", "scene/own.wav"],
+    ...["run/c2-views/front.png", "scene/own.wav", "lib/prop.own.glb"],
     ...["broken-0.png", "broken-1.png", "broken-2.png", "broken-3.png", "broken-4.png"],
   ])
     assert.ok(!marked(path), path);

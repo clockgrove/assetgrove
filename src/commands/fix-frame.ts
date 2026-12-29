@@ -255,6 +255,14 @@ limits, and needs no key.`,
     }
     const bible = args.bible !== undefined ? (await loadStyleBible(args.bible)).value : undefined;
     const result = await runFixFrame({
+      inputFiles: [
+        args.profile,
+        args.spec,
+        args.bible,
+        args.providerScript,
+        target.cardPath,
+        ...Object.values(choice.reads ?? {}),
+      ].filter((x) => x !== undefined),
       styleReferences: choice.references,
       target,
       index,
