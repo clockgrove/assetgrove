@@ -11,15 +11,20 @@ import type { RuleFinding } from "../project-rules.ts";
  */
 import { editedFields } from "../image/edited-fields.ts";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import type { ApprovalGate } from "../approvals.ts";
 import { digestOf } from "../confirm/records.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { formTermsText, libraryOriginSchema, shownTerms, shownTermsText } from "../origin.ts";
-import { commitTargetWrite, prepareTargetWrite, sameFilePath } from "../handoff.ts";
+import {
+  commitTargetWrite,
+  prepareTargetWrite,
+  provenanceLayout,
+  sameFilePath,
+} from "../handoff.ts";
 import type {
   CredentialsResult,
   LibraryResult,
@@ -38,7 +43,7 @@ import { loadStyleBible } from "../inputs.ts";
 import { readRun, RUN_FILE } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
-import { findProvenance, readRecordPath } from "../paths.ts";
+import { findProvenance, readRecordPath, relativeRecordPath } from "../paths.ts";
 import { GLB_MEDIA_TYPE, parseGlb, UnsupportedGlbExtension } from "../model3d/glb.ts";
 import { shapeModelHandoff } from "../model3d/handoff.ts";
 import { shapeAudioHandoff } from "../audio/handoff.ts";
@@ -71,9 +76,9 @@ import type { AssetLocation, LoadedAsset } from "./actions.ts";
 import { sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
 import { frameLayoutOf } from "./extent.ts";
-import { pickedRecord } from "./picked.ts";
+import { readPickedRecord, recordInTarget, recordLocation } from "./picked.ts";
 import { currentVersion, latestRunVersion, recordHead } from "./review.ts";
-import { AssetIdError } from "./write.ts";
+import { AssetIdError, libraryConfig } from "./write.ts";
 
 /** The asset's working file, edited by hand. */
 export interface WorkingFile {
@@ -211,6 +216,7 @@ export function adoptRequest(
 /** Rebuilds a pending adopt request from its body (`assetgrove confirm`); undefined when it names none. */
 export async function rebuildAdoptRequest(
   body: Record<string, unknown>,
+  registry?: PresetRegistry,
 ): Promise<KindRequest | undefined> {
   const { card, original, target } = body;
   if (typeof card !== "string" || typeof original !== "string" || typeof target !== "string") {
@@ -223,7 +229,7 @@ export async function rebuildAdoptRequest(
     edited,
     await originalFile(asset, original),
     { card, original, target },
-    await adoptSource(asset, target, edited.bytes),
+    await adoptSource(asset, target, edited.bytes, registry),
   );
 }
 
@@ -288,6 +294,7 @@ export async function adoptSource(
   asset: LoadedAsset,
   targetDir: string,
   edited: Uint8Array,
+  registry?: PresetRegistry,
 ): Promise<AdoptSource> {
   const made = latestRunVersion(asset.record);
   if (made === undefined) {
@@ -305,7 +312,7 @@ export async function adoptSource(
   const runDir = join(target, DEFAULT_RUNS, id);
   const importDir = join(target, DEFAULT_IMPORTS, id);
   if (existsSync(join(importDir, IMPORT_FILE)) && !existsSync(join(runDir, RUN_FILE))) {
-    return importSource(asset, importDir, id, made.candidate ?? "", edited);
+    return importSource(asset, target, importDir, id, made.candidate ?? "", edited, registry);
   }
   let run: RunRecord;
   try {
@@ -363,10 +370,12 @@ export async function adoptSource(
 /** A family `write-families` handed off from an import: its spec and fields measured from `edited`. */
 async function importSource(
   asset: LoadedAsset,
+  target: string,
   importDir: string,
   id: string,
   family: string,
   edited: Uint8Array,
+  registry?: PresetRegistry,
 ): Promise<AdoptSource> {
   const record = await readImport(importDir);
   if (family === "") {
@@ -404,7 +413,9 @@ async function importSource(
     fields: preliminary.fields,
   };
   // The registration jitter is the family's as written; a hand edit does not register it again.
-  const provenance = await currentProvenance(asset, source).catch(() => undefined);
+  const provenance = await currentProvenance(asset, source, target, registry).catch(
+    () => undefined,
+  );
   const jitter = provenance?.parameters?.["jitterPx"];
   if (typeof jitter === "number") source.fields = { ...source.fields, jitterPx: jitter };
   return source;
@@ -454,17 +465,78 @@ export function requireMediaType(asset: LoadedAsset, edited: WorkingFile, source
   }
 }
 
-/** A run can supply the original record for an older pick with no recorded location. */
+/** Only pre-location reviews need the legacy profile lookup outside the library. */
 export async function currentProvenance(
   asset: LoadedAsset,
-  source: { provenance?: Provenance },
+  source: Pick<
+    AdoptSource,
+    "profile" | "spec" | "bibleVersion" | "mediaType" | "extension" | "fields" | "provenance"
+  >,
+  targetDir?: string,
+  registry?: PresetRegistry,
 ): Promise<Provenance> {
   const current = currentVersion(asset.record);
-  const found =
-    pickedRecord(asset.mediaPath, asset.assetId).record ??
-    (current?.run ? source.provenance : undefined);
+  let location = recordLocation(asset.mediaPath, asset.assetId);
+  if (location.kind === "beside" && !current?.provenancePath) {
+    const target =
+      targetDir === undefined
+        ? targetFromLibrary(asset.config.root, source.profile)
+        : resolve(targetDir);
+    const rel = provenanceLayout(
+      {
+        profile: source.profile,
+        spec: source.spec,
+        bibleVersion: source.bibleVersion,
+        output: {
+          bytes: new Uint8Array(),
+          mediaType: source.mediaType,
+          extension: source.extension,
+          fields: source.fields,
+        },
+        provenance: source.provenance ?? ({} as Provenance),
+        run: { runId: "", candidateId: "", pickedAt: "" },
+        targetDir: target,
+        ...(registry && { registry }),
+      },
+      relativeRecordPath(target, mediaIn(target, asset.mediaPath)),
+    );
+    if (rel !== undefined) {
+      const path = recordInTarget(asset.dir, target, rel, asset.cardPath);
+      if (existsSync(path)) location = { path, kind: "stored" };
+    }
+  }
+  const { record } = readPickedRecord(location);
+  if (!record && location.kind === "card")
+    throw new InputError(`${location.path} holds no provenance record`);
+  const found = record ?? (current?.run ? source.provenance : undefined);
   if (!found) throw new InputError(`no current provenance for ${asset.assetId}`);
   return withoutUnrecordedEdit(found as Provenance, current?.sha256);
+}
+
+/** A change request knows the library root, even when its runs live outside the target. */
+function targetFromLibrary(root: string, profile: TargetProfile): string {
+  const { rootRel } = libraryConfig(profile, root);
+  const target = resolve(
+    root,
+    ...rootRel
+      .split("/")
+      .filter(Boolean)
+      .map(() => ".."),
+  );
+  if (relative(resolve(target, rootRel), root) !== "")
+    throw new InputError(`the library at ${root} does not match the run's library root ${rootRel}`);
+  return target;
+}
+
+/** The asset's media as a path under the target, through the target's own spelling when they differ. */
+function mediaIn(target: string, mediaPath: string): string {
+  const rel = relative(target, resolve(mediaPath));
+  if (!rel.startsWith("..")) return resolve(mediaPath);
+  try {
+    return join(target, relative(realpathSync.native(target), realpathSync.native(mediaPath)));
+  } catch {
+    return resolve(mediaPath);
+  }
 }
 
 /**
@@ -653,9 +725,10 @@ export interface AdoptResult {
 export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult> {
   const { asset, edited, original } = options;
   const targetDir = resolve(options.targetDir);
-  const source = options.source ?? (await adoptSource(asset, targetDir, edited.bytes));
+  const source =
+    options.source ?? (await adoptSource(asset, targetDir, edited.bytes, options.registry));
   requireMediaType(asset, edited, source);
-  const base = await currentProvenance(asset, source);
+  const base = await currentProvenance(asset, source, targetDir, options.registry);
   const now = options.now ?? (() => new Date());
   const at = now().toISOString();
   const composite = DIGITAL_SOURCE_TYPES.composite;

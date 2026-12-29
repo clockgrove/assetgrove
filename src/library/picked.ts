@@ -6,7 +6,7 @@ import { findProvenance } from "../manifest.ts";
 import { parseIndex } from "./folder.ts";
 import { parseCard } from "./card.ts";
 import { libraryPath } from "./paths.ts";
-import { currentVersion, parseReview } from "./review.ts";
+import { currentVersion, parseReview, targetVersion } from "./review.ts";
 
 /** A target can be a plain folder without a Git checkout or project settings. */
 function markedProject(dir: string) {
@@ -53,10 +53,41 @@ export function cardFor(dir: string, file: string): string | undefined {
   return undefined;
 }
 
+/** A missing or unreadable card cannot remove restrictions on the picked file. */
+function reviewedAsset(dir: string, file: string): string | undefined {
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith(".review.json")) continue;
+    const path = libraryPath(dir, dir, name, file);
+    const review = parseReview(readFileSync(path, "utf8"), path);
+    const current = currentVersion(review);
+    if (
+      current?.provenancePath &&
+      review.annotations.some(
+        (a) =>
+          typeof a.target !== "string" &&
+          a.target.source === file &&
+          targetVersion(a) === current.sha256,
+      )
+    )
+      return name.slice(0, -".review.json".length);
+  }
+  return undefined;
+}
+
+/** Both recorded paths and pre-location layouts must stay inside the project. */
+export function recordInTarget(dir: string, target: string, rel: string, source: string) {
+  if (markedProject(dir)) requireInsideProject([target], dir, source);
+  return libraryPath(target, target, rel, source);
+}
+
 /** Select the file without opening it, so plans hash even an optional sidecar. */
 export function recordLocation(file: string, id?: string) {
   const dir = dirname(resolve(file));
-  const asset = id ?? (existsSync(file) ? cardFor(dir, basename(file)) : undefined);
+  const asset =
+    id ??
+    (existsSync(file)
+      ? (cardFor(dir, basename(file)) ?? reviewedAsset(dir, basename(file)))
+      : undefined);
   const beside = () => ({
     path: libraryPath(dir, dir, basename(file) + ".provenance.json", file),
     kind: "beside" as const,
@@ -78,9 +109,8 @@ export function recordLocation(file: string, id?: string) {
       relative(libraryPath(target, target, suffix || ".", review), root)
     )
       throw new InputError(`${review}: invalid library root for ${version.provenancePath}`);
-    if (markedProject(dir)) requireInsideProject([target], dir, review);
     return {
-      path: libraryPath(target, target, version.provenancePath, review),
+      path: recordInTarget(dir, target, version.provenancePath, review),
       kind: "stored" as const,
     };
   }
@@ -104,7 +134,13 @@ export function pickedRecord(
   file: string,
   id?: string,
 ): { path: string; record?: Record<string, unknown> } {
-  const { path, kind } = recordLocation(file, id);
+  return readPickedRecord(recordLocation(file, id));
+}
+
+export function readPickedRecord({ path, kind }: ReturnType<typeof recordLocation>): {
+  path: string;
+  record?: Record<string, unknown>;
+} {
   try {
     const value = JSON.parse(readFileSync(path, "utf8"));
     const record = findProvenance(value);

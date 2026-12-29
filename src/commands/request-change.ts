@@ -301,7 +301,20 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   if (made !== version) {
     if (!sourceCandidate)
       throw new InputError(`the run ${made.run} has no candidate for ${asset.assetId}`);
-    sourceProvenance = await currentProvenance(asset, sourceCandidate);
+    sourceProvenance = await currentProvenance(
+      asset,
+      {
+        profile: source.profile,
+        spec: source.spec,
+        bibleVersion: source.bibleVersion,
+        mediaType: sourceCandidate.mediaType,
+        extension: sourceCandidate.extension,
+        fields: sourceCandidate.fields,
+        provenance: sourceCandidate.provenance,
+      },
+      undefined,
+      registry,
+    );
   }
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;

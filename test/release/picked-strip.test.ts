@@ -1,6 +1,6 @@
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { copyFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
@@ -8,6 +8,7 @@ import { writeToTarget } from "../../src/handoff.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
+import { localMarkOf } from "../../src/local-use.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { project } from "../fixtures/request-change.ts";
@@ -126,9 +127,27 @@ test("latest identical pick and adoption", async () => {
   const second = await write("r2");
   rmSync(path);
   assert.equal(read(review)["ag:versions"].length, 1);
+  await edit(dir, card, media, raster);
+  rmSync(second.provenancePath!);
+  assert.equal(read(review)["ag:versions"].length, 2);
+  assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
+});
+test("missing stored record refuses a send", async () => {
+  const { qa, path } = await picked("embedded");
+  put(path, {});
+  assert.ok((await run([...qa, "--dry-run"], 2)).error.message.includes("fern.json"));
+});
+
+async function edit(
+  dir: string,
+  card: string,
+  media: string,
+  raster: ReturnType<typeof createRaster>,
+  x = 2,
+) {
   const original = join(dir, "original.png");
   copyFileSync(media, original);
-  setPixel(raster, 2, 12, [30, 40, 50, 255]);
+  setPixel(raster, x, 12, [30, 40, 50, 255]);
   writeFileSync(media, encodePng(raster));
   const asset = await loadAsset(locateAsset(card));
   await adoptHandEdit({
@@ -138,12 +157,35 @@ test("latest identical pick and adoption", async () => {
     original: await originalFile(asset, original),
     gate: { settings: loadSettings() },
   });
-  rmSync(second.provenancePath!);
-  assert.equal(read(review)["ag:versions"].length, 2);
-  assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
+}
+test("independent adopt records", async () => {
+  const { dir, card, media, raster, runs, mark, write } = await picked("folder");
+  mark();
+  await edit(dir, card, media, raster);
+  const oak = await write("oak", "oak");
+  mkdirSync(join(runs, "oak"));
+  const run = read(join(runs, "r1", "run.json"));
+  run.spec.assetId = "oak";
+  put(join(runs, "oak", "run.json"), { ...run, runId: "oak" });
+  await edit(dir, join(dir, "assets/oak.md"), oak.mediaPath, raster);
+  assert.ok(localMarkOf(media));
 });
-test("missing stored record refuses a send", async () => {
-  const { qa, path } = await picked("embedded");
-  put(path, {});
-  assert.ok((await run([...qa, "--dry-run"], 2)).error.message.includes("fern.json"));
+test("damaged or missing card keeps local restrictions", async () => {
+  const { mark, card, media } = await picked("embedded");
+  mark();
+  writeFileSync(card, "---\ntitle: [\n---");
+  assert.ok(localMarkOf(media));
+  rmSync(card);
+  assert.ok(localMarkOf(media));
+});
+test("legacy adopted manifest retains its sources", async () => {
+  const { dir, card, media, raster, review, mark } = await picked("embedded");
+  mark();
+  for (const x of [2, 3]) {
+    const doc = read(review);
+    delete doc["ag:versions"].at(-1).provenancePath;
+    put(review, doc);
+    await edit(dir, card, media, raster, x);
+    assert.ok(localMarkOf(media));
+  }
 });
