@@ -20,7 +20,9 @@ Sheet and video prompts assume a cycle unless the chosen template sets `loop: fa
 
 ## Motion after grouping
 
-Writing, import QA and generated mirrors use the grouping declaration first, then the choice recorded for the family. If the requested name is missing, only the sole family with its own frames inherits the spec’s choice. A decision stays judged even under a built-in name so renaming cannot change registration or trigger a second call. Each renamed write keeps the association for later QA.
+Writing, import QA and generated mirrors use the grouping declaration first, then the choice recorded for the family. If the requested name is missing, only the sole family with its own frames inherits the spec’s choice. A decision stays judged even under a built-in name so renaming cannot change registration or trigger a second call. Each renamed write keeps the association so QA can match an explicit spec by either name.
+
+When proposing a mirror, fill-facings already selects its source for that facing. The mirror keeps that source’s choice even if another family has frames and the person must confirm the source name before writing.
 
 ## Grouping references
 

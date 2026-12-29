@@ -85,6 +85,15 @@ export function renamedSpecFamily(record: ImportRecord, grouping: Grouping): str
   return own.length === 1 ? own[0]?.name : undefined;
 }
 
+/** The requested name is an alias only for the source that took its place. */
+export function originalFamily(
+  record: ImportRecord,
+  family: string,
+  renamedFamily?: string,
+): string | undefined {
+  return family === renamedFamily ? requestedFamily(record) : undefined;
+}
+
 /** Keep a recorded decision distinct from a declaration, including an explicit none. */
 export function importTemplate(
   record: ImportRecord,
@@ -93,7 +102,7 @@ export function importTemplate(
   renamedFamily?: string,
 ): { template?: string; judgedTemplate?: string } {
   if (declared !== undefined) return { template: declared };
-  const original = family === renamedFamily ? requestedFamily(record) : undefined;
+  const original = originalFamily(record, family, renamedFamily);
   for (const name of [family, original]) {
     if (name === undefined) continue;
     const template = ownValue(record.templates, name);

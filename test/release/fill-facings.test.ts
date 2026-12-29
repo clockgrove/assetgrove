@@ -337,23 +337,10 @@ test("fill-facings directions share one Budget", OVERLAP_TIMEOUT, async () => {
 });
 
 test("a mirror the grouping model proposed for a generated direction is replaced by the one fill-facings adds", async () => {
-  const { w, args } = await world(["north", "south"]);
-  const families = [
+  const grouping = await proposedGrouping([
     { name: "walk", frames: [1, 2, 3, 4, 5, 6] },
     { name: "walk-left", mirrorOf: "walk" },
-  ];
-  const log = join(w.dir, "image-calls.jsonl");
-  const r = await cli([
-    ...args,
-    "--provider-script",
-    await script(w.dir, [png], log, families),
-    "--json",
   ]);
-  assert.equal(r.code, 0, r.stdout + r.stderr);
-  const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
-  const grouping = JSON.parse(
-    await readFile(join(made?.importDir as string, "grouping.json"), "utf8"),
-  );
   assert.deepEqual(
     grouping.families.map((f: { name: string; mirrorOf?: string }) => [f.name, f.mirrorOf]),
     [
@@ -370,8 +357,7 @@ async function proposedGrouping(families: object[]) {
   const r = await cli([...args, "--provider-script", path, "--json"]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
-  const g = JSON.parse(await readFile(join(made?.importDir as string, "grouping.json"), "utf8"));
-  return g;
+  return JSON.parse(await readFile(join(made?.importDir as string, "grouping.json"), "utf8"));
 }
 
 test("multi-source-mirror keeps the facing spec choice before grouping confirmation", async () => {
@@ -1101,16 +1087,8 @@ test("renamed-write keeps both generated facings explicitly without a template",
 });
 
 function offlineQa(dir: string, ...options: string[]) {
-  return cli([
-    "animation-qa",
-    "--import",
-    dir,
-    "--out",
-    join(dir, "qa"),
-    "--no-vision",
-    "--json",
-    ...options,
-  ]);
+  const output = ["--out", join(dir, "qa"), "--no-vision", "--json"];
+  return cli(["animation-qa", "--import", dir, ...output, ...options]);
 }
 
 test("explicit-spec applies to the renamed import source alone", async () => {

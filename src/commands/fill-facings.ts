@@ -20,7 +20,7 @@ import {
   sidedLock,
 } from "../animation/handedness.ts";
 import { templatesFor } from "../animation/templates.ts";
-import { importTemplate, knownTemplate, renamedSpecFamily } from "../animation/template-choice.ts";
+import { importTemplate, knownTemplate } from "../animation/template-choice.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { runConcurrently } from "../concurrent.ts";
@@ -838,13 +838,10 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       source.grouping.unassigned = [
         ...new Set([...(source.grouping.unassigned ?? []), ...freed]),
       ].sort((a, b) => a - b);
-      // Resolve the surviving source after removing any superseded proposal.
-      const choice = importTemplate(
-        source.record,
-        ofName,
-        of?.template,
-        renamedSpecFamily(source.record, source.grouping),
-      );
+      // ownFamily selects this facing even when several sources need manual confirmation.
+      // A proposal named for the mirror still has its original key in the record.
+      const sourceName = proposedName ?? ofName;
+      const choice = importTemplate(source.record, sourceName, of?.template, sourceName);
       const template = choice.template ?? choice.judgedTemplate;
       source.grouping.families.push({
         name: mirrorName,

@@ -168,12 +168,13 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   for (const t of targets) {
     if (subject !== undefined) t.subject = subject;
     if (spec.gait !== undefined) t.gait = spec.gait;
-    // The spec's template is its own family's: the one strip given, or the import's family of
-    // the spec's name.
+    // A named spec may use the confirmed name or the name requested before grouping.
     if (
       spec.template !== undefined &&
       (across !== undefined ||
-        (spec.family === undefined ? targets.length === 1 : t.family === spec.family))
+        (spec.family === undefined
+          ? targets.length === 1
+          : t.family === spec.family || t.originalFamily === spec.family))
     )
       t.template = spec.template;
   }

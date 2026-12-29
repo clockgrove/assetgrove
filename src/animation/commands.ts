@@ -50,7 +50,12 @@ import { planHoles } from "./holes.ts";
 import type { HoleSource } from "./holes.ts";
 import { measureThreshold, splitStrip } from "./strip.ts";
 import { NO_TEMPLATE, registrationPin, templatesFor, thresholdsFor } from "./templates.ts";
-import { importTemplate, planTemplateDecisions, TemplateChooser } from "./template-choice.ts";
+import {
+  importTemplate,
+  originalFamily,
+  planTemplateDecisions,
+  TemplateChooser,
+} from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
 import {
   choiceLoops,
@@ -96,6 +101,8 @@ export function fixedBackgrounds(
 export interface StripTarget {
   cardPath?: string;
   family: string;
+  /** An explicit QA spec can still refer to a renamed strip by its requested name. */
+  originalFamily?: string;
   path: string;
   frame: Size;
   anchor: Point;
@@ -215,9 +222,12 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
     const last = record.written?.findLast((w) => w.families.includes(family));
     const declared =
       last?.templates && Object.hasOwn(last.templates, family) ? last.templates[family] : undefined;
+    const renamed = last?.renamedFamily ?? record.spec?.writtenAs;
+    const original = originalFamily(record, family, renamed);
     return {
       family,
-      ...importTemplate(record, family, declared, last?.renamedFamily ?? record.spec?.writtenAs),
+      ...(original !== undefined && { originalFamily: original }),
+      ...importTemplate(record, family, declared, renamed),
       path: join(importDir, "preview", `${family}.png`),
       ...((l) => ({
         frame: l.frame,
