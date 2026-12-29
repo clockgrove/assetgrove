@@ -5,6 +5,7 @@ import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { decodeAudio, deriveAudio, encodeWav } from "../../src/audio/engine.ts";
+import type { Reason } from "../../src/types.ts";
 import {
   AUDIO_SCRIPT,
   audioProject,
@@ -121,23 +122,17 @@ async function cut(seconds: number) {
     before.channels.map((c) => c.slice(0, seconds * before.sampleRate)),
   );
   await writeFile(media, encodeWav(edited));
-  return [
-    "library",
-    "adopt",
-    join(p.target, "assets", "theme-extend.md"),
-    "--original",
-    original,
-    "--target",
-    p.target,
-    "--json",
-  ];
+  const card = join(p.target, "assets", "theme-extend.md");
+  return ["library", "adopt", card, "--original", original, "--target", p.target, "--json"];
 }
 
 test("adopt refuses a 20 second cut of a picked extension", async () => {
   const refused = await cli(await cut(20), p.target);
   assert.equal(refused.code, 5, refused.stdout + refused.stderr);
-  assert.equal(doc(refused)["error"].code, "qa_found_nothing");
-  assert.match(doc(refused)["error"].message, /audio:duration: .*55\.00 s/);
+  const result = doc(refused);
+  assert.equal(result["error"].code, "qa_found_nothing");
+  assert.equal(result["qa"].find((r: Reason) => r.check === "audio:duration")?.passed, false);
+  assert.equal((await extend()).audio.targetDurationS, 55);
 });
 
 test("adopt accepts a cut at the half-second tolerance", async () => {
