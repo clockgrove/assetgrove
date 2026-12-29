@@ -254,13 +254,15 @@ test("background replaces the grey", () => {
 });
 
 test("an emissive texture adds light to its material, and unlit renders leave it out", async () => {
-  const { setEmissive } = await import("../../src/model3d/lookdev/edit.ts");
+  const { setEmissiveAt } = await import("../../src/model3d/lookdev/edit.ts");
   const { encodePng } = await import("../../src/image/raster.ts");
   const { glb, base } = setup();
-  glb.json.materials![0]!.name = "glow";
   const plain = renderView(glb, base);
-  assert.equal(setEmissive(glb, "missing", encodePng(solid([255, 255, 255, 255])), "x"), -1);
-  assert.ok(setEmissive(glb, "glow", encodePng(solid([255, 255, 255, 255])), "glow") >= 0);
+  assert.equal(
+    setEmissiveAt(glb, glb.json.materials!.length, encodePng(solid([255, 255, 255, 255])), "x"),
+    -1,
+  );
+  assert.ok(setEmissiveAt(glb, 0, encodePng(solid([255, 255, 255, 255])), "glow") >= 0);
   assert.ok(maxLuminance(renderView(glb, base)) > maxLuminance(plain));
   assert.deepEqual(
     renderView(glb, { ...base, unlit: true }).data,
