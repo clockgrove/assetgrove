@@ -1109,7 +1109,7 @@ test("look-dev groom and markings calls overlap, in serial order", OVERLAP_TIMEO
 type Groomed = { groom: Record<"summer" | "winter", { density: { face: number } }> };
 
 async function successful(args: string[]) {
-  const result = await cli([...args, "--json"]);
+  const result = await cli(args.includes("--json") ? args : [...args, "--json"]);
   assert.equal(result.code, 0, result.stdout + result.stderr);
   return doc(result);
 }
@@ -1128,7 +1128,7 @@ async function roundTrip(seasons: boolean, embedded = false) {
     for (const key of ["groom", "eyes", "textures"]) delete profile.manifest[key];
   }
   await writeFile(w.files.profile, JSON.stringify(profile));
-  const look = await successful(lookDevArgs(w, input).slice(0, -1));
+  const look = await successful(lookDevArgs(w, input));
   const pick = async (run: Doc, target: string) => {
     approveProfile(profile, { targetDir: target });
     await successful(["pick", "--run", run["runDir"], "--candidate", "c1", "--target", target]);
@@ -1153,43 +1153,51 @@ async function roundTrip(seasons: boolean, embedded = false) {
 }
 
 for (const seasons of [false, true]) {
-  test(`side files survive re-rig and LOD (seasons ${seasons})`, async () => {
+  test(`side files survive re-rig and LOD (seasons ${seasons})`, async (t) => {
     const { w, look, rig, dir, args, pick } = await roundTrip(seasons);
     const sides = (run: Doc): Doc[] => run["candidates"][0].sidecars ?? [];
     const fields = (run: Doc) =>
       sides(run).map((s) => [s["field"], s["name"], s["mediaType"], s["extra"]]);
     assert.equal(sides(look).length, seasons ? 9 : 5);
-    assert.deepEqual(fields(rig), fields(look));
-    for (const [i, side] of sides(rig).entries()) {
-      const expected =
-        side["field"] === "textures.baseColor"
-          ? join(look["runDir"], sides(look)[i]!["file"])
-          : join(dir, side["name"]);
-      const actual = await readFile(join(rig["runDir"], side["file"]));
-      assert.deepEqual(actual, await readFile(expected));
-      assert.equal(sha256(actual), side["sha256"]);
-    }
-    const fresh = await pick(rig, gitTarget(join(w.dir, "fresh")));
     const manifest = async (folder: string) =>
       JSON.parse(await readFile(join(folder, "manifest.json"), "utf8"));
     const before = await manifest(dir);
-    const after = await manifest(fresh);
-    for (const key of ["groom", "textures", "eyes"]) {
-      assert.ok(before[key]);
-      assert.deepEqual(after[key], before[key]);
-    }
-    const glb = parseGlb(await readFile(join(fresh, "kit.glb")));
-    const external = glb.json.images!.filter((image) => image.uri);
-    assert.equal(external.length, sides(look).length - 1);
-    for (const image of external) assert.ok(existsSync(join(fresh, image.uri!)));
+    await t.test("rig stages matching files and metadata", async () => {
+      assert.deepEqual(fields(rig), fields(look));
+      for (const [i, side] of sides(rig).entries()) {
+        const expected =
+          side["field"] === "textures.baseColor"
+            ? join(look["runDir"], sides(look)[i]!["file"])
+            : join(dir, side["name"]);
+        const actual = await readFile(join(rig["runDir"], side["file"]));
+        assert.deepEqual(actual, await readFile(expected));
+        assert.equal(sha256(actual), side["sha256"]);
+      }
+    });
+    await t.test("fresh pick restores manifest fields and image URIs", async () => {
+      const fresh = await pick(rig, gitTarget(join(w.dir, "fresh")));
+      const after = await manifest(fresh);
+      for (const key of ["groom", "textures", "eyes"]) {
+        assert.ok(before[key]);
+        assert.deepEqual(after[key], before[key]);
+      }
+      const glb = parseGlb(await readFile(join(fresh, "kit.glb")));
+      const external = glb.json.images!.filter((image) => image.uri);
+      assert.equal(external.length, sides(look).length - 1);
+      for (const image of external) assert.ok(existsSync(join(fresh, image.uri!)));
+    });
     const chain = (run: Doc) =>
       successful(["lod", "--run", run["runDir"], "--candidate", "c1", "--runs", w.runs]);
-    assert.deepEqual(fields(await chain(rig)), fields(look));
-    assert.deepEqual(fields(await chain(look)), fields(look));
-    const lod = await successful(["lod", ...args]);
-    assert.deepEqual(fields(lod), fields(look));
-    const levelled = await pick(lod, gitTarget(join(w.dir, "levelled")));
-    assert.deepEqual((await manifest(levelled)).textures, before.textures);
+    await t.test("LOD chains the rig run", async () => {
+      assert.deepEqual(fields(await chain(rig)), fields(look));
+    });
+    await t.test("LOD from a picked model matches the look-dev run", async () => {
+      assert.deepEqual(fields(await chain(look)), fields(look));
+      const lod = await successful(["lod", ...args]);
+      assert.deepEqual(fields(lod), fields(look));
+      const levelled = await pick(lod, gitTarget(join(w.dir, "levelled")));
+      assert.deepEqual((await manifest(levelled)).textures, before.textures);
+    });
   });
 }
 

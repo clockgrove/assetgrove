@@ -15,6 +15,17 @@ export interface SideFile {
   extra?: Record<string, unknown>;
 }
 
+export const EYE_MASK_SUFFIX = ".eyes.mask.png";
+
+export function baseColorSide(asset: string, bytes: Uint8Array): SideFile {
+  return {
+    name: `${asset}.baseColor.png`,
+    field: "textures.baseColor",
+    mediaType: "image/png",
+    bytes,
+  };
+}
+
 /**
  * The side images a given model references by a plain relative `uri` inside its directory (a
  * look-dev'd model's groom maps, tint and eye mask), each with the output field look-dev gave it.
@@ -32,7 +43,7 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
   const fieldOf = new Map(
     Object.entries(extras?.lookdev?.images ?? {}).map(([field, e]) => [e.image, field]),
   );
-  const root = await realpath(dir);
+  let root: string | undefined;
   const out: SideFile[] = [];
   for (const [index, image] of (glb.json.images ?? []).entries()) {
     const uri = image.uri;
@@ -43,6 +54,7 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
       path = decodeURIComponent(uri);
       if (win32.isAbsolute(path) || path.includes(":") || path.split(/[\\/]/).includes(".."))
         continue;
+      root ??= await realpath(dir);
       const file = await realpath(join(dir, path));
       if (!isInside(file, root)) continue;
       bytes = new Uint8Array(await readFile(file));
@@ -68,16 +80,12 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
   // Look-dev also ships a copy of the embedded albedo. The mask identifies
   // the original asset even when the target layout renames the model.
   const mask = out.find((side) => side.field === "eyes");
-  if (mask?.name.endsWith(".eyes.mask.png")) {
+  if (mask?.name.endsWith(EYE_MASK_SUFFIX)) {
     const base = baseColorImage(glb.json);
     const image = base && glb.json.images?.[base.image];
     if (image?.bufferView !== undefined && image.mimeType === "image/png") {
-      out.push({
-        name: mask.name.slice(0, -".eyes.mask.png".length) + ".baseColor.png",
-        bytes: bufferViewBytes(glb, image.bufferView),
-        mediaType: image.mimeType,
-        field: "textures.baseColor",
-      });
+      const asset = mask.name.slice(0, -EYE_MASK_SUFFIX.length);
+      out.push(baseColorSide(asset, bufferViewBytes(glb, image.bufferView)));
     }
   }
   return out;

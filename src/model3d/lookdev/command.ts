@@ -27,7 +27,7 @@ import {
 import type { Raster } from "../../image/raster.ts";
 import { grantOf } from "../../license.ts";
 import { writeRun } from "../../loop.ts";
-import { type SideFile, stageSideFiles } from "../side-files.ts";
+import { EYE_MASK_SUFFIX, baseColorSide, type SideFile, stageSideFiles } from "../side-files.ts";
 import type { RunRecord } from "../../loop.ts";
 import { thinkingLevelOf } from "../../image-output.ts";
 import {
@@ -1634,17 +1634,12 @@ export async function lookDev(
   const eyeMaskTexture = markerMask(texels, markers.eyes);
   sidecars.push({
     mediaType: "image/png",
-    name: `${asset}.eyes.mask.png`,
+    name: asset + EYE_MASK_SUFFIX,
     field: "eyes",
     bytes: encodePng(greyMask(eyeMaskTexture, textureSize)),
     extra: { material: EYE_MATERIAL },
   });
-  sidecars.push({
-    mediaType: "image/png",
-    name: `${asset}.baseColor.png`,
-    field: "textures.baseColor",
-    bytes: albedoPng,
-  });
+  sidecars.push(baseColorSide(asset, albedoPng));
 
   // Budgets are measured on the embedded model; the external maps are checked by their own size.
   compactBin(glb);
