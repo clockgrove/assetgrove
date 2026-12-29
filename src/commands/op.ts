@@ -37,6 +37,7 @@ export async function runTransform(
   }
   const { record, provenancePath } = await transformFiles({
     ...options,
+    ...(profilePath && { profilePath }),
     ...(await profileContext(profilePath)),
   });
   const lines = record.outputs.map((o) => `wrote ${o.path}`);

@@ -131,11 +131,12 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
     return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
   });
   const jobs = jobsOf(perCall, routes);
+  const commands = commandReads(config, profile.dir);
   const work = await buildWorkPlan(materialsCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["albedo", "spec", "profile", "derivation"],
     reads: {
-      ...commandReads(config, profile.dir),
+      ...commands,
       ...derivationReads(derivation.value, derivation.dir),
     },
     jobs,
@@ -146,7 +147,25 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
     candidates: 1,
   });
   const declared = declarationOption(args.digitalSourceType);
-  return { spec, profile, derivation, provider, routes, config, capUsd, perCall, work, declared };
+  return {
+    inputFiles: [
+      args.spec,
+      args.profile,
+      args.derivation,
+      ...Object.values(commands),
+      ...(args.providerScript ? [args.providerScript] : []),
+    ],
+    spec,
+    profile,
+    derivation,
+    provider,
+    routes,
+    config,
+    capUsd,
+    perCall,
+    work,
+    declared,
+  };
 }
 
 export const materialsCommand = defineCommand<MaterialsArgs>({
@@ -210,8 +229,19 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
-    const { spec, profile, derivation, provider, routes, config, capUsd, perCall, work, declared } =
-      await prepare(args, ctx);
+    const {
+      inputFiles,
+      spec,
+      profile,
+      derivation,
+      provider,
+      routes,
+      config,
+      capUsd,
+      perCall,
+      work,
+      declared,
+    } = await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) {
       const planned = withPolicyCalls(work, perCall);
@@ -235,6 +265,7 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
     });
     const result = await runMaterials({
       albedoPath: resolve(args.albedo),
+      inputFiles,
       ...(declared && { digitalSourceType: declared }),
       spec: spec.value,
       profile: profile.value,

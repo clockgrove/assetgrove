@@ -228,6 +228,14 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
         }))
       : []),
   ];
+  // Each library strip the run reads, its card and provenance, so a changed set is a new run.
+  const acrossReads = across
+    ? {
+        ...familyReads(across.found),
+        ...(args.bible !== undefined &&
+          (await bibleReads("bible", args.bible, [subject as string]))),
+      }
+    : {};
   const work = await buildWorkPlan(animationQaCommand, args, {
     // All families of an import share the snapshot read from its one import record.
     ...(args.import !== undefined &&
@@ -241,14 +249,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
         ...(targets[0]?.cardPath && { card: targets[0].cardPath }),
       },
     }),
-    // Each library strip the run reads, its card and provenance, so a changed set is a new run.
-    ...(across && {
-      reads: {
-        ...familyReads(across.found),
-        ...(args.bible !== undefined &&
-          (await bibleReads("bible", args.bible, [subject as string]))),
-      },
-    }),
+    ...(across && { reads: acrossReads }),
     ...promptsForJobs(jobs, [...new Set(targets.flatMap((t) => [t.family, t.subject]))]),
     jobs,
     capUsd,
@@ -268,6 +269,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     across,
     acrossPlan,
     lock,
+    acrossReads,
     subjectName: subject,
   };
 }
@@ -395,6 +397,7 @@ Exits 5 when any check fails; every failed check names its frame.`,
       across,
       acrossPlan,
       lock,
+      acrossReads,
       subjectName,
     } = await prepare(args, ctx);
     const acrossUsd = acrossPlan?.estimatedCostUsd ?? 0;
@@ -435,7 +438,19 @@ Exits 5 when any check fails; every failed check names its frame.`,
         plan.estimateUsd + acrossUsd,
         "the per-strip calls and the calls across directions",
       );
+    const directionsReport = across
+      ? join(outDir, `${subjectName}-${args.action}.directions.json`)
+      : undefined;
     const qa = await runAnimationQa({
+      inputFiles: [
+        args.spec,
+        args.profile,
+        args.import,
+        args.bible,
+        args.providerScript,
+        ...Object.values(acrossReads),
+      ].filter((x) => x !== undefined),
+      ...(directionsReport && { directionsReport }),
       targets,
       outDir,
       routes,
@@ -448,8 +463,7 @@ Exits 5 when any check fails; every failed check names its frame.`,
     const { results, templateDecisions } = qa;
     let spentUsd = qa.spentUsd;
     let directions: AcrossReport | undefined;
-    let directionsReport: string | undefined;
-    if (across) {
+    if (across && directionsReport) {
       const subject = subjectName as string;
       const budget = new Budget(Math.max(0, capUsd - (qa.spentUsd - priorUsd)), acrossLedger);
       const first = targets[0] as StripTarget;
@@ -471,7 +485,6 @@ Exits 5 when any check fails; every failed check names its frame.`,
         routes,
       });
       spentUsd += budget.spentUsd - priorUsd;
-      directionsReport = join(outDir, `${subject}-${args.action}.directions.json`);
       await mkdir(outDir, { recursive: true });
       if (across.skipped.length > 0) directions = { ...directions, skipped: across.skipped };
       await writeFile(directionsReport, `${JSON.stringify(directions, null, 2)}\n`);

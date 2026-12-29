@@ -171,6 +171,7 @@ export async function disclose(
   options: {
     settings?: Pick<Settings, "providers">;
     selected?: string[];
+    inputFiles?: Set<string>;
     /** The kinds whose media trait says which assets are audio; core's by default. */
     kinds?: KindMedia;
   } = {},
@@ -188,6 +189,7 @@ export async function disclose(
   const signers = new Map<string, DisclosureSigner>();
   let approvedAi = 0;
   const { cards: allCards, unreadable } = scanLibrary(root);
+  for (const record of unreadable) options.inputFiles?.add(record.file);
   const mediaName = (card: (typeof allCards)[number]): string =>
     relative(resolve(root), resolve(card.dir, card.resource ?? `${card.id}.md`))
       .split("\\")
@@ -208,6 +210,8 @@ export async function disclose(
   };
   for (const found of cards) {
     const path = join(found.dir, `${found.id}.md`);
+    options.inputFiles?.add(path);
+    if (found.resource) options.inputFiles?.add(join(found.dir, found.resource));
     let kind = "unknown";
     let provenance: Record<string, unknown> | undefined;
     let state: unknown;
@@ -222,9 +226,9 @@ export async function disclose(
       ) as { resource?: unknown } | undefined;
       if (typeof entry?.resource === "string") {
         // The source is the provenance file, or the manifest when the profile embeds provenance.
-        const doc = JSON.parse(
-          readFileSync(libraryPath(root, found.dir, entry.resource, path), "utf8"),
-        );
+        const sourceFile = libraryPath(root, found.dir, entry.resource, path);
+        options.inputFiles?.add(sourceFile);
+        const doc = JSON.parse(readFileSync(sourceFile, "utf8"));
         provenance = findProvenance(doc);
       }
     } catch {

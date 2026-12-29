@@ -1,6 +1,13 @@
+import { protectInputs } from "../file-identity.ts";
 import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
-import { comparisonFields, compareRasters, loadView, writeCompareSheet } from "../compare.ts";
+import { join, resolve } from "node:path";
+import {
+  COMPARE_SHEET_FILE,
+  comparisonFields,
+  compareRasters,
+  loadView,
+  writeCompareSheet,
+} from "../compare.ts";
 import { InputError } from "../errors.ts";
 import { parseRegions } from "../regions.ts";
 import { defineCommand } from "./types.ts";
@@ -84,12 +91,16 @@ Free: no provider call.`,
       ...(args.view !== undefined && { view: args.view }),
       ...(args.frameWidth !== undefined && { frameWidth: args.frameWidth }),
     };
+    const dir = resolve(args.out ?? ".assetgrove/compare");
+    const sources = new Set(
+      regions.flatMap(({ shape }) => (shape.kind === "mask" ? [shape.path] : [])),
+    );
     const comparison = await compareRasters(
-      await loadView(args.before, select),
-      await loadView(args.candidate, select),
+      await loadView(args.before, select, sources),
+      await loadView(args.candidate, select, sources),
       regions,
     );
-    const dir = resolve(args.out ?? ".assetgrove/compare");
+    await protectInputs([...sources], [join(dir, COMPARE_SHEET_FILE)]);
     await mkdir(dir, { recursive: true });
     const sheet = await writeCompareSheet(dir, [{ number: 1, comparison }]);
     const numbers = comparisonFields(comparison);
