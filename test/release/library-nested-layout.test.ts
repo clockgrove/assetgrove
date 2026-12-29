@@ -14,6 +14,7 @@ async function picked(
   field: string,
   folder = "ui/icons",
   options: { hash?: boolean; media?: string; assetId?: string; animationFamily?: string } = {},
+  manifest = "assets/{{spec.assetId}}.json",
 ) {
   const { hash, media, assetId = "lamp", animationFamily } = options;
   const world = await syntheticWorld();
@@ -22,7 +23,7 @@ async function picked(
   configureStill(
     world.profile,
     `assets/{{${field}}}`,
-    hash ? "assets/{{output.sha256}}.json" : "assets/{{spec.assetId}}.json",
+    hash ? "assets/{{output.sha256}}.json" : manifest,
   );
   if (!hash) world.profile.layout.media = media ?? `assets/{{${field}}}/{{spec.assetId}}.png`;
   world.profile.values = { folder };
@@ -42,7 +43,19 @@ async function picked(
   assert.equal(pick.code, 0, pick.stdout + pick.stderr);
   const profile = join(world.dir, "profile.json");
   const check = () => cli(["library", "check", "--target", target, "--profile", profile, "--json"]);
-  return { check, target, world, picture: join(target, "assets", folder, "lamp.png") };
+  const passes = async () => {
+    const result = await check();
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+  };
+  const save = () => writeFile(profile, JSON.stringify(world.profile));
+  return {
+    check,
+    passes,
+    save,
+    target,
+    world,
+    picture: join(target, "assets", folder, "lamp.png"),
+  };
 }
 
 for (const [name, field] of [
@@ -50,9 +63,8 @@ for (const [name, field] of [
   ["spec-folder", "spec.area"],
 ] as const) {
   test(`${name} pairs the nested lamp with its manifest`, async (t) => {
-    const { check } = await picked(t, field);
-    const result = await check();
-    assert.equal(result.code, 0, result.stdout + result.stderr);
+    const { passes } = await picked(t, field);
+    await passes();
   });
 
   test(`missing-picture in ${name} leaves the lamp manifest stranded`, async (t) => {
@@ -82,9 +94,8 @@ for (const [name, field] of [
 
 for (const hash of [false, true]) {
   test(`existing-layout with single folder and ${hash ? "hash and extension" : "asset id"}`, async (t) => {
-    const { check } = await picked(t, "spec.area", "icons", { hash });
-    const result = await check();
-    assert.equal(result.code, 0, result.stdout + result.stderr);
+    const { passes } = await picked(t, "spec.area", "icons", { hash });
+    await passes();
   });
 }
 
@@ -104,7 +115,7 @@ test("literal-folder treats punctuation literally when pairing a missing picture
 });
 
 test("existing-layout ignores deeper references and game data", async (t) => {
-  const { check, target, world, picture } = await picked(t, "spec.area", "icons");
+  const { passes, save, target, world, picture } = await picked(t, "spec.area", "icons");
   world.profile.kinds = {
     strip: {
       layout: {
@@ -113,7 +124,7 @@ test("existing-layout ignores deeper references and game data", async (t) => {
       },
     },
   };
-  await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
+  await save();
   for (const path of [
     "assets/icons/refs/sketch.png",
     "assets/source/lamp/refs/sketch.png",
@@ -123,42 +134,43 @@ test("existing-layout ignores deeper references and game data", async (t) => {
     if (path.endsWith(".json")) await writeFile(join(target, path), "{}");
     else await copyFile(picture, join(target, path));
   }
-  const result = await check();
-  assert.equal(result.code, 0, result.stdout + result.stderr);
+  await passes();
 });
 
-test("missing-picture cannot borrow another card's media through an override", async (t) => {
-  const { check, target, world, picture } = await picked(t, "spec.area");
-  world.profile.library = { root: "assets" };
-  world.profile.kinds = { still: { layout: { ...world.profile.layout } } };
-  world.profile.layout = {
-    media: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.png",
-    manifest: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.json",
-  };
-  await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
-  const dir = join(target, "assets/source/walker");
-  await mkdir(dir, { recursive: true });
-  await rename(picture, join(dir, "lamp.png"));
-  await writeFile(
-    join(dir, "walker-lamp.md"),
-    "---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Walker\nkind: strip\nanimationFamily: lamp\nresource: lamp.png\n---\n",
-  );
-  const result = await check();
-  assert.equal(result.code, 6, result.stdout);
-  assert.ok(
-    !JSON.parse(result.stdout).error.problems.some((p: { code: string }) =>
-      ["card_invalid", "media_without_card"].includes(p.code),
-    ),
-    result.stdout,
-  );
-  assert.ok(
-    JSON.parse(result.stdout).error.problems.some(
-      (p: { file: string; code: string }) =>
-        p.file === "lamp.json" && p.code === "manifest_without_media",
-    ),
-    result.stdout,
-  );
-});
+for (const id of ["walker", "lamp"]) {
+  test(`missing-picture cannot borrow strip media for ${id} through an override`, async (t) => {
+    const { check, save, target, world, picture } = await picked(t, "spec.area");
+    world.profile.library = { root: "assets" };
+    world.profile.kinds = { still: { layout: { ...world.profile.layout } } };
+    world.profile.layout = {
+      media: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.png",
+      manifest: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.json",
+    };
+    await save();
+    const dir = join(target, `assets/source/${id}`);
+    await mkdir(dir, { recursive: true });
+    await rename(picture, join(dir, "lamp.png"));
+    await writeFile(
+      join(dir, `${id}-lamp.md`),
+      "---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Walker\nkind: strip\nanimationFamily: lamp\nresource: lamp.png\n---\n",
+    );
+    const result = await check();
+    assert.equal(result.code, 6, result.stdout);
+    assert.ok(
+      !JSON.parse(result.stdout).error.problems.some((p: { code: string }) =>
+        ["card_invalid", "media_without_card"].includes(p.code),
+      ),
+      result.stdout,
+    );
+    assert.ok(
+      JSON.parse(result.stdout).error.problems.some(
+        (p: { file: string; code: string }) =>
+          p.file === "lamp.json" && p.code === "manifest_without_media",
+      ),
+      result.stdout,
+    );
+  });
+}
 
 for (const [layout, assetId, animationFamily] of [
   ["{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}", "lamp", "walk-north"],
@@ -166,22 +178,50 @@ for (const [layout, assetId, animationFamily] of [
   ["{{spec.area}}-{{spec.assetId}}.png", "oil-lamp"],
 ] as const) {
   test(`existing-layout joined fields in ${layout}`, async (t) => {
-    const { check } = await picked(t, "spec.area", "cave", {
+    const { passes } = await picked(t, "spec.area", "cave", {
       media: `assets/${layout}`,
       assetId,
       ...(animationFamily && { animationFamily }),
     });
-    const result = await check();
-    assert.equal(result.code, 0, result.stdout + result.stderr);
+    await passes();
   });
 }
 
 test("existing-layout survives a later kind override", async (t) => {
-  const { check, world } = await picked(t, "spec.area", "icons");
+  const { passes, save, world } = await picked(t, "spec.area", "icons");
   world.profile.kinds = {
     still: { layout: { media: "assets/stills/{{spec.assetId}}.{{output.extension}}" } },
   };
-  await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
-  const result = await check();
-  assert.equal(result.code, 0, result.stdout + result.stderr);
+  await save();
+  await passes();
 });
+
+test("existing-layout ignores game files beside a kind override", async (t) => {
+  const media = "assets/characters/{{spec.assetId}}/{{spec.assetId}}.png";
+  const { passes, save, target, world } = await picked(t, "spec.area", "icons", { media });
+  world.profile.kinds = { still: { layout: { ...world.profile.layout } } };
+  const stem = "assets/{{spec.area}}/{{spec.assetId}}";
+  world.profile.layout = { media: `${stem}.png`, manifest: `${stem}.json` };
+  await save();
+  const dir = join(target, "assets/characters/lamp");
+  await writeFile(join(dir, "stats.json"), "{}");
+  await copyFile(join(dir, "lamp.png"), join(dir, "ref.png"));
+  await passes();
+});
+
+for (const [stem, assetId] of [
+  ["{{spec.assetId}}-{{spec.animationFamily}}", "lamp"],
+  ["{{spec.area}}-{{spec.assetId}}", "oil-lamp"],
+] as const) {
+  test(`existing-layout kind folder with joined ${stem}`, async (t) => {
+    const media = `assets/${stem}.png`;
+    const { passes } = await picked(
+      t,
+      "spec.area",
+      "cave",
+      { media, assetId, animationFamily: "walk-north" },
+      `data/{{spec.kind}}/${stem}.json`,
+    );
+    await passes();
+  });
+}
