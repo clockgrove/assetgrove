@@ -33,12 +33,8 @@ async function picked(
     world.profile.kinds = { still: { layout: { media: stillMedia, manifest: baseManifest } } };
   world.profile.values = { folder };
   approve(passingScript);
-  const spec = {
-    kind: "still",
-    assetId: "lamp",
-    subject: "fern",
-    fields: { area: folder, size: "64-wide" },
-  } as const;
+  const fields = { area: folder };
+  const spec = { kind: "still", assetId: "lamp", subject: "fern", fields } as const;
   const staged = await cli(await stageArgs(world, spec));
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const run = JSON.parse(staged.stdout).runDir;
