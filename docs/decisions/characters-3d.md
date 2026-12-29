@@ -85,6 +85,10 @@ Diffusion weights each edge by the nonnegative cotangents of its opposite angles
 
 A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle (`STANCE_MARGIN`) at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit has no frame left and fails with "sample the clip more densely", which more samples cannot fix. So a motion's foot needs two planted keys (`MIN_STANCE_SAMPLES`) each time it is down, and a reason with too few frames says which case applies.
 
+## Look-dev eye materials
+
+glTF material names can repeat. Bind and check the painted texture by index on the textured material and the material created for split triangles. Give that split material a unique name so the mask record and GLB extras identify the same surfaces to a game.
+
 ## Look-dev files through rig and LOD
 
 Rig and LOD recover external images from plain relative URIs inside the model folder and use look-dev’s image indices for manifest fields. Repeated look-dev passes can append references to the same path. Stage that file once using the index named by the current look-dev metadata. The external eye mask also identifies the original asset name for a separate copy of the embedded base colour. This preserves the hand-off names even when the target renames the model, while a fully embedded model stays self-contained. Look-dev, rig and LOD stage these files with the same hashes and field metadata. A staged run already records those files, so LOD verifies and uses that record directly.

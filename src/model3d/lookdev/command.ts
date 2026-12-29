@@ -91,7 +91,6 @@ import {
 } from "../scene.ts";
 import type { Bounds, Vec3 } from "../scene.ts";
 import {
-  EYE_MATERIAL,
   addExternalImage,
   baseColorImage,
   compactBin,
@@ -1115,6 +1114,41 @@ export function catchLight(
   return { found: eyes.length > 0 && lit === eyes.length, eyes: lit, perEye };
 }
 
+/** Visibility alone cannot show whether the saved primitives use the painted texture. */
+export function eyesCatchLightCheck(
+  written: Glb,
+  body: number,
+  split: ReturnType<typeof splitEyes>,
+  highlight: number,
+  light: ReturnType<typeof catchLight>,
+  absent: boolean,
+): Reason {
+  const holds = (index: number) => {
+    const texture = written.json.materials?.[index]?.["emissiveTexture"] as
+      | { index?: number }
+      | undefined;
+    return texture?.index === highlight;
+  };
+  const bound = highlight >= 0 && holds(body) && (split.index === undefined || holds(split.index));
+  return {
+    check: "eyes-catch-light",
+    passed: absent || (light.found && bound),
+    reason:
+      (absent
+        ? "eyes: absent (the locate call says the character has none), no eye material or catch-light required; "
+        : "") +
+      `${light.perEye.length} eye(s) located, ${split.triangles} triangle(s) in the "${split.name}" material; ` +
+      `catch-light painted and seen by the close-up at the closest zoom in ${light.eyes} of ${light.perEye.length} eye(s)` +
+      (light.perEye.length > 0
+        ? ` (${light.perEye.map((p, e) => `eye ${e + 1}: ${p.painted} texel(s) painted, ${p.visible} passing the close-up's depth test`).join("; ")})`
+        : "") +
+      (!bound && !absent
+        ? "; missing catch-light texture on the textured or split eye material"
+        : `; the catch-light is the ${split.index !== undefined ? "eye and textured materials' shared" : "textured material's"} emissive texture, the base colour has none`),
+    source: "deterministic",
+  };
+}
+
 function greyMask(mask: Uint8Array, size: number): Raster {
   const out = createRaster(size, size);
   for (let i = 0; i < mask.length; i++) {
@@ -1607,41 +1641,24 @@ export async function lookDev(
   }
 
   // 4. The eye material and its mask.
-  const eyeTriangles = splitEyes(glb, textured.material, markers.eyes);
-  // The catch-light is an emissive texture, never the base colour, so the eyes read as
-  // wet at the closest zoom whatever the eye geometry, while the base colour stays unlit albedo.
-  // The target can keep it, or drop it and shade the eyes itself; the glossy eye material adds
-  // the live highlight.
-  // An eye smaller than one triangle moves no triangle into the eye material; its catch-light is
-  // still painted, into the textured material's emissive texture (black everywhere else).
-  const catchLightOn = eyeTriangles > 0 ? EYE_MATERIAL : "textured";
-  // With an eye split, the same texture is the emissive texture of both materials: an eye smaller
-  // than one triangle beside a larger one has its painted texels on textured-material triangles,
-  // and the texture is black there except inside the eyes.
-  if (catchLightTexels.some((p) => p.length > 0)) {
-    const index = setEmissiveAt(
-      glb,
-      textured.material,
-      encodePng(catchLightTexture),
-      "eyes.catchLight",
-    );
-    if (eyeTriangles > 0) {
-      const eye = glb.json.materials?.find((m) => m.name === EYE_MATERIAL) as
-        | Record<string, unknown>
-        | undefined;
-      if (eye) {
-        eye["emissiveTexture"] = { index };
-        eye["emissiveFactor"] = [1, 1, 1];
-      }
-    }
-  }
+  const split = splitEyes(glb, textured.material, markers.eyes);
+  // Small eyes can stay on the body even when a larger one splits.
+  const highlight = catchLightTexels.some((p) => p.length > 0)
+    ? setEmissiveAt(
+        glb,
+        textured.material,
+        encodePng(catchLightTexture),
+        "eyes.catchLight",
+        split.index,
+      )
+    : -1;
   const eyeMaskTexture = markerMask(texels, markers.eyes);
   sidecars.push({
     mediaType: "image/png",
     name: asset + EYE_MASK_SUFFIX,
     field: "eyes",
     bytes: encodePng(greyMask(eyeMaskTexture, textureSize)),
-    extra: { material: EYE_MATERIAL },
+    extra: { material: split.name },
   });
   sidecars.push(baseColorSide(asset, albedoPng));
 
@@ -1670,9 +1687,9 @@ export async function lookDev(
       },
       images: groomExtras,
       eyes: {
-        material: EYE_MATERIAL,
+        material: split.name,
         catchLight:
-          catchLightOn === EYE_MATERIAL
+          split.index !== undefined
             ? "the eye and textured materials' shared emissiveTexture"
             : "the textured material's emissiveTexture (no triangle lies wholly inside an eye)",
       },
@@ -1833,23 +1850,16 @@ export async function lookDev(
     lighting,
   });
   const light = catchLight(closeUp(0), closeDepth, texels, markers.eyes, catchLightTexels);
-  // A character the locate call says has no eyes (a robot with a visor) has no eye material to
-  // light: recorded as absent, not as a failure, like its groom mask.
-  reasons.push({
-    check: "eyes-catch-light",
-    passed: parts.eyes === "absent" || light.found,
-    reason:
-      (parts.eyes === "absent"
-        ? "eyes: absent (the locate call says the character has none), no eye material or catch-light required; "
-        : "") +
-      `${markers.eyes.length} eye(s) located, ${eyeTriangles} triangle(s) in the "${EYE_MATERIAL}" material; ` +
-      `catch-light painted and seen by the close-up at the closest zoom in ${light.eyes} of ${markers.eyes.length} eye(s)` +
-      (light.perEye.length > 0
-        ? ` (${light.perEye.map((p, e) => `eye ${e + 1}: ${p.painted} texel(s) painted, ${p.visible} passing the close-up's depth test`).join("; ")})`
-        : "") +
-      `; the catch-light is the ${catchLightOn === EYE_MATERIAL ? "eye and textured materials' shared" : "textured material's"} emissive texture, the base colour has none`,
-    source: "deterministic",
-  });
+  reasons.push(
+    eyesCatchLightCheck(
+      written,
+      textured.material,
+      split,
+      highlight,
+      light,
+      parts.eyes === "absent",
+    ),
+  );
   reasons.push(
     await validatorCheck(raw, Object.fromEntries(sidecars.map((s) => [s.name, s.bytes]))),
   );
