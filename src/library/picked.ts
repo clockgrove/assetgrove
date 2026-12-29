@@ -135,19 +135,34 @@ export function pickedRecord(
   return readPickedRecord(recordLocation(file, id));
 }
 
-export function readPickedRecord({ path, kind }: ReturnType<typeof recordLocation>): {
-  path: string;
-  record?: Record<string, unknown>;
-} {
+export function readPickedRecord(location: ReturnType<typeof recordLocation>) {
+  const { path, record } = readRecordInput(location, false);
+  return record ? { path, record } : { path };
+}
+
+/** Transforms need the exact container bytes and cannot ignore a broken optional sidecar. */
+export function readRecordInput(
+  { path, kind }: ReturnType<typeof recordLocation>,
+  strict = true,
+):
+  | { path: string; record?: undefined; bytes?: undefined }
+  | { path: string; record: Record<string, unknown>; bytes: Uint8Array } {
   try {
-    const value = JSON.parse(readFileSync(path, "utf8"));
+    const bytes = readFileSync(path);
+    const value = JSON.parse(bytes.toString("utf8"));
+    // A rendition can contain its own source's generation record.
+    if (kind === "beside" && value?.generator === "transform")
+      return { path, record: value, bytes };
     const record = findProvenance(value);
-    if (record) return { path, record };
+    if (record) return { path, record, bytes };
     // Loose sidecars can predate full hand-off records.
-    if (kind === "beside" && value && typeof value === "object") return { path, record: value };
+    if (kind === "beside" && value && typeof value === "object" && !Array.isArray(value))
+      return { path, record: value, bytes };
   } catch (cause) {
-    if (kind === "stored") throw new InputError(`${path}: cannot read provenance`, { cause });
+    if (kind === "beside" && (cause as NodeJS.ErrnoException).code === "ENOENT") return { path };
+    if (strict || kind === "stored")
+      throw new InputError(`${path}: cannot read provenance`, { cause });
   }
-  if (kind === "stored") throw new InputError(`${path} holds no provenance record`);
+  if (strict || kind === "stored") throw new InputError(`${path} holds no provenance record`);
   return { path };
 }

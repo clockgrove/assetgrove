@@ -26,7 +26,7 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 
 - `import --origin` records `terms`: `commercial`, `modification`, `redistribution` and `reference` (use as a generation reference), each `yes`, `no` or `not-stated`, with the supplier's `wording` verbatim.
 - Every hand-off's confirmation (`write-families`, `pick`, `library adopt`) shows the terms, and its digest covers them.
-- A transform record carries its sources' third-party origin, so a fix keeps the terms.
+- Image and audio transforms and renditions use the picked record, including one embedded in a manifest or stored separately. They protect and hash the container and refuse unreadable records so a different layout or an explicit rendition record cannot drop supplier terms.
 - Every hand-off is commercial use of a modified copy. It is also reference use when its provenance records a call that makes media. A release `deliver` adds redistribution.
 - What the terms do not allow is refused: exit 7 `license_refused` at hand-off, `origin_terms` at delivery. Each refused permission has an outcome: `forbidden`, `unstated-no` or `question`.
 - Not stated is no for redistribution and reference use. For commercial use and modification it is a question for the developer, refused until they record an answer.
