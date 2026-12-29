@@ -3,6 +3,7 @@
  * approved neighbour or the key pose, registered like every other frame and spliced back in. Only
  * that frame changes, and provenance records the call, the source and the pixels before and after.
  */
+import { OutputSettingsError } from "../image-output.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { type Caller, collectCalls } from "../calls.ts";
 import type { PlannedCall } from "../generators/generator.ts";
@@ -33,7 +34,7 @@ import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
 import { DEFAULT_THRESHOLDS } from "./templates.ts";
 import { regionFields } from "../image/region.ts";
-import { compositeMasked, sameShape, spliceMasked } from "../image/masked-edit.ts";
+import { compositeMasked, fitsMaskedFrame, spliceMasked } from "../image/masked-edit.ts";
 
 export const DEFAULT_FIX_CAP_USD = 2;
 
@@ -81,14 +82,16 @@ export interface FrameFix {
   };
 }
 
-/** The edit, and the `fix-scale` decision (an upper bound: it is made only when candidates differ). */
-export function planFix(routes: Routes): PlannedCall[] {
+/** Only whole-frame fixes can need a scale decision, when candidates differ. */
+export function planFix(routes: Routes, masked = false): PlannedCall[] {
   const edit = routes["edit"];
   if (!edit) throw new InputError('no model route for operation "edit"');
+  const calls = [{ operation: "edit", model: edit.model, estimatedCostUsd: edit.estimatedCostUsd }];
+  if (masked) return calls;
   const scale = routes["fix-scale"];
   if (!scale) throw new InputError('no model route for operation "fix-scale"');
   return [
-    { operation: "edit", model: edit.model, estimatedCostUsd: edit.estimatedCostUsd },
+    ...calls,
     { operation: "fix-scale", model: scale.model, estimatedCostUsd: scale.estimatedCostUsd },
   ];
 }
@@ -427,18 +430,29 @@ export async function fixFrame(
           `the region of frame ${index} to fix`,
           `${stripName}#mask-${index}`,
         );
-  const returned = await collectCalls(calls, () =>
-    maskRef === undefined
-      ? call.image("edit", prompt, [first, second], seed)
-      : call.image("edit", prompt, [second, first], seed, { mask: maskRef }),
-  );
+  const returned = await collectCalls(calls, async () => {
+    try {
+      return await (maskRef === undefined
+        ? call.image("edit", prompt, [first, second], seed)
+        : call.image("edit", prompt, [second, first], seed, { mask: maskRef }));
+    } catch (error) {
+      if (maskRef && error instanceof OutputSettingsError) {
+        const size = calls.at(-1)?.output?.returned.size;
+        if (size) error.message += `; returned ${size} for masked frame ${bad.width}x${bad.height}`;
+      }
+      throw error;
+    }
+  });
   const record = calls.at(-1);
   if (!record) throw new Error("the edit call left no record");
 
   const steps: TransformStep[] = [];
   const edited = decodeImage(returned.bytes);
-  // A result of another shape than the frame takes the whole-frame path below, not a stretch.
-  if (options.mask !== undefined && maskRef !== undefined && sameShape(bad, edited)) {
+  if (options.mask !== undefined && maskRef !== undefined) {
+    if (!fitsMaskedFrame(bad, edited, record.output?.requested.aspectRatio))
+      throw new ProviderError(
+        `cannot map edit ${edited.width}x${edited.height} onto masked frame ${bad.width}x${bad.height}`,
+      );
     // The target's style is applied to the masked pixels only, as a whole-frame fix applies it
     // to the frame; every other pixel stays the frame's own.
     const composed = compositeMasked(bad, edited, options.mask);

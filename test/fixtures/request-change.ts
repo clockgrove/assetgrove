@@ -99,6 +99,7 @@ const [{ decodeImage, encodePng, setPixel }, { hold }] = await Promise.all([impo
 const paint = (r) => {
   const mask = r.mask ? createHash("sha256").update(r.mask.bytes).digest("hex") : null;
   appendFileSync(import.meta.filename + ".events", JSON.stringify({ prompt: r.prompt, references: r.references.length, mask }) + "\\n");
+  if (data.reply) return { images: [{ mediaType: "image/png", bytes: Buffer.from(data.reply, "base64") }] };
   const image = decodeImage(r.references[0].bytes);
   for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) setPixel(image, x, y, [250, 10, 10, 255]);
   for (let i = 0; i < (data.outside ?? 0); i++) setPixel(image, image.width - 1 - (i % 20), image.height - 1 - Math.floor(i / 20), [0, 250, 0, 255]);
@@ -122,7 +123,13 @@ export default {
  */
 export async function script(
   dir: string,
-  options: { mask?: boolean; outside?: number; template?: string; held?: boolean } = {},
+  options: {
+    mask?: boolean;
+    outside?: number;
+    template?: string;
+    held?: boolean;
+    reply?: string;
+  } = {},
 ) {
   const path = join(dir, `script-${options.mask === false ? "plain" : "mask"}.mjs`);
   const events = `${path}.events`;

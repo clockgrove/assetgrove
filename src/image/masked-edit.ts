@@ -3,6 +3,7 @@
  * image takes only the masked pixels from what it returns, so every pixel outside the mask, its
  * alpha included, is the version's own.
  */
+import { matchesAspectRatio, matchesRatio } from "../image-output.ts";
 import { maskInside } from "../regions.ts";
 import { createRaster, sizedTo } from "./raster.ts";
 import type { Raster } from "./raster.ts";
@@ -48,17 +49,17 @@ function drawnBackdrop(before: Raster, edited: Raster, region: Raster): number[]
   return channels.map((values) => values.sort((a, b) => a - b)[values.length >> 1]!);
 }
 
-/** A language-served model's returned ratio may differ by this share (src/image-output.ts). */
-const SHAPE_TOLERANCE = 0.03;
-
-/**
- * Whether `result` is `before` at another size: the same ratio within the tolerance a Gemini size
- * is checked at (1024x1024 for a 128x128 frame, 1264x848 for 1536x1024). Only such a result is
- * composited in place; any other shape is delivered as it came, so its own checks judge it.
- */
+/** Stills and atlases keep their own shape check even when the model asked for another ratio. */
 export function sameShape(before: Raster, result: Raster): boolean {
+  return matchesRatio(result.width, result.height, before.width / before.height);
+}
+
+/** A masked frame can also be mapped back from the supported ratio sent for this edit. */
+export function fitsMaskedFrame(frame: Raster, result: Raster, requestedRatio?: string): boolean {
   return (
-    Math.abs(result.width / result.height / (before.width / before.height) - 1) <= SHAPE_TOLERANCE
+    sameShape(frame, result) ||
+    (requestedRatio !== undefined &&
+      matchesAspectRatio(result.width, result.height, requestedRatio))
   );
 }
 
