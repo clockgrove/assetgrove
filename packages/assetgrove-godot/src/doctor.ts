@@ -14,7 +14,11 @@ const SCENE_OR_RESOURCE = /\.(tscn|tres)$/;
 // Older supported core peers expose no LFS formatter. Mirror core's file advice:
 // escape wildcard syntax, then stand in for commas that would split the include list.
 function lfsInclude(file: string): string {
-  return file.replace(/[*?[\]\\]/g, "\\$&").replaceAll(",", "?").replaceAll("\\\\", "\\\\\\\\").replace(/["$`]/g, "\\$&");
+  return file
+    .replace(/[*?[\]\\]/g, "\\$&")
+    .replaceAll(",", "?")
+    .replaceAll("\\\\", "\\\\\\\\")
+    .replace(/["$`]/g, "\\$&");
 }
 
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

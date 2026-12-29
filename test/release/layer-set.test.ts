@@ -15,7 +15,14 @@ import { appendVersion, emptyReview, writeReview } from "../../src/library/revie
 import { cli as run } from "../../src/testing/cli.ts";
 import { sampleWav } from "../../src/testing/index.ts";
 import type { AssetSpec } from "../../src/types.ts";
-import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import {
+  audioProject,
+  cleanAudioProjects,
+  cli,
+  confirm,
+  doc,
+  LOUDNESS,
+} from "../fixtures/audio-project.ts";
 import { fixtureLibrary, GAME, libraryProfile, RUN_ID, sha256 } from "../fixtures/library.ts";
 
 after(cleanAudioProjects);
@@ -274,7 +281,7 @@ for (const kind of ["sfx", "music"]) {
       `version https://git-lfs.github.com/spec/v1\noid sha256:${parent}\nsize 17664\n`,
     );
     const input = {
-      profile: libraryProfile(),
+      profile: { ...libraryProfile(), audio: { loudness: LOUDNESS } },
       targetDir: lib.dir,
       bytes: sampleWav({ frames: 4411 }),
     };
