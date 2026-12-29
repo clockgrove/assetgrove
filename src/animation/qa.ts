@@ -8,7 +8,7 @@ import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { Point, TargetProfile } from "../types.ts";
 import { edgeHaloReasons } from "./halo.ts";
-import { gaitFor, templatesFor, thresholdsFor, withGait } from "./templates.ts";
+import { beatFrameIndex, gaitFor, templatesFor, thresholdsFor, withGait } from "./templates.ts";
 import { describeChoice, templateWithoutCall, UNDECIDED } from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
 import { measureThreshold } from "./strip.ts";
@@ -216,6 +216,9 @@ export function checkAnimation(
     undecided ? pending.push({ check, reason: notRun }) : add(check, true, notApplicable);
   const silhouette = template?.silhouette ?? DEFAULT_SILHOUETTE;
 
+  const beatFrames = template
+    ? template.beats.map((beat) => ({ beat, frame: beatFrameIndex(template, beat, count) + 1 }))
+    : [];
   if (!template) {
     // Undecided, there is no template reason: what was not run is listed under pending.
     if (!undecided) {
@@ -249,27 +252,21 @@ export function checkAnimation(
     if (count < beats.length) {
       add("beats", false, `${count} frames cannot hold ${beats.length} beats of ${template.name}`);
     } else {
-      const map = beats.map((b) => ({ b, frame: (Math.round(b.at * count) % count) + 1 }));
       add(
         "beats",
         true,
-        `beats fall on ${map.map((m) => `${m.b.name} → frame ${m.frame}`).join(", ")}`,
-        map.map((m) => m.frame),
+        `beats fall on ${beatFrames.map(({ beat, frame }) => `${beat.name} → frame ${frame}`).join(", ")}`,
+        beatFrames.map(({ frame }) => frame),
       );
     }
   }
 
-  const beatFrames = template
-    ? template.beats.map((b) => ({
-        contact: b.contact === true,
-        frame: (Math.round(b.at * count) % count) + 1,
-      }))
-    : [];
   const mustTouch = new Set<number>();
   if (template?.contact === "all") {
     for (let f = 1; f <= count; f++) mustTouch.add(f);
   } else if (template?.contact === "beats") {
-    for (const b of beatFrames) if (b.contact && b.frame <= count) mustTouch.add(b.frame);
+    for (const { beat, frame } of beatFrames)
+      if (beat.contact && frame <= count) mustTouch.add(frame);
   }
 
   const heights = measures
