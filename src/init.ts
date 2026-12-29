@@ -20,7 +20,7 @@ import {
   suggestedRoutes,
   type ProviderFacts,
 } from "./dataflows.ts";
-import type { Env } from "./env.ts";
+import { harnessConfigEnv, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
 import { loadProfile } from "./inputs.ts";
@@ -1056,7 +1056,11 @@ export async function initProject(
     .filter((k) => k.keyEnv !== null);
   const recipe = keyRecipe(
     harness,
-    { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
+    {
+      configDir: context.settings.configDir,
+      stateDir: context.settings.stateDir,
+      env: harnessConfigEnv(context.env),
+    },
     adapters,
     context.settings.providers,
     keyed.length === 0

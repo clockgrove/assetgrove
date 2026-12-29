@@ -573,3 +573,29 @@ test("the printed confirm command runs in PowerShell and in Command Prompt", {
     assert.match(ran.trim(), /\d+\.\d+\.\d+\S*$/, name);
   }
 });
+
+test("a yes covers the files as they were when asked: one changed meanwhile exits 2 plan_changed with no call", async () => {
+  useAttended();
+  const { world, flags } = await stageRequest();
+  const provider = await countingScript(world.dir);
+  const args = ["stage", ...flags, "--candidates", "1", "--provider-script", provider.script];
+  const yesAfter = (change: () => Promise<void>): ConfirmPort => ({
+    method: "tty",
+    confirm: async () => (await change(), true),
+  });
+  const swapped = { ...shelterSpec, description: "A tall stone tower with a blue door." };
+  const refused = await inProcess(
+    args,
+    yesAfter(() => writeFile(join(world.dir, "spec.json"), JSON.stringify(swapped))),
+  );
+  assert.equal(refused.exitCode, 2, refused.human);
+  assert.equal(refused.error?.code, "plan_changed");
+  assert.equal(await provider.count(), 0);
+  // A file outside the request may change, and one yes is enough.
+  const ran = await inProcess(
+    args,
+    yesAfter(() => writeFile(join(world.dir, "notes.txt"), "not part of the request")),
+  );
+  assert.equal(ran.exitCode, 0, ran.human);
+  assert.ok((await provider.count()) > 0);
+});

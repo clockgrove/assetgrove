@@ -919,7 +919,11 @@ export async function serveMcp(
   output: Writable = process.stdout,
   options: { target?: string; readOnly?: boolean } = {},
 ): Promise<void> {
-  checkTrackedKeys(process.cwd(), { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) });
+  checkTrackedKeys(process.cwd(), {
+    settings: ctx.settings,
+    ...(ctx.env && { env: ctx.env }),
+    ...(ctx.extensions && { adapters: ctx.extensions.adapters }),
+  });
   const ended = new Promise<void>((done) => {
     input.once("end", done);
     input.once("close", done);

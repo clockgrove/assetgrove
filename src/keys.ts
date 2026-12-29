@@ -1,7 +1,9 @@
+import { dirname, resolve } from "node:path";
 import { adapterOf, CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import type { ProviderSettings } from "./settings.ts";
 import { claudeCloudSession, keyValue, SDK_KEY_ENV, type Env } from "./env.ts";
 import { CORE_PACKAGE, coreVersion } from "./extensions/version.ts";
+import { harnessConfigPath, type HarnessConfigEnv } from "./harness-config.ts";
 
 export const HARNESSES = [
   "claude-code",
@@ -58,6 +60,8 @@ export interface KeyRecipe {
 export interface KeyDirs {
   configDir?: string;
   stateDir?: string;
+  /** The variables that move a harness's user configuration (`harnessConfigEnv`). */
+  env?: HarnessConfigEnv;
 }
 
 /** The installed bin: an npm install ships `dist`, not `src`. `<game>` is the game's absolute path. */
@@ -138,11 +142,30 @@ function plain(dir: string): string {
   return dir.replaceAll("\\", "/").replace(/\/+$/, "");
 }
 
+/** The harness's user config file: `~/<usual>`, or its full path when `variable` moves it. */
+function userFile(
+  harness: "claude-code" | "codex",
+  variable: "CLAUDE_CONFIG_DIR" | "CODEX_HOME",
+  usual: string,
+  env: HarnessConfigEnv = {},
+): string {
+  return env[variable] ? plain(resolve(harnessConfigPath(harness, env))) : `~/${usual}`;
+}
+
+/** The Claude Code rule pattern of one file: `~/…` as it is, an absolute path after `//`. */
+function filePattern(file: string): string {
+  return file.startsWith("~/") ? file : `//${file.replace(/^\/+/, "")}`;
+}
+
 function claudeCode(
   dirs: KeyDirs,
   adapters: readonly ProviderAdapter[],
   listed: ListedKeys,
 ): KeyRecipe {
+  const file = userFile("claude-code", "CLAUDE_CONFIG_DIR", ".claude.json", dirs.env);
+  const settingsFile = dirs.env?.["CLAUDE_CONFIG_DIR"]
+    ? `${dirname(file)}/settings.json`
+    : "~/.claude/settings.json";
   const configDir = dirs.configDir ?? "<configDir>";
   const stateDir = dirs.stateDir ?? "<stateDir>";
   const pattern = (dir: string, placeholder: string) =>
@@ -156,7 +179,7 @@ function claudeCode(
       {
         id: "claude-code.user-scope",
         title: "Enter the key hidden to register at user scope",
-        text: `${keysText("claude-code", "~/.claude.json", listed)} ${CHECK_DOCS}`,
+        text: `${keysText("claude-code", file, listed)} ${CHECK_DOCS}`,
         command: keysCommand("claude-code", listed),
         reconnect:
           "Quit and start Claude Code again: a running session does not load the new registration or keys.",
@@ -171,20 +194,20 @@ function claudeCode(
       {
         id: "claude-code.deny-read",
         title: "Deny the agent reads of the harness config, configDir and stateDir",
-        text: "In ~/.claude/settings.json add the Read deny rules and the sandbox filesystem denyRead paths, so the agent's tools and its sandboxed shell cannot read the key from ~/.claude.json or the developer's settings and ledger.",
+        text: `In ${settingsFile} add the Read deny rules and the sandbox filesystem denyRead paths, so the agent's tools and its sandboxed shell cannot read the key from ${file} or the developer's settings and ledger.`,
         rules: {
           permissionsDeny: [
-            "Read(~/.claude.json)",
+            `Read(${filePattern(file)})`,
             `Read(${configPattern})`,
             `Read(${statePattern})`,
           ],
-          sandboxDenyRead: ["~/.claude.json", plain(configDir), plain(stateDir)],
+          sandboxDenyRead: [file, plain(configDir), plain(stateDir)],
         },
       },
       {
         id: "claude-code.deny-edit",
         title: "Deny the agent edits to configDir and stateDir",
-        text: "In ~/.claude/settings.json add the Edit deny rules, so the agent cannot raise its own caps or rewrite the spend ledger.",
+        text: `In ${settingsFile} add the Edit deny rules, so the agent cannot raise its own caps or rewrite the spend ledger.`,
         rules: { permissionsDeny: [`Edit(${configPattern})`, `Edit(${statePattern})`] },
       },
       {
@@ -385,41 +408,44 @@ const RECIPES: Record<Harness, RecipeOf> = {
       ],
     };
   },
-  codex: (_dirs, _adapters, listed): KeyRecipe => ({
-    harness: "codex",
-    steps: [
-      {
-        id: "codex.user-scope",
-        title: "Enter the key hidden to register in ~/.codex/config.toml",
-        text: `${keysText("codex", "~/.codex/config.toml", listed)} The [mcp_servers.assetgrove] entry it writes has command = "node", args = ["${BIN}", "mcp"] and an env holding ${names(listed.keyEnvs)}. ${CHECK_DOCS}`,
-        command: keysCommand("codex", listed),
-        reconnect: "Quit and start Codex again; there is no in-session reload.",
-      },
-      {
-        id: "codex.plugin-registered",
-        title: "Do not rely on a plugin to carry the key",
-        text: "Codex host config cannot set a plugin server's launch settings: plugin manifests own how the MCP server is launched, and host config owns only enablement, auth and tool policy. So there is no way to give a plugin-registered server the key. Turn the plugin's server off in ~/.codex/config.toml, keying the plugin by its quoted name@marketplace, for example [plugins.\"sample@test\".mcp_servers.sample] enabled = false, and register it yourself (codex.user-scope). There is no in-session reload: quit and start Codex again.",
-        reconnect: "Quit and start Codex again; there is no in-session reload.",
-        settings: { 'plugins."<name>@<marketplace>".mcp_servers.<server>.enabled': false },
-      },
-      {
-        id: "codex.shell-sandbox",
-        title: "Keep the shell sandboxed with the network off",
-        text: "Run Codex with a sandboxed shell and leave sandbox_workspace_write.network_access off, so the shell cannot reach the provider hosts.",
-      },
-      {
-        id: "codex.shell-env-policy",
-        title: "Keep key variables out of the shell",
-        text: `Set shell_environment_policy so ${names(listed.keyEnvs)} and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.`,
-        settings: { "shell_environment_policy.ignore_default_excludes": false },
-      },
-    ],
-    limits: [
-      AGENT_HOLDS_SHELL,
-      "The agent's shell may still read ~/.codex/config.toml unless the sandbox hides it, and with the network on it can reach the provider hosts.",
-      PROJECT_SCOPE,
-    ],
-  }),
+  codex: (dirs, _adapters, listed): KeyRecipe => {
+    const file = userFile("codex", "CODEX_HOME", ".codex/config.toml", dirs.env);
+    return {
+      harness: "codex",
+      steps: [
+        {
+          id: "codex.user-scope",
+          title: `Enter the key hidden to register in ${file}`,
+          text: `${keysText("codex", file, listed)} The [mcp_servers.assetgrove] entry it writes has command = "node", args = ["${BIN}", "mcp"] and an env holding ${names(listed.keyEnvs)}. ${CHECK_DOCS}`,
+          command: keysCommand("codex", listed),
+          reconnect: "Quit and start Codex again; there is no in-session reload.",
+        },
+        {
+          id: "codex.plugin-registered",
+          title: "Do not rely on a plugin to carry the key",
+          text: `Codex host config cannot set a plugin server's launch settings: plugin manifests own how the MCP server is launched, and host config owns only enablement, auth and tool policy. So there is no way to give a plugin-registered server the key. Turn the plugin's server off in ${file}, keying the plugin by its quoted name@marketplace, for example [plugins."sample@test".mcp_servers.sample] enabled = false, and register it yourself (codex.user-scope). There is no in-session reload: quit and start Codex again.`,
+          reconnect: "Quit and start Codex again; there is no in-session reload.",
+          settings: { 'plugins."<name>@<marketplace>".mcp_servers.<server>.enabled': false },
+        },
+        {
+          id: "codex.shell-sandbox",
+          title: "Keep the shell sandboxed with the network off",
+          text: "Run Codex with a sandboxed shell and leave sandbox_workspace_write.network_access off, so the shell cannot reach the provider hosts.",
+        },
+        {
+          id: "codex.shell-env-policy",
+          title: "Keep key variables out of the shell",
+          text: `Set shell_environment_policy so ${names(listed.keyEnvs)} and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.`,
+          settings: { "shell_environment_policy.ignore_default_excludes": false },
+        },
+      ],
+      limits: [
+        AGENT_HOLDS_SHELL,
+        `The agent's shell may still read ${file} unless the sandbox hides it, and with the network on it can reach the provider hosts.`,
+        PROJECT_SCOPE,
+      ],
+    };
+  },
   other: (_dirs, _adapters, listed) => ({
     harness: "other",
     steps: [

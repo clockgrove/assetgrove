@@ -48,7 +48,9 @@ export async function localAssetFiles(
 /**
  * Registers the marks of the project's own bible (`.assetgrove/art-direction/BIBLE.md` of the
  * project at `target`, else of the working directory's), when it has one that parses. A bible that
- * does not parse marks nothing here; a command that loads it refuses it as before.
+ * does not parse marks nothing here; a command that loads it refuses it as before. A command given
+ * the bible reads its images beside the path it is given (`loadBible`), so when `BIBLE.md` itself is
+ * a link, the images beside the link are marked as well as those beside its target.
  */
 export async function markProjectBible(target?: string): Promise<void> {
   const found = resolve(join(projectDir(target), BIBLE_PATH));
@@ -62,4 +64,7 @@ export async function markProjectBible(target?: string): Promise<void> {
     return;
   }
   markBible(path, dirname(path), data, await localAssetFiles(dirname(path), data));
+  const beside = dirname(found);
+  if (realpathSync(beside) !== dirname(path))
+    markBible(found, beside, data, await localAssetFiles(beside, data));
 }

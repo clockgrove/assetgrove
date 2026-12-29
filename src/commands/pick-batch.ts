@@ -362,7 +362,11 @@ export function entryConfirmation(
 
 /** The whole batch: plan, one confirmation, every entry checked, then every write in order. */
 async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome> {
-  const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
+  const guard = {
+    settings: ctx.settings,
+    ...(ctx.env && { env: ctx.env }),
+    ...(ctx.extensions && { adapters: ctx.extensions.adapters }),
+  };
   const gate = gateOf(ctx);
   const usage: UsageInput = {
     prompt: ctx.prompt,

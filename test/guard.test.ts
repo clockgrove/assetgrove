@@ -9,13 +9,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { REFUSED_VARIABLES } from "../src/env.ts";
+import { DEFAULT_KEY_ENV, REFUSED_VARIABLES } from "../src/env.ts";
 import {
   KeyTrackedError,
   checkTrackedKeys,
   configuredKeyEnv,
   findTrackedKeys,
 } from "../src/guard.ts";
+import { CORE_ADAPTERS } from "../src/providers/adapter.ts";
 import { type CliCallResult, cli } from "../src/testing/index.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -281,5 +282,28 @@ test("an acknowledged blob never clears the exact-value rule", async () => {
   assert.throws(
     () => checkTrackedKeys(repo, { env: { [GATEWAY]: KEY_VALUE }, settings }),
     KeyTrackedError,
+  );
+});
+
+test("every adapter's default key variable is checked, a loaded pack's too", async () => {
+  const pack = { ...CORE_ADAPTERS[0]!, id: "pack", defaultKeyEnv: "PACK_FIXTURE_TOKEN" };
+  const adapters = [...CORE_ADAPTERS, pack];
+  for (const { defaultKeyEnv } of adapters) {
+    if (defaultKeyEnv === undefined) continue;
+    const repo = await repository({ ".env": `${defaultKeyEnv}=${REAL_SHAPED}\n` });
+    assert.throws(
+      () => checkTrackedKeys(repo, { env: {}, settings: { providers: {} }, adapters }),
+      (error: unknown) =>
+        error instanceof KeyTrackedError &&
+        error.message.includes(defaultKeyEnv) &&
+        !error.message.includes(REAL_SHAPED),
+      defaultKeyEnv,
+    );
+  }
+  // The names known before any adapter is loaded, for redaction, hold every built-in one.
+  const early: readonly string[] = DEFAULT_KEY_ENV;
+  assert.deepEqual(
+    CORE_ADAPTERS.flatMap((a) => a.defaultKeyEnv ?? []).filter((name) => !early.includes(name)),
+    [],
   );
 });

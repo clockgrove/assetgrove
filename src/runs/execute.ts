@@ -150,7 +150,7 @@ async function writeState(runDir: string, state: RunState): Promise<void> {
 
 /** The outcome of a refusal before the run starts. */
 function refused(
-  code: "cap_refused" | "run_in_progress" | "spend_hold",
+  code: "cap_refused" | "plan_changed" | "run_in_progress" | "spend_hold",
   message: string,
   exitCode: number,
   fields: Record<string, unknown> = {},
@@ -452,6 +452,8 @@ export async function executeRun(options: {
   ctx: RunContext;
   run: (ctx: RunContext) => Promise<Outcome>;
   toOutcome: (error: unknown) => Outcome;
+  /** Plans the request again from the files as they are now, to compare with the one confirmed. */
+  replan?: () => Promise<Pick<WorkPlan, "digest">>;
   /** The `--provider-script` module, which reconciling gives the scripted providers it makes. */
   providerScript?: string;
   round?: number;
@@ -562,6 +564,14 @@ export async function executeRun(options: {
           gateOf(ctx),
           { ...(options.prior && { prior: options.prior }), runDir: plan.runDir },
         );
+        // The yes covers the files as they were when the person was asked, and `run` reads them
+        // again: one that changed meanwhile makes another request, which is asked for anew.
+        if (options.replan && (await options.replan()).digest !== plan.digest)
+          return refused(
+            "plan_changed",
+            `the files or settings of this ${command} request changed while it was being confirmed; nothing was sent, run it again`,
+            2,
+          );
       } catch (error) {
         return options.toOutcome(error);
       }

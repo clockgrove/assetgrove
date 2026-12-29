@@ -10,6 +10,7 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { gitDirSet, keyValue, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
+import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { DEFAULT_KEY_ENV, registerKeyEnv } from "./redact.ts";
 import { accountIdVariable, type Settings } from "./settings.ts";
 import { storeSecretEnv } from "./storage.ts";
@@ -45,13 +46,17 @@ export interface TrackedKey {
 }
 
 /**
- * The configured key variable names: the adapters' defaults, each provider's `keyEnv` and each
- * store's secret and session token.
+ * The configured key variable names: the default of each adapter (built in, or of a loaded pack),
+ * each provider's `keyEnv` and each store's secret and session token.
  */
 export function configuredKeyEnv(
   settings?: (Pick<Settings, "providers"> & Partial<Pick<Settings, "storage">>) | undefined,
+  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
 ): string[] {
-  const names = new Set<string>(DEFAULT_KEY_ENV);
+  const names = new Set<string>([
+    ...DEFAULT_KEY_ENV,
+    ...adapters.flatMap((adapter) => adapter.defaultKeyEnv ?? []),
+  ]);
   for (const [id, provider] of Object.entries(settings?.providers ?? {})) {
     const account = accountIdVariable(id, provider);
     if (account) names.add(account);
@@ -338,9 +343,11 @@ export function checkTrackedKeys(
   options: {
     env?: Env;
     settings?: Pick<Settings, "providers"> & Partial<Pick<Settings, "keyGuard">>;
+    /** The adapters loaded, with those of provider packs. */
+    adapters?: readonly ProviderAdapter[];
   } = {},
 ): void {
-  const keyEnv = configuredKeyEnv(options.settings);
+  const keyEnv = configuredKeyEnv(options.settings, options.adapters);
   registerKeyEnv(keyEnv);
   const found = findTrackedKeys(dir, {
     keyEnv,
