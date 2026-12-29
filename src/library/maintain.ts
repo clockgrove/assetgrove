@@ -635,8 +635,8 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
   const discovery = new Map(
     layouts.map(({ media }) => [media, layoutPattern(media, context, "discover")]),
   );
-  // A kind override may have been added after pick. Prefer the current template
-  // only if it explains this recorded path, otherwise try the older layouts too.
+  // Prefer the current kind only when learning folders. An override added after
+  // pick can match the same picture but move its manifest to a different path.
   const preferred = new Map<string, string>();
   for (const [path, owner] of known) {
     const kind = owner.card?.parsed.data["kind"];
@@ -646,13 +646,12 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
     if (discovery.get(media)?.match(name, owner)) preferred.set(path, media);
   }
   for (const layout of layouts) {
-    const applies = (path: string) => !preferred.has(path) || preferred.get(path) === layout.media;
     // Only recorded paths establish multi-folder values, even after the picture is deleted.
     // A loose file under an unrelated subdirectory must not widen the layout by itself.
     const discover = discovery.get(layout.media)!;
     const nested: NestedValues = new Map();
     for (const [path, owner] of known) {
-      if (!applies(path)) continue;
+      if (preferred.has(path) && preferred.get(path) !== layout.media) continue;
       const values = discover.match(relative(target, path).split(sep).join("/"), owner);
       if (!values) continue;
       for (const [field, value] of values) {
@@ -700,9 +699,8 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           }
         }
         if (shared.includes("output.sha256")) needHash = true;
-        const exact =
-          record.pattern.fields.includes("spec.assetId") &&
-          record.pattern.fields.every((field) => shared.includes(field));
+        const hasId = record.pattern.fields.includes("spec.assetId");
+        const exact = hasId && record.pattern.fields.every((field) => shared.includes(field));
         metadata.push({
           path,
           code: record.code,
@@ -710,15 +708,13 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           shared,
           name,
           exact: exact ? record.pattern : undefined,
-          partial:
-            !exact && record.pattern.fields.includes("spec.assetId") ? record.pattern : undefined,
+          partial: hasId && !exact && shared.includes("spec.assetId") ? record.pattern : undefined,
         });
       }
     }
     const candidates = new Map<string, Map<string, string>>();
     for (const [name, path] of files) {
       if (
-        !applies(path) ||
         !within(state.config.root, path) ||
         auxiliary.has(name) ||
         records.some((r) => r.pattern.match(name))
@@ -755,7 +751,17 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       present.push(values);
     }
     const indexes = new Map<string, Set<string>>();
-    const boundRecords = new Map<string, RegExp[]>();
+    // Only an owner-corrected split can need a second comparison. Keep the
+    // original captures alongside the corrected ones for those pictures.
+    const ambiguous = [];
+    if (metadata.some((record) => record.partial)) {
+      for (const fields of present) {
+        const plain = media.match(fields.get("output.path")!)!;
+        if (plain.get("spec.assetId") === fields.get("spec.assetId")) continue;
+        ambiguous.push({ plain, fields });
+      }
+    }
+    const boundRecords = new Map<string, Map<string, RegExp[]>>();
     for (const { path, code, values, shared, exact, partial, name } of metadata) {
       const key = (fields: Map<string, string>) =>
         exact ? exact.render(fields) : JSON.stringify(shared.map((field) => fields.get(field)));
@@ -769,15 +775,23 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
         paired.add(path);
         continue;
       }
-      // A record-only folder prevents exact rendering. A greedy split of joined
-      // fields may disagree with the card, so retry with the media values fixed.
-      if (partial) {
-        let patterns = boundRecords.get(code);
+      // A record-only folder prevents exact rendering. Require both the same
+      // plain split on shared fields and a match with the owner's values fixed.
+      // Otherwise a free suffix can swallow part of another asset's id.
+      if (partial && ambiguous.length) {
+        const group = JSON.stringify([code, shared]);
+        let patterns = boundRecords.get(group);
         if (!patterns) {
-          patterns = present.map((fields) => partial.bind(fields));
-          boundRecords.set(code, patterns);
+          patterns = new Map();
+          for (const { plain, fields } of ambiguous) {
+            const identity = key(plain);
+            const matches = patterns.get(identity) ?? [];
+            matches.push(partial.bind(fields));
+            patterns.set(identity, matches);
+          }
+          boundRecords.set(group, patterns);
         }
-        if (patterns.some((pattern) => pattern.test(name))) {
+        if (patterns.get(key(values))?.some((pattern) => pattern.test(name))) {
           paired.add(path);
           continue;
         }
