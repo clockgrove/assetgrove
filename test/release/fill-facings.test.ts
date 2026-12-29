@@ -655,6 +655,7 @@ async function writeImport(importDir: string, target: string) {
   assert.equal(written.code, 0, written.stdout + written.stderr);
   return JSON.parse(written.stdout).families as Array<{
     name: string;
+    animation: { template?: string; templateSource: string };
     result: { mediaPath: string; manifestPath: string; provenancePath?: string };
   }>;
 }
@@ -1050,4 +1051,70 @@ test("rendered handedness sends only the turnaround from the lock", async () => 
   await markLocal(w.targetDir, join(w.bibleDir, "refs/den.png"));
   const dry = await cli([...args, "--identity-mode", "off", "--dry-run"]);
   assert.equal(dry.code, 0, dry.stdout);
+});
+
+async function renamedWalk() {
+  const { w, args, files } = await world(["north", "south"]);
+  const spec = JSON.parse(await readFile(files.spec, "utf8"));
+  spec.frames.count = 3;
+  await writeFile(files.spec, JSON.stringify(spec));
+  const moving = syntheticSheet({ families: [{ name: "walk", count: 3, facing: 1, walk: true }] });
+  const provider = await script(
+    w.dir,
+    [Buffer.from(moving.png).toString("base64")],
+    join(w.dir, "calls"),
+    [{ name: "walk", frames: [1, 2, 3] }],
+  );
+  const result = await cli([...args, "--provider-script", provider, "--json"]);
+  assert.equal(result.code, 0, result.stderr);
+  const { importDir } = JSON.parse(result.stdout).imports[0];
+  const families = await writeImport(importDir, w.targetDir);
+  assert.deepEqual(
+    families.map((f) => f.name),
+    ["walk", "walk-west"],
+  );
+  return { importDir, families };
+}
+
+test("renamed-write keeps both generated facings explicitly without a template", async () => {
+  const { families } = await renamedWalk();
+  for (const { animation } of families) {
+    assert.equal(animation.template, undefined);
+    assert.equal(animation.templateSource, "declared");
+  }
+});
+
+test("renamed-qa passes both three-frame facings offline", async () => {
+  const { importDir } = await renamedWalk();
+  const result = await cli([
+    "animation-qa",
+    "--import",
+    importDir,
+    "--out",
+    join(importDir, "qa"),
+    "--no-vision",
+    "--json",
+  ]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(
+    JSON.parse(result.stdout).families.map((f: { family: string }) => f.family),
+    ["walk", "walk-west"],
+  );
+});
+
+test("renamed-motion mirrors each frame's displacement", async () => {
+  const { families } = await renamedWalk();
+  const motion = await Promise.all(
+    families.map(async ({ result }, index) => {
+      const strip = decodePng(await readFile(result.mediaPath));
+      const width = strip.width / 3;
+      const positions = [0, 1, 2].map((i) => {
+        const box = opaqueBox(strip, { x: i * width, y: 0, width, height: strip.height }, 128)!;
+        const x = box.x - i * width;
+        return [index ? width - x - box.width : x, box.y];
+      });
+      return positions.map(([x, y]) => [x! - positions[0]![0]!, y! - positions[0]![1]!]);
+    }),
+  );
+  assert.deepEqual(motion[0], motion[1]);
 });
