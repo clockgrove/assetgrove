@@ -8,6 +8,8 @@ import { approve, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
+import { compareRasters, renderCompare } from "../src/compare.ts";
+import { parseRegion } from "../src/regions.ts";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -1090,6 +1092,29 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     assert.equal(run.changeRequest.answers[0], f.requests[0].id);
     assert.ok(existsSync(join(f.runDir, "compare.png")));
     assert.equal(typeof f.candidates[0].outsideChange, "number");
+    const region = "0,0,40,40 view 1 : lighten the nose";
+    const frontRound = await runCommand(
+      requestChangeCommand,
+      { ...args, bible, region: [region], candidates: 2 },
+      context(),
+    );
+    assert.equal(frontRound.exitCode, 0, frontRound.error?.message);
+    const front = async (runDir: string, n: number) =>
+      decodePng(await readFile(join(runDir, `c${n}-character-3d`, "front.png")));
+    const original = await front(staged.fields["runDir"] as string, 1);
+    const changed = frontRound.fields["runDir"] as string;
+    const rows = await Promise.all(
+      [1, 2].map(async (number) => ({
+        number,
+        comparison: await compareRasters(original, await front(changed, number), [
+          parseRegion(region),
+        ]),
+      })),
+    );
+    assert.deepEqual(
+      await readFile(join(changed, "compare.png")),
+      Buffer.from(encodePng(renderCompare(rows))),
+    );
     const review = join(dir, "characters/fern/fern.review.json");
     const record = parseReview(await readFile(review, "utf8"), review);
     assert.equal(versionStatus(record, record.versions[0]!.sha256), "changes-requested");
