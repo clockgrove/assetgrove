@@ -66,7 +66,7 @@ Every clone on a machine shares one cache at `<stateDir>/storage/cache/sha256/<h
 - Last use is kept in `index.json`, not read from file access times: `noatime` mounts never update them.
 - Pins are machine-local (`pins.json` in the state directory) because what a machine keeps is its own choice, not the library's.
 - Pins are machine-local and win over both eviction and the `storage.cache.maxBytes` limit: a pinned object is never evicted or removed. The limit removes the least recently used unpinned objects, ordered by the index.
-- Download advice escapes Git LFS wildcards in file names and preserves deliberate folder patterns. LFS splits lists at commas before matching, so advice uses `?` for each comma and may fetch a sibling too. Storage commands refuse commas because their lists must be exact.
+- Download advice escapes Git LFS wildcards in file names and preserves deliberate folder patterns, including backslashes that a POSIX shell would consume inside double quotes. LFS splits lists at commas before matching, so advice uses `?` for each comma and may fetch a sibling too. Storage commands refuse commas because their lists must be exact.
 - `storage.fetch` defaults to `explicit`, so no command reaches the network unasked; `on-demand` is opt-in. A preview never fetches.
 
 ## Eviction needs proof the store holds the object

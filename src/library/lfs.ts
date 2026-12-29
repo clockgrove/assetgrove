@@ -124,8 +124,13 @@ export function lfsPullCommand(target: string, kind: "file" | "pattern"): string
   const posix = path.split(sep).join("/");
   // LFS splits on commas before matching. A single wildcard also matches the comma.
   const include = kind === "file" ? lfsLiteral(posix).replaceAll(",", "?") : posix;
-  // Inside double quotes the shell consumes backslashes before these characters.
-  const quoted = include.replaceAll("\\\\", "\\\\\\\\").replace(/["$`]/g, "\\$&");
+  // In file mode only, a lone backslash is an LFS wildcard escape. The shell
+  // preserves it inside double quotes. Pattern mode can contain any backslash.
+  const quoted = include.replace(/\\\\|[\\"$`]/g, (part) => {
+    if (part === "\\\\") return "\\\\\\\\";
+    if (kind === "file" && part === "\\") return part;
+    return `\\${part}`;
+  });
   return `git lfs pull -I "${quoted}" -X ""`;
 }
 

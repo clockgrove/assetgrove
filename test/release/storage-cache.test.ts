@@ -526,6 +526,17 @@ test("plain and folder LFS commands preserve their includes", async () => {
   assert.equal(await readFile(join(clone, "assets", "fern1.png"), "utf8"), "plain");
 });
 
+test("folder pattern backslashes survive shell quoting", {
+  skip: process.platform === "win32",
+}, () => {
+  const pattern = "bench/\\$HOME/**";
+  const command = lfsPullCommand(pattern, "pattern");
+  const include = execFileSync("sh", ["-c", `set -- ${command}; printf '%s' "$5"`], {
+    encoding: "utf8",
+  });
+  assert.equal(include, pattern);
+});
+
 test("an on-demand LFS fetch of a path with wildcard characters takes that path only", async () => {
   const r = await lfsClone();
   lfsFetchObjects(r.clone, [{ rel: "assets/fern[1].png", oid: r.wanted }]);
