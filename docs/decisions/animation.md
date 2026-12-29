@@ -4,6 +4,10 @@
 
 A strip starts from a key pose, and each frame is a reference-guided edit of it. A sprite-strip spec must name an author-approved `keyPose` and an `animationFamily`, or it is refused before any spend. So frames inherit an identity a person has accepted.
 
+## Grouping references
+
+Import, generated sheets (including video cycles) and generated facings declare the subject references sent to vision during grouping. Planning checks these pictures before reserving spend because grouping runs after the sheet or clip has been paid for.
+
 ## Picking
 
 The person picks, because approval is human. `stage` stages only QA-passing candidates with their reasons. `pick` writes the chosen one with the review field at the profile's pending value. Assetgrove never writes any other review value.

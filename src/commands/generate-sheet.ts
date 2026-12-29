@@ -14,6 +14,7 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION, VIDEO_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { generateSheet, motionLines, planSheet, sheetBrief } from "../sheet/generate.ts";
+import { groupingSends } from "../sheet/group.ts";
 import { ClipError, generateVideoCycle, planVideoCycle } from "../sheet/video.ts";
 import { gateOf } from "../confirm/index.ts";
 import { templatesFor } from "../animation/templates.ts";
@@ -100,7 +101,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : sheetBrief((await readJson<unknown>(args.brief)).value, ctx.settings.promptPolicy.allow);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  bibleInputPaths(spec.value, bible.value);
+  const inputs = bibleInputPaths(spec.value, bible.value);
   const subject = spec.value.subject ?? spec.value.assetId;
   const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
   // The video route starts from the subject's identity lock when the spec gives no first frame,
@@ -173,6 +174,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
             .map((path) => ({ path, ...toVideo })),
         ]
       : stillSends({ spec, bible, jobs, operations: ["sheet"], choice })),
+    ...groupingSends(inputs.subject, bible.dir, jobs),
     ...Object.values(lockReads).map((path) => ({
       path,
       ...routesFor(jobs, identityOperations),

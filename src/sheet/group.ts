@@ -2,6 +2,8 @@ import { InputError, ProviderError } from "../errors.ts";
 import { FACINGS, checkFacing, isFacing, mirrorFacing } from "../animation/facing.ts";
 import { type Caller, collectCalls } from "../calls.ts";
 import type { PlannedCall } from "../generators/generator.ts";
+import type { ImageSend } from "../local-use.ts";
+import { routesOf, type PlanJob } from "../runs/plan.ts";
 import { visionForecastUsd } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { CallRecord, LoadedReference, Size } from "../types.ts";
@@ -154,6 +156,16 @@ export function planGroupingCall(routes: Routes): PlannedCall {
         maxOutputTokens: GROUPING_MAX_OUTPUT_TOKENS,
       }) ?? route.estimatedCostUsd,
   };
+}
+
+/** The contact sheet is made during import. Only the subject references come from the bible. */
+export function groupingSends(
+  references: readonly { path: string }[],
+  baseDir: string,
+  jobs: readonly PlanJob[],
+): ImageSend[] {
+  const routes = routesOf(jobs.filter((job) => job.operation === "vision"));
+  return references.map(({ path }) => ({ path, baseDir, routes }));
 }
 
 export async function proposeGrouping(

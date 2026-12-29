@@ -77,6 +77,7 @@ import {
   planSheet,
   writeSheetContact,
 } from "../sheet/generate.ts";
+import { groupingSends } from "../sheet/group.ts";
 import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
 import type { ImportRecord } from "../sheet/import.ts";
@@ -224,7 +225,8 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     action,
     directionSpecs.length > 0,
   );
-  if (!rendering && directionSpecs[0]) bibleInputPaths(directionSpecs[0], bible.value);
+  const inputs =
+    !rendering && directionSpecs[0] ? bibleInputPaths(directionSpecs[0], bible.value) : undefined;
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
@@ -279,8 +281,11 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const sidedReads =
     sided && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
   const sends: ImageSend[] = [
-    ...(directionSpecs.length > 0 && !rendering
-      ? stillSends({ spec, bible, jobs, operations: ["sheet"], choice })
+    ...(inputs
+      ? [
+          ...stillSends({ spec, bible, jobs, operations: ["sheet"], choice }),
+          ...groupingSends(inputs.subject, bible.dir, jobs),
+        ]
       : []),
     ...Object.values(lockReads).map((path) => ({
       path,
