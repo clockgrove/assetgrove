@@ -29,7 +29,8 @@ export const renditionCommand = defineCommand<RenditionArgs>({
       sourceSha256: { type: "string", description: "full SHA-256 of the selected source bytes" },
       sourceProvenance: {
         type: "string",
-        description: "source provenance (defaults to <source>.provenance.json when present)",
+        description:
+          "source provenance (defaults to the picked record or <source>.provenance.json)",
       },
       out: { type: "string", description: "rendition output root directory" },
       profile: { type: "string", description: "target profile supplying style and frame size" },

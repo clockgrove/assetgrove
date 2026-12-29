@@ -172,7 +172,10 @@ export function flattenFrame(frame: Raster, grey = BACKDROP): Raster {
 }
 
 /** A looping animated WebP of the frames, zoomed and flattened over a neutral opaque backdrop. */
-export function loopPreview(frames: Raster[], options: { durationMs: number }): Uint8Array {
+export function loopPreview(
+  frames: Raster[],
+  options: { durationMs: number | number[] },
+): Uint8Array {
   const first = frames[0];
   if (!first) throw new Error("A loop preview needs at least one frame");
   const zoom = previewZoom(first);
@@ -184,7 +187,10 @@ export function loopPreview(frames: Raster[], options: { durationMs: number }): 
     return out;
   });
   return encodeAnimatedWebp(flat, {
-    durationMs: webpFrameMs(options.durationMs),
+    durationMs:
+      typeof options.durationMs === "number"
+        ? webpFrameMs(options.durationMs)
+        : options.durationMs.map(webpFrameMs),
     loopCount: 0,
     background: [BACKDROP, BACKDROP, BACKDROP, 255],
   });

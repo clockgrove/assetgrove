@@ -68,22 +68,25 @@ function pngWidth(bytes: Uint8Array | string): number | undefined {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(16);
 }
 
-/** The animation speed in frames per second for a frame duration in milliseconds. */
-const speedOf = (durationMs: number | undefined) =>
-  durationMs !== undefined && durationMs > 0 ? 1000 / durationMs : 10;
+type FrameDurationMs = ExtensionContext["raster"]["frameDurationMs"];
 
 /** Godot plays cells in list order. At 1000 fps each unit of relative duration is one ms. */
-function playback(layout: FrameLayout, fallback: number | undefined) {
-  const { durationsMs: times, direction } = layout;
-  const variable = times?.some((ms) => ms !== times[0]);
-  const speed = variable ? 1000 : speedOf(times?.[0] ?? layout.durationMs ?? fallback);
+function playback(
+  layout: FrameLayout,
+  profile: FamiliesContext["profile"],
+  frameDurationMs: FrameDurationMs,
+) {
+  const { direction } = layout;
+  const times = layout.durationsMs?.map((_, i) => frameDurationMs(layout, profile, i));
+  const variable = times?.some((ms) => ms !== times[0]) ? times : undefined;
+  const speed = variable ? 1000 : 1000 / frameDurationMs(layout, profile);
   if (!variable && (!direction || direction === "forward")) return { speed };
   const cells = Array.from({ length: layout.count }, (_, i) => i);
   if (direction === "reverse" || direction === "pingpong_reverse") cells.reverse();
   const order = direction?.startsWith("pingpong")
     ? cells.concat(cells.slice(1, -1).reverse())
     : cells;
-  return { speed, playback: order.map((i): [number, number] => [i, variable ? times![i]! : 1]) };
+  return { speed, playback: order.map((i): [number, number] => [i, variable ? variable[i]! : 1]) };
 }
 
 /** The animation a family is: `<action>_<facing>` when it has both (the documented pattern), else its name. */
@@ -93,6 +96,7 @@ const animationName = (family: FamiliesContext["families"][number]) =>
     : family.name;
 
 async function write(
+  frameDurationMs: FrameDurationMs,
   ctx: FamiliesContext,
   options: SpriteFramesOptions,
   read: TargetRead,
@@ -139,7 +143,7 @@ async function write(
       ...(layout !== undefined && {
         frameWidth: layout.width,
         frameHeight: layout.height,
-        ...playback(layout, frames.durationMs),
+        ...playback(layout, ctx.profile, frameDurationMs),
       }),
       loop: options.loop,
       ...(previousFrames !== undefined && previousFrames > 0 && { previousFrames }),
@@ -169,7 +173,7 @@ async function write(
     ...(uid !== undefined && { uid }),
     frameWidth: frames.width,
     frameHeight: frames.height,
-    speed: speedOf(frames.durationMs),
+    speed: 1000 / frameDurationMs(undefined, ctx.profile),
     animations,
   };
   files[INPUT_PATH] = JSON.stringify(input, null, 2);
@@ -221,7 +225,7 @@ export function spriteFramesPreset(context: ExtensionContext): EnginePreset<Spri
       loop: z.boolean().default(true),
       import: importOptionsSchema(z),
     }),
-    write,
+    write: write.bind(null, context.raster.frameDurationMs),
     check,
     warnings: (ctx, options, read) =>
       textureFilterWarning(ctx.profile, relativePath(options.project, "options.project"), read),

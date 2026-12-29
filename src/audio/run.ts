@@ -6,6 +6,8 @@
 import { declarer, portablePaths } from "../machine-identity.ts";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import type { OriginRecord } from "../origin.ts";
+import { sourceRecords, type RecordInput } from "../transform/source.ts";
 import { protectInputs } from "../file-identity.ts";
 import { localMarkOf } from "../local-use.ts";
 import { InputError } from "../errors.ts";
@@ -99,6 +101,7 @@ export async function runAudioRecipe(
 }
 
 export interface AudioSourceFile {
+  provenance?: RecordInput[];
   digitalSourceType: DigitalSourceType;
   name: string;
   path: string;
@@ -130,6 +133,7 @@ export interface AudioOutputFile {
 
 /** The provenance record of an audio transformation: sources, every step, outputs. */
 export interface AudioTransformRecord {
+  origin?: OriginRecord;
   generator: "transform";
   sourceDeclaration?: SourceDeclaration;
   recipe?: { name?: string; description?: string };
@@ -149,7 +153,10 @@ export interface TransformAudioFilesOptions extends AudioRunOptions {
 }
 
 /** Reads WAV inputs, runs the recipe, writes the WAV outputs and the provenance record. */
-export async function transformAudioFiles(options: TransformAudioFilesOptions): Promise<{
+export async function transformAudioFiles(
+  options: TransformAudioFilesOptions,
+  records = sourceRecords(options.inputs),
+): Promise<{
   record: AudioTransformRecord;
   provenancePath: string;
   plannedFiles: { path: string; bytes: Uint8Array }[];
@@ -160,6 +167,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
     (options.inputs.length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(options.inputName))
   )
     throw new InputError("inputName requires one input and a safe file stem");
+  const { origin, provenance } = records;
   const sources: AudioSourceFile[] = [];
   const items: AudioItem[] = [];
   const seen = new Set<string>();
@@ -186,6 +194,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
     item.digitalSourceType = digitalSourceType;
     items.push(item);
     sources.push({
+      ...(provenance.has(path) && { provenance: provenance.get(path)! }),
       name,
       path,
       sha256: sha256(bytes),
@@ -219,7 +228,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
   if (new Set(planned.map((p) => p.path)).size !== planned.length)
     throw new InputError("two outputs share a name");
   const provenancePath = single ? `${out}.provenance.json` : join(dir, "provenance.json");
-  const inputs = [...options.inputs];
+  const inputs = [...records.inputs];
   if (options.recipePath !== undefined) inputs.push(options.recipePath);
   await protectInputs(inputs, [...planned.map(({ path }) => path), provenancePath]);
 
@@ -259,6 +268,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
   }
   const record: AudioTransformRecord = {
     generator: "transform",
+    ...(origin !== undefined && { origin }),
     ...(options.digitalSourceType !== undefined && {
       sourceDeclaration: sourceDeclaration(options.digitalSourceType, declarer()),
     }),
