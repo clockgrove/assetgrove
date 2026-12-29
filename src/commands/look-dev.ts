@@ -69,11 +69,15 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   // The groom prompts name each season the profile declares and carry its traits.
   const { seasons, traits } = lookdevSettings(profile.value);
   const work = await buildWorkPlan(lookDevCommand, args, {
-    // The subject's own references go to the restyling and view calls; the rest of the bible stays.
-    sends: subjectBibleReferences(spec.value, bible.value, { byLook: true }).map((r) => ({
-      path: r.path,
-      baseDir: bible.dir,
-    })),
+    // Renders of the model, and the subject's own references, go to the restyling and view calls;
+    // the rest of the bible stays.
+    sends: [
+      { path: args.model },
+      ...subjectBibleReferences(spec.value, bible.value, { byLook: true }).map((r) => ({
+        path: r.path,
+        baseDir: bible.dir,
+      })),
+    ],
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["model", "provenance", "spec", "bible", "profile"],
     reads: {

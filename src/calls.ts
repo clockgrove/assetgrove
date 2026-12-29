@@ -231,8 +231,10 @@ export class Caller {
     // The backstop for an image no plan step declared: refused before it is reserved.
     const local = new Map(
       [...references, ...(styleSent ?? [])].flatMap((r) => {
-        // A reference named by its file is looked up too, should its maker have lost the mark.
-        const image = r.local ?? (isAbsolute(r.path) ? localImageAt(r.path) : undefined);
+        // A reference named by its file, or as a frame of it (`walk.png#frame-2`), is looked up
+        // too, should its maker have lost the mark.
+        const image =
+          r.local ?? (isAbsolute(r.path) ? localImageAt(r.path.replace(/#[^/]*$/, "")) : undefined);
         return image ? [[`${image.sha256}\0${image.path}`, image] as const] : [];
       }),
     );

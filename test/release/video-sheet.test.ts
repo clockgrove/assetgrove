@@ -461,19 +461,75 @@ test("a --first-frame or --last-frame marked local is refused by its path in the
   // The spec lies in another folder than the one the command runs in.
   const work = join(world.dir, "work");
   await mkdir(work, { recursive: true });
-  await writeFile(join(work, "pose.png"), encodePng(createRaster(64, 64)));
-  await markLocal(work, join(work, "pose.png"));
-  for (const option of ["--first-frame", "--last-frame"]) {
-    const r = await cli(
-      [
-        ...["generate-sheet", ...base, "--technique", "video"],
-        ...[option, "pose.png", "--dry-run", "--json"],
-      ],
-      { cwd: work },
-    );
+  for (const [i, name] of ["pose.png", "end.png", "open.png"].entries())
+    await writeFile(join(work, name), encodePng(createRaster(64 + i, 64)));
+  const dry = (args: string[]) =>
+    cli(["generate-sheet", ...base, "--technique", "video", ...args, "--dry-run", "--json"], {
+      cwd: work,
+    });
+  const refusedPaths = async (args: string[]) => {
+    const r = await dry(args);
     assert.equal(r.code, 2, r.stdout + r.stderr);
     const { localImages } = JSON.parse(r.stdout).error;
-    assert.equal(localImages.length, 1);
-    assert.match(localImages[0].route, /:video:/);
+    for (const image of localImages) assert.match(image.route, /:video:/);
+    return localImages.map((image: { path: string }) => image.path);
+  };
+  // The suffix, with or without a region, names the picture as it was given.
+  assert.deepEqual(await refusedPaths(["--first-frame", "pose.png#use=local"]), ["pose.png"]);
+  assert.deepEqual(await refusedPaths(["--last-frame", "end.png#xywh=0,0,9,9&use=local"]), [
+    "end.png",
+  ]);
+  await markLocal(work, join(work, "pose.png"));
+  assert.deepEqual(await refusedPaths(["--first-frame", "pose.png"]), ["../../pose.png"]);
+  assert.deepEqual(await refusedPaths(["--last-frame", join(work, "pose.png")]), [
+    "../../pose.png",
+  ]);
+  const both = ["--first-frame", "pose.png", "--last-frame", "end.png#use=local"];
+  assert.equal((await refusedPaths(both)).length, 2);
+  // A marked picture of the same name beside the spec is another picture.
+  await writeFile(join(world.dir, "open.png"), encodePng(createRaster(64, 64)));
+  await markLocal(work, join(world.dir, "open.png"));
+  const open = await dry(["--first-frame", "open.png"]);
+  assert.equal(open.code, 0, open.stdout + open.stderr);
+});
+
+test("with cast scoring the plan checks the lock picture the clip starts from, and no unsent anchor", async () => {
+  const { keyPose: _, ...withoutKeyPose } = shelterSpec;
+  for (const local of ["anchor", "lock"]) {
+    const { world, base } = await files(withoutKeyPose, (bible) => {
+      bible.anchors.positive.push({
+        path: "refs/den.png",
+        role: "mood",
+        subject: "nobody",
+        ...(local === "anchor" && { use: "local" as const }),
+      });
+      bible.identities = {
+        fern: {
+          version: "1",
+          approved: true,
+          ...(local === "lock" && { use: "local" as const }),
+          turnaround: "refs/fern-turnaround.png",
+          signatureFeatures: ["long ears"],
+          proportions: "small body",
+          palette: ["#292433"],
+        },
+      };
+    });
+    const profile = base[base.indexOf("--profile") + 1]!;
+    const data = JSON.parse(await readFile(profile, "utf8"));
+    await writeFile(
+      profile,
+      JSON.stringify({ ...data, identity: { mode: "shadow", question: "cast" } }),
+    );
+    const r = await cli(
+      ["generate-sheet", ...base, "--technique", "video", "--dry-run", "--json"],
+      { cwd: world.dir },
+    );
+    if (local === "anchor") assert.equal(r.code, 0, r.stdout + r.stderr);
+    else {
+      assert.equal(r.code, 2, r.stdout + r.stderr);
+      const routes = JSON.parse(r.stdout).error.localImages.map((i: { route: string }) => i.route);
+      assert.ok(routes.some((route: string) => /:video:/.test(route)));
+    }
   }
 });

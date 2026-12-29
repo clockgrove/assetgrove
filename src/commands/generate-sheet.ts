@@ -152,15 +152,24 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     lock && lockBible !== undefined
       ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
       : {};
+  // A cast's reads hold every image of the bible; its calls send only the locks'.
+  const lockSends =
+    lock?.cast && lockBible !== undefined
+      ? await bibleReads(
+          "lockBible",
+          lockBible,
+          lock.cast.map((m) => m.record.subject),
+        )
+      : lockReads;
   // The subject's own references: the reads of a cast's lock start with the bible's anchors.
   const startFrom =
     startLock && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
   const startReads = lock ? {} : startFrom;
   const baseDir = spec.dir;
   const toVideo = routesFor(jobs, [VIDEO_OPERATION]);
-  // Paths on the command line are the caller's, not the spec folder's.
+  // These paths are the caller's, not the spec folder's: no baseDir.
   const frame = (path: string | undefined, option: string) =>
-    path === undefined ? [] : [{ path: resolve(path), option, ...toVideo }];
+    path === undefined ? [] : [{ path, option, ...toVideo }];
   const identityOperations = [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION];
   const sends: ImageSend[] = [
     ...(video
@@ -176,7 +185,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
         ]
       : stillSends({ spec, bible, jobs, operations: ["sheet"], choice })),
     ...groupingSends(inputs.subject, bible.dir, jobs),
-    ...Object.values(lockReads).map((path) => ({
+    ...Object.values(lockSends).map((path) => ({
       path,
       ...routesFor(jobs, identityOperations),
     })),

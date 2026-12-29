@@ -76,8 +76,8 @@ export function turntableViews(address: string): string[] {
 
 /**
  * The turntable renders of the asset at `media`, for a call that sends them: the pictures beside it
- * named as a view (`front.png`, `view-1.png`), so a reference in `<model>-refs/` is no render, and
- * none of a model beside it with a longer name (`boat-house` beside `boat`). None when the asset is
+ * named as a view (`front.png`, `view-1.png`), but not its references (`<model>-refs/`,
+ * `<model>-turnaround/`) and none of a model beside it with a longer name (`boat-house` beside `boat`). None when the asset is
  * no `.glb` or they cannot be read.
  */
 export function rendersOf(media: string): string[] {
@@ -92,6 +92,8 @@ export function rendersOf(media: string): string[] {
       const name = basename(f, ".png");
       return (
         (TURNTABLE_VIEWS.some((v) => v.name === name) || /^view-\d+$/.test(name)) &&
+        folder !== `${stem}-refs` &&
+        folder !== `${stem}-turnaround` &&
         !others.some((other) => folder.startsWith(other))
       );
     });

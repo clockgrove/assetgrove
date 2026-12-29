@@ -616,3 +616,19 @@ test("plan forecasts the planning call only when its compiler route can be calle
     JSON.stringify(jobs),
   );
 });
+
+test("look-dev refuses a model made from a local file, whose renders its calls show", async () => {
+  const files = await lookDevFiles(await tempDir("assetgrove-plan-step-local-"));
+  const record = `${files.model}.provenance.json`;
+  const provenance = JSON.parse(await readFile(files.provenance, "utf8"));
+  await writeFile(record, JSON.stringify({ ...provenance, sourceFile: { use: "local" } }));
+  const out = await cli([
+    ...["look-dev", "--model", files.model, "--provenance", files.provenance],
+    ...["--spec", files.spec, "--bible", files.bible, "--profile", files.profile],
+    ...["--dry-run", "--json"],
+  ]);
+  assert.equal(out.code, 2, out.stdout + out.stderr);
+  const [image] = JSON.parse(out.stdout).error.localImages;
+  assert.equal(image.path, files.model);
+  assert.match(image.route, /:lookdev/);
+});

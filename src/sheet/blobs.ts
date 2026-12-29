@@ -8,6 +8,8 @@ import { concurrentCalls } from "../calls.ts";
 import type { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { forDecision } from "../identity.ts";
+import type { LocalImage } from "../local-use.ts";
+import { partReference } from "../request.ts";
 import { encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { SHEET_BLOB_OPERATION } from "../routes.ts";
@@ -129,6 +131,7 @@ export async function judgeBlobs(
   sheet: Raster,
   slice: SliceOptions,
   subject: string,
+  local?: LocalImage,
 ): Promise<JudgedBlobs> {
   const blobs = ambiguousBlobs(sheet, slice);
   const asked = blobs.slice(0, SHEET_BLOB_LIMIT);
@@ -140,13 +143,7 @@ export async function judgeBlobs(
     const name = `sheet-blob-${blob.box.x}-${blob.box.y}.png`;
     // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images.
     const reference: LoadedReference = forDecision(
-      {
-        role: "sheet cell with the blob outlined",
-        path: name,
-        mediaType: "image/png",
-        bytes,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-      },
+      partReference({ role: "sheet cell with the blob outlined", path: name, bytes }, { local }),
       "crisp",
     );
     const { result } = await call.decide(

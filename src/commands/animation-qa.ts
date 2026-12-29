@@ -213,9 +213,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
             (j.operation === "identity" && across !== undefined),
         ),
       );
-      return routes.length === 0
-        ? []
-        : [t.path, ...(t.sheet === undefined ? [] : [t.sheet])].map((path) => ({ path, routes }));
+      return routes.length === 0 ? [] : [{ path: t.path, routes }];
     }),
     ...(identityRoutes.length > 0 && args.bible !== undefined
       ? Object.values(await bibleReads("bible", args.bible, [subject as string])).map((path) => ({

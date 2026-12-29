@@ -40,9 +40,13 @@ A command that would send a local image's pixels to a provider, as a reference, 
 }
 ```
 
-`from` is the bible and its entry, or `{ "suffix": "#use=local", "option": "--sheet" }`. `route` is `provider:operation:model`; when the plan cannot tell which of its calls would carry the image, it lists each.
+`from` is the bible and its entry, `{ "suffix": "#use=local", "option": "--sheet" }`, or `{ "record": "<file>" }`, the record of a file made from a local image. `route` is `provider:operation:model`; when the plan cannot tell which of its calls would carry the image, it lists each.
 
-A frame, crop or thumbnail of a local image is local too: a library strip whose frames `fill-facings` or `animation-qa` would show a model, the sheet an import was cut from, the turntable renders `card describe` and `library judge-stale` look at. A direction `fill-facings` mirrors sends nothing, so a local strip can be mirrored.
+A frame, crop or thumbnail of a local image is local too: a library strip whose frames `fill-facings` or `animation-qa` would show a model, the renders `look-dev`, `card describe` and `library judge-stale` make or read of a model.
+
+A file made from a local image is local as well. An import's record and the provenance beside a strip or a staged file name the image (`sheet`, `sourceFile`) with `use: local`, so a strip cut from a local sheet is refused with no mark of its own.
+
+A direction `fill-facings` mirrors sends nothing, so a local strip can be mirrored.
 
 A local image that the request would not send does not stop it: a still of another subject goes ahead.
 

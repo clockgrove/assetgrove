@@ -278,6 +278,15 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     lock && lockBible !== undefined
       ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
       : {};
+  // A cast's reads hold every image of the bible; its calls send only the locks'.
+  const lockSends =
+    lock?.cast && lockBible !== undefined
+      ? await bibleReads(
+          "lockBible",
+          lockBible,
+          lock.cast.map((m) => m.record.subject),
+        )
+      : lockReads;
   // Every handedness call sends the lock's turnaround, whatever the identity mode.
   const sidedReads =
     sided && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
@@ -301,7 +310,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       : []),
     // A rendered direction is a picture of the model: the calls that judge it send its pixels.
     ...(rendering && judged.routes?.length ? [{ path: rendering.path, ...judged }] : []),
-    ...Object.values(lockReads).map((path) => ({
+    ...Object.values(lockSends).map((path) => ({
       path,
       ...routesFor(jobs, [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION]),
     })),

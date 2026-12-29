@@ -56,7 +56,7 @@ import {
 import type { StripQaResult } from "./run.ts";
 import { matteBackground } from "./halo.ts";
 import type { LocalImage } from "../local-use.ts";
-import { localImageAt, noteRead } from "../local-use.ts";
+import { noteRead } from "../local-use.ts";
 
 /**
  * Per frame of a fixed strip, the background its matte removed: from the frames' own transforms (a
@@ -89,8 +89,6 @@ export function fixedBackgrounds(
 export interface StripTarget {
   family: string;
   path: string;
-  /** The sheet its frames were cut from (an import's): its `use: local` is the strip's too. */
-  sheet?: string;
   frame: Size;
   anchor: Point;
   durationMs?: number;
@@ -228,7 +226,6 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
         judgedTemplate: record.judgedTemplates[family],
       }),
     path: join(importDir, "preview", `${family}.png`),
-    sheet: record.sheet.path,
     ...((l) => ({
       frame: l.frame,
       anchor: l.anchor,
@@ -453,8 +450,7 @@ export async function runAnimationQa(options: {
   };
   const judging = concurrentCalls(
     options.targets.map((t, i) => async () => {
-      const { raster, origin, ...strip } = await readStrip(t.path);
-      const local = strip.local ?? (t.sheet === undefined ? undefined : localImageAt(t.sheet));
+      const { raster, origin, local } = await readStrip(t.path);
       const holeSources =
         call && vision
           ? await readHoleSources(t, Math.floor(raster.width / t.frame.width))

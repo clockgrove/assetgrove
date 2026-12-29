@@ -1,9 +1,9 @@
 /** The commands that send an image refuse exactly the local ones they would send. */
-import { approve } from "../fixtures/env.ts";
+import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -231,4 +231,77 @@ test("the Caller refuses a frame, crop or thumbnail of a local picture, marked o
     );
   // A video's frame is encoded again, and keeps the mark.
   assert.equal(sentFrame({ ...marked, bytes }, "first frame", 10_000_000).local, local);
+});
+
+test("a strip cut from a sheet marked local is refused wherever its frames would go, and still measured", async () => {
+  for (const by of ["suffix", "bible"]) {
+    const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+    const sheet = join(root, "sheet.png");
+    const flags = await importFlags(root, by === "suffix" ? `${sheet}#use=local` : sheet);
+    // A clean sheet: importing it makes no call.
+    const clean = createRaster(640, 64);
+    clean.data.fill(255);
+    for (let f = 0; f < 10; f++)
+      for (let y = 12; y < 52; y++)
+        for (let x = 20; x < 40; x++) setPixel(clean, f * 64 + x, y, [180, 40, 40, 255]);
+    await writeFile(sheet, encodePng(clean));
+    if (by === "bible") await markLocal(root, sheet);
+    // A target whose manifest leaves the record out keeps it beside the strip.
+    const profileData = {
+      ...syntheticProfile(),
+      manifest: { path: "{{output.path}}", review: { status: "pending" } },
+      validator: { command: [process.execPath, "-e", "0", "{{manifest}}"] },
+    };
+    await writeFile(join(root, "profile.json"), JSON.stringify(profileData));
+    approveProfile(profileData, { targetDir: root });
+    const at = { cwd: root };
+    const imported = await cli(
+      [...flags, "--no-propose", "--digital-source-type", "digitalCreation"],
+      at,
+    );
+    assert.equal(imported.code, 0, imported.stdout + imported.stderr);
+    const { importDir } = JSON.parse(imported.stdout);
+    const grouping = join(root, "grouping.json");
+    await writeFile(
+      grouping,
+      JSON.stringify({
+        status: "confirmed",
+        families: [{ name: "walk", frames: [5, 6, 7, 8, 9, 10], reason: "walks" }],
+        unassigned: [1, 2, 3, 4],
+      }),
+    );
+    const wrote = await cli(
+      ["write-families", "--import", importDir, "--target", root, "--grouping", grouping, "--json"],
+      at,
+    );
+    assert.equal(wrote.code, 0, wrote.stdout + wrote.stderr);
+    const profile = ["--profile", join(root, "profile.json")];
+    const strips = [
+      join(importDir, "preview", "walk.png"),
+      ...(await readdir(root, { recursive: true }))
+        .filter((f) => f.endsWith(".png.provenance.json"))
+        .map((f) => join(root, f.slice(0, -".provenance.json".length))),
+    ];
+    assert.equal(strips.length, 2, "the preview and the strip in the library");
+    const requests = [
+      ["animation-qa", "--import", importDir],
+      ...strips.flatMap((strip) => [
+        ["animation-qa", "--strip", strip, "--family", "walk", ...profile],
+        ["fix-frame", "--strip", strip, "--family", "walk", ...profile, "--frame", "3"].concat([
+          "--from",
+          "2",
+        ]),
+      ]),
+    ];
+    for (const request of requests) {
+      const out = await cli([...request, "--out", join(root, "out"), "--dry-run", "--json"], at);
+      assert.equal(out.code, 2, `${by} ${request.join(" ")}\n${out.stdout}${out.stderr}`);
+      assert.ok(JSON.parse(out.stdout).error.localImages.length > 0);
+    }
+    const measured = await cli(
+      [...requests[0]!, "--out", join(root, "out"), "--no-vision", "--json"],
+      at,
+    );
+    assert.notEqual(measured.code, 2, measured.stdout + measured.stderr);
+  }
 });
