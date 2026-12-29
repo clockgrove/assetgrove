@@ -1,6 +1,6 @@
 /**
  * Sheet generation, the first animation technique: one request asks
- * the model for a whole cycle as one contact sheet, which keeps identity consistent across frames,
+ * the model for a whole animation as one contact sheet, which keeps identity consistent across frames,
  * and the sheet then goes through the same import path as a sheet made anywhere else.
  */
 import { sourcePath } from "../image/region.ts";
@@ -153,6 +153,21 @@ export function sheetBrief(value: unknown, allow: readonly string[] = []): Gener
   return brief as GenerationBrief;
 }
 
+/** Generation assumes a cycle unless the chosen template explicitly says otherwise. */
+export function promptLoops(template: MotionTemplate | undefined): boolean {
+  return template?.loop !== false;
+}
+
+export function motionEnding(loop: boolean, medium: "sheet" | "video"): string {
+  if (medium === "video")
+    return loop
+      ? "Repeat the cycle steadily so that the character returns to the first frame's pose."
+      : "The action ends in its final pose at the end of the clip; it does not repeat.";
+  return loop
+    ? "Consecutive frames change only the pose, so the last frame flows back into the first."
+    : "Consecutive frames change only the pose. The action plays once and ends in its final pose.";
+}
+
 /**
  * The family's motion as the sheet prompt states it: the template's description and beats, a held
  * pose when its silhouette barely changes, the loop; then the brief's purpose, setting and motion.
@@ -175,7 +190,7 @@ export function motionLines(
     );
     if (template.silhouette.max <= 0.2)
       lines.push(
-        "Hold the pose for the whole cycle: the outline changes only a little from one frame to the next. Never show the character moving into or out of the pose.",
+        `Hold the pose for the whole ${template.loop ? "cycle" : "action"}: the outline changes only a little from one frame to the next. Never show the character moving into or out of the pose.`,
       );
     if (template.loop)
       lines.push("The cycle loops: the last frame leads straight back into the first.");
@@ -200,12 +215,12 @@ const FACING_GLOSS: Record<string, string> = {
 /**
  * The labelled layout's frame-by-frame guidance: each of the family's beats on its nearest
  * frame, and each other frame named as the in-between of the beats around it, so a model spreads
- * one cycle over every frame and draws every beat. None without beats or for one frame.
+ * the action over every frame and draws every beat. None without beats or for one frame.
  */
 export function frameGuidance(template: MotionTemplate | undefined, count: number): string[] {
   const beats = [...(template?.beats ?? [])].sort((a, b) => a.at - b.at);
   if (beats.length === 0 || count < 2) return [];
-  const loop = template?.loop === true;
+  const loop = promptLoops(template);
   const name = (b: { name: string }) => b.name.replace(/[-_]+/g, " ");
   // The frame each beat lands on; a beat whose frame an earlier beat took is left out.
   const at = new Map<number, (typeof beats)[number]>();
@@ -214,7 +229,7 @@ export function frameGuidance(template: MotionTemplate | undefined, count: numbe
     if (!at.has(frame)) at.set(frame, b);
   }
   const lines = [
-    `Frame by frame, the ${count} frames make one cycle, each a small step on from the frame before:`,
+    `Frame by frame, the ${count} frames ${loop ? "make one cycle" : "show the action"}, each a small step on from the frame before:`,
   ];
   for (let i = 0; i < count; i++) {
     const beat = at.get(i);
@@ -252,6 +267,19 @@ function sheetGround(ground?: string): string {
   return `${background} across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`;
 }
 
+function sheetInstructions(
+  spec: AssetSpec,
+  grid: FrameGrid,
+  loop: boolean,
+  sheet: "a sprite sheet" | "one sheet",
+) {
+  const columns = sheetColumns(grid.count);
+  const rows = Math.ceil(grid.count / columns);
+  const draw = `Draw one complete "${spec.animationFamily}" ${loop ? "animation cycle" : "action"} of ${grid.count} frames, as ${sheet} of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`;
+  const continuity = `The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. ${motionEnding(loop, "sheet")}`;
+  return { draw, continuity };
+}
+
 /** The sheet request, composed from the spec and the bible, never typed freehand. */
 export function buildSheetPrompt(
   spec: AssetSpec,
@@ -262,11 +290,11 @@ export function buildSheetPrompt(
   motion: string[] = [],
   /** Set only for a `fill-facings` direction: the existing directions' roles; adds the facing lines. */
   directionRoles?: string[],
+  loop = true,
 ): string {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
-  const columns = sheetColumns(grid.count);
-  const rows = Math.ceil(grid.count / columns);
+  const { draw, continuity } = sheetInstructions(spec, grid, loop, "a sprite sheet");
   const roles = [
     ...(keyPose ? ["approved key pose"] : []),
     ...inputs.subject.map((r) => r.role),
@@ -277,14 +305,14 @@ export function buildSheetPrompt(
   return [
     `Animation contact sheet for the style bible version ${bible.version}.`,
     description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
-    `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as a sprite sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
+    draw,
     ...(directionRoles ? facingLines(spec) : []),
     ...(directionRoles && directionRoles.length > 0
       ? [
           "The existing directions show the same character from other sides: keep its design, colours, proportions and scale.",
         ]
       : []),
-    "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
+    continuity,
     ...motion,
     ...(grid.artHeight === undefined
       ? [
@@ -314,11 +342,11 @@ export function sheetLayout(
   motion: string[] = [],
   directionRoles?: string[],
   note?: string,
+  loop = true,
 ): PromptLayout {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
-  const columns = sheetColumns(grid.count);
-  const rows = Math.ceil(grid.count / columns);
+  const { draw, continuity } = sheetInstructions(spec, grid, loop, "one sheet");
   return {
     style: styleText(spec, bible, [
       "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
@@ -345,10 +373,10 @@ export function sheetLayout(
     subject: withNote(
       [
         description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
-        `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as one sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
+        draw,
         // Every faced sheet states its facing on this route, and restates it last.
         ...facingLines(spec),
-        "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
+        continuity,
         ...motion,
         ...(grid.artHeight === undefined
           ? [scaledLine(grid, "Each frame")]
@@ -464,6 +492,8 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   ]);
   const choice = chosen;
   const template = choice.template;
+  const loop = promptLoops(template);
+  const motion = motionLines(template, options.brief);
   const directions = options.directions ?? [];
   const fill = options.directions !== undefined;
   if (!nativeAlphaRoute(call.route("sheet")))
@@ -479,8 +509,9 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
       grid,
       inputs,
       keyPose.length > 0,
-      motionLines(template, options.brief),
+      motion,
       fill ? directions.map((r) => r.role) : undefined,
+      loop,
     ),
     options.note,
   );
@@ -497,9 +528,10 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
       grid,
       inputs,
       keyPose.length > 0,
-      [...motionLines(template, options.brief), ...frameGuidance(template, grid.count)],
+      [...motion, ...frameGuidance(template, grid.count)],
       fill ? directions.map((r) => r.role) : undefined,
       options.note,
+      loop,
     ),
   });
   // The record check, when one ran, is recorded with the sheet's own calls.

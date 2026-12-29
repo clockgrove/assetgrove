@@ -59,7 +59,14 @@ import type {
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
 import { planGroupingCall } from "./group.ts";
 import { SliceError } from "./slice.ts";
-import { importGenerated, motionLines, sheetColumns, templateRequest } from "./generate.ts";
+import {
+  importGenerated,
+  motionEnding,
+  motionLines,
+  promptLoops,
+  sheetColumns,
+  templateRequest,
+} from "./generate.ts";
 import type { GenerateSheetOptions } from "./generate.ts";
 
 /** The clip's length asked for, in seconds: room for a cycle or two at the model's frame rate. */
@@ -135,11 +142,7 @@ export function buildVideoPrompt(
       ? `Animate the character in the first frame through a "${spec.animationFamily}" animation cycle, performed in place.`
       : `Animate the character in the first frame through one "${spec.animationFamily}" action, performed in place, once over the whole clip.`,
     "The same character throughout: identical design, colours, proportions and scale. The whole figure stays in view, uncropped, with the feet on one ground line.",
-    bounded
-      ? "The clip ends on the given last frame."
-      : loop
-        ? "Repeat the cycle steadily so that the character returns to the first frame's pose."
-        : "The action ends in its final pose at the end of the clip; it does not repeat.",
+    bounded ? "The clip ends on the given last frame." : motionEnding(loop, "video"),
     ...motion,
     `Frames will be cut into ${grid.count}-frame game sprites of ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette readable.`,
     "Static camera: no camera motion, pan, zoom or cut.",
@@ -342,9 +345,7 @@ export async function generateVideoCycle(
   const choice = await new TemplateChooser(templatesFor(profile), call).choose(
     templateRequest(spec),
   );
-  // Only a template with loop: false is a one-shot action, whose frames span the clip; a family
-  // no template describes is a cycle like any animation family, its loop closed.
-  const loop = choice.template?.loop !== false;
+  const loop = promptLoops(choice.template);
   const prompt = withNote(
     buildVideoPrompt(spec, bible, grid, bounded, motionLines(choice.template, options.brief), loop),
     options.note,
