@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { compareRasters, renderCompare } from "../src/compare.ts";
 import { parseRegion } from "../src/regions.ts";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -1093,28 +1093,46 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     assert.ok(existsSync(join(f.runDir, "compare.png")));
     assert.equal(typeof f.candidates[0].outsideChange, "number");
     const region = "0,0,40,40 view 1 : lighten the nose";
-    const frontRound = await runCommand(
-      requestChangeCommand,
-      { ...args, bible, region: [region], candidates: 2 },
-      context(),
-    );
-    assert.equal(frontRound.exitCode, 0, frontRound.error?.message);
-    const front = async (runDir: string, n: number) =>
-      decodePng(await readFile(join(runDir, `c${n}-character-3d`, "front.png")));
-    const original = await front(staged.fields["runDir"] as string, 1);
-    const changed = frontRound.fields["runDir"] as string;
-    const rows = await Promise.all(
-      [1, 2].map(async (number) => ({
-        number,
-        comparison: await compareRasters(original, await front(changed, number), [
-          parseRegion(region),
-        ]),
-      })),
-    );
-    assert.deepEqual(
-      await readFile(join(changed, "compare.png")),
-      Buffer.from(encodePng(renderCompare(rows))),
-    );
+    for (const prefix of ["", "lod0-", "after-summer-"]) {
+      if (prefix) {
+        // Derived runs stage their cameras under prefixed names.
+        const source = JSON.parse(kept);
+        const artifacts = [];
+        for (const camera of ["back", "front"]) {
+          const path = `c1-character-3d/${prefix}${camera}.png`;
+          await copyFile(
+            join(dirname(sourceRunFile), "c1-character-3d", camera + ".png"),
+            join(dirname(sourceRunFile), path),
+          );
+          artifacts.push(path);
+        }
+        source.candidates[0].artifacts = artifacts;
+        await writeFile(sourceRunFile, JSON.stringify(source));
+      }
+      const frontRound = await runCommand(
+        requestChangeCommand,
+        { ...args, bible, region: [region], candidates: 2 },
+        context(),
+      );
+      assert.equal(frontRound.exitCode, 0, frontRound.error?.message);
+      const front = async (runDir: string, n: number) =>
+        decodePng(await readFile(join(runDir, `c${n}-character-3d`, "front.png")));
+      const original = await front(staged.fields["runDir"] as string, 1);
+      const changed = frontRound.fields["runDir"] as string;
+      const rows = await Promise.all(
+        [1, 2].map(async (number) => ({
+          number,
+          comparison: await compareRasters(original, await front(changed, number), [
+            parseRegion(region),
+          ]),
+        })),
+      );
+      assert.deepEqual(
+        await readFile(join(changed, "compare.png")),
+        Buffer.from(encodePng(renderCompare(rows))),
+        prefix,
+      );
+    }
     const review = join(dir, "characters/fern/fern.review.json");
     const record = parseReview(await readFile(review, "utf8"), review);
     assert.equal(versionStatus(record, record.versions[0]!.sha256), "changes-requested");
