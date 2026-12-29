@@ -3,6 +3,7 @@
  * the model for a whole cycle as one contact sheet, which keeps identity consistent across frames,
  * and the sheet then goes through the same import path as a sheet made anywhere else.
  */
+import { sourcePath } from "../image/region.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MAX_KEY_FRAMES, keyIndexes, writeContactRows } from "../contact.ts";
@@ -522,7 +523,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
         animationFamily: spec.animationFamily,
         requestedFrames: grid.count,
         columns: sheetColumns(grid.count),
-        ...(keyPose[0] && { keyPose: { path: keyPose[0].path, sha256: keyPose[0].sha256 } }),
+        ...(keyPose[0] && { keyPose: sourcePath(keyPose[0]) }),
       },
       calls: generationCalls,
     },

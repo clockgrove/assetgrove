@@ -1,3 +1,4 @@
+import { referenceRecord } from "./image/region.ts";
 import { pictureCheck } from "./picture-check.ts";
 /**
  * Identity lock v1 (docs/generation-knobs.md): every candidate of a character with an identity lock
@@ -270,7 +271,7 @@ export async function loadIdentity(
         proportions: lock.proportions,
         palette: lock.palette,
       },
-      references: references.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
+      references: references.map(referenceRecord),
     },
     references,
   };

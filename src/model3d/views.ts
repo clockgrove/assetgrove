@@ -7,6 +7,7 @@
  * first expensive call: at the plan step, with no call, when the bible alone decides it
  * (`requireSubjectReferences`), else once its references are judged (`requireFront`).
  */
+import { referenceRecord } from "../image/region.ts";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Caller } from "../calls.ts";
@@ -327,9 +328,7 @@ export function requireFront(references: ReferenceViewNote[]): void {
 /** The views as recorded in provenance, one per reference. */
 export function viewRecord(references: ViewedReference[]) {
   return references.map((r) => ({
-    role: r.role,
-    path: r.path,
-    sha256: r.sha256,
+    ...referenceRecord(r),
     view: r.view,
     viewSource: r.viewSource,
     ...(r.probability !== undefined && { probability: Math.round(r.probability * 1e4) / 1e4 }),

@@ -14,7 +14,7 @@ import { alphaThreshold } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
 import type { Point, TargetProfile } from "../types.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
-import { regionFields } from "../image/region.ts";
+import { sourceRecord } from "../image/region.ts";
 
 export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const { bytes, spec, profile } = input;
@@ -58,9 +58,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
       parameters: { frame: { width, height }, frameCount: 1, anchor },
       sourceFile: {
         name,
-        sha256: input.region?.sha256 ?? sha256(bytes),
-        mediaType: input.region?.mediaType ?? mediaType,
-        ...regionFields(input.region),
+        ...sourceRecord({ sha256: sha256(bytes), mediaType, region: input.region }),
         ...(input.local && { use: "local" as const }),
       },
       steps: [metadataStep(input.digitalSourceType, [pixelHash(image)])],

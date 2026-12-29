@@ -24,7 +24,7 @@ import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import jpeg from "jpeg-js";
 import { decodeImage, encodeReferencePng, encodePng } from "../image/raster.ts";
-import { loadSourceReference, regionFields, splitImageArg } from "../image/region.ts";
+import { loadSourceReference, sourcePath, splitImageArg } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
@@ -395,15 +395,11 @@ export async function generateVideoCycle(
   const columns = sheetColumns(grid.count);
   const sheet = encodePng(joinSheet(chosen, columns, GUTTER, borderColour(chosen[0] as Raster)));
   const model = routes[VIDEO_OPERATION]!.model;
-  const ref = (r: LoadedReference) => ({
-    path: r.path,
-    sha256: r.region?.sha256 ?? r.sha256,
-    ...regionFields(r.region),
-  });
   // The transforms between the frame given and the frame sent: composited onto the flat colour,
   // then encoded (and shrunk) to go inline.
   const sent = (r: SentFrame) => ({
-    ...ref(r),
+    path: r.path,
+    sha256: r.sha256,
     flattenedOnto: hex(VIDEO_BACKGROUND),
     encoding: r.encoding,
   });
@@ -429,10 +425,10 @@ export async function generateVideoCycle(
           animationFamily: spec.animationFamily,
           requestedFrames: grid.count,
           columns,
-          ...(keyPose[0] && { keyPose: ref(keyPose[0]) }),
-          firstFrame: { ...ref(start), sent: sent(frames.first) },
+          ...(keyPose[0] && { keyPose: sourcePath(keyPose[0]) }),
+          firstFrame: { ...sourcePath(start), sent: sent(frames.first) },
           ...(end !== undefined &&
-            frames.last && { lastFrame: { ...ref(end), sent: sent(frames.last) } }),
+            frames.last && { lastFrame: { ...sourcePath(end), sent: sent(frames.last) } }),
           video: videoRecord,
           decode: {
             ...decoded.decodedBy,
