@@ -36,6 +36,7 @@ import { checkWrites } from "../paths.ts";
 import { loadSettings } from "../settings.ts";
 import { operationSpec } from "./operations.ts";
 import { readRecipe, transformFiles } from "./run.ts";
+import { sourceRecords } from "./source.ts";
 import { rasterEngine } from "./raster-engine.ts";
 import type { RunOptions, TransformRecord } from "./run.ts";
 
@@ -148,22 +149,11 @@ export async function buildRendition(options: RenditionOptions) {
       );
     }
   }
-  const sidecar = resolve(options.sourceProvenance ?? `${source}.provenance.json`);
-  let provenanceBytes: Uint8Array | undefined;
-  try {
-    provenanceBytes = new Uint8Array(await readFile(sidecar));
-  } catch (error) {
-    if (
-      options.sourceProvenance !== undefined ||
-      (error as NodeJS.ErrnoException).code !== "ENOENT"
-    ) {
-      throw new InputError(`cannot read source provenance ${sidecar}`, { cause: error });
-    }
-  }
-  let sourceProvenance: Record<string, unknown> | undefined;
+  const records = sourceRecords([source], options.sourceProvenance);
+  const { path: sidecar, bytes: provenanceBytes, record: selected } = records.selected!;
+  let sourceProvenance = selected;
   let disclosure = readDigitalSourceType(sourceBytes, sniffMediaType(sourceBytes));
-  if (provenanceBytes !== undefined) {
-    sourceProvenance = json(provenanceBytes, sidecar);
+  if (sourceProvenance && provenanceBytes) {
     if (isRawTransformRecord(sourceProvenance)) {
       const outputs = sourceProvenance.outputs;
       const matched = Array.isArray(outputs)
@@ -215,24 +205,30 @@ export async function buildRendition(options: RenditionOptions) {
     record: TransformRecord | AudioTransformRecord;
     plannedFiles: { path: string; bytes: Uint8Array }[];
   } = audio
-    ? await transformAudioFiles({
-        recipe,
-        inputs: [source],
-        inputName: options.name ?? "rendition",
-        out: join(resolve(options.out), "planned"),
-        digitalSourceType: disclosure,
-        dryRun: true,
-      })
-    : await transformFiles({
-        ...options,
-        recipe,
-        inputs: [source],
-        inputName: options.name ?? "rendition",
-        out: join(resolve(options.out), "planned"),
-        digitalSourceType: disclosure,
-        dryRun: true,
-        engines,
-      });
+    ? await transformAudioFiles(
+        {
+          recipe,
+          inputs: [source],
+          inputName: options.name ?? "rendition",
+          out: join(resolve(options.out), "planned"),
+          digitalSourceType: disclosure,
+          dryRun: true,
+        },
+        records,
+      )
+    : await transformFiles(
+        {
+          ...options,
+          recipe,
+          inputs: [source],
+          inputName: options.name ?? "rendition",
+          out: join(resolve(options.out), "planned"),
+          digitalSourceType: disclosure,
+          dryRun: true,
+          engines,
+        },
+        records,
+      );
   // transformFiles reads the source itself. Refuse a source changed during planning as well.
   if (plan.record.sources[0]?.sha256 !== expected)
     throw new InputError("source SHA-256 changed during planning");
@@ -355,7 +351,7 @@ export async function buildRendition(options: RenditionOptions) {
   };
   const files = plan.plannedFiles.map((file, i) => ({ ...file, path: outputs[i]!.path }));
   if (!options.preview) {
-    const protectedPaths = [source, recipePath, ...(provenanceBytes ? [sidecar] : [])];
+    const protectedPaths = [...records.inputs, recipePath];
     if (options.profile) protectedPaths.push(options.profile);
     const protectedStats = await Promise.all(protectedPaths.map((p) => stat(p)));
     // Check all existing targets before writing anything, including links to an input.

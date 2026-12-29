@@ -20,6 +20,7 @@ assetgrove ops --json
 - A header declaring more than 67,108,864 pixels exits 2 before decoding. The error gives the dimensions and limit.
 - An input keeps its format when an engine can encode it; JPEG is written as PNG unless a `convert` step says otherwise.
 - Outputs are named after the source: `slice` adds `-f001`, `-f002`…, `renditions` adds `@1x` and `@2x`, `join` adds `-strip` or `-sheet`.
+- For each input, the transform reads the picked provenance file or manifest, falling back to `<source>.provenance.json` when no location is recorded. If a current review exists, a missing fallback record stops the transform. It lists each record file and its SHA-256 under `sources[].provenance` and keeps the supplier’s terms.
 - The provenance record goes beside the output as `<out>.provenance.json`, or `<dir>/provenance.json`.
 - An input file is never overwritten.
 
@@ -107,7 +108,7 @@ assetgrove rendition --recipes .assetgrove/recipes --recipe icon \
 - `--recipe` is a recipe file's stem. Remove `--preview` to write.
 - `--preview` runs the transform in memory and reports the output paths, byte hashes and provenance path, writing nothing.
 - Outputs go to `<out>/<digest>/`, named `rendition` plus any operation suffixes, with a `provenance.json`. The digest covers the source bytes, the resolved recipe, the engine and encoder versions, the style and the disclosure, so any change gives a new directory. Recipe formatting and key order do not.
-- `--source-provenance`, or a `<source>.provenance.json` found beside the source, is kept under `sourceProvenance`; it must name the same source bytes.
+- The rendition saves the picked record or sidecar under `sourceProvenance`. Use `--source-provenance` to supply a record explicitly. It must identify the same source bytes and cannot remove a picked supplier’s terms.
 - An undeclared source needs `--digital-source-type`.
 - A WAV source takes a recipe of audio operations; an image source takes only raster ones.
 - `rendition` writes build files only; it never selects, approves or adds a library version.
