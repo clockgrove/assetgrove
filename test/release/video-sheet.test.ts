@@ -5,7 +5,13 @@
  * to end test skips without `ffmpeg` on PATH, as the AAC tests do.
  */
 import "../fixtures/env.ts";
-import { approve, approveCommand, approveProfile, writeSettings } from "../fixtures/env.ts";
+import {
+  approve,
+  approveCommand,
+  approveProfile,
+  ledgerPath,
+  writeSettings,
+} from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -148,6 +154,69 @@ test("a frame too large to go inline is sent as JPEG, shrunk until it fits the g
   assert.ok(Math.ceil(sent.bytes.length / 3) * 4 <= VIDEO_INLINE_LIMIT);
   assert.deepEqual(sent.encoding, { format: "jpeg", width: 243, height: 243, quality: 90 });
   assert.equal(sent.sha256, hashOf(sent.bytes));
+});
+
+async function localTurnaround() {
+  return files(shelterSpec, (b) => {
+    b.anchors.positive[1]!.use = "local";
+  });
+}
+
+function checkRefusal(r: Awaited<ReturnType<typeof cli>>, dir: string, operations: string[]) {
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  const { error } = JSON.parse(r.stdout);
+  assert.equal(error.code, "invalid_input");
+  assert.deepEqual(
+    error.localImages.map((image: { route: string }) => image.route.split(":")[1]).sort(),
+    operations,
+  );
+  for (const image of error.localImages) {
+    assert.equal(image.path, "refs/fern-turnaround.png");
+    assert.deepEqual(image.from, { bible: join(dir, "BIBLE.md"), entry: "anchors.positive[1]" });
+  }
+}
+
+test("video grouping dry run names the local turnaround and vision route", async () => {
+  const { world, base } = await localTurnaround();
+  const r = await cli(["generate-sheet", ...base, "--technique", "video", "--dry-run", "--json"]);
+  checkRefusal(r, world.bibleDir, ["vision"]);
+});
+
+test("video grouping refuses before reserving the prompt check or clip", async () => {
+  const { world, base } = await localTurnaround();
+  const before = existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : "";
+  const r = await cli(["generate-sheet", ...base, "--technique", "video", "--json"]);
+  checkRefusal(r, world.bibleDir, ["vision"]);
+  assert.equal(existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : "", before);
+  assert.equal(existsSync(world.runsDir), false);
+});
+
+test("sheet generation reports both routes for the local turnaround", async () => {
+  const { world, base } = await localTurnaround();
+  const r = await cli(["generate-sheet", ...base, "--dry-run", "--json"]);
+  checkRefusal(r, world.bibleDir, ["sheet", "vision"]);
+});
+
+test("video ignores a local anchor belonging to another subject", {
+  skip: !executable,
+}, async () => {
+  const { world, base } = await files(shelterSpec, (b) => {
+    b.anchors.positive[2]!.use = "local";
+  });
+  const { r } = await videoRun(world.dir, base, await syntheticClip(world.dir));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+});
+
+test("a finished video request is reused without another clip", { skip: !executable }, async () => {
+  const { world, base } = await files();
+  const clip = await syntheticClip(world.dir);
+  const first = await videoRun(world.dir, base, clip);
+  assert.equal(first.r.code, 0, first.r.stdout + first.r.stderr);
+  const { r, sent } = await videoRun(world.dir, base, clip);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(JSON.parse(r.stdout).reused, true);
+  assert.equal(JSON.parse(r.stdout).runId, JSON.parse(first.r.stdout).runId);
+  assert.equal((await sent()).length, 1);
 });
 
 test("generate-sheet --technique video --dry-run prices the video call in place of the sheet", async () => {
