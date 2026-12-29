@@ -347,8 +347,11 @@ test("fractional frame time reaches SpriteFrames as exact fps", async () => {
 test("SpriteFrames takes both its default speed and individual holds from core", async () => {
   const core = extensionContext("godot", undefined, {});
   // Distinct values make a local copy of the timing rule observable.
-  const frameDurationMs: typeof core.raster.frameDurationMs = (layout, _profile = {}, index = 0) =>
-    layout ? 60 + index * 100 : 125;
+  const frameDurationMs: typeof core.raster.frameDurationMs = (
+    layout,
+    _profile = {},
+    index: number = 0,
+  ) => (layout ? 60 + index * 100 : 125);
   const timed = spriteFramesPreset({ ...core, raster: { ...core.raster, frameDurationMs } });
   const seen: ToolRunOptions[] = [];
   const base = context(scripted(seen, { ok: true, errors: [] }));
