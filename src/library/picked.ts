@@ -56,7 +56,7 @@ function reviewedAsset(dir: string, file: string): string | undefined {
     const review = parseReview(readFileSync(path, "utf8"), path);
     const current = currentVersion(review);
     if (
-      current?.provenancePath &&
+      current &&
       review.annotations.some(
         (a) =>
           typeof a.target !== "string" &&
@@ -86,7 +86,8 @@ export function recordLocation(file: string, id?: string) {
     (existsSync(file)
       ? (cardFor(dir, basename(file)) ?? reviewedAsset(dir, basename(file)))
       : undefined);
-  const beside = () => ({
+  const beside = (reviewed = false) => ({
+    ...(reviewed && { reviewed }),
     path: libraryPath(dir, dir, basename(file) + ".provenance.json", file),
     kind: "beside" as const,
   });
@@ -113,11 +114,11 @@ export function recordLocation(file: string, id?: string) {
     };
   }
   const cardPath = libraryPath(dir, dir, asset + ".md", file);
-  if (!existsSync(cardPath)) return beside();
+  if (!existsSync(cardPath)) return beside(version !== undefined);
   const card = parseCard(readFileSync(cardPath, "utf8"), cardPath);
   const sources = (card.data["sources"] ?? []) as { id: string; resource: string }[];
   const named = sources.find((s) => s.id === "provenance");
-  if (!named) return beside();
+  if (!named) return beside(version !== undefined);
   let root = dir;
   try {
     root = libraryRootOf(dir, file).root;
@@ -142,11 +143,14 @@ export function readPickedRecord(location: ReturnType<typeof recordLocation>) {
 
 /** Transforms need the exact container bytes and cannot ignore a broken optional sidecar. */
 export function readRecordInput(
-  { path, kind }: ReturnType<typeof recordLocation>,
+  location: ReturnType<typeof recordLocation>,
   strict = true,
 ):
   | { path: string; record?: undefined; bytes?: undefined }
   | { path: string; record: Record<string, unknown>; bytes: Uint8Array } {
+  const { path, kind } = location;
+  // Older reviews can establish a pick without recording its external provenance path.
+  const optional = kind === "beside" && !(strict && location.reviewed);
   try {
     const bytes = readFileSync(path);
     const value = JSON.parse(bytes.toString("utf8"));
@@ -156,10 +160,10 @@ export function readRecordInput(
     const record = findProvenance(value);
     if (record) return { path, record, bytes };
     // Loose sidecars can predate full hand-off records.
-    if (kind === "beside" && value && typeof value === "object" && !Array.isArray(value))
+    if (optional && value && typeof value === "object" && !Array.isArray(value))
       return { path, record: value, bytes };
   } catch (cause) {
-    if (kind === "beside" && (cause as NodeJS.ErrnoException).code === "ENOENT") return { path };
+    if (optional && (cause as NodeJS.ErrnoException).code === "ENOENT") return { path };
     if (strict || kind === "stored")
       throw new InputError(`${path}: cannot read provenance`, { cause });
   }

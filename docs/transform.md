@@ -20,7 +20,7 @@ assetgrove ops --json
 - A header declaring more than 67,108,864 pixels exits 2 before decoding. The error gives the dimensions and limit.
 - An input keeps its format when an engine can encode it; JPEG is written as PNG unless a `convert` step says otherwise.
 - Outputs are named after the source: `slice` adds `-f001`, `-f002`…, `renditions` adds `@1x` and `@2x`, `join` adds `-strip` or `-sheet`.
-- For each input, the transform reads the picked provenance file or manifest, falling back to `<source>.provenance.json` when no location is recorded. It lists each record file and its SHA-256 under `sources[].provenance` and keeps the supplier’s terms.
+- For each input, the transform reads the picked provenance file or manifest, falling back to `<source>.provenance.json` when no location is recorded. If a current review exists, a missing fallback record stops the transform. It lists each record file and its SHA-256 under `sources[].provenance` and keeps the supplier’s terms.
 - The provenance record goes beside the output as `<out>.provenance.json`, or `<dir>/provenance.json`.
 - An input file is never overwritten.
 

@@ -66,7 +66,7 @@ async function picked(layout: string) {
     out: join(dir, "built"),
     digitalSourceType,
   };
-  return { path, text, handoff, transform, rendition };
+  return { path, text, handoff, transform, rendition, review };
 }
 
 for (const layout of ["beside", "manifest", "layout.provenance"]) {
@@ -154,4 +154,16 @@ test("an explicit WAV binding cannot remove supplier terms from a sidecar", asyn
     JSON.stringify({ ...raw, origin: { ...origin, source: "another supplier" } }),
   );
   await assert.rejects(buildRendition(options), InputError);
+});
+
+test("a legacy pick cannot lose its supplier terms when the record path is unknown", async () => {
+  for (const layout of ["manifest", "layout.provenance"]) {
+    const { review, transform, rendition } = await picked(layout);
+    const history = await read(review);
+    delete history["ag:versions"][0].provenancePath;
+    delete history["ag:versions"][0].libraryRoot;
+    await writeFile(review, JSON.stringify(history));
+    await assert.rejects(transformFiles(transform), InputError);
+    await assert.rejects(buildRendition(rendition), InputError);
+  }
 });
