@@ -19,7 +19,12 @@ import { pickRequest } from "./pick.ts";
 import { batchEntries, pickBatchRequest } from "./pick-batch.ts";
 import type { UsageInput } from "./pick.ts";
 import { rebuildApproveRequest } from "./review.ts";
-import { applySettingsChange, checkChange, rebuiltSettingsRequest } from "../settings-write.ts";
+import {
+  applySettingsChange,
+  checkChange,
+  notWrittenLines,
+  rebuiltSettingsRequest,
+} from "../settings-write.ts";
 import { refusal } from "./result.ts";
 import { SPEND_BATCH, batchRuns, spendBatchRequest } from "./spend-batch.ts";
 import { defineCommand } from "./types.ts";
@@ -299,7 +304,10 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
       return {
         exitCode: 0,
         fields: { ...fields, confirmed: true, method: "terminal", ...result },
-        human: `confirmed ${request.id}: wrote ${result.written.join(", ") || "nothing"} to ${result.path}`,
+        human: [
+          `confirmed ${request.id}: wrote ${result.written.join(", ") || "nothing"} to ${result.path}`,
+          ...notWrittenLines(result),
+        ].join("\n"),
       };
     }
     if (pending.kind !== "command") {

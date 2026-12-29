@@ -10,6 +10,10 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 - **`estimate` only lowers.** Core reserves the lower of a provider's `estimate(request, kind)` and the ceiling. An estimate above the ceiling exits 3 `cap_refused`, naming `routes.<operation>.estimatedCostUsd`.
 - A billing missing either field, or naming another value, is refused when the provider is made.
 
+## Skipping an unlimited key preserves the current limit
+
+Without explicit acceptance, a proposed unlimited key leaves the provider’s limit alone. Both JSON and human output describe the limit in the file at confirmation, or say the provider stays undeclared if it has none. Paid calls still use that declaration.
+
 ## Concurrent provider calls: no pool cap without a measured rate
 
 `runConcurrently` (`src/concurrent.ts`) starts every task at once, because no provider rate limit is measured. Set `limit` only for a measured cause, recorded here.

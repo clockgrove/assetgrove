@@ -21,6 +21,7 @@ import {
   checkChange,
   editedChange,
   normalChange,
+  notWrittenLines,
   resolvePacks,
   settingsRequest,
 } from "../settings-write.ts";
@@ -558,7 +559,7 @@ function changeOutcome(result: ChangeResult, method: string | null, id: string |
     result.written.length > 0
       ? `wrote ${result.written.join(", ")} to ${result.path} (confirmed by ${method})`
       : `wrote nothing to ${result.path}`,
-    ...result.notWritten.map((n) => `  not written: ${n.field}: ${n.reason}`),
+    ...notWrittenLines(result),
     ...result.unchanged.map((name) =>
       name.startsWith("storage.")
         ? `  unchanged: ${name} already holds this value`
