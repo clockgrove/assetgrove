@@ -1,0 +1,147 @@
+import "../fixtures/env.ts";
+import { useAttended, writeSettings } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, beforeEach, test } from "node:test";
+import { decodeAudio, deriveAudio, encodeWav } from "../../src/audio/engine.ts";
+import {
+  AUDIO_SCRIPT,
+  audioProject,
+  cleanAudioProjects,
+  cli,
+  confirm,
+  doc,
+  pickedAudio,
+  pickAudio,
+} from "../fixtures/audio-project.ts";
+import type { AudioProject } from "../fixtures/audio-project.ts";
+
+const music = {
+  kind: "music",
+  assetId: "theme",
+  brief: "a calm theme",
+  form: "track",
+  durationS: 45,
+};
+let p: AudioProject;
+let track: string;
+let common: string[];
+
+function settings() {
+  writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
+  useAttended();
+}
+before(async () => {
+  settings();
+  p = await audioProject();
+  await pickedAudio(p, music);
+  track = join(p.target, "assets", "theme.wav");
+  common = [
+    "--bible",
+    p.bible,
+    "--profile",
+    p.profilePath,
+    "--runs",
+    join(p.target, ".assetgrove/runs"),
+    "--provider-script",
+    AUDIO_SCRIPT,
+    "--json",
+  ];
+});
+beforeEach(settings);
+after(cleanAudioProjects);
+
+async function run(args: string[]) {
+  const dry = await cli([...args, ...common, "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+  const asked = await cli([...args, ...common]);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  await confirm(doc(asked)["error"].confirmation.id);
+  const done = await cli([...args, ...common]);
+  assert.equal(done.code, 0, done.stdout + done.stderr);
+  const runDir = doc(done)["runDir"] as string;
+  const record = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+  return { runDir, plan: doc(dry), audio: record.candidates[0].fields.audio };
+}
+
+async function stage(edit: Record<string, unknown>, wanted: number, durationS = 45) {
+  const spec = await p.spec({
+    ...music,
+    assetId: "edited",
+    durationS,
+    edit: { parent: track, ...edit },
+  });
+  const { audio } = await run(["stage", "--spec", spec, "--candidates", "1"]);
+  assert.equal(audio.targetDurationS, wanted);
+  assert.equal(audio.frames, wanted * 44100);
+}
+
+test("mixedExtend uses the 55 second request even with the original duration", async () => {
+  await stage({ op: "extend", seconds: 10 }, 55);
+});
+
+test("otherEdits use the intro or parent length despite a conflicting duration", async () => {
+  await stage({ op: "intro", seconds: 10 }, 55);
+  await stage({ op: "regenerate", from: "0:01", to: "0:10" }, 45, 55);
+  for (const op of ["remove-stem", "add-stem", "swap-stem"]) {
+    await stage({ op, stem: "drums", ...(op === "swap-stem" && { with: "piano" }) }, 45, 55);
+  }
+});
+
+test("planning ignores a stale duration outside Lyria's output range", async () => {
+  await stage({ op: "extend", seconds: 10 }, 55, 1);
+});
+
+async function extend() {
+  return run(["edit-track", "--track", track, "--extend", "10"]);
+}
+
+test("editForecast covers one extension and the result is 55 seconds", async () => {
+  const { plan, audio } = await extend();
+  assert.equal(plan["forecastUsd"], 0.1);
+  assert.equal(plan["requested"], 1);
+  assert.equal(audio.frames, 55 * 44100);
+  assert.equal(audio.targetDurationS, 55);
+});
+
+async function cut(seconds: number) {
+  const media = join(p.target, "assets", "theme-extend.wav");
+  const original = join(p.dir, "original.wav");
+  const before = decodeAudio(await readFile(original));
+  const edited = deriveAudio(
+    before,
+    before.channels.map((c) => c.slice(0, seconds * before.sampleRate)),
+  );
+  await writeFile(media, encodeWav(edited));
+  return [
+    "library",
+    "adopt",
+    join(p.target, "assets", "theme-extend.md"),
+    "--original",
+    original,
+    "--target",
+    p.target,
+    "--json",
+  ];
+}
+
+test("shortAdoption refuses a 20 second cut of a picked extension", async () => {
+  const { runDir } = await extend();
+  await pickAudio(p, runDir);
+  await copyFile(join(p.target, "assets", "theme-extend.wav"), join(p.dir, "original.wav"));
+  const refused = await cli(await cut(20), p.target);
+  assert.equal(refused.code, 5, refused.stdout + refused.stderr);
+  assert.equal(doc(refused)["error"].code, "qa_found_nothing");
+  assert.match(doc(refused)["error"].message, /audio:duration: .*55\.00 s/);
+});
+
+test("closeAdoption accepts a cut at the half-second tolerance", async () => {
+  const args = await cut(54.5);
+  const asked = await cli(args, p.target);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  await confirm(doc(asked)["error"].confirmation.id);
+  const done = await cli(args, p.target);
+  assert.equal(done.code, 0, done.stdout + done.stderr);
+  assert.equal(doc(done)["version"], 2);
+});
