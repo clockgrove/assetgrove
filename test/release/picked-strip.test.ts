@@ -172,14 +172,17 @@ test("damaged or missing card keeps local restrictions", async () => {
   rmSync(card);
   assert.ok(localMarkOf(media));
 });
+function removeLocation(review: string) {
+  const doc = read(review);
+  delete doc["ag:versions"].at(-1).provenancePath;
+  put(review, doc);
+}
 for (const prior of [false, true])
   test(prior ? "legacy second adopt" : "legacy first adopt", async () => {
     const { dir, media, raster, review, mark } = await picked("embedded");
     if (prior) await edit(dir, media, raster);
     mark();
-    const doc = read(review);
-    delete doc["ag:versions"].at(-1).provenancePath;
-    put(review, doc);
+    removeLocation(review);
     await edit(dir, media, raster, 3);
     assert.ok(localMarkOf(media));
   });
@@ -191,11 +194,7 @@ for (const layout of layouts)
     else writeFileSync(join(root, ".git"), "gitdir: ../.git/modules/assets\n");
     await run(["review", card, "--comment", "foot", "--frames", "3"]);
     assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
-    if (layout === "embedded") {
-      const doc = read(review);
-      delete doc["ag:versions"].at(-1).provenancePath;
-      put(review, doc);
-    }
+    if (layout === "embedded") removeLocation(review);
     mark();
     await edit(dir, media, raster);
     if (layout === "beside") rmSync(join(dir, ".git"), { recursive: true });
