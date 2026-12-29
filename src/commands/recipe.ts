@@ -55,7 +55,13 @@ provenance record. --out is a file for a single output, otherwise a directory.`,
     const recipe = await loadRecipe(args.recipe);
     const digitalSourceType = declarationOption(args.digitalSourceType);
     return runTransform(
-      { recipe, inputs, out: args.out, ...(digitalSourceType && { digitalSourceType }) },
+      {
+        recipe,
+        recipePath: args.recipe,
+        inputs,
+        out: args.out,
+        ...(digitalSourceType && { digitalSourceType }),
+      },
       args.profile,
     );
   },

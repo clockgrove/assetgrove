@@ -6,6 +6,7 @@
 import { declarer, portablePaths } from "../machine-identity.ts";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { protectInputs } from "../file-identity.ts";
 import { InputError } from "../errors.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -138,6 +139,7 @@ export interface AudioTransformRecord {
 export interface TransformAudioFilesOptions extends AudioRunOptions {
   dryRun?: boolean;
   inputName?: string;
+  recipePath?: string;
   recipe: Recipe;
   inputs: string[];
   /** A `.wav` (`.ogg` for a recipe ending in `encode`) file path for one output; otherwise a directory. */
@@ -207,17 +209,16 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
       `refused: ${out} names a ${extname(out)} file but the output is ${results[0]!.encoding?.mediaType ?? "audio/wav"}; use a ${extension(results[0]!)} path`,
     );
   const dir = single ? dirname(out) : out;
-  const inputs = new Set(options.inputs.map((p) => resolve(p)));
   const planned = results.map((item) => {
     const path = single ? out : join(dir, `${item.name}${extension(item)}`);
-    if (inputs.has(path))
-      throw new InputError(`refused: ${path} is an input; sources are never overwritten`);
     return { item, path };
   });
   if (new Set(planned.map((p) => p.path)).size !== planned.length)
     throw new InputError("two outputs share a name");
   const provenancePath = single ? `${out}.provenance.json` : join(dir, "provenance.json");
-  if (inputs.has(provenancePath)) throw new InputError(`refused: ${provenancePath} is an input`);
+  const inputs = [...options.inputs];
+  if (options.recipePath !== undefined) inputs.push(options.recipePath);
+  await protectInputs(inputs, [...planned.map(({ path }) => path), provenancePath]);
 
   if (!options.dryRun) await mkdir(dir, { recursive: true });
   const plannedFiles: { path: string; bytes: Uint8Array }[] = [];

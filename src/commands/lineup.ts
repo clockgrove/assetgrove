@@ -1,9 +1,8 @@
 import { join, resolve } from "node:path";
-import { InputError } from "../errors.ts";
+import { protectInputs } from "../file-identity.ts";
 import { encodePng } from "../image/raster.ts";
 import { writeAtomic } from "../library/write.ts";
 import { lineup } from "../lineup.ts";
-import { realPathOf } from "../real-path.ts";
 import { defineCommand } from "./types.ts";
 
 interface LineupArgs {
@@ -51,8 +50,10 @@ the actual size. Each cell reports its file and rectangle in lineup.png. No prov
     const runDir = resolve(args.out ?? ".assetgrove/lineup");
     const contactSheet = "lineup.png";
     const file = join(runDir, contactSheet);
-    if (rows.some((row) => realPathOf(row.file) === realPathOf(file)))
-      throw new InputError("Choose an output directory that does not overwrite an input");
+    await protectInputs(
+      rows.map((row) => row.file),
+      [file],
+    );
     await writeAtomic(file, encodePng(sheet));
     return {
       exitCode: 0,

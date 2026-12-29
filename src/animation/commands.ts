@@ -14,6 +14,7 @@ import { Budget } from "../budget.ts";
 import { ledgerFor } from "../spend.ts";
 import type { SpendLedger } from "../spend.ts";
 import { Caller, concurrentCalls } from "../calls.ts";
+import { protectInputs } from "../file-identity.ts";
 import { InputError } from "../errors.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import type { PlannedCall } from "../generators/generator.ts";
@@ -44,7 +45,14 @@ import { measureThreshold, splitStrip } from "./strip.ts";
 import { NO_TEMPLATE, registrationPin, templatesFor, thresholdsFor } from "./templates.ts";
 import { planTemplateDecisions, TemplateChooser } from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
-import { choiceLoops, defaultAnchor, familyMayLoop, profileFrame, qaStrip } from "./run.ts";
+import {
+  choiceLoops,
+  defaultAnchor,
+  familyMayLoop,
+  profileFrame,
+  qaStrip,
+  stripQaFiles,
+} from "./run.ts";
 import type { StripQaResult } from "./run.ts";
 import { matteBackground } from "./halo.ts";
 
@@ -598,16 +606,27 @@ export async function runFixFrame(options: {
   now?: () => Date;
 }): Promise<FixFrameRun> {
   const { target } = options;
-  if (resolve(options.outDir, basename(target.path)) === resolve(target.path)) {
-    throw new InputError(
-      "--out must not be the strip's own directory; the fix never overwrites it",
-    );
+  const stripPath = resolve(options.outDir, basename(target.path));
+  const provenancePath = `${stripPath}.provenance.json`;
+  const sidecar = options.provenancePath ?? `${target.path}.provenance.json`;
+  const readSidecar = options.provenancePath !== undefined || (await exists(sidecar));
+  const inputs = [target.path];
+  if (readSidecar) inputs.push(sidecar);
+  if ("keyPose" in options.from) {
+    const pose = splitImageArg(options.from.keyPose, "--key-pose");
+    requireInsideProject([pose.path], process.cwd(), "the key pose");
+    inputs.push(pose.path);
+    if (pose.mask !== undefined) inputs.push(pose.mask);
   }
+  await protectInputs(inputs, [
+    stripPath,
+    provenancePath,
+    ...Object.values(stripQaFiles(options.outDir, target.family)),
+  ]);
   const style = resolveStyle(target.profile.style, options.bible?.palette);
   const { raster, origin } = await readStrip(target.path);
-  const sidecar = options.provenancePath ?? `${target.path}.provenance.json`;
   let provenance: Provenance | undefined;
-  if (options.provenancePath !== undefined || (await exists(sidecar))) {
+  if (readSidecar) {
     let value: unknown;
     let bytes: Buffer | undefined;
     try {
@@ -660,12 +679,6 @@ export async function runFixFrame(options: {
   if (provenance && origin !== undefined && provenance.digitalSourceType === undefined) {
     provenance = { ...provenance, digitalSourceType: origin };
   }
-  if ("keyPose" in options.from)
-    requireInsideProject(
-      [splitImageArg(options.from.keyPose, "--key-pose").path],
-      process.cwd(),
-      "the key pose",
-    );
   const keyPose =
     "keyPose" in options.from
       ? await loadSourceReference(
@@ -716,8 +729,6 @@ export async function runFixFrame(options: {
     ...(options.now !== undefined && { now: options.now }),
   });
   await mkdir(options.outDir, { recursive: true });
-  const name = basename(target.path);
-  const stripPath = resolve(options.outDir, name);
   const origin2 = fixed.provenance.digitalSourceType;
   const png = encodePng(fixed.strip);
   const stripBytes =
@@ -728,7 +739,6 @@ export async function runFixFrame(options: {
           callsSha256: callsSha256(fixed.provenance),
         });
   await writeFile(stripPath, stripBytes);
-  const provenancePath = `${stripPath}.provenance.json`;
   // The record is bound to the strip it was written with (src/provenance-binding.ts).
   fixed.provenance = bindProvenance(fixed.provenance, stripBytes);
   await writeFile(provenancePath, `${JSON.stringify(fixed.provenance, null, 2)}\n`);
