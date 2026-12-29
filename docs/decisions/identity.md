@@ -51,7 +51,7 @@ The on-model step names no species or cast. Posture is not drift; hue, marking a
 
 ## 3D identity scores share a lock hash
 
-`stage` and `look-dev` use `identityRecordOf` to hash the fingerprint (including the palette) and each selected reference's role, path and content hash in bible order. Scores against the same inputs can then be compared, and edits are visible even without a version bump.
+`stage` and `look-dev` use `identityRecordOf` to hash the fingerprint (including the palette) and each selected reference's role, path and content hash. The lock puts front views first and keeps bible order within each group. For scoring, `stage` sends front views first and `look-dev` keeps bible order. Scores against the same inputs can then be compared, and edits are visible even without a version bump.
 
 ## 3D identity results are provisional
 

@@ -113,6 +113,7 @@ import { depthMap, dilate, fillUnseen, projectViews, seamError } from "./project
 import type { PlannedCall } from "../../generators/generator.ts";
 import {
   ReferenceViewCache,
+  frontFirst,
   loadReferenceViews,
   planReferenceViews,
   requireFront,
@@ -1341,10 +1342,7 @@ export async function lookDev(
     locatePrompt(subjectName, bible.subjects?.[subjectName]?.description),
     [
       { ...png(encodeModelPng(locateRender)), role: "close-up front render" },
-      ...[
-        ...references.filter((r) => r.view === "front"),
-        ...references.filter((r) => r.view !== "front"),
-      ].slice(0, 3),
+      ...frontFirst(references).slice(0, 3),
     ],
   );
   const locateReplyPath = join(runDir, dir, "lookdev-locate-reply.txt");
