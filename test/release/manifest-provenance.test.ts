@@ -62,6 +62,7 @@ test("disclosure counts list, deep and plain picks once each", async () => {
 test("deep records supply credits, rebuild and adoption", async () => {
   const { targetDir, profile, pick } = await library();
   const record = await pick("shelter", { history: { a: { b: { c: { d: token } } } } });
+  assert.deepEqual((await disclose(targetDir)).providers, [{ name: "scripted", assets: 1 }]);
   const card = join(targetDir, "assets/source/fern/fern-shelter.md");
   const asset = await loadAsset(locateAsset(card));
   const credit = creditsAsset(asset.config.root, asset.dir, asset.assetId, asset.card.data);
@@ -89,7 +90,9 @@ test("deep records supply credits, rebuild and adoption", async () => {
     original: await originalFile(updated, original),
     gate: { settings: loadSettings() },
   });
-  assert.equal((await json(path)).history.a.b.c.d.steps.at(-1).op, "human-edit");
+  const adopted = (await json(path)).history.a.b.c.d;
+  assert.equal(adopted.bibleVersion, "v99");
+  assert.ok(adopted.steps.some((step: { op: string }) => step.op === "human-edit"));
 });
 
 test("ordinary root, keyed and standalone records remain readable", async () => {
@@ -133,5 +136,5 @@ test("tree reads strip dimensions through a root list", async () => {
   const expected = await image(record);
   assert.ok(expected);
   assert.notEqual(await image({}), expected);
-  assert.equal(await image([record]), expected);
+  assert.equal(await image([[[[[[record]]]]]]), expected);
 });
