@@ -23,10 +23,13 @@ export function isFileHarness(harness: Harness): harness is FileHarness {
   return harness === "claude-code" || harness === "copilot-cli" || harness === "codex";
 }
 
+/** The two variables `harnessConfigEnv` gives: where a harness keeps its user configuration. */
+export type HarnessConfigEnv = Record<string, string | undefined>;
+
 /** The user-scope config file of a harness: `override` when given, else the harness's own. */
 export function harnessConfigPath(
   harness: FileHarness,
-  env: Record<string, string | undefined>,
+  env: HarnessConfigEnv,
   override?: string,
 ): string {
   if (override !== undefined) return resolve(override);

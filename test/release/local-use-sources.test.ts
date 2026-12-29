@@ -3,7 +3,7 @@ import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import type { ArtBible } from "../../src/bible.ts";
 import { BIBLE_PATH } from "../../src/init.ts";
+import { markProjectBible } from "../../src/local-marks.ts";
+import { localMarkOf } from "../../src/local-use.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -141,4 +143,18 @@ test("card describe refuses an asset whose media a style reference marks local",
   assert.deepEqual(image.from, { bible, entry: "styleReferences[0]" });
   assert.equal(image.command, "card describe");
   assert.match(image.route, /:vision:/);
+});
+
+test("a project's BIBLE.md that is a link marks the images beside the link and beside its target", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const shared = dirname(await lockBible(root, "fern"));
+  const own = dirname(join(root, BIBLE_PATH));
+  await mkdir(own, { recursive: true });
+  await symlink(join(shared, "BIBLE.md"), join(root, BIBLE_PATH));
+  // Two pictures, so that neither is found by the other's bytes.
+  await writeFile(join(own, "fern-turnaround.png"), syntheticSheet().png);
+  await markProjectBible(root);
+  assert.ok(localMarkOf(join(own, "fern-turnaround.png")), "beside the link");
+  assert.ok(localMarkOf(join(shared, "fern-turnaround.png")), "beside the target");
+  assert.equal(localMarkOf(join(own, "bram-turnaround.png")), undefined);
 });

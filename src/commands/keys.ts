@@ -159,14 +159,26 @@ the server sees each key.`,
       set: merged[l.keyEnv] !== undefined,
     }));
     const reconnect = keyRecipe(kind).steps[0]!.reconnect!;
+    // `init`'s rules name the harness's own file; one named with --config is the person's to add.
+    const moved = path !== realPathOf(harnessConfigPath(kind, harnessConfigEnv(ctx.env)));
+    const denied = `the keys are in ${path}, which init's rules do not name: deny the agent reads of it too`;
     const state = (l: { keyEnv: string }) =>
       l.keyEnv in entered ? "set" : l.keyEnv in merged ? "unchanged" : "not set";
     return {
       exitCode: 0,
-      fields: { harness, config: path, server: SERVER_NAME, keys, storeKeys, reconnect },
+      fields: {
+        harness,
+        config: path,
+        server: SERVER_NAME,
+        keys,
+        storeKeys,
+        reconnect,
+        ...(moved && { denyRead: path }),
+      },
       human: [
         ...[...listed, ...storeListed].map((l) => `${l.keyEnv}  ${state(l)}`),
         `registered ${SERVER_NAME} in ${path}`,
+        ...(moved ? [denied] : []),
         reconnect,
         "Then ask the agent to call doctor: keys[].keySeen says whether the server sees each key.",
       ].join("\n"),

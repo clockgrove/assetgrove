@@ -20,7 +20,7 @@ import {
   suggestedRoutes,
   type ProviderFacts,
 } from "./dataflows.ts";
-import type { Env } from "./env.ts";
+import { harnessConfigEnv, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
 import { loadProfile } from "./inputs.ts";
@@ -921,12 +921,20 @@ function paidRunsSteps(
   }));
 }
 
-function guardProject(directory: string, context: { settings: Settings; env?: Env }) {
+/** What init runs under: the settings, the environment and the loaded packs. */
+interface ProjectContext {
+  settings: Settings;
+  env?: Env;
+  extensions?: ExtensionRegistry;
+}
+
+function guardProject(directory: string, context: ProjectContext) {
   requireWorkTree(directory);
   try {
     checkTrackedKeys(directory, {
       settings: context.settings,
       ...(context.env && { env: context.env }),
+      ...(context.extensions && { adapters: context.extensions.adapters }),
     });
   } catch (error) {
     if (error instanceof KeyTrackedError) throw new InitRefusedError(error);
@@ -956,11 +964,7 @@ async function repairRules(
 }
 
 /** Repair the project's own library, even when it no longer matches any preset. */
-export async function repairGit(
-  directory: string,
-  preview: boolean,
-  context: { settings: Settings; env?: Env },
-) {
+export async function repairGit(directory: string, preview: boolean, context: ProjectContext) {
   directory = resolve(directory);
   guardProject(directory, context);
   const { value } = await loadProfile(join(directory, PROFILE_PATH));
@@ -986,7 +990,7 @@ export async function repairGit(
  */
 export async function initProject(
   given: InitOptions,
-  context: { settings: Settings; env?: Env; extensions?: ExtensionRegistry },
+  context: ProjectContext,
 ): Promise<InitResult> {
   const { options, defaults } = withDefaults(given);
   const adapters = context.extensions?.adapters ?? CORE_ADAPTERS;
@@ -1056,7 +1060,11 @@ export async function initProject(
     .filter((k) => k.keyEnv !== null);
   const recipe = keyRecipe(
     harness,
-    { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
+    {
+      configDir: context.settings.configDir,
+      stateDir: context.settings.stateDir,
+      env: harnessConfigEnv(context.env),
+    },
     adapters,
     context.settings.providers,
     keyed.length === 0

@@ -35,8 +35,8 @@ test("claude-code steps deny Read and Edit of configDir and stateDir", () => {
     },
     {
       dirs: { configDir: "C:\\Users\\a\\cfg", stateDir: "C:\\Users\\a\\st" },
-      config: "C:/Users/a/cfg",
-      state: "C:/Users/a/st",
+      config: "c/Users/a/cfg",
+      state: "c/Users/a/st",
     },
   ];
   for (const { dirs, config, state } of cases) {
@@ -123,4 +123,17 @@ test("no harness's key recipe puts a key placeholder in a command", () => {
     const text = JSON.stringify(keyRecipe(harness));
     assert.doesNotMatch(text, /<key>|=<key|api-key </, harness);
   }
+});
+
+test("a moved harness folder is the one the steps and deny rules name", () => {
+  const env = { CLAUDE_CONFIG_DIR: "/home/me/alt", CODEX_HOME: "/home/me/cx" };
+  const claude = keyRecipe("claude-code", { env });
+  const deny = claude.steps.find((step) => step.id === "claude-code.deny-read");
+  assert.ok(deny?.rules?.permissionsDeny?.includes("Read(//home/me/alt/.claude.json)"));
+  assert.ok(deny?.rules?.sandboxDenyRead?.includes("/home/me/alt/.claude.json"));
+  assert.match(deny!.text, /In \/home\/me\/alt\/settings\.json /);
+  assert.doesNotMatch(JSON.stringify(claude), /~\/\.claude/);
+  const codex = JSON.stringify(keyRecipe("codex", { env }));
+  assert.match(codex, /\/home\/me\/cx\/config\.toml/);
+  assert.doesNotMatch(codex, /~\/\.codex/);
 });

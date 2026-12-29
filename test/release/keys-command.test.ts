@@ -359,3 +359,10 @@ test("keys asks for a keys store's variables hidden and registers them without p
     resetSettings();
   }
 });
+
+test("keys names the file to deny when --config moved it", async () => {
+  const file = join(dir, "moved.json");
+  const out = await run("claude-code", file, port(typed));
+  assert.equal(out.fields["denyRead"], file);
+  assert.match(out.human, /deny the agent reads of it/);
+});

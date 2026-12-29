@@ -16,6 +16,7 @@
  *
  * The run executes in the process that received the request: there is no detached process.
  */
+import { PlanChangedError } from "../errors.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -442,6 +443,23 @@ async function recordConfirmation(runDir: string, record: ConfirmationRecord): P
 }
 
 /**
+ * A person's yes covers the files as they were when they were asked, and `run` reads them again:
+ * one that changed meanwhile makes another request, refused here (exit 2 `plan_changed`) to be
+ * asked for anew. Called after every question a run asks, before the calls it allows.
+ */
+async function requireUnchanged(options: {
+  command: string;
+  plan: WorkPlan;
+  replan?: () => Promise<Pick<WorkPlan, "digest">>;
+}): Promise<void> {
+  if (options.replan === undefined) return;
+  if ((await options.replan()).digest !== options.plan.digest)
+    throw new PlanChangedError(
+      `the files or settings of this ${options.command} request changed while it was being confirmed, so it was not run; run it again`,
+    );
+}
+
+/**
  * Executes a paid command's request: `plan` is its free plan step, `run` its real run. A thrown
  * error becomes an outcome through `toOutcome`. `prior` names an earlier confirmation that covers
  * this request (apply's plan); `round` is the request's round, part of its digest.
@@ -452,6 +470,8 @@ export async function executeRun(options: {
   ctx: RunContext;
   run: (ctx: RunContext) => Promise<Outcome>;
   toOutcome: (error: unknown) => Outcome;
+  /** Plans the request again from the files as they are now, to compare with the one confirmed. */
+  replan?: () => Promise<Pick<WorkPlan, "digest">>;
   /** The `--provider-script` module, which reconciling gives the scripted providers it makes. */
   providerScript?: string;
   round?: number;
@@ -562,6 +582,7 @@ export async function executeRun(options: {
           gateOf(ctx),
           { ...(options.prior && { prior: options.prior }), runDir: plan.runDir },
         );
+        await requireUnchanged(options);
       } catch (error) {
         return options.toOutcome(error);
       }
@@ -622,6 +643,7 @@ export async function executeRun(options: {
           if (scope.promptPolicy?.borderline)
             scope.promptPolicy = await clearBorderline(ctx, plan, command, scope.promptPolicy);
           promptPolicy = scope.promptPolicy;
+          if (promptPolicy?.borderline) await requireUnchanged(options);
         }
         return options.run({
           ...ctx,

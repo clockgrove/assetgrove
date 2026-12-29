@@ -82,8 +82,8 @@ For a temporary store credential, name the variable holding its expiry in `auth.
   ```
 
 - `key:claude-code.plugin-registered`: a `sensitive: true` plugin `userConfig` option, kept in secure storage and substituted as `${user_config.<KEY>}` into the server's `env`. Set it in `/plugin` or with `claude plugin configure <plugin>@<marketplace> --values-stdin`. Afterwards: closing `/plugin` runs `/reload-plugins`; after the CLI, restart Claude Code. Otherwise use `claude-code.user-scope` and disable the plugin's server.
-- `key:claude-code.deny-read`: in `~/.claude/settings.json`, `Read(~/.claude.json)`, `Read(//<configDir>/**)` and `Read(//<stateDir>/**)` in `permissions.deny`, and the three paths in `sandbox.filesystem.denyRead`.
-- `key:claude-code.deny-edit`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)` in `permissions.deny`. `//` marks an absolute path: use those `npx assetgrove settings path --json` prints, or copy `init --json`'s rules.
+- `key:claude-code.deny-read`: in `~/.claude/settings.json`, `Read(~/.claude.json)`, `Read(//<configDir>/**)` and `Read(//<stateDir>/**)` in `permissions.deny`, and the three paths in `sandbox.filesystem.denyRead`. With `CLAUDE_CONFIG_DIR` set, both files are in that folder and the rule names its `.claude.json`.
+- `key:claude-code.deny-edit`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)` in `permissions.deny`. `//` marks an absolute path (on Windows, `C:\Users` is `//c/Users`): use those `npx assetgrove settings path --json` prints, or copy `init --json`'s rules.
 - `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `openrouter.ai`, `api.cloudflare.com`, [Cloudflare download hosts](cloudflare.md#privacy-and-network), `api.anthropic.com`, `api.openai.com`, `openapi.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
