@@ -256,6 +256,7 @@ test("photos to a picked turnaround, and the lock is read by later runs with no 
 
   // The photos stay with the developer: no path in the record, no copy under the world.
   const record = await readFile(join(runDir, "turnaround.json"), "utf8");
+  assert.equal(JSON.parse(record).promptPolicy.probability, 0);
   for (const photo of w.photos) assert.ok(!record.includes(photo));
   assert.ok(!record.includes(w.photoDir));
   const held = new Set(w.photoShas);

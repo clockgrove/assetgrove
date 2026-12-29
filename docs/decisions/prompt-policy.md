@@ -8,7 +8,7 @@ The prompt policy refuses requests that name real artists, studios, games, chara
 - **Normalised** with invisible format characters removed, NFKC, lower case, combining marks removed and every other run of characters as one space. Each term matches on word boundaries, spaced or run together.
 - The matcher is hand-written: a dozen lines over `String.prototype.normalize`. No maintained library matches a term list on normalised word boundaries without a general search engine.
 - A `ProviderSet` runs the same free check on the final prompt of every image and model call.
-- The `promptPolicy` record holds the blocklist hash, text hash, verdict, match, `allowedBy`, `hits`, `fallback` and `readings`. It also holds the model check's `model` and `probability`. It is in `request.json`, every run record, and the provenance `apply`, `stage` and `look-dev` write.
+- The `promptPolicy` record holds the blocklist hash, text hash, verdict, match, `allowedBy`, `hits`, `fallback` and `readings`. It also holds the model check's `model` and `probability`. Run records and candidate provenance use the current run’s finished check, including human clearance, before any plan fallback. An edit replaces the source’s check because it covers a different prompt. A fixed-prompt variation without a check omits it. Earlier calls stay in an extended strip’s history.
 
 ## What refuses for free and what the model decides
 

@@ -396,6 +396,11 @@ test("look-dev refuses a model whose record and mark declare no source type befo
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   const record = JSON.parse(await readFile(doc(picked)["provenancePath"], "utf8"));
   assert.equal(record.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
+  const run = JSON.parse(await readFile(join(doc(r)["runDir"], "run.json"), "utf8"));
+  assert.equal(run.promptPolicy.probability, 0);
+  assert.match(run.promptPolicy.model, /^scripted:prompt-policy:/);
+  assert.deepEqual(run.candidates[0].provenance.promptPolicy, run.promptPolicy);
+  assert.deepEqual(record.promptPolicy, run.promptPolicy);
 });
 
 test("look-dev with enforce asked for forecasts identity in shadow: no record check", async () => {

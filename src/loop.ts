@@ -31,7 +31,7 @@ import type { CreditSpend, SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller, concurrentCalls } from "./calls.ts";
 import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
 import { AskOrder } from "./concurrent.ts";
-import { currentRunScope } from "./runs/journal.ts";
+import { currentPromptPolicy, currentRunScope } from "./runs/journal.ts";
 import { referenceLicenses } from "./bible.ts";
 import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
 import { extensionOf, unavailableId } from "./extensions/errors.ts";
@@ -461,7 +461,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   const runDir = resolve(options.runsDir, runId);
   await mkdir(runDir, { recursive: true });
   // The run's model-checked record (model and probability) over the plan step's blocklist record.
-  const promptPolicy = currentRunScope()?.promptPolicy ?? options.promptPolicy;
+  const promptPolicy = currentPromptPolicy(options.promptPolicy);
 
   const confirmation = options.sharedBudget && currentRunScope()?.clearance?.record;
   const run: RunRecord = {

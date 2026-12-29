@@ -1,3 +1,4 @@
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { editStyleReferences } from "../style-references.ts";
 import {
   isCandidateCrash,
@@ -279,8 +280,12 @@ with an optional --palette <image>. Each passing version has its own run for pic
         const bytes = embedDigitalSourceType(image.bytes, image.mediaType, editType);
         await writeFile(join(dir, `${name}.${extension}`), bytes);
         const calls = caller.records;
+        const { promptPolicy: _sourcePolicy, ...source } = candidate.provenance;
+        // The fixed prompt has no check unless the request supplied text, e.g. a bible.
+        const promptPolicy = currentPromptPolicy();
         const provenance: Provenance = {
-          ...candidate.provenance,
+          ...source,
+          ...(promptPolicy && { promptPolicy }),
           route: calls.map((c) => c.route).join(" + "),
           models: [...new Set(calls.map((c) => c.model))],
           prompt,

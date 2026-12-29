@@ -158,6 +158,7 @@ test("forecast and digest include one prompt-policy job, and it is the first pro
   assert.ok(record["confirmation"], "the run was confirmed before it called anything");
   assert.equal(record["promptPolicy"].verdict, "allowed");
   assert.equal(record["promptPolicy"].probability, 0.1);
+  assert.deepEqual(record["candidates"][0].provenance.promptPolicy, record["promptPolicy"]);
   assert.match(record["promptPolicy"].model, /^scripted:prompt-policy:/);
   // The request the model was asked about is the plan step's prompt text, with the policy question.
   const calls = (await readdir(join(doc(run)["runDir"], "calls"))).filter((c) =>

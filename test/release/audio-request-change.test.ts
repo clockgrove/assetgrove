@@ -64,9 +64,12 @@ test("request_change on an audio asset regenerates from the brief with the note,
   assert.equal(result["candidates"].length, 1);
 
   const run = JSON.parse(await readFile(join(result["runDir"], "run.json"), "utf8")) as {
-    candidates: Array<{ provenance: { prompt: string } }>;
+    promptPolicy: { probability: number };
+    candidates: Array<{ provenance: { prompt: string; promptPolicy: unknown } }>;
   };
   const provenance = run.candidates[0]!.provenance;
+  assert.equal(run.promptPolicy.probability, 0);
+  assert.deepEqual(provenance.promptPolicy, run.promptPolicy);
   assert.match(provenance.prompt, /a bright discovery sting/);
   assert.match(provenance.prompt, /From 0\.2 s to 0\.6 s: softer attack/);
 

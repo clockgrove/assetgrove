@@ -1088,6 +1088,8 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     assert.equal(f.job, "3d-round");
     assert.equal(f.requests[0].view, 2);
     const run = JSON.parse(await readFile(join(f.runDir, "run.json"), "utf8"));
+    assert.equal(run.promptPolicy.probability, 0);
+    assert.deepEqual(run.candidates[0].provenance.promptPolicy, run.promptPolicy);
     assert.equal(run.candidates.length, 1);
     assert.match(run.candidates[0].provenance.prompt, /In view 2: darker ear tips/);
     assert.equal(run.changeRequest.answers[0], f.requests[0].id);

@@ -3,6 +3,7 @@
  * approved neighbour or the key pose, registered like every other frame and spliced back in. Only
  * that frame changes, and provenance records the call, the source and the pixels before and after.
  */
+import { currentPromptPolicy } from "../runs/journal.ts";
 import { OutputSettingsError } from "../image-output.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { type Caller, collectCalls } from "../calls.ts";
@@ -757,10 +758,12 @@ function finishFix(
   // The decisions that shaped the fix, its edit call, then the fix-scale decision.
   const added = [...(options.decisions ?? []), record, ...(done.decision ? [done.decision] : [])];
   // The fix adds a call, so the strip is no longer media made outside Assetgrove.
-  const { madeOutsideAssetgrove: _outside, ...extended } = base;
+  const { madeOutsideAssetgrove: _outside, promptPolicy: _sourcePolicy, ...extended } = base;
   void _outside;
+  const promptPolicy = currentPromptPolicy();
   const provenance: FixedProvenance = {
     ...extended,
+    ...(promptPolicy && { promptPolicy }),
     digitalSourceType: modelEditSourceType(base.digitalSourceType),
     models: unique([...base.models, ...added.map((r) => r.model)]),
     requestIds: [...base.requestIds, ...added.map((r) => r.requestId)],
