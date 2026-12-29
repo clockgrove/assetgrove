@@ -9,7 +9,15 @@ import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-async function picked(t: TestContext, field: string, folder = "ui/icons", hash = false) {
+async function picked(
+  t: TestContext,
+  field: string,
+  folder = "ui/icons",
+  hash = false,
+  media?: string,
+  assetId = "lamp",
+  animationFamily?: string,
+) {
   const world = await syntheticWorld();
   t.after(() => rm(world.dir, { recursive: true, force: true }));
   const target = realpathSync(gitTarget(world.targetDir));
@@ -18,39 +26,24 @@ async function picked(t: TestContext, field: string, folder = "ui/icons", hash =
     `assets/{{${field}}}`,
     hash ? "assets/{{output.sha256}}.json" : "assets/{{spec.assetId}}.json",
   );
-  if (!hash) world.profile.layout.media = `assets/{{${field}}}/{{spec.assetId}}.png`;
+  if (!hash) world.profile.layout.media = media ?? `assets/{{${field}}}/{{spec.assetId}}.png`;
   world.profile.values = { folder };
   approve(passingScript);
   const staged = await cli(
     await stageArgs(world, {
       kind: "still",
-      assetId: "lamp",
+      assetId,
+      ...(animationFamily && { animationFamily }),
       subject: "fern",
-      fields: { area: folder },
+      fields: { area: folder, size: "64-wide" },
     }),
   );
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-  const pick = await cli([
-    "pick",
-    "--run",
-    JSON.parse(staged.stdout).runDir,
-    "--candidate",
-    "c1",
-    "--target",
-    target,
-    "--json",
-  ]);
+  const run = JSON.parse(staged.stdout).runDir;
+  const pick = await cli(["pick", "--run", run, "--candidate", "c1", "--target", target, "--json"]);
   assert.equal(pick.code, 0, pick.stdout + pick.stderr);
-  const check = () =>
-    cli([
-      "library",
-      "check",
-      "--target",
-      target,
-      "--profile",
-      join(world.dir, "profile.json"),
-      "--json",
-    ]);
+  const profile = join(world.dir, "profile.json");
+  const check = () => cli(["library", "check", "--target", target, "--profile", profile, "--json"]);
   return { check, target, world, picture: join(target, "assets", folder, "lamp.png") };
 }
 
@@ -167,4 +160,26 @@ test("missing-picture cannot borrow another card's media through an override", a
     ),
     result.stdout,
   );
+});
+
+for (const [layout, id, family] of [
+  ["{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}", "lamp", "walk-north"],
+  ["{{spec.assetId}}-{{spec.size}}.png", "lamp"],
+  ["{{spec.area}}-{{spec.assetId}}.png", "oil-lamp"],
+] as const) {
+  test(`existing-layout joined fields in ${layout}`, async (t) => {
+    const { check } = await picked(t, "spec.area", "cave", false, `assets/${layout}`, id, family);
+    const result = await check();
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+  });
+}
+
+test("existing-layout survives a later kind override", async (t) => {
+  const { check, world } = await picked(t, "spec.area", "icons");
+  world.profile.kinds = {
+    still: { layout: { media: "assets/stills/{{spec.assetId}}.{{output.extension}}" } },
+  };
+  await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
+  const result = await check();
+  assert.equal(result.code, 0, result.stdout + result.stderr);
 });
