@@ -29,7 +29,7 @@ async function stage(
   model: string | undefined,
   spec: object,
   dry: boolean,
-  valid = false,
+  { valid, exact }: { valid?: boolean; exact?: number } = {},
 ) {
   const adapter = CORE_ADAPTERS.find((a) => a.id === provider)!;
   const audio = resolveRoute(
@@ -47,6 +47,12 @@ async function stage(
   approve(script);
   await useSigning();
   const defaults = scriptedAdapter.defaultRoutes!;
+  const range = audio.audioModel ?? audio.audioDuration;
+  if (exact !== undefined) {
+    const limits = { minDurationS: exact, maxDurationS: exact };
+    if (audio.audioModel) audio.audioModel = { ...audio.audioModel, ...limits };
+    else audio.audioDuration = limits;
+  }
   scriptedAdapter.defaultRoutes = { ...defaults, audio };
   try {
     const file = await p.spec({ assetId: "sample", brief: "gentle wind", ...spec });
@@ -55,7 +61,7 @@ async function stage(
       ...["--runs", p.runs, "--candidates", "1", "--provider-script", script, "--json"],
       ...(dry ? ["--dry-run"] : []),
     ]);
-    return { code: r.code, doc: JSON.parse(r.stdout), detail: r.stdout + r.stderr };
+    return { range, code: r.code, doc: JSON.parse(r.stdout), detail: r.stdout + r.stderr };
   } finally {
     scriptedAdapter.defaultRoutes = defaults;
   }
@@ -117,12 +123,10 @@ for (const [name, provider, model, examples] of [
         const r = await stage(provider, model, spec, dry);
         assert.deepEqual([r.code, r.doc.error?.code], [2, "invalid_input"], r.detail);
         if (provider !== "codex-sound") {
-          const seconds = Array.from(
-            String(r.doc.error.message).matchAll(/(\d+(?:\.\d+)?) s\b/g),
-            (m) => Number(m[1]),
-          );
-          assert.equal(seconds[0], asked, r.detail);
-          assert.ok(seconds.slice(1).includes(bound), r.detail);
+          assert.equal(asked < bound ? r.range?.minDurationS : r.range?.maxDurationS, bound);
+          // A route accepting only the expected length also checks the planner's loop overlap.
+          const exact = await stage(provider, model, spec, true, { exact: asked });
+          assert.equal(exact.code, 0, exact.detail);
         }
         assert.equal(ledger(), before);
       }
@@ -142,7 +146,7 @@ for (const [provider, model, spec, estimate] of [
     assert.equal(dry.code, 0, dry.detail);
     const job = dry.doc.jobs.find((j: { operation: string }) => j.operation === "audio");
     assert.equal(job.estimatedCostUsd, estimate);
-    const made = await stage(provider, model, input, false, true);
+    const made = await stage(provider, model, input, false, { valid: true });
     assert.equal(made.code, 0, made.detail);
     const run = JSON.parse(readFileSync(join(made.doc.runDir, "run.json"), "utf8"));
     const [call] = run.candidates[0].provenance.calls;
