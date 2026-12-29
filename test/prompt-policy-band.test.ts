@@ -265,6 +265,8 @@ test("a file changed while the borderline question is open exits 2 plan_changed 
   const stage = commands.find((c) => c.name === "stage")!;
   const parsed = parseCommandLine(stage, args.slice(1));
   const spec = parsed.args["spec"] as string;
+  // Its own text: an answer the tests above got for the shared one is reused, with no question.
+  await writeFile(spec, JSON.stringify({ ...shelterSpec, description: "A wooden tower." }));
   const port: ConfirmPort = {
     method: "tty",
     confirm: async (request) => {
