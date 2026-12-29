@@ -11,7 +11,7 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
-import { layoutFor } from "../paths.ts";
+import { findProvenance, layoutFor } from "../paths.ts";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
@@ -201,16 +201,16 @@ async function currentProvenance(
   }
   let fields: ProvenanceFields | undefined;
   try {
-    fields = bytes && findProvenance(JSON.parse(bytes.toString("utf8")), 0);
+    fields = bytes && provenanceFields(JSON.parse(bytes.toString("utf8")));
   } catch {
     fields = undefined;
   }
   return { ...(resource !== undefined && { resource }), ...(fields && { fields }) };
 }
 
-function findProvenance(value: unknown, depth: number): ProvenanceFields | undefined {
-  if (value === null || typeof value !== "object" || depth > 4) return undefined;
-  const o = value as Record<string, unknown>;
+function provenanceFields(value: unknown): ProvenanceFields | undefined {
+  const o = findProvenance(value);
+  if (!o) return undefined;
   const { route, bibleVersion, license, finishedAt } = o;
   if (
     typeof route === "string" &&
@@ -236,10 +236,6 @@ function findProvenance(value: unknown, depth: number): ProvenanceFields | undef
         }),
       ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
     };
-  }
-  for (const child of Object.values(o)) {
-    const found = findProvenance(child, depth + 1);
-    if (found) return found;
   }
   return undefined;
 }
