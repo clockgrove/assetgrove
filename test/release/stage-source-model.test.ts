@@ -242,3 +242,58 @@ test("glb6 a biped spec under a quadruped rig names both gaits", async (t) => {
   assert.match(message, /biped/);
   assert.match(message, /quadruped/);
 });
+
+for (const second of ["open", "close"]) {
+  const scenario = second === "open" ? "duplicateLOD" : "uniqueLOD";
+  test(`${scenario} stage-source through lod and pick keeps both lengths`, async (t) => {
+    const source = syntheticCharacter({
+      triangles: 1200,
+      clips: [
+        { name: "open", durationS: 1.5, loopClosed: false },
+        { name: second, durationS: 2, loopClosed: false },
+      ],
+    });
+    const { staged, target } = await setup(
+      t,
+      {
+        budgets: { lods: 2 },
+        lods: [
+          { level: 0, triangleRatio: 1, minScreenHeight: 0.1 },
+          { level: 1, triangleRatio: 0.5, minScreenHeight: 0 },
+        ],
+      },
+      source,
+    );
+    const { result } = await staged(character);
+    const clips = [
+      { name: "open", durationMs: 1500 },
+      { name: second, durationMs: 2000 },
+    ];
+    assert.deepEqual(result.fields.clips, clips);
+    const lod = await cli([
+      "lod",
+      "--run",
+      result.runDir,
+      "--candidate",
+      "c1",
+      "--runs",
+      join(target, "runs"),
+      "--json",
+    ]);
+    assert.equal(lod.code, 0, lod.stdout + lod.stderr);
+    const pick = await cli([
+      "pick",
+      "--run",
+      JSON.parse(lod.stdout).runDir,
+      "--candidate",
+      "c1",
+      "--target",
+      target,
+      "--json",
+    ]);
+    assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+    const manifest = JSON.parse(await readFile(JSON.parse(pick.stdout).manifestPath, "utf8"));
+    assert.equal(manifest.lods, 2);
+    assert.deepEqual(manifest.clips, clips);
+  });
+}
