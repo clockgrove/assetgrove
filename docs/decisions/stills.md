@@ -20,7 +20,7 @@ Measured on a synthetic linocut look with grey clay subject references ([results
 
 ## Pixel art is put back on its grid by `@xprite/pixelate`
 
-Image models draw "pixel art" at high resolution with uneven pixel sizes, so fitting it into the frame puts art pixels off the frame's. Under `style.rendering: "pixel"`, `stage` runs each frame through `regrid` first and places the art one art pixel per frame pixel. It judges the strip with the exact `pixel-grid` and `pixel-fit` checks ([target-profile.md](../target-profile.md), [transform.md](../transform.md#operations)).
+Image models draw "pixel art" at high resolution with uneven pixel sizes, so fitting it into the frame puts art pixels off the frame's. Under `style.rendering: "pixel"`, `stage` and `apply` run each frame through `regrid` first and places the art one art pixel per frame pixel. Both reject the strip through `combineQa` if it fails either of the exact `pixel-grid` and `pixel-fit` checks ([target-profile.md](../target-profile.md), [transform.md](../transform.md#operations)). `apply` checks these alongside the edge before paid scoring, so a known failure costs no verdict. The rejection keeps the image, provenance and cost for review.
 
 - **Library: `@xprite/pixelate`**, pinned exactly (MIT). It cuts on colour edges, follows uneven cells, reports whether its grid is reliable, and is deterministic. A published mesh method written here accepted 1 of 13 generated candidates, against its 13 of 13.
 - **Our checks.** A grid is accepted only when its cells are about square, within 15% (`src/image/pixel-grid.ts`), and at least 80% of pixels are within 32 of their cell's colour. Other art passes unchanged with the reason recorded.

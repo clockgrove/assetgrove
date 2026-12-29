@@ -40,7 +40,7 @@ import { localMarkOf, localSends } from "./local-use.ts";
 import type { RefusedLocalImage } from "./local-use.ts";
 import { nativeAlphaRoute } from "./image-output.ts";
 import { groundColour } from "./image/ground.ts";
-import { CONCEPT_IDENTITY } from "./qa.ts";
+import { combineQa, CONCEPT_IDENTITY } from "./qa.ts";
 import {
   CONCEPT_DIRECTION,
   checkLikeness,
@@ -1782,95 +1782,117 @@ export async function applyPlan(
         continue;
       }
       const strip = styled.strip;
-      // The fringe the matte left, measured against the background it removed: exact, so a
-      // fringed candidate is rejected before the paid style verdict.
+      // Exact checks run before either paid candidate verdict. A cutout may have no fringe
+      // measurement, and combineQa requires at least one filtering reason.
       const haloReasons: Reason[] = edgeHaloReasons(
         fringeFrames(styled, style, frameSize),
         fringeThresholds,
         styled.backgrounds.map((b) => b ?? undefined),
         { fringeOnly: true },
       ).filter((r) => r.check === "edge-halo");
-      if (haloReasons.some((r) => !r.passed)) {
+      const pixelReasons = styled.grid
+        ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)]
+        : [];
+      const exact = combineQa(haloReasons, pixelReasons);
+      const rejected = exact.reasons.length > 0 && !exact.passed;
+      if (rejected && !styled.grid) {
         run.filtered++;
         (run.rejections ??= []).push({ candidate: index + 1, reasons: haloReasons });
         continue;
       }
-      const referenceBytes = encodeReferencePng(strip);
-      const candidateRef: LoadedReference = {
-        role: "candidate",
-        path: "(candidate)",
-        mediaType: "image/png",
-        bytes: referenceBytes,
-        sha256: sha256(referenceBytes),
-      };
-      // The halo gate above decided; the paid style verdict and identity score need only the candidate.
-      let violation!: number;
       let identity: Awaited<ReturnType<typeof scoreIdentity>> | undefined;
-      await concurrentCalls([
-        async () => {
-          const { result: verdict } = await caller.decide(
-            STYLE_VERDICT_OPERATION,
-            prompts.qa,
-            [candidateRef, ...refs],
-            { ...STYLE_VERDICT_QUESTION },
-          );
-          if (verdict.answer.type !== "boolean")
-            throw new ProviderError(
-              `the ${STYLE_VERDICT_OPERATION} decision gave no Boolean answer`,
+      let reasons = exact.reasons;
+      let filteredBy = rejected ? reasons.find((r) => !r.passed && !r.shadow)?.check : undefined;
+      if (!rejected) {
+        const referenceBytes = encodeReferencePng(strip);
+        const candidateRef: LoadedReference = {
+          role: "candidate",
+          path: "(candidate)",
+          mediaType: "image/png",
+          bytes: referenceBytes,
+          sha256: sha256(referenceBytes),
+        };
+        let violation!: number;
+        await concurrentCalls([
+          async () => {
+            const { result: verdict } = await caller.decide(
+              STYLE_VERDICT_OPERATION,
+              prompts.qa,
+              [candidateRef, ...refs],
+              { ...STYLE_VERDICT_QUESTION },
             );
-          violation = verdict.answer.probability;
-        },
-        async () => {
-          if (check && loadedIdentity)
-            identity = await scoreIdentity({
-              caller,
-              record: loadedIdentity.record,
-              references: loadedIdentity.references,
-              candidate: candidateRef,
-              describe:
-                frames.length === 1
-                  ? "a still"
-                  : `a sprite strip of ${frames.length} frames side by side${prepared.spec.animationFamily ? `, from its "${prepared.spec.animationFamily}" animation` : ""}`,
-              settings: { mode: check.mode, threshold: check.threshold, question: check.question },
-              edges: style.edges,
-              ...(cast && { cast }),
-              ...(recordCheck && { recordCheck }),
-            });
-        },
-      ]);
-      const qaPassed = !(violation >= 0.5);
-      // A failed scoring call is unknown, not off-model: it stays out of the shadow agreement.
-      if (identity?.unscored) unscored++;
-      else if (identity) pairs.push({ qa: qaPassed, identity: identity.passed });
-      const identityReasons: Reason[] = identity ? [identityReason(identity)] : [];
-      // The style verdict filters only where the QA model is measured stable; otherwise advisory.
-      const styleState = filteringState(
-        STYLE_SCORE_CHECK,
-        prepared.routes.qa.model,
-        options.stability,
-      );
-      run.filtering = mergeFiltering(run.filtering ?? [], [styleState]);
-      const styleReason: Reason = {
-        check: "style-score",
-        passed: qaPassed,
-        reason: qaPassed
-          ? `no constitution or spec violation (violation probability ${violation.toFixed(2)})`
-          : `violates the constitution or asset spec (probability ${violation.toFixed(2)})`,
-        source: "decision",
-        ...(styleState.state === "advisory" && { shadow: true as const }),
-      };
-      if (!identity?.unscored && !qaPassed && styleState.state === "filtering") {
-        run.filtered++;
-        (run.rejections ??= []).push({
-          candidate: index + 1,
-          reasons: [styleReason, ...identityReasons],
-        });
-        continue;
-      }
-      if (identity?.filtered) {
-        run.filtered++;
-        (run.rejections ??= []).push({ candidate: index + 1, reasons: identityReasons });
-        continue;
+            if (verdict.answer.type !== "boolean")
+              throw new ProviderError(
+                `the ${STYLE_VERDICT_OPERATION} decision gave no Boolean answer`,
+              );
+            violation = verdict.answer.probability;
+          },
+          async () => {
+            if (check && loadedIdentity)
+              identity = await scoreIdentity({
+                caller,
+                record: loadedIdentity.record,
+                references: loadedIdentity.references,
+                candidate: candidateRef,
+                describe:
+                  frames.length === 1
+                    ? "a still"
+                    : `a sprite strip of ${frames.length} frames side by side${prepared.spec.animationFamily ? `, from its "${prepared.spec.animationFamily}" animation` : ""}`,
+                settings: {
+                  mode: check.mode,
+                  threshold: check.threshold,
+                  question: check.question,
+                },
+                edges: style.edges,
+                ...(cast && { cast }),
+                ...(recordCheck && { recordCheck }),
+              });
+          },
+        ]);
+        const qaPassed = !(violation >= 0.5);
+        // A failed scoring call is unknown, not off-model: it stays out of the shadow agreement.
+        if (identity?.unscored) unscored++;
+        else if (identity) pairs.push({ qa: qaPassed, identity: identity.passed });
+        const identityReasons: Reason[] = identity ? [identityReason(identity)] : [];
+        // The style verdict filters only where the QA model is measured stable; otherwise advisory.
+        const styleState = filteringState(
+          STYLE_SCORE_CHECK,
+          prepared.routes.qa.model,
+          options.stability,
+        );
+        run.filtering = mergeFiltering(run.filtering ?? [], [styleState]);
+        const styleReason: Reason = {
+          check: "style-score",
+          passed: qaPassed,
+          reason: qaPassed
+            ? `no constitution or spec violation (violation probability ${violation.toFixed(2)})`
+            : `violates the constitution or asset spec (probability ${violation.toFixed(2)})`,
+          source: "decision",
+          ...(styleState.state === "advisory" && { shadow: true as const }),
+        };
+        if (!identity?.unscored && !qaPassed && styleState.state === "filtering") {
+          run.filtered++;
+          (run.rejections ??= []).push({
+            candidate: index + 1,
+            reasons: [styleReason, ...identityReasons],
+          });
+          continue;
+        }
+        if (identity?.filtered) {
+          run.filtered++;
+          (run.rejections ??= []).push({ candidate: index + 1, reasons: identityReasons });
+          continue;
+        }
+        const missing = identity?.unscored
+          ? unanswered(identityReasons[0]!.check, identityReasons[0]!.source, identity.reason)
+          : undefined;
+        filteredBy = missing?.check;
+        reasons = [
+          styleReason,
+          ...haloReasons,
+          ...(missing ? [missing] : identityReasons),
+          ...pixelReasons,
+        ];
       }
       const id = `c${index + 1}`;
       const extension = "png";
@@ -1882,14 +1904,9 @@ export async function applyPlan(
           ? DIGITAL_SOURCE_TYPES.composite
           : DIGITAL_SOURCE_TYPES.generated;
       const calls = caller.records;
-      const bytes = embedDigitalSourceType(
-        encodePng(strip),
-        candidateRef.mediaType,
-        digitalSourceType,
-        {
-          models: [...new Set(calls.map((c) => c.model))],
-        },
-      );
+      const bytes = embedDigitalSourceType(encodePng(strip), "image/png", digitalSourceType, {
+        models: [...new Set(calls.map((c) => c.model))],
+      });
       await writeFile(join(runDir, file), bytes);
       const provenance = {
         digitalSourceType,
@@ -1942,9 +1959,6 @@ export async function applyPlan(
         join(runDir, `${file}.provenance.json`),
         `${JSON.stringify(provenance, null, 2)}\n`,
       );
-      const missing = identity?.unscored
-        ? unanswered(identityReasons[0]!.check, identityReasons[0]!.source, identity.reason)
-        : undefined;
       const allowedPalette = style.color.rule === "palette" ? style.color.palette : [];
       const candidate = {
         allowedPalette,
@@ -1953,12 +1967,7 @@ export async function applyPlan(
         mediaType: "image/png",
         extension,
         sha256: sha256(bytes),
-        reasons: [
-          styleReason,
-          ...haloReasons,
-          ...(missing ? [missing] : identityReasons),
-          ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
-        ],
+        reasons,
         fields: {
           review: "pending",
           ...(identity && { identity }),
@@ -1979,7 +1988,7 @@ export async function applyPlan(
         },
         provenance,
       };
-      if (missing) {
+      if (filteredBy !== undefined) {
         run.filtered++;
         const { fields: _fields, ...kept } = candidate;
         (run.rejections ??= []).push({
@@ -1987,7 +1996,7 @@ export async function applyPlan(
           ...kept,
           costUsd: provenance.costUsd,
         });
-        shown.push({ ...candidate, filteredBy: missing.check });
+        shown.push({ ...candidate, filteredBy });
       } else {
         run.candidates.push(candidate);
         shown.push(candidate);
