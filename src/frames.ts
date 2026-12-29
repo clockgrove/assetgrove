@@ -8,7 +8,7 @@ import { z } from "zod";
 import { decodeImage } from "./image/raster.ts";
 import type { MediaTrait } from "./media.ts";
 import { CandidateOutputError, InputError } from "./errors.ts";
-import type { AssetSpec, MediaOutput, TargetProfile } from "./types.ts";
+import type { AssetSpec, MediaOutput, Size, TargetProfile } from "./types.ts";
 
 /** How a kind's output is cut into frames: one image, or a strip of frames in one row. */
 export type FramesTrait = "single" | "strip";
@@ -112,6 +112,17 @@ export function checkFrameLayout(kind: string, output: MediaOutput): FrameLayout
       );
   }
   return layout;
+}
+
+/** Imports record frame settings directly, generated strips may nest them under postprocess. */
+export function recordedFrameParameters(parameters: unknown) {
+  const top = (parameters ?? {}) as Record<string, unknown>;
+  const post = (top["postprocess"] ?? {}) as Record<string, unknown>;
+  return {
+    frame: (top["frame"] ?? post["frame"]) as Partial<Size> | undefined,
+    frameCount: top["frameCount"] ?? post["frameCount"],
+    anchor: top["anchor"] ?? post["anchor"],
+  };
 }
 
 /**

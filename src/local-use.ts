@@ -147,11 +147,11 @@ function markOf(key: string): Mark | undefined {
  * The mark of the file at `file`: a loaded bible's, or that of an image it was made from, which
  * the record of the file names (`madeFrom`).
  */
-export function localMarkOf(file: string): Mark | undefined {
+export function localMarkOf(file: string, provenance?: MediaProvenance): Mark | undefined {
   const key = fileKey(file);
   const mark = markOf(key);
   if (mark) return mark;
-  for (const { record, from } of madeFrom(key)) {
+  for (const { record, from } of madeFrom(key, provenance)) {
     if (from.use === "local") return { path: file, from: { record } };
     const source =
       typeof from.path === "string"
@@ -168,6 +168,11 @@ interface MadeFrom {
   use?: unknown;
 }
 
+interface MediaProvenance {
+  path: string;
+  data: Record<string, unknown>;
+}
+
 /** The parts of a record that name such files, whichever command wrote it. */
 interface MediaRecord {
   sheet?: MadeFrom;
@@ -181,15 +186,20 @@ interface MediaRecord {
  * The files the media at `file` was made from, by its record: the provenance beside it or, for the
  * outputs of one transform, in their folder; the import that holds it; the run that staged it.
  */
-function madeFrom(file: string): { record: string; from: MadeFrom }[] {
+function madeFrom(
+  file: string,
+  provenance?: MediaProvenance,
+): { record: string; from: MadeFrom }[] {
   const dir = dirname(file);
   const name = basename(file);
+  const sources = (record: string, made?: MediaRecord) =>
+    [made?.sheet, made?.sourceFile, ...(Array.isArray(made?.sources) ? made.sources : [])].flatMap(
+      (from) => (from ? [{ record, from }] : []),
+    );
   const read = (record: string, pick: (r: MediaRecord) => MediaRecord | undefined) => {
     try {
       const made = pick(JSON.parse(readFileSync(record, "utf8")));
-      return [made?.sheet, made?.sourceFile, ...(made?.sources ?? [])].flatMap((from) =>
-        from ? [{ record, from }] : [],
-      );
+      return sources(record, made);
     } catch {
       // No record, or none that can be read: it names no file.
       return [];
@@ -202,6 +212,7 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
         ? dirname(dir)
         : undefined;
   return [
+    ...(provenance ? sources(provenance.path, provenance.data) : []),
     ...read(`${file}.provenance.json`, (r) => r),
     ...read(join(dir, "provenance.json"), (r) =>
       r.outputs?.some((o) => typeof o.path === "string" && basename(o.path) === name)
@@ -258,8 +269,9 @@ export function noteRead(
   path: string,
   bytes: Uint8Array,
   source?: LocalSource,
+  provenance?: MediaProvenance,
 ): LocalImage | undefined {
-  const mark = source ? { path, from: source } : localMarkOf(file);
+  const mark = source ? { path, from: source } : localMarkOf(file, provenance);
   if (mark === undefined) return undefined;
   const image: LocalImage = {
     path: mark.path,
@@ -295,6 +307,7 @@ export function localReads(): LocalImage[] {
 
 /** An image a request would send: a file (resolved against `baseDir`), or an option's value as given. */
 export interface ImageSend {
+  record?: MediaProvenance;
   path: string;
   baseDir?: string;
   /** The option the value came from, when it is one: its `#use=local` suffix marks it. */
@@ -331,7 +344,9 @@ export function localSends(
       }
     }
     const file = resolve(send.baseDir ?? process.cwd(), path);
-    const mark = marked ? { path, from: suffixSource(send.option as string) } : localMarkOf(file);
+    const mark = marked
+      ? { path, from: suffixSource(send.option as string) }
+      : localMarkOf(file, send.record);
     if (mark === undefined) continue;
     const route = (send.routes ?? routes).join(", ");
     const key = `${fileKey(file)}\0${route}`;

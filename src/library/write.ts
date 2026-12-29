@@ -48,6 +48,7 @@ import {
   machineFields,
   newCard,
   parseCard,
+  provenanceResource,
   rewriteMachineFields,
   writeCard,
 } from "./card.ts";
@@ -189,6 +190,7 @@ export interface FoundCard {
   bible?: string;
   /** The card's `resource`: the media file name beside it. */
   resource?: string;
+  provenanceResource?: string;
   /** The card's `lock.sha256`. */
   sha256?: string;
   /** The card's `kind`, `subject`, `animationFamily`, and the family's `action` and `facing`. */
@@ -281,8 +283,10 @@ export function scanLibrary(
           facing?: unknown;
         };
         const frames = frameLayoutOf(data.lock);
+        const provenance = provenanceResource(card);
         found.push({
           ...(frames && { frames }),
+          ...(provenance !== undefined && { provenanceResource: provenance }),
           dir,
           id,
           title: data.title,

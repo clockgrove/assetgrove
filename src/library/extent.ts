@@ -13,6 +13,8 @@ import { read as readKtx2 } from "ktx-parse";
 import { InputError } from "../errors.ts";
 import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
+import { recordedFrameParameters } from "../frames.ts";
+import { provenanceResource } from "./card.ts";
 import { findProvenance } from "./adopt.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
@@ -59,28 +61,32 @@ async function versionBytes(asset: LoadedAsset, sha256: string): Promise<Uint8Ar
 export function frameLayoutOf(
   parameters: unknown,
 ): { width: number; height: number; count: number } | undefined {
-  if (parameters === null || typeof parameters !== "object") return undefined;
-  const top = parameters as Record<string, unknown>;
-  const post = (
-    top["postprocess"] !== null && typeof top["postprocess"] === "object" ? top["postprocess"] : {}
-  ) as Record<string, unknown>;
-  const frame = (top["frame"] ?? post["frame"]) as Record<string, unknown> | undefined;
-  const count = top["frameCount"] ?? post["frameCount"];
-  const width = frame?.["width"];
-  const height = frame?.["height"];
+  const { frame, frameCount: count } = recordedFrameParameters(parameters);
+  const width = frame?.width;
+  const height = frame?.height;
   const positive = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
   if (!positive(width) || !positive(height) || !positive(count)) return undefined;
   return { width, height, count };
 }
 
-/** The provenance parameters the card names, which describe the current version. */
-async function currentParameters(asset: LoadedAsset): Promise<unknown> {
-  const sources = (asset.card.data["sources"] ?? []) as { id?: unknown; resource?: unknown }[];
-  const source = sources.find((s) => s.id === "provenance");
-  if (typeof source?.resource !== "string") return undefined;
+/** Read a card's record, including one embedded in a manifest. Older sidecars can be partial. */
+export async function readStripRecord(path: string) {
   try {
-    const path = libraryPath(asset.config.root, asset.dir, source.resource, asset.cardPath);
-    return findProvenance(JSON.parse(await readFile(path, "utf8")))?.parameters;
+    const value = JSON.parse(await readFile(path, "utf8"));
+    const data = findProvenance(value) ?? value;
+    if (data && typeof data === "object") return { path, data: data as Record<string, unknown> };
+  } catch {
+    // No readable record.
+  }
+  return { path, data: {} as Record<string, unknown> };
+}
+
+async function currentParameters(asset: LoadedAsset): Promise<unknown> {
+  const resource = provenanceResource(asset.card);
+  if (resource === undefined) return undefined;
+  try {
+    const path = libraryPath(asset.config.root, asset.dir, resource, asset.cardPath);
+    return (await readStripRecord(path)).data["parameters"];
   } catch {
     return undefined;
   }

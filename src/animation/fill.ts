@@ -5,6 +5,9 @@
 import { join } from "node:path";
 import { InputError } from "../errors.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
+import { recordedFrameParameters } from "../frames.ts";
+import { readStripRecord } from "../library/extent.ts";
+import { libraryPath } from "../library/paths.ts";
 import { scanCards } from "../library/write.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -77,16 +80,40 @@ export function fillPlan(input: {
   });
 }
 
+type LibraryFamily = ExistingFamily & { record: Awaited<ReturnType<typeof readStripRecord>> };
+
+export function familyReads(families: LibraryFamily[]) {
+  return Object.fromEntries(
+    families.flatMap((f) => {
+      const key = `existing/${f.facing}/${f.assetId}`;
+      return [
+        [key, f.strip],
+        [`${key}/provenance`, f.record.path],
+      ];
+    }),
+  );
+}
+
 /** The library's families of `subject` showing `action` with a facing, sorted by facing then asset id. */
-export function libraryFamilies(root: string, subject: string, action: string): ExistingFamily[] {
-  const found: ExistingFamily[] = [];
+export async function libraryFamilies(
+  root: string,
+  subject: string,
+  action: string,
+): Promise<LibraryFamily[]> {
+  const found: LibraryFamily[] = [];
   for (const card of scanCards(root)) {
     if (card.subject !== subject || card.action !== action || card.resource === undefined) continue;
     if (!isFacing(card.facing)) continue;
+    const strip = join(card.dir, card.resource);
+    const path =
+      card.provenanceResource === undefined
+        ? `${strip}.provenance.json`
+        : libraryPath(root, card.dir, card.provenanceResource, join(card.dir, `${card.id}.md`));
     found.push({
       facing: card.facing,
       assetId: card.id,
-      strip: join(card.dir, card.resource),
+      strip,
+      record: await readStripRecord(path),
     });
   }
   return found.sort(
@@ -108,13 +135,13 @@ export interface MirrorSourceStrip {
 }
 
 /**
- * Reads a library strip a mirror is made from, with its provenance (`<strip>.provenance.json`) when
+ * Reads a library strip a mirror is made from, with its provenance when
  * there is one: the frame size and count it was written at and its digital source type. Refuses,
  * naming the source, a strip that is not a PNG, that is not a whole number of frames, or whose
  * source type neither its bytes nor its provenance declare (write-families would refuse it).
  */
 export async function readMirrorSource(
-  source: { assetId: string; strip: string },
+  source: { assetId: string; strip: string; record?: LibraryFamily["record"] },
   fallbackFrame: Size,
 ): Promise<MirrorSourceStrip> {
   const read = await readSourceStrip(source, fallbackFrame);
@@ -141,12 +168,12 @@ export async function readMirrorSource(
 }
 
 /**
- * A library strip and what its provenance (`<strip>.provenance.json`, when there is one) says of
+ * A library strip and what its provenance (when there is one) says of
  * it: the frame size and count it was written at (else the fallback frame and the count that
  * fits), the ground point it was registered at (when whole and inside the frame) and its declared digital source type, if any. Refuses a strip that is not a PNG.
  */
 export async function readSourceStrip(
-  source: { assetId: string; strip: string },
+  source: { assetId: string; strip: string; record?: LibraryFamily["record"] },
   fallbackFrame: Size,
 ): Promise<{
   name: string;
@@ -171,15 +198,11 @@ export async function readSourceStrip(
       cause: error,
     });
   }
-  const local = noteRead(source.strip, source.strip, bytes);
-  let provenance: Record<string, unknown> = {};
-  try {
-    provenance = JSON.parse(await readFile(`${source.strip}.provenance.json`, "utf8"));
-  } catch {
-    // No sidecar: the fallback frame applies and only the bytes can declare a source type.
-  }
-  const parameters = (provenance["parameters"] ?? {}) as Record<string, unknown>;
-  const recorded = parameters["frame"] as Partial<Size> | undefined;
+  const record = source.record ?? (await readStripRecord(`${source.strip}.provenance.json`));
+  const local = noteRead(source.strip, source.strip, bytes, undefined, record);
+  const provenance = record.data;
+  const parameters = recordedFrameParameters(provenance["parameters"]);
+  const recorded = parameters.frame;
   const frame = {
     width:
       typeof recorded?.width === "number" && recorded.width > 0
@@ -191,10 +214,10 @@ export async function readSourceStrip(
         : fallbackFrame.height,
   };
   const frameCount =
-    typeof parameters["frameCount"] === "number"
-      ? (parameters["frameCount"] as number)
+    typeof parameters.frameCount === "number"
+      ? (parameters.frameCount as number)
       : Math.round(width / frame.width);
-  const at = parameters["anchor"] as Partial<Point> | undefined;
+  const at = parameters.anchor as Partial<Point> | undefined;
   const anchor =
     Number.isInteger(at?.x) &&
     Number.isInteger(at?.y) &&

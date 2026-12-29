@@ -4,6 +4,7 @@ import { basename, join, resolve } from "node:path";
 import { facingRequirement } from "../animation/facing.ts";
 import type { Facing } from "../animation/facing.ts";
 import {
+  familyReads,
   fillPlan,
   libraryFamilies,
   mirrorImport,
@@ -181,7 +182,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const profile = await loadProfile(args.profile);
   const requirement = facingRequirement(profile.value);
   if (!requirement) throw new InputError("the profile sets no animation.facings");
-  const existing = libraryFamilies(
+  const existing = await libraryFamilies(
     libraryConfig(profile.value, resolve(args.target)).root,
     subject,
     action,
@@ -219,10 +220,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     if (s.how === "mirror" && s.from.assetId !== undefined)
       mirrorSources.set(
         s.facing,
-        await readMirrorSource(
-          { assetId: s.from.assetId, strip: s.from.strip as string },
-          grid.frame,
-        ),
+        await readMirrorSource(existing.find((e) => e.facing === s.from.facing)!, grid.frame),
       );
   const rendering = await modelOf(
     args,
@@ -310,6 +308,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
           // Each generated sheet is shown the first frame of the directions there are.
           ...existingDirections(existing).map((e) => ({
             path: e.strip,
+            record: e.record,
             ...routesFor(jobs, ["sheet"]),
           })),
         ]
@@ -335,7 +334,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...choice.reads,
       ...specReads("spec", spec),
       ...(rendering && { model: rendering.path }),
-      ...Object.fromEntries(existing.map((e) => [`existing/${e.facing}/${e.assetId}`, e.strip])),
+      ...familyReads(existing),
       ...lockReads,
       ...sidedReads,
       ...(lock?.recordPath !== undefined && {

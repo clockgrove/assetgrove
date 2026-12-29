@@ -506,6 +506,12 @@ export function newCard(person: Person, fields: Record<string, unknown>): Card {
   return fromEntries(card, entries, "new card");
 }
 
+/** The current record or containing manifest, relative to the card. */
+export function provenanceResource(card: Card): string | undefined {
+  const sources = card.data["sources"] as { id: string; resource: string }[] | undefined;
+  return sources?.find((source) => source.id === "provenance")?.resource;
+}
+
 /** The paths a card names that are read: its resource and each source but the bible. */
 export function cardPaths(card: Card): string[] {
   const data = card.data as { resource: string; sources?: { id: string; resource: string }[] };

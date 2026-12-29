@@ -37,6 +37,8 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 - **The cross-direction checks catch real differences:** `direction-frame-size` named a direction losing figures in 7 of 8 fills, `direction-footprint` off-centre ones.
 - **Ask for six frames:** four make the sheet model draw a fifth figure on most sheets; six fill the 3 × 2 grid.
 
+Library directions use the provenance source named by the card, including a record embedded in a manifest. Older cards without a source use the adjacent sidecar. A strip can have narrower frames than the profile, so mirroring, direction references, QA and review read the recorded frame settings, including those under `postprocess`. Animation requests include the containing file in their digest and check its sources for local-only use before sending frames. A missing record leaves animation on its fallback frame and still requires a mirror to have a declared source type.
+
 ## Handedness: mirrors fail by construction, the decision is measured
 
 - **A mirror fails with no model asked.** Flipping swaps left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.

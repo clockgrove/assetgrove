@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { planAcrossDirections, runAcrossDirections } from "../animation/across.ts";
 import type { AcrossReport, DirectionStrip } from "../animation/across.ts";
-import { libraryFamilies, readSourceStrip } from "../animation/fill.ts";
+import { familyReads, libraryFamilies, readSourceStrip } from "../animation/fill.ts";
 import { measureThreshold, splitStrip } from "../animation/strip.ts";
 import { thresholdsFor } from "../animation/templates.ts";
 import { loadBible } from "../bible.ts";
@@ -80,7 +80,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
   const profile = (await loadProfile(args.profile as string)).value;
   const anchor = parseAnchor(args.anchor);
   const root = libraryConfig(profile, resolve(args.target as string)).root;
-  const found = libraryFamilies(root, subject as string, action);
+  const found = await libraryFamilies(root, subject as string, action);
   // One family per facing, the first by asset id; the others are named in the report, not dropped
   // without a word.
   const families = found.filter((f, i) => found.findIndex((g) => g.facing === f.facing) === i);
@@ -102,7 +102,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
     const t = {
       ...stripTarget({ path: f.strip, family, profile, subject: subject as string }),
       frame: read.frame,
-      anchor: anchor ?? defaultAnchor(read.frame),
+      anchor: anchor ?? read.anchor ?? defaultAnchor(read.frame),
     };
     targets.push(t);
     directions.push({
@@ -115,7 +115,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
       ...(read.local && { local: read.local }),
     });
   }
-  return { targets, directions, profile, families, skipped };
+  return { targets, directions, profile, families, found, skipped };
 }
 
 async function lockOf(bible: string, subject: string) {
@@ -213,7 +213,9 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
             (j.operation === "identity" && across !== undefined),
         ),
       );
-      return routes.length === 0 ? [] : [{ path: t.path, routes }];
+      return routes.length === 0
+        ? []
+        : [{ path: t.path, routes, ...(across && { record: across.families[i]!.record }) }];
     }),
     ...(identityRoutes.length > 0 && args.bible !== undefined
       ? Object.values(await bibleReads("bible", args.bible, [subject as string])).map((path) => ({
@@ -226,15 +228,10 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
     sends,
-    // Each library strip the run reads, and its provenance sidecar, so a changed set is a new run.
+    // Each library strip the run reads, and its provenance file, so a changed set is a new run.
     ...(across && {
       reads: {
-        ...Object.fromEntries(
-          [...across.families, ...across.skipped].flatMap((f) => [
-            [`existing/${f.facing}/${f.assetId}`, f.strip],
-            [`existing/${f.facing}/${f.assetId}/provenance`, `${f.strip}.provenance.json`],
-          ]),
-        ),
+        ...familyReads(across.found),
         ...(args.bible !== undefined &&
           (await bibleReads("bible", args.bible, [subject as string]))),
       },

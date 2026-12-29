@@ -1,3 +1,5 @@
+import { recordedFrameParameters } from "../frames.ts";
+import { provenanceResource } from "./card.ts";
 import type { RuleFinding } from "../project-rules.ts";
 /**
  * Adopting a person's hand edit (design section 4): the asset's working
@@ -503,11 +505,10 @@ export async function currentProvenance(
   targetDir?: string,
   registry?: PresetRegistry,
 ): Promise<Provenance> {
-  const sources = (asset.card.data["sources"] ?? []) as { id?: string; resource?: string }[];
-  const named = sources.find((s) => s.id === "provenance");
+  const resource = provenanceResource(asset.card);
   let found: Provenance | undefined;
-  if (typeof named?.resource === "string") {
-    const path = libraryPath(asset.config.root, asset.dir, named.resource, asset.cardPath);
+  if (resource !== undefined) {
+    const path = libraryPath(asset.config.root, asset.dir, resource, asset.cardPath);
     found = await provenanceIn(path);
     if (found === undefined) throw new InputError(`${path} holds no provenance record`);
   } else {
@@ -660,9 +661,7 @@ export async function freeChecks(
       requireTransparentPixel: hasTransparent,
     };
   }
-  const parameters = provenance.parameters ?? {};
-  const frame = parameters["frame"] as { width?: unknown; height?: unknown } | undefined;
-  const frameCount = parameters["frameCount"];
+  const { frame, frameCount } = recordedFrameParameters(provenance.parameters);
   const framed =
     typeof frame?.width === "number" &&
     typeof frame.height === "number" &&
