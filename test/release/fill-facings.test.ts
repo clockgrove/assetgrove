@@ -80,15 +80,8 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
   approveProfile(profile, { targetDir: w.targetDir });
   const inputs = ["--spec", files.spec, "--bible", files.bible, "--profile", files.profile];
   const imports = ["--imports", join(w.dir, "imports")];
-  const args = [
-    "fill-facings",
-    "--target",
-    w.targetDir,
-    ...inputs,
-    "--runs",
-    w.runsDir,
-    ...imports,
-  ];
+  const target = ["fill-facings", "--target", w.targetDir];
+  const args = [...target, ...inputs, "--runs", w.runsDir, ...imports];
   return { w, args, sheetArgs: ["generate-sheet", ...inputs, ...imports], files };
 }
 
