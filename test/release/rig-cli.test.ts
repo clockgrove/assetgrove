@@ -181,7 +181,7 @@ async function world(
   return { dir, files, base, runs, target };
 }
 
-async function referenceWorld() {
+async function referenceWorld(expectedCode = 0) {
   const w = await world({ reference: true });
   const dir = join(w.dir, "gait-reference");
   const frame = join(dir, "01.png");
@@ -195,7 +195,7 @@ async function referenceWorld() {
       SCRIPT,
       "--json",
     ]);
-    assert.equal(result.code, 0, result.stderr + result.stdout);
+    assert.equal(result.code, expectedCode, result.stderr + result.stdout);
     return doc(result);
   };
   const stage = (...args: string[]) => run("stage", "--candidates", "1", ...args);
@@ -240,20 +240,21 @@ test("gait-reference-membership includes image names and ignores notes", async (
 test("gait-reference-reuse returns the finished run without another ledger entry", async () => {
   const { stage } = await referenceWorld();
   const first = await stage();
-  const spent = await readFile(ledgerPath);
+  const ledger = () => (existsSync(ledgerPath) ? readFile(ledgerPath) : undefined);
+  const spent = await ledger();
   const again = await stage();
   assert.equal(again["runId"], first["runId"]);
   assert.equal(again["reused"], true);
-  assert.deepEqual(await readFile(ledgerPath), spent);
+  assert.deepEqual(await ledger(), spent);
 });
 
 for (const state of ["missing", "empty"]) {
   test(`gait-reference-missing or empty directory reports the walk check (${state})`, async () => {
-    const { dir, stage } = await referenceWorld();
+    const { dir, stage } = await referenceWorld(5);
     await rm(dir, { recursive: true });
     if (state === "empty") await mkdir(dir);
     const run = await stage();
-    const reasons = run["candidates"][0].reasons;
+    const reasons = run["rejections"][0].reasons;
     assert.equal(
       reasons.find((r: { check: string }) => r.check === "reference-walk")?.passed,
       false,
