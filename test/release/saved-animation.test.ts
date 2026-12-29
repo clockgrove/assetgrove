@@ -94,12 +94,12 @@ lock: ${JSON.stringify({ sha256: sha256(bytes), ...lock })}
     ...runs,
     ...["--bible", await syntheticBibleMd(w), "--imports", join(w.dir, "imports")],
   ];
-  const strip = join(root, "fern-walk-east.png");
+  const east = join(root, "fern-walk-east.png");
   const direct = [
     "animation-qa",
     ...["--profile", path, "--spec", spec],
     ...runs,
-    ...["--strip", strip, "--family", "walk-east", "--no-vision", "--out", join(w.dir, "direct")],
+    ...["--strip", east, "--family", "walk-east", "--no-vision", "--out", join(w.dir, "direct")],
   ];
   return { qa, direct, fill, root, target: w.targetDir };
 }
