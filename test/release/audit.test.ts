@@ -4,6 +4,7 @@
  * call; each score's spread and the members beyond the set-consistency bar; advisory scores; nothing written into the target.
  */
 import "../fixtures/env.ts";
+import { ledger as spendLog, paidScript, promptTarget } from "../fixtures/project-spend.ts";
 import { approve, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -365,4 +366,42 @@ test("an audit sends every member's style and identity calls at once, with the s
   assert.equal(overlap.peak, 12, "six style and six identity calls in flight together");
   for (const key of ["members", "errors", "sheet"]) assert.deepEqual(together[key], serial[key]);
   assert.ok(Math.abs(together.spentUsd - serial.spentUsd) < 1e-9, "the same spend");
+});
+
+test("audit preview and prompt target use the project profile", async (t) => {
+  const target = join(lib.dir, ".assetgrove", "profile.json");
+  const original = readFileSync(target, "utf8");
+  t.after(() => writeFileSync(target, original));
+  writeFileSync(
+    target,
+    JSON.stringify({ ...JSON.parse(original), spend: { projectLimitUsd: 0.001 } }),
+  );
+  const flags = paidScript(join(work, "paid.mjs"), script);
+  const args = ["audit", SET, "--target", lib.dir, "--runs", join(work, "paid"), ...flags];
+  const dry = await inProcess([...args, "--dry-run"]);
+  assert.equal(dry.code, 3, dry.stdout);
+  assert.equal(doc(dry).error.code, "cap_refused");
+  assert.equal(doc(dry).spend.project.remainingUsd, 0.001);
+  writeFileSync(target, original);
+  const before = spendLog();
+  await inProcess(args);
+  promptTarget(before, target);
+});
+
+test("exempt commands ignore a project limit", async () => {
+  const file = join(work, "limited.json");
+  const profile = JSON.parse(readFileSync(join(lib.dir, ".assetgrove", "profile.json"), "utf8"));
+  writeFileSync(file, JSON.stringify({ ...profile, spend: { projectLimitUsd: 0.001 } }));
+  const target = ["--target", lib.dir, "--profile", file];
+  const flags = paidScript(join(work, "exempt.mjs"), script);
+  for (const args of [
+    ["card", "describe", "--missing", ...target],
+    ["library", "judge-stale", ...target],
+    ["identity-check", "--bible", join(art, "BIBLE.md")],
+  ]) {
+    const dry = await inProcess([...args, ...flags, "--dry-run"]);
+    assert.equal(dry.code, 0, dry.stdout);
+    assert.equal(doc(dry).spend.target, null);
+    assert.equal(doc(dry).spend.project, null);
+  }
 });
