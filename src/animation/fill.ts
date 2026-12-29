@@ -80,7 +80,9 @@ export function fillPlan(input: {
   });
 }
 
-type LibraryFamily = ExistingFamily & { record: Awaited<ReturnType<typeof readStripRecord>> };
+export type LibraryFamily = ExistingFamily & {
+  record: Awaited<ReturnType<typeof readStripRecord>>;
+};
 
 export function familyReads(families: LibraryFamily[]) {
   return Object.fromEntries(
@@ -215,7 +217,7 @@ export async function readSourceStrip(
   };
   const frameCount =
     typeof parameters.frameCount === "number"
-      ? (parameters.frameCount as number)
+      ? parameters.frameCount
       : Math.round(width / frame.width);
   const at = parameters.anchor as Partial<Point> | undefined;
   const anchor =

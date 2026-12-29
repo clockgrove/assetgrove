@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -101,6 +101,12 @@ async function mirror(layout: Layout) {
   const { fill } = await world(layout);
   const { imports } = await run(fill);
   const { families } = await json(join(imports[0].importDir, "grouping.json"));
+  const { frames } = await json(join(imports[0].importDir, "import.json"));
+  for (const [i, { file }] of frames.entries()) {
+    const { data } = decodePng(await readFile(join(imports[0].importDir, file)));
+    const alpha = data.findIndex((v, index) => index % 4 === 3 && v > 0);
+    assert.equal(data[alpha - 3], 100 + i);
+  }
   assert.equal(families[0].facing, "west");
   assert.equal(families[0].frames.length, 4);
   assert.deepEqual(families[0].frame, frame);

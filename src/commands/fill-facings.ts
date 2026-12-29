@@ -12,7 +12,7 @@ import {
   readSourceStrip,
   renderedImport,
 } from "../animation/fill.ts";
-import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
+import type { FillStep, LibraryFamily, MirrorSourceStrip } from "../animation/fill.ts";
 import {
   handednessVerdict,
   judgeHandedness,
@@ -383,7 +383,7 @@ function existingDirections<T extends { facing: string }>(existing: readonly T[]
 
 /** The first frame of a library strip, at the strip's own frame size, as an existing direction's reference. */
 async function firstFrame(
-  source: { assetId: string; strip: string; facing: string },
+  source: LibraryFamily,
   fallbackFrame: { width: number; height: number },
 ): Promise<LoadedReference> {
   const { strip, facing } = source;
