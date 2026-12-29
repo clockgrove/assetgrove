@@ -166,6 +166,13 @@ test("over-budget triangles filter every model in a view change", async (t) => {
   assert.equal(doc.error.code, "qa_found_nothing");
   assert.ok(doc.error.message.includes("budget-triangles"));
   assert.equal(doc.rejections.length, 2);
+  const subject = doc.sharedText?.find(
+    (entry: { source: string }) => entry.source === "bible.subjects.fern.description",
+  );
+  assert.ok(subject);
+  const run = JSON.parse(await readFile(join(doc.runDir, "run.json"), "utf8"));
+  assert.ok(run.rejections[0].provenance.prompt.includes(subject.text));
+  assert.ok(!JSON.stringify(doc.rejections).includes(subject.text));
   for (const rejection of doc.rejections)
     assert.ok(
       rejection.reasons.some(
