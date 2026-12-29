@@ -78,7 +78,7 @@ import type { AssetLocation, LoadedAsset } from "./actions.ts";
 import { sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
-import { currentVersion, latestRunVersion, recordHead } from "./review.ts";
+import { currentVersion, handoffRun, latestRunVersion, recordHead } from "./review.ts";
 import { AssetIdError, libraryConfig } from "./write.ts";
 
 /** The asset's working file, edited by hand. */
@@ -516,7 +516,7 @@ export async function currentProvenance(
       targetDir === undefined
         ? targetFromLibrary(asset.config.root, source.profile)
         : resolve(targetDir);
-    const picked = latestRunVersion(asset.record);
+
     const rel = provenanceLayout(
       {
         profile: source.profile,
@@ -529,11 +529,7 @@ export async function currentProvenance(
           fields: source.fields,
         },
         provenance: source.provenance ?? ({} as Provenance),
-        run: {
-          runId: picked?.run ?? "",
-          candidateId: picked?.candidate ?? "",
-          pickedAt: picked?.at ?? "",
-        },
+        run: handoffRun(asset.record) ?? { runId: "", candidateId: "", pickedAt: "" },
         targetDir: target,
         ...(registry && { registry }),
       },

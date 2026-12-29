@@ -561,6 +561,17 @@ export function currentVersion(record: ReviewRecord): Version | undefined {
   return record.versions.at(-1);
 }
 
+/** The layout belongs to this version, even when an older pick supplied its recipe. */
+export function handoffRun(record: ReviewRecord) {
+  const version = currentVersion(record);
+  if (!version) return undefined;
+  return {
+    runId: version.run ?? "",
+    candidateId: version.candidate ?? "",
+    pickedAt: version.at,
+  };
+}
+
 /** A hand edit names neither run nor candidate. Recover both from the same earlier pick. */
 export function latestRunVersion(record: ReviewRecord) {
   return record.versions.findLast(

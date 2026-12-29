@@ -16,6 +16,7 @@ import { libraryProfile } from "../fixtures/library.ts";
 import { decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { locateAsset } from "../../src/library/actions.ts";
 import { parseReview, writeReview } from "../../src/library/review.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import type { Provenance } from "../../src/types.ts";
@@ -190,4 +191,48 @@ test("missing-adopted-record refuses a still change before spend", async () => {
   assert.equal((await json(manifest)).provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
   await writeFile(manifest, "{}");
   await change(dir, card, "", 2);
+});
+
+test("external-double-adopt", async () => {
+  const profile = libraryProfile();
+  profile.layout.provenance = "records/{{run.runId}}/{{spec.assetId}}.json";
+  const { dir, card } = await project(undefined, undefined, { profile });
+  await adopt(dir, card);
+  await adopt(dir, card, 2);
+  const record: Provenance = await json(join(dir, "records/lamp.json"));
+  assert.equal(record.steps?.filter((s) => s.op === "human-edit").length, 2);
+  const candidate = (await readRun(await change(dir, card))).candidates[0]!;
+  assert.equal(candidate.provenance.steps?.filter((s) => s.op === "human-edit").length, 2);
+});
+
+async function editedQA() {
+  const profile = libraryProfile();
+  profile.layout.provenance = "records/{{spec.assetId}}-{{run.runId}}.json";
+  const base = { kind: "sprite-strip", assetId: "fern", animationFamily: "walk-east" };
+  const spec = { ...base, action: "walk", facing: "east" };
+  const { dir, card } = await project(spec, undefined, { profile });
+  await adopt(dir, card);
+  const path = join(dir, "profile.json");
+  await writeFile(path, JSON.stringify(profile));
+  const args = ["animation-qa", "--target", dir, "--profile", path];
+  const qa = async (expected = 0) => {
+    const r = await cli([...args, "--subject", "fern", "--action", "walk", "--dry-run", "--json"]);
+    assert.equal(r.code, expected, r.stdout + r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const record = join(dir, "records/fern-.json");
+  const update = async (fields: object) =>
+    writeFile(record, JSON.stringify({ ...(await json(record)), ...fields }));
+  return { qa, update };
+}
+test("edited-digest", async () => {
+  const { qa, update } = await editedQA();
+  const first = await qa();
+  await update({ prompt: "edited" });
+  assert.notEqual((await qa()).digest, first.digest);
+});
+test("edited-local", async () => {
+  const { qa, update } = await editedQA();
+  await update({ sourceFile: { use: "local" } });
+  assert.equal((await qa(2)).error.localImages.length, 1);
 });

@@ -10,6 +10,8 @@ import { project, script, walkStrip } from "../fixtures/request-change.ts";
 import { fixtureLibrary, libraryProfile } from "../fixtures/library.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
+const fern = { kind: "sprite-strip", assetId: "fern", action: "walk" };
+const save = (path: string, data: unknown) => writeFile(path, JSON.stringify(data));
 const layouts = ["beside", "folder", "manifest"] as const;
 type Layout = (typeof layouts)[number] | "outside";
 const frame = { width: 16, height: 32 };
@@ -22,7 +24,7 @@ async function run(args: string[], expected = 0) {
   return JSON.parse(r.stdout);
 }
 
-async function world(layout: Layout | "none", linked = false) {
+async function world(layout: Layout | "none", linked = false, template?: string) {
   const w = await syntheticWorld();
   const outside = layout === "outside";
   const profile = {
@@ -32,6 +34,7 @@ async function world(layout: Layout | "none", linked = false) {
     layout: {
       media: "assets/source/{{spec.assetId}}-{{spec.animationFamily}}.png",
       manifest: "assets/manifests/{{spec.assetId}}-{{spec.animationFamily}}.json",
+      ...(template && { provenance: template }),
       ...(outside && { provenance: "records/{{spec.assetId}}-{{spec.animationFamily}}.json" }),
       ...(layout === "folder" && {
         provenance: "assets/records/{{spec.assetId}}-{{spec.animationFamily}}.json",
@@ -57,10 +60,7 @@ async function world(layout: Layout | "none", linked = false) {
       parameters: layout === "beside" ? parameters : { postprocess: parameters },
       ...extra,
     };
-    await writeFile(
-      join(root, record(id)),
-      JSON.stringify(layout === "manifest" ? { generated: data } : data),
-    );
+    await save(join(root, record(id)), layout === "manifest" ? { generated: data } : data);
   };
   for (const facing of ["east", "north", "south"]) {
     const id = `fern-walk-${facing}`;
@@ -84,17 +84,8 @@ async function world(layout: Layout | "none", linked = false) {
   }
   const spec = join(w.dir, "spec.json");
   const path = join(w.dir, "profile.json");
-  await writeFile(
-    spec,
-    JSON.stringify({
-      kind: "sprite-strip",
-      assetId: "fern",
-      action: "walk",
-      template: "none",
-      frames: { count: 4 },
-    }),
-  );
-  await writeFile(path, JSON.stringify(profile));
+  await save(spec, { ...fern, template: "none", frames: { count: 4 } });
+  await save(path, profile);
   approveProfile(profile, { targetDir: w.targetDir });
   const args = ["--target", w.targetDir, "--profile", path, "--spec", spec, "--runs", w.runsDir];
   const bible = await syntheticBibleMd(w);
@@ -128,8 +119,8 @@ test("card-linked", async () => {
   await mirror("manifest", true);
 });
 
-async function check(layout: Layout | "none") {
-  const { qa } = await world(layout);
+async function check(layout: Layout | "none", template?: string) {
+  const { qa } = await world(layout, false, template);
   const { directions } = await run([...qa, "--no-vision"]);
   assert.equal(directions.directions.length, 3);
   for (const d of directions.directions) {
@@ -157,10 +148,7 @@ test("existing-layouts", async (t) => {
     const path = layout === "beside" ? old : "records/walk.json";
     await mkdir(join(root, "records"), { recursive: true });
     await rm(join(root, old));
-    await writeFile(
-      join(root, path),
-      JSON.stringify(layout === "manifest" ? { generated: data } : data),
-    );
+    await save(join(root, path), layout === "manifest" ? { generated: data } : data);
     await writeFile(card, (await readFile(card, "utf8")).replace(old, path));
     const result = await run(["review", card, "--comment", "foot", "--frames", "3"]);
     assert.deepEqual(result.annotation.anchor.frames, { from: 3, to: 3 });
@@ -187,6 +175,14 @@ test("local-source", async () => {
   }
 });
 
+const describe = (card: string, dir: string) => [
+  "card",
+  "describe",
+  card,
+  "--propose",
+  "--target",
+  dir,
+];
 test("local-thumbnail", async (t) => {
   const { dir, root } = fixtureLibrary();
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -195,34 +191,19 @@ test("local-thumbnail", async (t) => {
   const generated = { ...(await json(join(root, old))), sources: [{ use: "local" }] };
   await writeFile(join(root, "walk.json"), JSON.stringify({ generated }));
   await writeFile(card, (await readFile(card, "utf8")).replace(old, "walk.json"));
-  const { error } = await run(
-    ["card", "describe", card, "--propose", "--target", dir, "--dry-run"],
-    2,
-  );
+  const { error } = await run([...describe(card, dir), "--dry-run"], 2);
   assert.equal(error.localImages.length, 1);
 });
 
 async function external() {
   const profile = libraryProfile();
   profile.layout.provenance = "records/{{run.runId}}/{{sourceKind}}.json";
-  const p = await project(
-    {
-      kind: "sprite-strip",
-      assetId: "fern",
-      animationFamily: "walk-east",
-      action: "walk",
-      facing: "east",
-    },
-    createRaster(64, 32),
-    { profile, parameters },
-  );
+  const spec = { ...fern, animationFamily: "walk-east", facing: "east" };
+  const p = await project(spec, createRaster(64, 32), { profile, parameters });
   const path = join(p.dir, ".assetgrove", "profile.json");
-  await writeFile(path, JSON.stringify(profile));
+  await save(path, profile);
   const record = join(p.dir, "records", "r1", "generated.json");
-  await writeFile(
-    record,
-    JSON.stringify({ ...(await json(record)), sourceFile: { use: "local" } }),
-  );
+  await save(record, { ...(await json(record)), sourceFile: { use: "local" } });
   return { ...p, path };
 }
 test("local-template", async () => {
@@ -235,7 +216,7 @@ test("local-library-sends", async () => {
   const { dir, card, runs } = await external();
   for (const args of [
     ["request-change", card, "--runs", runs, "--region", "0,0,10,10 frame 1 : red"],
-    ["card", "describe", card, "--propose", "--target", dir],
+    describe(card, dir),
   ]) {
     const { error } = await run([...args, "--dry-run"], 2);
     assert.equal(error.localImages.length, 1);
@@ -252,4 +233,12 @@ test("frame-edit", async () => {
   const result = await run([...edit, "--region", "0,0,10,10 frame 3 : red", "--candidates", "1"]);
   const image = decodePng(await readFile(join(result.runDir, result.candidates[0].file)));
   assert.equal(image.data[64 * 4], 250);
+});
+
+test("manual-no-run", () => check("none", "assets/records/{{run.runId}}/{{spec.assetId}}.json"));
+test("manual-sidecar", () => check("beside", "records/{{spec.variant}}.json"));
+test("missing-profile", async () => {
+  const { card, path, dir } = await external();
+  await rm(path);
+  await run([...describe(card, dir), "--dry-run"], 2);
 });

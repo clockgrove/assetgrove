@@ -22,8 +22,10 @@ import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { layoutValues, relativeRecordPath } from "../paths.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
-import { foundCard, readOwnReview, type FoundCard } from "./write.ts";
-import { latestRunVersion, type ReviewRecord } from "./review.ts";
+import { assetIdOf, foundCard, readOwnReview, type FoundCard } from "./write.ts";
+import { readRun, RUN_FILE } from "../loop.ts";
+import { DEFAULT_RUNS } from "../runs/plan.ts";
+import { handoffRun, latestRunVersion, type ReviewRecord } from "./review.ts";
 import { projectRoot } from "../bible.ts";
 import { findProvenance, targetFromLibrary } from "./adopt.ts";
 import { sha256Hex } from "./canonical.ts";
@@ -107,6 +109,17 @@ interface RecordContext {
   spec?: AssetSpec;
 }
 
+/** A card omits custom spec fields. A retained pick can still supply them after an edit. */
+async function stagedSpec(target: string, id: string, review: ReviewRecord) {
+  const picked = latestRunVersion(review);
+  if (!picked || !/^(?!\.{1,2}$)[A-Za-z0-9._-]+$/.test(picked.run)) return undefined;
+  const dir = libraryPath(target, target, DEFAULT_RUNS + "/" + picked.run, "picked run");
+  if (!existsSync(join(dir, RUN_FILE))) return undefined;
+  const run = await readRun(dir);
+  if (run.runId !== picked.run || !run.spec || assetIdOf(run.spec) !== id) return undefined;
+  return run.spec;
+}
+
 /** Handoff may link a plain manifest when the record is outside the library. */
 export async function resolveRecord(
   card: FoundCard,
@@ -144,28 +157,41 @@ export async function resolveRecord(
       card.dir,
       undefined,
     );
-    const picked = review && latestRunVersion(review);
-    const context = {
-      ...layoutValues(profile, spec, card.origin?.kind, card.license ?? profile.license),
-      bible: { version: card.bible },
-      run: { runId: picked?.run, candidateId: picked?.candidate, pickedAt: picked?.at },
-      output: {
-        extension: extname(media).slice(1),
-        sha256: card.sha256,
-        mediaType: card.mediaType,
-      },
+    const run = review && handoffRun(review);
+    const render = (input: AssetSpec) => {
+      const context = {
+        ...layoutValues(profile, input, card.origin?.kind, card.license ?? profile.license),
+        bible: { version: card.bible },
+        run,
+        output: {
+          extension: extname(media).slice(1),
+          sha256: card.sha256,
+          mediaType: card.mediaType,
+        },
+      };
+      return provenanceLayout(
+        { profile, spec: input, ...(registry && { registry }), context },
+        relativeRecordPath(target, media),
+      );
     };
-    const rel = provenanceLayout(
-      { profile, spec, ...(registry && { registry }), context },
-      relativeRecordPath(target, media),
-    );
-    if (rel === undefined)
-      throw new InputError(`Cannot resolve the provenance layout for ${card.id}`);
-    const path = libraryPath(target, target, rel, "profile provenance");
-    const configured = await readStripRecord(path, sidecar);
-    if (path === sidecar || configured.found) return configured;
+    let rel = render(spec);
+    if (rel === undefined && !layout.spec && review) {
+      const staged = await stagedSpec(target, card.id, review);
+      if (staged) rel = render(staged);
+    }
+    if (rel !== undefined) {
+      const path = libraryPath(target, target, rel, "profile provenance");
+      const configured = await readStripRecord(path, sidecar);
+      if (path === sidecar || configured.found) return configured;
+    }
   }
-  return readStripRecord(sidecar);
+  const adjacent = await readStripRecord(sidecar);
+  if (!adjacent.found && !layout && review && latestRunVersion(review)) {
+    throw new InputError(
+      `Give --profile to locate the provenance of picked asset ${card.id} before sending it`,
+    );
+  }
+  return adjacent;
 }
 
 export type RecordOptions = Partial<RecordContext>;
