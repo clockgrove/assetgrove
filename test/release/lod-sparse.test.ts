@@ -79,7 +79,7 @@ for (const lods of ["embedded", "files"])
     async function run(...args: string[]) {
       const result = await cli([...args, "--runs", join(project.dir, "runs"), "--json"]);
       assert.equal(result.code, 0, result.stdout + result.stderr);
-      return result.json!["runDir"] as string;
+      return JSON.parse(result.stdout).runDir as string;
     }
     const source = await save("source.glb", writeGlb(g));
     const spec = await save("spec.json", { kind: "prop-3d", assetId: "orb", heightM: 1 });
