@@ -26,6 +26,7 @@ import type {
   UsageContext,
 } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile } from "@clockgrove/assetgrove/testing";
+import { audioPreset } from "../src/audio.ts";
 import { gltfPreset } from "../src/gltf.ts";
 import { spriteFramesPreset } from "../src/sprite-frames.ts";
 import { tileSetPreset } from "../src/tile-set.ts";
@@ -317,4 +318,18 @@ test("a long line of repeated text parses in linear time", () => {
   ];
   for (const line of lines) parseText(new TextEncoder().encode(`[node name="N"]\n${line}\n`));
   assert.ok(performance.now() - started < 1000, `${performance.now() - started} ms`);
+});
+
+test("WAV delivery reports the master without writing to the target", async (t) => {
+  const scene = join(target, "game/scenes/rain.tscn");
+  t.after(() => rm(scene));
+  await writeFile(scene, '[node name="Rain"]\nstream = "res://rain.wav"\n');
+  const before = await snapshot();
+  const preset = audioPreset(extensionContext("godot"));
+  const options = preset.optionsSchema.parse({ project: "game", format: "wav" });
+  const ctx = { ...context("r1", new Map()), assetId: "rain", media: "game/rain.wav" };
+  const report = await preset.usage!(ctx, options, read);
+  assert.deepEqual(report, (await scanUsage(ctx, "game", read)).report);
+  assert.ok(report.references.some((r) => r.status === "resolved" && r.path === "res://rain.wav"));
+  assert.deepEqual(await snapshot(), before);
 });
