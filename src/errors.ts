@@ -102,6 +102,15 @@ export class MissingInputsError extends InputError {
   }
 }
 
+/** A plan, saved or confirmed, that no longer matches what its inputs and the settings resolve to: exit 2 `plan_changed`. */
+export class PlanChangedError extends InputError {
+  readonly code = "plan_changed";
+  constructor(message: string) {
+    super(message);
+    this.name = "PlanChangedError";
+  }
+}
+
 /** A refusal of settings or the environment they allow, with the code `settings_invalid`. */
 export class SettingsError extends InputError {
   readonly code = "settings_invalid";

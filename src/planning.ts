@@ -19,7 +19,7 @@ import type { SpendLedger } from "./spend.ts";
 import { Caller, concurrentCalls } from "./calls.ts";
 import { StillInputs } from "./still-inputs.ts";
 import { styleBibleOf } from "./bible-view.ts";
-import { ConcurrentStopError, InputError, ProviderError } from "./errors.ts";
+import { ConcurrentStopError, InputError, PlanChangedError, ProviderError } from "./errors.ts";
 import { checkLayout } from "./paths.ts";
 import { readFormat } from "./formats.ts";
 import { licenseFields, requireGrant } from "./license.ts";
@@ -244,14 +244,7 @@ const PLAN_FIELDS: ReadonlySet<string> = new Set([
   "digest",
 ]);
 
-/** A saved plan that no longer matches what its inputs and the settings resolve to: exit 2 `plan_changed`. */
-export class PlanChangedError extends InputError {
-  readonly code = "plan_changed";
-  constructor(message: string) {
-    super(message);
-    this.name = "PlanChangedError";
-  }
-}
+export { PlanChangedError };
 
 type PlanIdentity = { subject: string; version: string; sha256: string };
 

@@ -16,7 +16,8 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { confirmCommand } from "../src/commands/confirm.ts";
-import { runCommand } from "../src/commands/runner.ts";
+import { commands } from "../src/commands/registry.ts";
+import { parseCommandLine, runCommand } from "../src/commands/runner.ts";
 import { recordOf, writeConfirmation } from "../src/confirm/index.ts";
 import type { ConfirmPort, ConfirmRequest } from "../src/confirm/prompt.ts";
 import { promptPolicyCut, readPromptPolicyCuts } from "../src/policy/cuts.ts";
@@ -255,4 +256,29 @@ test("a cuts file entry must carry its measured rates, and they are held to the 
   const over = await write({ ...cut, refusalRate: 0.95, falseRefusalRate: 0.2 });
   assert.throws(() => readPromptPolicyCuts(over), /falseRefusalRate 0.2 is over the bar 0.1/);
   await rm(dir, { recursive: true, force: true });
+});
+
+test("a file changed while the borderline question is open exits 2 plan_changed with no generation call", async () => {
+  writeSettings({});
+  const { script, events } = await recorder(0.6);
+  const { args } = await stageArgs(script);
+  const stage = commands.find((c) => c.name === "stage")!;
+  const parsed = parseCommandLine(stage, args.slice(1));
+  const spec = parsed.args["spec"] as string;
+  const port: ConfirmPort = {
+    method: "tty",
+    confirm: async (request) => {
+      if (request.kind === "policy")
+        await writeFile(spec, JSON.stringify({ ...shelterSpec, description: "A stone tower." }));
+      return true;
+    },
+  };
+  const out = await runCommand(stage, parsed.args, {
+    settings: loadSettings(),
+    log: () => {},
+    prompt: port,
+  });
+  assert.equal(out.exitCode, 2, out.human);
+  assert.equal(out.error?.code, "plan_changed");
+  assert.deepEqual(await events(), ["prompt-policy"]);
 });

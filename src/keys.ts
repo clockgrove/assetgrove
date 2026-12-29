@@ -133,9 +133,14 @@ function providerHosts(adapters: readonly ProviderAdapter[]): string[] {
   return [...new Set(adapters.flatMap((adapter) => adapter.fixedHosts))];
 }
 
-/** A Claude Code absolute-path rule pattern: `//` then the path with forward slashes. */
-function absolute(dir: string): string {
-  return `//${dir.replaceAll("\\", "/").replace(/^\/+/, "")}/**`;
+/**
+ * A Claude Code absolute-path rule: `//` then the path with forward slashes. A Windows drive is
+ * its letter alone (`C:\Users` is `//c/Users`), as
+ * https://code.claude.com/docs/en/permissions documents.
+ */
+function absolute(path: string): string {
+  const posix = plain(path).replace(/^([A-Za-z]):/, (_, drive: string) => drive.toLowerCase());
+  return `//${posix.replace(/^\/+/, "")}`;
 }
 
 function plain(dir: string): string {
@@ -152,9 +157,9 @@ function userFile(
   return env[variable] ? plain(resolve(harnessConfigPath(harness, env))) : `~/${usual}`;
 }
 
-/** The Claude Code rule pattern of one file: `~/…` as it is, an absolute path after `//`. */
+/** The Claude Code rule pattern of one file: `~/…` as it is, else its absolute path. */
 function filePattern(file: string): string {
-  return file.startsWith("~/") ? file : `//${file.replace(/^\/+/, "")}`;
+  return file.startsWith("~/") ? file : absolute(file);
 }
 
 function claudeCode(
@@ -169,7 +174,7 @@ function claudeCode(
   const configDir = dirs.configDir ?? "<configDir>";
   const stateDir = dirs.stateDir ?? "<stateDir>";
   const pattern = (dir: string, placeholder: string) =>
-    dir === placeholder ? `//${placeholder}/**` : absolute(dir);
+    dir === placeholder ? `//${placeholder}/**` : `${absolute(dir)}/**`;
   const configPattern = pattern(configDir, "<configDir>");
   const statePattern = pattern(stateDir, "<stateDir>");
   const hosts = providerHosts(adapters);
@@ -274,7 +279,7 @@ function claudeCodeCloud(
   const configDir = dirs.configDir ?? "<configDir>";
   const stateDir = dirs.stateDir ?? "<stateDir>";
   const pattern = (dir: string, placeholder: string) =>
-    dir === placeholder ? `//${placeholder}/**` : absolute(dir);
+    dir === placeholder ? `//${placeholder}/**` : `${absolute(dir)}/**`;
   const configPattern = pattern(configDir, "<configDir>");
   const statePattern = pattern(stateDir, "<stateDir>");
   const providers = listedProviders(adapters, listed);

@@ -921,12 +921,20 @@ function paidRunsSteps(
   }));
 }
 
-function guardProject(directory: string, context: { settings: Settings; env?: Env }) {
+/** What init runs under: the settings, the environment and the loaded packs. */
+interface ProjectContext {
+  settings: Settings;
+  env?: Env;
+  extensions?: ExtensionRegistry;
+}
+
+function guardProject(directory: string, context: ProjectContext) {
   requireWorkTree(directory);
   try {
     checkTrackedKeys(directory, {
       settings: context.settings,
       ...(context.env && { env: context.env }),
+      ...(context.extensions && { adapters: context.extensions.adapters }),
     });
   } catch (error) {
     if (error instanceof KeyTrackedError) throw new InitRefusedError(error);
@@ -956,11 +964,7 @@ async function repairRules(
 }
 
 /** Repair the project's own library, even when it no longer matches any preset. */
-export async function repairGit(
-  directory: string,
-  preview: boolean,
-  context: { settings: Settings; env?: Env },
-) {
+export async function repairGit(directory: string, preview: boolean, context: ProjectContext) {
   directory = resolve(directory);
   guardProject(directory, context);
   const { value } = await loadProfile(join(directory, PROFILE_PATH));
@@ -986,7 +990,7 @@ export async function repairGit(
  */
 export async function initProject(
   given: InitOptions,
-  context: { settings: Settings; env?: Env; extensions?: ExtensionRegistry },
+  context: ProjectContext,
 ): Promise<InitResult> {
   const { options, defaults } = withDefaults(given);
   const adapters = context.extensions?.adapters ?? CORE_ADAPTERS;

@@ -35,8 +35,8 @@ test("claude-code steps deny Read and Edit of configDir and stateDir", () => {
     },
     {
       dirs: { configDir: "C:\\Users\\a\\cfg", stateDir: "C:\\Users\\a\\st" },
-      config: "C:/Users/a/cfg",
-      state: "C:/Users/a/st",
+      config: "c/Users/a/cfg",
+      state: "c/Users/a/st",
     },
   ];
   for (const { dirs, config, state } of cases) {

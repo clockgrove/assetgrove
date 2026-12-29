@@ -16,6 +16,7 @@
  *
  * The run executes in the process that received the request: there is no detached process.
  */
+import { PlanChangedError } from "../errors.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -150,7 +151,7 @@ async function writeState(runDir: string, state: RunState): Promise<void> {
 
 /** The outcome of a refusal before the run starts. */
 function refused(
-  code: "cap_refused" | "plan_changed" | "run_in_progress" | "spend_hold",
+  code: "cap_refused" | "run_in_progress" | "spend_hold",
   message: string,
   exitCode: number,
   fields: Record<string, unknown> = {},
@@ -442,6 +443,23 @@ async function recordConfirmation(runDir: string, record: ConfirmationRecord): P
 }
 
 /**
+ * A person's yes covers the files as they were when they were asked, and `run` reads them again:
+ * one that changed meanwhile makes another request, refused here (exit 2 `plan_changed`) to be
+ * asked for anew. Called after every question a run asks, before the calls it allows.
+ */
+async function requireUnchanged(options: {
+  command: string;
+  plan: WorkPlan;
+  replan?: () => Promise<Pick<WorkPlan, "digest">>;
+}): Promise<void> {
+  if (options.replan === undefined) return;
+  if ((await options.replan()).digest !== options.plan.digest)
+    throw new PlanChangedError(
+      `the files or settings of this ${options.command} request changed while it was being confirmed, so it was not run; run it again`,
+    );
+}
+
+/**
  * Executes a paid command's request: `plan` is its free plan step, `run` its real run. A thrown
  * error becomes an outcome through `toOutcome`. `prior` names an earlier confirmation that covers
  * this request (apply's plan); `round` is the request's round, part of its digest.
@@ -564,14 +582,7 @@ export async function executeRun(options: {
           gateOf(ctx),
           { ...(options.prior && { prior: options.prior }), runDir: plan.runDir },
         );
-        // The yes covers the files as they were when the person was asked, and `run` reads them
-        // again: one that changed meanwhile makes another request, which is asked for anew.
-        if (options.replan && (await options.replan()).digest !== plan.digest)
-          return refused(
-            "plan_changed",
-            `the files or settings of this ${command} request changed while it was being confirmed; nothing was sent, run it again`,
-            2,
-          );
+        await requireUnchanged(options);
       } catch (error) {
         return options.toOutcome(error);
       }
@@ -632,6 +643,7 @@ export async function executeRun(options: {
           if (scope.promptPolicy?.borderline)
             scope.promptPolicy = await clearBorderline(ctx, plan, command, scope.promptPolicy);
           promptPolicy = scope.promptPolicy;
+          if (promptPolicy?.borderline) await requireUnchanged(options);
         }
         return options.run({
           ...ctx,

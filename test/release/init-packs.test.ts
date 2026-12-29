@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { git } from "../fixtures/git.ts";
 import { keyRecipe } from "../../src/keys.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -189,4 +190,14 @@ test("with no provider entry, init's key step asks for a requested pack adapter'
   const first = doc.steps.find((s: { id: string }) => s.id === "claude-code.user-scope");
   assert.match(first.detail, /keys --harness claude-code --providers keyed:paint`/);
   assert.match(first.detail, /it asks for KEYED_API_KEY without echo/);
+});
+
+test("init refuses a tracked file that holds a loaded pack's key", async () => {
+  const dir = await project();
+  const name = ["KEYED", "API", "KEY"].join("_");
+  await writeFile(join(dir, ".env"), `${name}=sk-proj-AbC123dEf456GhI789jKl0\n`);
+  git(dir, ["add", "-f", ".env"]);
+  const result = await cli([...initArgs(dir), "--json"], dir);
+  assert.equal(result.code, 2, result.stdout);
+  assert.match(result.stdout, /KEYED_API_KEY/);
 });
