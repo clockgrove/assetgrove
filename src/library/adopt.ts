@@ -33,7 +33,7 @@ import type {
 } from "../handoff.ts";
 import type { PresetRegistry } from "../handoff/presets/index.ts";
 import { markableMediaType } from "../handoff/mark-check.ts";
-import { AUDIO_CHECKS } from "../audio/checks.ts";
+import { AUDIO_CHECKS, editTargetDurationS } from "../audio/checks.ts";
 import { decodeAudio, sampleHash } from "../audio/engine.ts";
 import { withSettingsLoudness } from "../audio/profile.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
@@ -656,7 +656,9 @@ export async function audioFreeChecks(
   settingsLoudness: AudioLoudness | undefined,
 ): Promise<{ qa: Reason[]; notRun: { check: string; reason: string }[] }> {
   const fields = { ...source.fields };
-  delete fields["audio"];
+  const targetDurationS = editTargetDurationS(source.fields);
+  if (targetDurationS === undefined) delete fields["audio"];
+  else fields["audio"] = { targetDurationS };
   const input = {
     spec: source.spec,
     profile: withSettingsLoudness(source.profile, settingsLoudness),

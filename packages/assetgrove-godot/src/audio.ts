@@ -556,7 +556,12 @@ export function audioPreset(context: ExtensionContext): EnginePreset<AudioOption
     write: (ctx, options, read) => write(context.audio, ctx, options, read),
     check: (ctx, options, files, read) => check(context.audio, ctx, options, files, read),
     usage: (ctx, options, read) =>
-      godotUsage(ctx, relativePath(options.project, "options.project"), read),
+      godotUsage(
+        ctx,
+        relativePath(options.project, "options.project"),
+        read,
+        streamOf(ctx.assetId, ctx.media, options),
+      ),
     doctor: (ctx, options, read) =>
       godotDoctor(ctx, relativePath(options.project, "options.project"), read),
   };

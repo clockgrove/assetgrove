@@ -10,7 +10,7 @@ import { displayed, exifOrientation } from "../image/file-metadata.ts";
 import { sniffMediaType } from "../request.ts";
 import { applyStyle } from "../image/apply-style.ts";
 import { detectPixelGrid, fitArtHeight } from "../image/pixel-grid.ts";
-import { createRaster, decodeImage, encodePng, toHex } from "../image/raster.ts";
+import { createRaster, decodeImage, encodePng, opaqueBox, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { encodeWebpLossless } from "../image/webp.ts";
@@ -43,22 +43,7 @@ export function cropRaster(src: Raster, box: Box): Raster {
 
 /** The box of pixels with alpha >= threshold, or undefined when there is none. */
 export function boundsAt(r: Raster, threshold: number): Box | undefined {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -1;
-  let maxY = -1;
-  for (let y = 0; y < r.height; y++) {
-    for (let x = 0; x < r.width; x++) {
-      if ((r.data[(y * r.width + x) * 4 + 3] ?? 0) >= threshold) {
-        if (x < minX) minX = x;
-        if (y < minY) minY = y;
-        if (x > maxX) maxX = x;
-        if (y > maxY) maxY = y;
-      }
-    }
-  }
-  if (maxX < 0) return undefined;
-  return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+  return opaqueBox(r, undefined, threshold);
 }
 
 function flipVertical(src: Raster): Raster {

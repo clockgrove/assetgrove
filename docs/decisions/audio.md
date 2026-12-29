@@ -88,6 +88,8 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 
 Planning counts loop overlap and the overhang margin. Both planning and direct calls check the route's output range before reserving, so an impossible request costs no policy or generation call. Adapters check the same ranges for callers outside core. A duration limit alone says nothing about accepted kinds, seeds, input audio or trimming, so routes can declare it independently of `audioModel`. Codex Sound also requires tenths of a second.
 
+A music edit takes its length from the picked parent and the operation, even when the spec still carries `durationS`. Generation checks the resulting request against model bounds and records `targetDurationS`. Adoption keeps only this target from the original audio fields so the same tolerance applies to the new WAV without reusing old measurements or refusals. Plain tracks use `durationS` and loops require exact frames.
+
 ## Audio adapters: ElevenLabs through its SDK, Stability over REST
 
 - **ElevenLabs** uses its official SDK, `@elevenlabs/elevenlabs-js` 2.81.0, with core's guarded `fetch` and retries off: it never repeats a paid call.

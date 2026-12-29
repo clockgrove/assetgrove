@@ -4,7 +4,7 @@ Read this to see what a replacement would touch, what a hand-off writes and fail
 
 ## What uses the asset
 
-A `pick` that replaces an asset's version lists, in its confirmation (`details.usage` and the summary), every `.tscn` and `.tres` in the preset's `project` that refers to the asset's media. A reference counts by `res://` path or by the UID in the media's `.import`, in an `[ext_resource]` line or a quoted value. Each gives its file, line and node or property. Only direct references are listed. Unresolved references are marked `UNRESOLVED`, binary or unreadable files `UNREADABLE`. The scan only reads the project; its cache in `<stateDir>/cache/usage/` is dropped on a file edit or a new Git `HEAD`.
+A `pick` that replaces an asset's version lists, in its confirmation (`details.usage` and the summary), every `.tscn` and `.tres` in the preset's `project` that refers to the asset's media. For Ogg audio the report names the Ogg and also lists uses of the WAV if it is in the project. A reference counts by `res://` path or by the UID in the media's `.import`, in an `[ext_resource]` line or a quoted value. Each gives its file, line and node or property. Only direct references are listed. Unresolved references are marked `UNRESOLVED`, binary or unreadable files `UNREADABLE`. The scan only reads the project; its cache in `<stateDir>/cache/usage/` is dropped on a file edit or a new Git `HEAD`.
 
 ## What comes back
 

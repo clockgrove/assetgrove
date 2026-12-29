@@ -16,7 +16,9 @@ Hand-off can omit the separate file wherever a manifest embeds the whole record.
 - **The library review record** (`<assetId>.review.json`). A version listing the media's sha256 with a `provenanceSha256` must list this file's sha256.
 - **The run record** (`run.json`). A candidate staging the media's sha256 must have this record as its provenance.
 
-Every record Assetgrove writes beside media also carries `binding`: `mediaSha256` (the exact bytes) and `recordSha256` (the record without `binding`). Hand-off binds last, after the mark and any content credentials rewrite the file. A binding is a pair of digests, not a signature.
+Raw `op` and `recipe` records have `generator: "transform"` and no `binding`. Readers match one of their outputs by pixels for `fix-frame` or by file SHA-256 for `rendition`. A frame fix keeps the generator, so the presence of `binding` takes precedence even if the binding is malformed.
+
+Every generation record Assetgrove writes beside media carries `binding`: `mediaSha256` (the exact bytes) and `recordSha256` (the record without `binding`). Hand-off binds last, after the mark and any content credentials rewrite the file. A binding is a pair of digests, not a signature.
 
 **Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
 

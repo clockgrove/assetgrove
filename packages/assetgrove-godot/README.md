@@ -254,6 +254,7 @@ Hands off an `sfx`, `ambience` or `music` version whose media is a WAV. Anything
 Before a person confirms a `pick` that replaces an asset's version, each Godot preset lists where the project uses it. The list shows in the confirmation, the exit 8 `confirmation_required` record (`details.usage`) and `npx assetgrove confirm`.
 
 - It reads every `.tscn` and `.tres` outside `.godot/` as text, and finds references by `res://` path or by the UID in the media's `.import`.
+- For Ogg audio, the report names the delivered Ogg and includes references to both it and any in-project master WAV.
 - Each reference gives its file, line and use, such as `node "Level/Player" texture`. Only direct references count.
 - A reference that resolves to nothing is `UNRESOLVED`; a binary or unreadable file is `UNREADABLE`.
 - The scan needs no Godot and writes nothing in the target. Its cache is `<stateDir>/cache/usage/`, reused only while a file is unchanged and Git `HEAD` is the same commit.
