@@ -6,10 +6,15 @@
  */
 import { InputError } from "../errors.ts";
 import type { TargetProfile } from "../types.ts";
-import type { AnimationThresholds, GaitRule, MotionTemplate } from "./types.ts";
+import type { AnimationThresholds, GaitRule, MotionBeat, MotionTemplate } from "./types.ts";
 
 /** The template value that declares, or the decision that answers, that no template applies. */
 export const NO_TEMPLATE = "none";
+
+/** Zero-based frame nearest the beat. Only a loop wraps back to the first frame. */
+export function beatFrameIndex(template: MotionTemplate, beat: MotionBeat, count: number): number {
+  return template.loop ? Math.round(beat.at * count) % count : Math.round(beat.at * (count - 1));
+}
 
 export const DEFAULT_THRESHOLDS: AnimationThresholds = {
   groundTolerance: 0.02,
