@@ -1,3 +1,4 @@
+import { checkAudioDuration, SOUND_MAX_S } from "./duration.ts";
 /**
  * Core's audio kinds `sfx`, `ambience` and `music` (docs/target-profile.md): one `audio` call
  * per candidate, then the kind's default recipe on the decoded WAV (resample, mono, trim, fade,
@@ -433,8 +434,10 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       if (route.codexSound) {
         if (editing || field(spec, "reference") !== undefined)
           throw new InputError("Sound takes no audio input");
-        if (durationS === undefined || durationS > 180 || !Number.isInteger(durationS * 10))
-          throw new InputError("Sound needs a duration in tenths of a second up to 180 seconds");
+        if (durationS === undefined || durationS > SOUND_MAX_S || !Number.isInteger(durationS * 10))
+          throw new InputError(
+            `Sound needs a duration in tenths of a second up to ${SOUND_MAX_S} seconds`,
+          );
         if (sections?.some((s) => s.end > durationS))
           throw new InputError("Timed sections must fit within the Sound duration");
       } else if (
@@ -459,14 +462,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
           AUDIO_OPERATION,
           `route unavailable: route ${name} takes no input audio, which a music edit or reference needs; route roles.audio (or routes.audio) to a model that does`,
         );
-      if (
-        model !== undefined &&
-        durationS !== undefined &&
-        !(durationS >= model.minDurationS && durationS <= model.maxDurationS)
-      )
-        throw new InputError(
-          `the ${kind} spec asks for ${durationS} s, but route ${name} makes ${model.minDurationS} s to ${model.maxDurationS} s`,
-        );
+      checkAudioDuration(route, durationS, `the ${kind} spec`, name);
       return [
         {
           operation: AUDIO_OPERATION,

@@ -1,3 +1,4 @@
+import { fitsDuration, STABLE_AUDIO_25, STABLE_AUDIO_30 } from "../audio/duration.ts";
 import { randomUUID } from "node:crypto";
 import { ProviderError } from "../errors.ts";
 import { JOB_POLL, nextPollDelay, type PollSchedule } from "./poll.ts";
@@ -24,8 +25,14 @@ const CREDITS_PER_GENERATION = 8;
 export const DEFAULT_USD_PER_CREDIT = 0.01;
 
 const MODELS = {
-  "stable-audio-2.5": { path: "/v2beta/audio/stable-audio-2/text-to-audio", maxS: 190 },
-  "stable-audio-3.0": { path: "/v2beta/audio/stable-audio-3/text-to-audio", maxS: 380 },
+  "stable-audio-2.5": {
+    path: "/v2beta/audio/stable-audio-2/text-to-audio",
+    range: STABLE_AUDIO_25,
+  },
+  "stable-audio-3.0": {
+    path: "/v2beta/audio/stable-audio-3/text-to-audio",
+    range: STABLE_AUDIO_30,
+  },
 } as const;
 type Model = keyof typeof MODELS;
 
@@ -170,11 +177,11 @@ export class StabilityProvider implements GenerationProvider {
       throw new ProviderError(
         `stability: unknown audio model "${request.model}"; use stable-audio-2.5 or stable-audio-3.0`,
       );
-    const max = MODELS[request.model].maxS;
+    const { range } = MODELS[request.model];
     const d = request.durationS;
-    if (d !== undefined && !(Number.isFinite(d) && d >= 1 && d <= max))
+    if (d !== undefined && !fitsDuration(d, range))
       throw new ProviderError(
-        `stability: ${request.model} makes 1 to ${max} seconds, not ${String(d)}`,
+        `stability: ${request.model} makes ${range.minDurationS} to ${range.maxDurationS} seconds, not ${String(d)}`,
       );
     return request.model;
   }
