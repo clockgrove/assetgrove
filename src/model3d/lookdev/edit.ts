@@ -69,13 +69,17 @@ export function baseColorImage(
   return undefined;
 }
 
-/** Points the image at new PNG bytes in the binary chunk. */
-export function replaceImage(glb: Glb, image: number, png: Uint8Array): void {
-  const view = appendBufferView(glb, png);
+/** Points the image at new bytes in the binary chunk. */
+export function replaceImage(
+  glb: Glb,
+  image: number,
+  source: { bytes: Uint8Array; mediaType: string },
+): void {
+  const view = appendBufferView(glb, source.bytes);
   const entry = glb.json.images![image]!;
   delete entry.uri;
   entry.bufferView = view;
-  entry.mimeType = "image/png";
+  entry.mimeType = source.mediaType;
 }
 
 /** Embed one emissive texture for the textured material and any split eyes. */

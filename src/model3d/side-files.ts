@@ -80,11 +80,11 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
         ? Object.values(extras?.lookdev?.groom?.maxLengthM ?? {})[0]
         : season && extras?.lookdev?.groom?.maxLengthM?.[season];
     const material = field === "eyes" ? extras?.lookdev?.eyes?.material : undefined;
-    const type = image.mimeType ?? sniffMediaType(bytes);
+    const type = sniffMediaType(bytes);
     files.set(path, {
       name: path,
       bytes,
-      mediaType: type.startsWith("image/") ? type : "image/png",
+      mediaType: image.mimeType ?? (type.startsWith("image/") ? type : "image/png"),
       field,
       ...(typeof maxLengthM === "number" && { extra: { maxLengthM } }),
       ...(material && { extra: { material } }),

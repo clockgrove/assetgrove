@@ -1,11 +1,12 @@
-import { posix } from "node:path";
-import type { SideFile } from "../side-files.ts";
 /**
  * Texture renditions for a quality tier: every image larger than the tier's
  * `textureMaxPx` is area-averaged down to fit, aspect kept, so UVs still land on the same texels.
  * Look-dev's external side maps (groom, tint, eye mask) go the same way, or are dropped from a tier
  * that draws no fur.
  */
+import { posix } from "node:path";
+import type { SideFile } from "../side-files.ts";
+import { sniffMediaType } from "../../request.ts";
 import { createRaster, decodeImage, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import type { Glb } from "../glb.ts";
@@ -113,9 +114,14 @@ export function fitEmbeddedImages(glb: Glb, maxPx: number): number {
   for (const [index, image] of (glb.json.images ?? []).entries()) {
     if (image.bufferView === undefined && !image.uri?.startsWith("data:")) continue;
     const bytes = imageBytes(glb, index) ?? new Uint8Array();
-    const fitted = fitImage(bytes, image.mimeType ?? "", maxPx, `embedded images[${index}]`);
+    const fitted = fitImage(
+      bytes,
+      image.mimeType ?? sniffMediaType(bytes),
+      maxPx,
+      `embedded images[${index}]`,
+    );
     if (!fitted.extension) continue;
-    replaceImage(glb, index, fitted.bytes);
+    replaceImage(glb, index, fitted);
     resized++;
   }
   if (resized > 0) compactBin(glb);
@@ -147,8 +153,8 @@ export function tierSideImages(
   const lookdev = lookdevImages(glb);
   // Keep existing PNG names even when a converted image is visited first.
   const reserved = new Set(sides.map((side) => options.rename(side.name)));
-  const out = new Map<string, SideFile>();
-  const fit = (side: SideFile): SideFile => {
+  const out = new Map<string, { file: SideFile; resized: boolean }>();
+  const fit = (side: SideFile) => {
     const previous = out.get(side.name);
     if (previous) return previous;
     const fitted: FittedImage =
@@ -163,8 +169,9 @@ export function tierSideImages(
       reserved.add(name);
     }
     const file = { ...side, name, bytes: fitted.bytes, mediaType: fitted.mediaType };
-    out.set(side.name, file);
-    return file;
+    const result = { file, resized: fitted.extension !== undefined };
+    out.set(side.name, result);
+    return result;
   };
   // Side files the `.glb` does not reference (look-dev's copy of the embedded base colour) are
   // not fur: every tier keeps them, fitted.
@@ -193,13 +200,13 @@ export function tierSideImages(
     const path = imageName(image.uri);
     const side = path === undefined ? undefined : byName.get(path);
     if (!side) continue;
-    const fitted = fit(side);
-    const name = fitted.name;
+    const { file, resized } = fit(side);
+    const name = file.name;
     image.uri = name.split("/").map(encodeURIComponent).join("/");
-    if (image.mimeType || name !== options.rename(side.name)) image.mimeType = fitted.mediaType;
+    if (image.mimeType || resized) image.mimeType = file.mediaType;
     for (const entry of Object.values(lookdev ?? {})) {
       if (entry.image === i && entry.uri !== undefined) entry.uri = name;
     }
   }
-  return [...out.values()];
+  return [...out.values()].map(({ file }) => file);
 }

@@ -9,6 +9,7 @@ import { createRaster } from "../../src/image/raster.ts";
 import type { RunRecord } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
+import { appendBufferView } from "../../src/model3d/lookdev/edit.ts";
 import { imageBytes, imageSize } from "../../src/model3d/scene.ts";
 import { sniffMediaType } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -31,6 +32,7 @@ async function phone(mode: "declared" | "implicit" | "collision" | "preserve") {
   }
   if (mode === "preserve") {
     const data = jpeg.encode(createRaster(256, 256), 90).data;
+    images.push({ bufferView: appendBufferView(model, data), mimeType: "image/jpeg" });
     images.push({ uri: "data:image/jpeg;base64," + Buffer.from(data).toString("base64") });
   }
   await writeFile(path("model.glb"), writeGlb(model));
@@ -91,6 +93,7 @@ for (const mode of ["declared", "implicit"] as const) {
     const name = "phone.skin.png";
     assert.equal(images[0]!.uri, name);
     assert.equal(images[0]!.mimeType, "image/png");
+    assert.equal(file("skin.jpg").mediaType, "image/jpeg");
     assert.equal(file(name).mediaType, "image/png");
     const bytes = await read(name);
     assert.equal(sniffMediaType(bytes), "image/png");
@@ -108,16 +111,18 @@ test("collision keeps the original PNG and converted JPEG distinct", async () =>
   assert.deepEqual(imageSize(await read(images[1]!.uri)), { width: 64, height: 64 });
 });
 
-test("preserve fitting JPEG and groom names while shrinking an inline JPEG", async () => {
+test("preserve fitting JPEG and groom names while shrinking embedded JPEGs", async () => {
   const { tier, images, file, read, source } = await phone("preserve");
   assert.equal(images[0]!.uri, "phone.skin.jpg");
   assert.equal(images[0]!.mimeType, "image/jpeg");
   assert.equal(file(images[0]!.uri).mediaType, "image/jpeg");
   assert.deepEqual(await read(images[0]!.uri), Buffer.from(source));
   assert.equal(images[1]!.uri, "fern.phone.groom.winter.length.png");
-  assert.equal(images[2]!.mimeType, "image/png");
-  assert.ok(images[2]!.bufferView !== undefined);
-  const bytes = imageBytes(tier, 2)!;
-  assert.equal(sniffMediaType(bytes), "image/png");
-  assert.deepEqual(imageSize(bytes), { width: 64, height: 64 });
+  for (const index of [2, 3]) {
+    assert.equal(images[index]!.mimeType, "image/png");
+    assert.ok(images[index]!.bufferView !== undefined);
+    const bytes = imageBytes(tier, index)!;
+    assert.equal(sniffMediaType(bytes), "image/png");
+    assert.deepEqual(imageSize(bytes), { width: 64, height: 64 });
+  }
 });
