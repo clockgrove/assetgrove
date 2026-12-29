@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { splitStrip } from "../animation/strip.ts";
 import { keyIndexes } from "../contact.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { frameLayoutOf } from "../library/extent.ts";
 import { isStripKind } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
@@ -104,28 +105,8 @@ export function stripShape(
   parameters: unknown,
   traits: KindTraits = CORE_REGISTRY,
 ): ThumbShape {
-  if (!isStripKind(kind, traits) || parameters === null || typeof parameters !== "object") {
-    return "image";
-  }
-  // An import records them at the top of its parameters; a generated strip under `postprocess`.
-  const top = parameters as {
-    frame?: Record<string, unknown>;
-    frameCount?: unknown;
-    postprocess?: unknown;
-  };
-  const post = (
-    top.postprocess !== null && typeof top.postprocess === "object" ? top.postprocess : {}
-  ) as { frame?: Record<string, unknown>; frameCount?: unknown };
-  const frame = top.frame ?? post.frame;
-  const frameCount = top.frameCount ?? post.frameCount;
-  if (
-    typeof frame?.["width"] === "number" &&
-    typeof frame["height"] === "number" &&
-    typeof frameCount === "number"
-  ) {
-    return { strip: { width: frame["width"], height: frame["height"], count: frameCount } };
-  }
-  return "image";
+  const layout = isStripKind(kind, traits) ? frameLayoutOf(parameters) : undefined;
+  return layout ? { strip: layout } : "image";
 }
 
 /**

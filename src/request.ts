@@ -1,3 +1,4 @@
+import { isLfsPointer } from "./library/lfs.ts";
 import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
 import { readFile } from "node:fs/promises";
@@ -66,7 +67,6 @@ export function sniffMediaType(bytes: Uint8Array): string {
   return "application/octet-stream";
 }
 
-import { isLfsPointer } from "./library/lfs.ts";
 export { isLfsPointer };
 /** A WebP whose RIFF container holds its declared length and starts with an image chunk. */
 function wellFormedWebp(bytes: Uint8Array): boolean {

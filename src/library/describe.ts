@@ -20,7 +20,6 @@ import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "./actions.t
 import type { AssetLocation, LoadedAsset } from "./actions.ts";
 import { sha256Hex } from "./canonical.ts";
 import { applySummary } from "./card.ts";
-import { pickedRecord } from "./picked.ts";
 import { stalenessThumbnail } from "./stale.ts";
 import { summaryEntry, summaryState } from "./summary.ts";
 import type { CardSummary } from "./summary.ts";
@@ -55,7 +54,6 @@ export async function describeViews(
   traits?: Parameters<typeof stalenessThumbnail>[1],
 ): Promise<LoadedReference[]> {
   const data = asset.card.data;
-  pickedRecord(asset.mediaPath, asset.assetId);
   if (extname(asset.mediaPath).toLowerCase() === ".glb") {
     const views: LoadedReference[] = [];
     for (const frame of rendersOf(asset.mediaPath)) {

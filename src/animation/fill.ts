@@ -14,7 +14,7 @@ import {
 import type { DigitalSourceType } from "../metadata.ts";
 import { originSourceType } from "../origin.ts";
 import { recordLocation, pickedRecord } from "../library/picked.ts";
-import { frameLayoutOf } from "../library/extent.ts";
+import { stripParameters } from "../library/extent.ts";
 import { readFile } from "node:fs/promises";
 import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
@@ -188,28 +188,15 @@ export async function readSourceStrip(
   }
   const local = noteRead(source.strip, source.strip, bytes);
   const provenance = pickedRecord(source.strip, source.assetId).record ?? {};
-  const parameters = (provenance["parameters"] ?? {}) as Record<string, unknown>;
-  const layout = frameLayoutOf(parameters);
-  const post = parameters["postprocess"] as Record<string, unknown> | undefined;
-  const recorded = (parameters["frame"] ?? post?.["frame"]) as Partial<Size> | undefined;
-  const frame = layout
-    ? { width: layout.width, height: layout.height }
-    : {
-        width:
-          typeof recorded?.width === "number" && recorded.width > 0
-            ? recorded.width
-            : fallbackFrame.width,
-        height:
-          typeof recorded?.height === "number" && recorded.height > 0
-            ? recorded.height
-            : fallbackFrame.height,
-      };
-  const count = parameters["frameCount"] ?? post?.["frameCount"];
+  const { frame: recorded, count, anchor: point } = stripParameters(provenance["parameters"]);
+  const widthPx = recorded?.["width"];
+  const heightPx = recorded?.["height"];
+  const frame = {
+    width: typeof widthPx === "number" && widthPx > 0 ? widthPx : fallbackFrame.width,
+    height: typeof heightPx === "number" && heightPx > 0 ? heightPx : fallbackFrame.height,
+  };
   const frameCount = typeof count === "number" ? count : Math.round(width / frame.width);
-  const at = (parameters["anchor"] ??
-    post?.["anchor"] ??
-    parameters["groundPoint"] ??
-    post?.["groundPoint"]) as Partial<Point> | undefined;
+  const at = point as Partial<Point> | undefined;
   const anchor =
     Number.isInteger(at?.x) &&
     Number.isInteger(at?.y) &&

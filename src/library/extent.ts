@@ -16,7 +16,6 @@ import type { LoadedAsset } from "./actions.ts";
 import { pickedRecord } from "./picked.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
-
 import { parseTimeFragment } from "./review.ts";
 import type { Version } from "./review.ts";
 
@@ -55,17 +54,24 @@ async function versionBytes(asset: LoadedAsset, sha256: string): Promise<Uint8Ar
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 
-/** The frame size and count a provenance's parameters record, at the top or under `postprocess`. */
-export function frameLayoutOf(
-  parameters: unknown,
-): { width: number; height: number; count: number } | undefined {
-  if (parameters === null || typeof parameters !== "object") return undefined;
-  const top = parameters as Record<string, unknown>;
+/** A generated strip records these under postprocess, an import at the top. */
+export function stripParameters(parameters: unknown) {
+  const top = (parameters && typeof parameters === "object" ? parameters : {}) as Record<
+    string,
+    unknown
+  >;
   const post = (
     top["postprocess"] !== null && typeof top["postprocess"] === "object" ? top["postprocess"] : {}
   ) as Record<string, unknown>;
   const frame = (top["frame"] ?? post["frame"]) as Record<string, unknown> | undefined;
   const count = top["frameCount"] ?? post["frameCount"];
+  const anchor = top["anchor"] ?? post["anchor"] ?? top["groundPoint"] ?? post["groundPoint"];
+  return { frame, count, anchor };
+}
+
+/** A complete layout is required to address a frame in review or a thumbnail. */
+export function frameLayoutOf(parameters: unknown) {
+  const { frame, count } = stripParameters(parameters);
   const width = frame?.["width"];
   const height = frame?.["height"];
   const positive = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;

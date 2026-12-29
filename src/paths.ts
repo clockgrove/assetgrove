@@ -7,6 +7,7 @@
  * absolute paths itself.
  */
 import { posix, relative, resolve, sep } from "node:path";
+import { embedsProvenance } from "./manifest.ts";
 import { AUDIO_KINDS } from "./audio/profile.ts";
 import { InputError } from "./errors.ts";
 import { DEFAULT_HANDOFF } from "./handoff/presets/index.ts";
@@ -127,7 +128,6 @@ export function checkWrites(rels: readonly string[]): void {
   }
 }
 
-import { embedsProvenance } from "./manifest.ts";
 export { embedsProvenance, findProvenance } from "./manifest.ts";
 /**
  * The shared layout with this kind's media and optional manifest override. A sound has no animation

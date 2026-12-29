@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { requireInsideProject, projectRoot } from "../bible.ts";
+import { projectRoot, requireInsideProject } from "../bible.ts";
 import { InputError } from "../errors.ts";
 import { findProvenance } from "../manifest.ts";
 import { parseIndex } from "./folder.ts";
@@ -8,8 +8,19 @@ import { parseCard } from "./card.ts";
 import { libraryPath } from "./paths.ts";
 import { currentVersion, parseReview } from "./review.ts";
 
+/** A target can be a plain folder without a Git checkout or project settings. */
+function markedProject(dir: string) {
+  const root = projectRoot(dir);
+  return root !== realpathSync.native(dir) ||
+    existsSync(join(root, ".git")) ||
+    existsSync(join(root, ".assetgrove"))
+    ? root
+    : undefined;
+}
+
 /** The library root above `dir`: the nearest `index.md` with the root's OKF front matter. */
 export function libraryRootOf(dir: string, address: string): { root: string; game: string } {
+  const boundary = markedProject(dir);
   for (let folder = dir; ; folder = dirname(folder)) {
     const path = libraryPath(folder, folder, "index.md", address);
     if (existsSync(path)) {
@@ -18,7 +29,7 @@ export function libraryRootOf(dir: string, address: string): { root: string; gam
         return { root: folder, game: index.root.game };
       }
     }
-    if (dirname(folder) === folder) break;
+    if (dirname(folder) === folder || (boundary && realpathSync.native(folder) === boundary)) break;
   }
   throw new InputError(
     `${address} is not in an Assetgrove library: no index.md with the library's front matter (okf_version, type: Asset Library, game) above it`,
@@ -48,7 +59,7 @@ export function recordLocation(file: string, id?: string) {
   const asset = id ?? (existsSync(file) ? cardFor(dir, basename(file)) : undefined);
   const beside = () => ({
     path: libraryPath(dir, dir, basename(file) + ".provenance.json", file),
-    loose: true,
+    kind: "beside" as const,
   });
   if (!asset) return beside();
   const review = libraryPath(dir, dir, asset + ".review.json", file);
@@ -67,15 +78,11 @@ export function recordLocation(file: string, id?: string) {
       relative(libraryPath(target, target, suffix || ".", review), root)
     )
       throw new InputError(`${review}: invalid library root for ${version.provenancePath}`);
-    const project = projectRoot(dir);
-    if (
-      project !== realpathSync.native(dir) ||
-      existsSync(join(project, ".git")) ||
-      existsSync(join(project, ".assetgrove"))
-    ) {
-      requireInsideProject([target], dir, review);
-    }
-    return { path: libraryPath(target, target, version.provenancePath, review), loose: false };
+    if (markedProject(dir)) requireInsideProject([target], dir, review);
+    return {
+      path: libraryPath(target, target, version.provenancePath, review),
+      kind: "stored" as const,
+    };
   }
   const cardPath = libraryPath(dir, dir, asset + ".md", file);
   if (!existsSync(cardPath)) return beside();
@@ -89,7 +96,7 @@ export function recordLocation(file: string, id?: string) {
   } catch {
     /* A standalone card has no index. */
   }
-  return { path: libraryPath(root, dir, named.resource, cardPath), loose: false };
+  return { path: libraryPath(root, dir, named.resource, cardPath), kind: "card" as const };
 }
 
 /** Synchronous because local-use checks also run at the point of send. */
@@ -97,16 +104,16 @@ export function pickedRecord(
   file: string,
   id?: string,
 ): { path: string; record?: Record<string, unknown> } {
-  const { path, loose } = recordLocation(file, id);
+  const { path, kind } = recordLocation(file, id);
   try {
     const value = JSON.parse(readFileSync(path, "utf8"));
     const record = findProvenance(value);
     if (record) return { path, record };
     // Loose sidecars can predate full hand-off records.
-    if (loose && value && typeof value === "object") return { path, record: value };
+    if (kind === "beside" && value && typeof value === "object") return { path, record: value };
   } catch (cause) {
-    if (!loose) throw new InputError(`${path}: cannot read provenance`, { cause });
+    if (kind === "stored") throw new InputError(`${path}: cannot read provenance`, { cause });
   }
-  if (!loose) throw new InputError(`${path} holds no provenance record`);
+  if (kind === "stored") throw new InputError(`${path} holds no provenance record`);
   return { path };
 }

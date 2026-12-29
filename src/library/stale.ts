@@ -222,12 +222,8 @@ export interface StaleSubject {
 /** How a strip is cut, as the tree's thumbnail cuts it: the frames its provenance records. */
 function stalenessShape(subject: StaleSubject, traits: KindTraits): ThumbShape {
   if (!isStripKind(subject.kind, traits)) return "image";
-  try {
-    const record = pickedRecord(subject.media, subject.asset).record;
-    return stripShape(subject.kind, record?.parameters, traits);
-  } catch {
-    return "image";
-  }
+  const record = pickedRecord(subject.media, subject.asset).record;
+  return stripShape(subject.kind, record?.parameters, traits);
 }
 
 /** The thumbnail the call is shown: 512 px at most, a strip's key frames, a 3D asset's turntable. */
@@ -250,11 +246,12 @@ export async function stalenessThumbnail(
     });
     png = thumbnail(images, "row", budget);
   } else {
+    const shape = stalenessShape(subject, traits);
     try {
       const media = await readMedia(subject.media);
       if (media.kind !== "lfs-pointer") {
         local = noteRead(subject.media, subject.media, media.bytes);
-        png = thumbnail([media.bytes], stalenessShape(subject, traits), budget);
+        png = thumbnail([media.bytes], shape, budget);
       }
     } catch {
       png = undefined;
