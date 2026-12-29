@@ -15,6 +15,7 @@ async function picked(
   folder = "ui/icons",
   options: { hash?: boolean; media?: string; assetId?: string; animationFamily?: string } = {},
   manifest = "assets/{{spec.assetId}}.json",
+  stillMedia?: string,
 ) {
   const { hash, media, assetId = "lamp", animationFamily } = options;
   const world = await syntheticWorld();
@@ -26,6 +27,11 @@ async function picked(
     hash ? "assets/{{output.sha256}}.json" : manifest,
   );
   if (!hash) world.profile.layout.media = media ?? `assets/{{${field}}}/{{spec.assetId}}.png`;
+  if (stillMedia) {
+    world.profile.kinds = {
+      still: { layout: { media: stillMedia, manifest: "assets/{{spec.assetId}}.json" } },
+    };
+  }
   world.profile.values = { folder };
   approve(passingScript);
   const staged = await cli(
@@ -174,11 +180,8 @@ test("existing-layout survives a later kind override", async (t) => {
 
 test("existing-layout ignores game files beside a kind override", async (t) => {
   const media = "assets/characters/{{spec.assetId}}/{{spec.assetId}}.png";
-  const { passes, save, target, world } = await picked(t, "spec.area", "icons", { media });
-  world.profile.kinds = { still: { layout: { ...world.profile.layout } } };
-  const stem = "assets/{{spec.area}}/{{spec.assetId}}";
-  world.profile.layout = { media: `${stem}.png`, manifest: `${stem}.json` };
-  await save();
+  const manifest = "assets/{{spec.area}}/{{spec.assetId}}.json";
+  const { passes, target } = await picked(t, "spec.area", "icons", {}, manifest, media);
   const dir = join(target, "assets/characters/lamp");
   await writeFile(join(dir, "stats.json"), "{}");
   await copyFile(join(dir, "lamp.png"), join(dir, "ref.png"));
