@@ -1292,8 +1292,7 @@ export async function lookDev(
   const log = options.log ?? (() => {});
   const rig = declaresRig(profile) ? await loadRig(profile, options.profileDir) : undefined;
 
-  const { sourceSha256, bytes } = await decodeSourceModel(options.model.bytes);
-  let modelBytes = bytes;
+  let { sourceSha256, bytes: modelBytes } = await decodeSourceModel(options.model.bytes);
   const glb = parseGlb(modelBytes, []);
   if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
     throw new InputError(
