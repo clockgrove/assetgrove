@@ -101,7 +101,12 @@ export function rendersOf(media: string): string[] {
 }
 
 /** The image an address shows: the file, a strip's named frame, or a 3D asset's named view. */
-export async function loadView(address: string, select: ViewSelector = {}): Promise<Raster> {
+export async function loadView(
+  address: string,
+  select: ViewSelector = {},
+  sources?: Set<string>,
+): Promise<Raster> {
+  sources?.add(address);
   const is3d = extname(address).toLowerCase() === ".glb" || isDirectory(address);
   if (is3d) {
     const views = turntableViews(address);
@@ -109,6 +114,7 @@ export async function loadView(address: string, select: ViewSelector = {}): Prom
     const file = views[n - 1];
     if (file === undefined)
       throw new InputError(`${address} has ${views.length} view(s); view ${n} does not exist`);
+    sources?.add(file);
     return decode(address, await readFile(file));
   }
   const image = decode(address, await readFile(address).catch(unreadable(address)));

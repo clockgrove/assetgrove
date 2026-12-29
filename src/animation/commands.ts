@@ -63,6 +63,7 @@ import {
   familyMayLoop,
   profileFrame,
   qaStrip,
+  FLICKER_LOG,
   stripQaFiles,
 } from "./run.ts";
 import type { StripQaResult } from "./run.ts";
@@ -387,6 +388,8 @@ export async function planAnimationQa(
  */
 export async function runAnimationQa(options: {
   targets: StripTarget[];
+  inputFiles?: string[];
+  directionsReport?: string;
   outDir: string;
   routes: Routes;
   capUsd: number;
@@ -409,6 +412,20 @@ export async function runAnimationQa(options: {
 }> {
   const vision = options.provider !== undefined && options.vision !== false;
   const decide = options.provider !== undefined && options.decide !== false;
+  const sources = options.targets.flatMap((t) => [
+    t.path,
+    recordLocation(t.path).path,
+    ...(t.cardPath ? [t.cardPath] : []),
+  ]);
+  await protectInputs(
+    [...sources, ...(options.inputFiles ?? [])],
+    [
+      ...options.targets.flatMap((t) => Object.values(stripQaFiles(options.outDir, t.family))),
+      ...(options.directionsReport ? [options.directionsReport] : []),
+      ...(vision ? [join(options.outDir, FLICKER_LOG)] : []),
+      ...(decide ? [join(options.outDir, TEMPLATE_LOG)] : []),
+    ],
+  );
   const plan = await planAnimationQa(
     options.targets,
     options.routes,
@@ -614,6 +631,7 @@ async function exists(path: string): Promise<boolean> {
  */
 export async function runFixFrame(options: {
   styleReferences?: LoadedReference[];
+  inputFiles?: string[];
   target: StripTarget;
   index: number;
   from: { neighbour: number } | { keyPose: string };
@@ -634,7 +652,7 @@ export async function runFixFrame(options: {
   const provenancePath = `${stripPath}.provenance.json`;
   const sidecar = options.provenancePath ?? recordLocation(target.path).path;
   const readSidecar = options.provenancePath !== undefined || (await exists(sidecar));
-  const inputs = [target.path];
+  const inputs = [target.path, ...(options.inputFiles ?? [])];
   if (readSidecar) inputs.push(sidecar);
   if ("keyPose" in options.from) {
     const pose = splitImageArg(options.from.keyPose, "--key-pose");

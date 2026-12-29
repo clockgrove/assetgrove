@@ -44,6 +44,7 @@ export const deliverCommand = defineCommand<DeliverArgs>({
       args.profile === undefined ? undefined : (await loadProfile(args.profile)).value.release;
     const result = await planDelivery({
       selection: args.selection,
+      ...(args.profile && { profilePath: args.profile }),
       out: args.out,
       ...(args.preview !== undefined && { preview: args.preview }),
       ...(args.draft !== undefined && { draft: args.draft }),

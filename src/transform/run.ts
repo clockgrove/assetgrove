@@ -292,6 +292,7 @@ export interface TransformFilesOptions extends RunOptions {
   /** Stable item name for a single input, independent of the source file's basename. */
   inputName?: string;
   recipePath?: string;
+  profilePath?: string;
   recipe: Recipe;
   inputs: string[];
   /**
@@ -406,6 +407,16 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
   if (paths.size !== planned.length) throw new InputError("two outputs share a name");
   const provenancePath = single ? `${out}.provenance.json` : join(dir, "provenance.json");
   if (options.recipePath !== undefined) inputs.push(options.recipePath);
+  if (options.profilePath !== undefined) inputs.push(options.profilePath);
+  for (const { op, params } of steps) {
+    const path = params["path"];
+    if (
+      op.startsWith("material-") &&
+      params["method"] === "mask-extraction" &&
+      typeof path === "string"
+    )
+      inputs.push(path);
+  }
   await protectInputs(inputs, [...planned.map(({ path }) => path), provenancePath]);
 
   if (!options.dryRun) await mkdir(dir, { recursive: true });

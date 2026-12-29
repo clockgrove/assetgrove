@@ -4,6 +4,7 @@
  * returns the contents `resources/read` returns; `ls` returns a folder's JSON document. Free and
  * read-only: no provider call, no ledger entry, no write but `cat --out` and the thumbnail cache.
  */
+import { protectInputs } from "../file-identity.ts";
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
@@ -33,10 +34,14 @@ interface BrowseArgs {
 }
 
 /** Reads `address` in the project `target` names, as the MCP server reads it. */
-export async function browse(args: BrowseArgs, ctx: RunContext): Promise<ReadResult> {
+export async function browse(
+  args: BrowseArgs,
+  ctx: RunContext,
+  sources?: Set<string>,
+): Promise<ReadResult> {
   if (args.address === undefined) throw new InputError("missing <address>");
   const project = await openProject(projectDir(args.target), ctx.settings.stateDir);
-  return readTree(project, args.address, ctx.extensions);
+  return readTree(project, args.address, ctx.extensions, sources);
 }
 
 function describe(result: ReadResult): string {
@@ -111,7 +116,8 @@ versions/<n> the version record with its image while its bytes are local. No rea
   positionals: [{ name: "address" }],
   effect: { readOnly: true, spends: "never", writes: "out" },
   async run(args, ctx) {
-    const result = await browse(args, ctx);
+    const sources = new Set<string>();
+    const result = await browse(args, ctx, sources);
     const fields: Record<string, unknown> = { address: result.address, contents: result.contents };
     if (args.out !== undefined) {
       const bytes =
@@ -122,6 +128,7 @@ versions/<n> the version record with its image while its bytes are local. No rea
       if (bytes === undefined)
         throw new InputError(`${result.address} has no single file to write`);
       const out = resolve(args.out);
+      await protectInputs([...sources], [out]);
       await writeFile(out, bytes);
       return { exitCode: 0, fields: { ...fields, out }, human: `wrote ${out}` };
     }

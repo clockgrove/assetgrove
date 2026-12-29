@@ -121,7 +121,9 @@ class Reader {
   document?: Record<string, unknown>;
   readonly address: string;
   readonly project: Project;
-  constructor(address: string, project: Project) {
+  readonly sources: Set<string>;
+  constructor(address: string, project: Project, sources: Set<string>) {
+    this.sources = sources;
     this.address = address;
     this.project = project;
   }
@@ -153,6 +155,7 @@ class Reader {
   }
 
   text(uri: string, mimeType: string, text: string, path?: string): void {
+    if (path) this.sources.add(path);
     if (this.push({ uri, mimeType, text })) return;
     this.json(
       pointer(uri, {
@@ -558,6 +561,7 @@ async function readRuns(view: View, at: Address, r: Reader): Promise<void> {
     );
   }
   const dir = join(view.project.runsDir, run);
+  r.sources.add(join(dir, "run.json"));
   const record = readJsonObject(join(dir, "run.json"));
   const list = candidates(record);
   const spec = (record?.["spec"] ?? {}) as JsonObject;
@@ -606,6 +610,7 @@ async function readRuns(view: View, at: Address, r: Reader): Promise<void> {
     ...(found.creditsUncounted !== undefined && { creditsUncounted: found.creditsUncounted }),
     ...(found.artifacts.length > 0 && { artifacts: found.artifacts }),
   });
+  if (file) r.sources.add(file);
   const bytes = readBytes(file);
   if (bytes && found.sha256 !== undefined && found.sha256 !== sha256Hex(bytes))
     throw new InputError(`${r.address}: candidate bytes changed since staging`);
@@ -627,6 +632,9 @@ async function readAsset(view: View, at: Address, r: Reader): Promise<ReadResult
   const { game, project } = view;
   // Every read of an asset checks every path its card names first.
   checkedCard(project, asset);
+  r.sources.add(asset.cardPath);
+  if (file === "review" || file === "log" || file === "versions" || file === undefined)
+    r.sources.add(sourcePath(project, asset, "review") ?? join(asset.dir, `${id}.review.json`));
   if (file === undefined) {
     const review = readAssetReview(project, asset);
     const children: Child[] = [
@@ -694,6 +702,7 @@ async function readImage(
 ): Promise<ReadResult["bytes"]> {
   if (sub !== undefined && sub !== "full") throw new InputError(`${r.address}: no such address`);
   const path = mediaPath(view.project, asset);
+  r.sources.add(path);
   const media = await readMedia(path);
   const mediaType = mediaTypeOf(path, media.kind === "lfs-pointer" ? undefined : media.bytes);
   const where = { path: rel(view.project, path), mediaType, sha256: media.sha256 };
@@ -805,6 +814,7 @@ export async function readTree(
   project: Project,
   address: string,
   traits: KindTraits = CORE_REGISTRY,
+  sources = new Set<string>(),
 ): Promise<ReadResult> {
   const at = parseAddress(address);
   const view = viewOf(project, at.game, traits);
@@ -815,7 +825,7 @@ export async function readTree(
   }
   const canonical = formatAddress(at.game, at.segments, folder);
   const shown = at.after === undefined ? canonical : pageAddress(canonical, at.after);
-  const r = new Reader(shown, project);
+  const r = new Reader(shown, project, sources);
   let bytes: Uint8Array | undefined;
   if (first === undefined) await readRoot(view, at, r);
   else if (first === "runs") await readRuns(view, at, r);
