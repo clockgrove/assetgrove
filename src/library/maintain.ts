@@ -75,6 +75,7 @@ import {
 import type { ReviewRecord, VersionStatus } from "./review.ts";
 import {
   assetgroveVersion,
+  assetIdOf,
   bibleLines,
   libraryConfig,
   readText,
@@ -468,8 +469,18 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
   return problems;
 }
 
+type NestedValues = Map<string, Set<string>>;
+
+function layoutLiteral(text: string) {
+  return text.replaceAll("\\", "/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** Match the same template fields across folders, even when a record omits the extension. */
-function layoutPattern(template: string, context: ReturnType<typeof layoutValues>) {
+function layoutPattern(
+  template: string,
+  context: ReturnType<typeof layoutValues>,
+  nested: NestedValues | "discover",
+) {
   const fields: string[] = [];
   const pattern = renderPartial(
     template.replaceAll("\\", "/").replace(/^\.\//, ""),
@@ -479,11 +490,14 @@ function layoutPattern(template: string, context: ReturnType<typeof layoutValues
       if (prior !== -1) return `(?:\\${prior + 1})`;
       fields.push(field);
       if (field === "output.extension") return "([^./]+)";
-      // A spec folder can span directories. Keep the asset id in its own path component.
-      if (field.startsWith("spec.") && field !== "spec.assetId") return "(.+)";
+      if (field.startsWith("spec.") && field !== "spec.assetId") {
+        if (nested === "discover") return "(.+)";
+        const values = nested.get(field);
+        if (values) return `(${[...values].map(layoutLiteral).join("|")}|[^/]+)`;
+      }
       return "([^/]+)";
     },
-    (text) => text.replaceAll("\\", "/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    layoutLiteral,
   );
   const matcher = new RegExp(`^${pattern}$`);
   return {
@@ -548,6 +562,29 @@ async function recordReferences(path: string, template: unknown, auxiliary: Set<
   return fields;
 }
 
+// The same path can match a different kind's layout with a different asset id.
+function matchesOwner(
+  owner: Asset,
+  values: Map<string, string>,
+  profile: TargetProfile,
+  media: string,
+) {
+  const data = owner.card?.parsed.data;
+  const kind = data?.["kind"];
+  if (typeof kind === "string" && layoutFor(profile, kind).media !== media) return false;
+  const assetId = values.get("spec.assetId");
+  if (!assetId || !data) return true;
+  const family = data["animationFamily"];
+  return (
+    owner.id ===
+    assetIdOf({
+      kind: String(kind),
+      assetId,
+      ...(typeof family === "string" && { animationFamily: family }),
+    })
+  );
+}
+
 /** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
 export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
   const files = new Map<string, string>();
@@ -564,16 +601,16 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       files.set(relative(target, path).split(sep).join("/"), path);
     }
   }
-  const known = new Set<string>();
+  const known = new Map<string, Asset>();
   for (const asset of state.assets) {
     const resource = asset.card?.parsed.data["resource"];
-    if (typeof resource === "string") known.add(join(asset.dir, resource));
+    if (typeof resource === "string") known.set(join(asset.dir, resource), asset);
     for (const annotation of asset.review?.record.annotations ?? []) {
       if (
         (annotation["ag:action"] === "pick" || annotation["ag:action"] === "replace") &&
         typeof annotation.target !== "string"
       )
-        known.add(join(asset.dir, annotation.target.source));
+        known.set(join(asset.dir, annotation.target.source), asset);
     }
   }
   const missing = new Map<string, string>();
@@ -588,11 +625,29 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
   const hashes = new Map<string, string>();
   const context = layoutValues(profile);
   for (const layout of layouts) {
-    const media = layoutPattern(layout.media, context);
+    // Only recorded paths establish multi-folder values, even after the picture is deleted.
+    // A loose file under an unrelated subdirectory must not widen the layout by itself.
+    const discover = layoutPattern(layout.media, context, "discover");
+    const nested: NestedValues = new Map();
+    for (const [path, owner] of known) {
+      const values = discover.match(relative(target, path).split(sep).join("/"));
+      if (!values || !matchesOwner(owner, values, profile, layout.media)) continue;
+      for (const [field, value] of values) {
+        if (!value.includes("/")) continue;
+        const folders = nested.get(field) ?? new Set<string>();
+        folders.add(value);
+        nested.set(field, folders);
+      }
+    }
+    const media = layoutPattern(layout.media, context, nested);
     const records = [
-      { pattern: layoutPattern(layout.manifest, context), code: "manifest_without_media" },
+      { pattern: layoutPattern(layout.manifest, context, nested), code: "manifest_without_media" },
       {
-        pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`, context),
+        pattern: layoutPattern(
+          layout.provenance ?? `${layout.media}.provenance.json`,
+          context,
+          nested,
+        ),
         code: "provenance_without_media",
       },
     ];
@@ -634,7 +689,9 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       )
         continue;
       const values = media.match(name);
-      if (values) candidates.set(path, values);
+      const owner = known.get(path);
+      if (values && (!owner || matchesOwner(owner, values, profile, layout.media)))
+        candidates.set(path, values);
     }
     const filters = lfsFilters(
       target,
