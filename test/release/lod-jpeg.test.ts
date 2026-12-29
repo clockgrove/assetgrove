@@ -16,7 +16,7 @@ import { cli } from "../../src/testing/cli.ts";
 import { checkerPng, lodModel } from "../fixtures/lod.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
-async function phone(mode: "declared" | "implicit" | "collision" | "preserve") {
+async function phone(mode: "declared" | "implicit" | "collision" | "preserve", png = "skin.png") {
   const dir = await mkdtemp(join(tmpdir(), "lod-jpeg-"));
   const path = (name: string) => join(dir, name);
   const source = jpeg.encode(createRaster(mode === "preserve" ? 64 : 256, 32), 90).data;
@@ -26,9 +26,9 @@ async function phone(mode: "declared" | "implicit" | "collision" | "preserve") {
   images[0] = { uri: "skin.jpg", ...(mode !== "implicit" && { mimeType: "image/jpeg" }) };
   model.json.asset.extras = { lookdev: { images: { skin: { image: 0, uri: "skin.jpg" } } } };
   if (mode === "collision" || mode === "preserve") {
-    const uri = mode === "collision" ? "skin.png" : "fern.groom.winter.length.png";
+    const uri = mode === "collision" ? png : "fern.groom.winter.length.png";
     images.push({ uri });
-    await writeFile(path(uri), checkerPng(128));
+    await writeFile(path(uri), checkerPng(uri === "skin.PNG" ? 64 : 128));
   }
   if (mode === "preserve") {
     const data = jpeg.encode(createRaster(256, 256), 90).data;
@@ -103,13 +103,15 @@ for (const mode of ["declared", "implicit"] as const) {
   });
 }
 
-test("collision keeps the original PNG and converted JPEG distinct", async () => {
-  const { images, read } = await phone("collision");
-  assert.equal(images[1]!.uri, "phone.skin.png");
-  assert.equal(images[0]!.uri, "phone.skin.2.png");
-  assert.deepEqual(imageSize(await read(images[0]!.uri)), { width: 64, height: 8 });
-  assert.deepEqual(imageSize(await read(images[1]!.uri)), { width: 64, height: 64 });
-});
+for (const png of ["skin.png", "phone.skin.png", "skin.PNG"]) {
+  test(`collision keeps ${png} and converted JPEG distinct`, async () => {
+    const { images, read } = await phone("collision", png);
+    assert.equal(images[1]!.uri, `phone.${png}`);
+    assert.equal(images[0]!.uri, "phone.skin.2.png");
+    assert.deepEqual(imageSize(await read(images[0]!.uri)), { width: 64, height: 8 });
+    assert.deepEqual(imageSize(await read(images[1]!.uri)), { width: 64, height: 64 });
+  });
+}
 
 test("preserve fitting JPEG and groom names while shrinking embedded JPEGs", async () => {
   const { tier, images, file, read, source } = await phone("preserve");

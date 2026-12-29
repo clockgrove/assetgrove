@@ -23,7 +23,7 @@ function lamp(factor?: number[], mapped = false) {
   if (mapped) {
     const white = createRaster(1, 1);
     white.data.fill(255);
-    replaceImage(glb, 0, encodePng(white));
+    replaceImage(glb, 0, { bytes: encodePng(white), mediaType: "image/png" });
     material["emissiveTexture"] = { index: 0 };
   }
   return glb;
