@@ -293,7 +293,11 @@ export function checkLayout(
   const layout = layoutFor(profile, spec) as Partial<TargetProfile["layout"]> | undefined;
   if (typeof layout?.media !== "string" || typeof layout.manifest !== "string") return;
   const context = layoutValues(profile, spec, kind);
-  const stub = (template: string) => fillString(template, (path) => lookup(context, path) ?? path);
+  const stub = (template: string) =>
+    fillString(template, (path) => {
+      const value = lookup(context, path);
+      return value === undefined ? path : value;
+    });
   checkKindLayoutPaths(profile, spec.kind, stub);
   const media = stub(layout.media);
   const rels = [media, stub(layout.manifest)];

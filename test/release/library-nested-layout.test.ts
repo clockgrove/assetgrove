@@ -4,10 +4,12 @@ import { realpathSync } from "node:fs";
 import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { InputError } from "../../src/errors.ts";
+import { checkLayout } from "../../src/paths.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
-import { syntheticWorld } from "../fixtures/synthetic.ts";
+import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const id = "{{spec.assetId}}";
 const ext = "{{output.extension}}";
@@ -167,4 +169,11 @@ test("existing-layout ignores game files beside a kind override", async (t) => {
   await writeFile(join(dir, "stats.json"), "{}");
   await copyFile(join(dir, "lamp.png"), join(dir, "ref.png"));
   await passes();
+});
+
+test("existing-layout detects a path collision with a literal null field before pick", () => {
+  const profile = syntheticProfile({
+    layout: { media: "assets/{{spec.area}}.json", manifest: "assets/null.json" },
+  });
+  assert.throws(() => checkLayout(profile, { ...shelterSpec, fields: { area: null } }), InputError);
 });
