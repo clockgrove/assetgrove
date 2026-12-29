@@ -4,6 +4,7 @@
  */
 import { imageSize } from "../image/size.ts";
 import { InputError } from "../errors.ts";
+import type { Provenance } from "../types.ts";
 import { readAccessor, writeAccessorElement } from "./glb.ts";
 import type { Glb, GltfAccessor, GltfDocument, GltfNode } from "./glb.ts";
 
@@ -155,6 +156,33 @@ export function clips(glb: Glb): Clip[] {
       for (const t of times) duration = Math.max(duration, t);
     }
     return { index, name: animation.name ?? `animation ${index}`, durationS: duration };
+  });
+}
+
+/** A supplied file or provider can have its own extras. Only a shared rig bakes speeds. */
+export function clipFields(glb: Glb, source: "rig" | "provider" | "file" | Provenance) {
+  const origin =
+    typeof source === "string"
+      ? source
+      : source.parameters?.["rig"]
+        ? "rig"
+        : source.generator === "file"
+          ? "file"
+          : "provider";
+  return clips(glb).map(({ index, name, durationS }) => {
+    const extras = glb.json.animations?.[index]?.["extras"] as
+      | { loop?: unknown; generated?: unknown; speedMps?: unknown }
+      | undefined;
+    const generated = origin === "rig" && extras?.generated === true;
+    const speed = extras?.speedMps;
+    const ms = durationS * 1000;
+    return {
+      name,
+      durationMs: origin === "file" ? ms : Math.round(ms),
+      loop: extras?.loop === true,
+      ...(generated && { generated: true }),
+      ...(generated && typeof speed === "number" && Number.isFinite(speed) && { speedMps: speed }),
+    };
   });
 }
 

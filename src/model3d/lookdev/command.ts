@@ -80,7 +80,14 @@ import type { FurMaps, PreviewLighting, ViewCamera } from "../render.ts";
 import { profileSha256 } from "../rig/candidate.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
 import type { LoadedRig } from "../rig/template.ts";
-import { boundsOf, clips, measure, posedPrimitives, worldMatrices, yawBetween } from "../scene.ts";
+import {
+  boundsOf,
+  clipFields,
+  measure,
+  posedPrimitives,
+  worldMatrices,
+  yawBetween,
+} from "../scene.ts";
 import type { Bounds, Vec3 } from "../scene.ts";
 import {
   EYE_MATERIAL,
@@ -2226,8 +2233,6 @@ export async function lookDev(
   };
 
   const p = provenance.parameters as Record<string, unknown>;
-  const rigParams = p["rig"] as { gaits?: unknown; fit?: { bodyLengthM?: number } } | undefined;
-  const bodyLengthM = rigParams?.fit?.bodyLengthM;
   const assetExtras = written.json.asset.extras as Record<string, unknown> | undefined;
   const fields: Record<string, unknown> = {
     triangles: measures.triangles,
@@ -2235,26 +2240,7 @@ export async function lookDev(
     materials: measures.materials,
     bones: measures.bones,
     lods: measures.lods,
-    clips: clips(written).map((c) => {
-      const extras = (written.json.animations?.[c.index]?.["extras"] ?? {}) as Record<
-        string,
-        unknown
-      >;
-      const gait = rig?.gaits[c.name];
-      return {
-        name: c.name,
-        durationMs: Math.round(c.durationS * 1000),
-        loop: extras["loop"] === true,
-        ...(extras["generated"] === true && { generated: true }),
-        ...(extras["generated"] === true &&
-          gait &&
-          bodyLengthM !== undefined && {
-            speedMps: round(gait.speedBodyLengthsPerSecond * bodyLengthM),
-          }),
-        // A declared motion stays put, as `rig` and `stage` report it.
-        ...(extras["generated"] === true && !gait && rig?.motions[c.name] && { speedMps: 0 }),
-      };
-    }),
+    clips: clipFields(written, provenance),
     ...(p["missingClips"] !== undefined && { missingClips: p["missingClips"] }),
     bounds: { min: framing.min.map((v) => round(v)), max: framing.max.map((v) => round(v)) },
     ...(assetExtras?.["rig"] !== undefined && { rig: assetExtras["rig"] }),

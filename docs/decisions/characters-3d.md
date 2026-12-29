@@ -18,6 +18,10 @@ Contact sheets, comparisons and change requests count the available cameras from
 
 Characters are rigged real-time 3D models with an animation clip per family. Zoom, lighting and camera come from the game's renderer, and a new animation is a clip on the same rig rather than new art. The 2D path serves props, terrain, effects, UI and targets that use sprites.
 
+## A clip carries its baked speed
+
+Rigging writes ground speed in metres per second to each animation’s extras alongside `generated` and `loop`, including zero for a stationary motion. The scene reader uses the baked value for shared rigs because editing a profile cannot change existing keys. Supplied and provider clips have no generated speed. A prop lists its animations only when present.
+
 ## Missing clips are reported, not faked
 
 Without a skeleton template, a character uses the provider's auto-rig and clip library, retargeted per family. A family that is exactly a library key is planned as is. Any other family is mapped by a `clip-map` decision; `none`, or a probability under 0.5, leaves it missing. A missing clip is reported, never faked, and the candidate is not refused for it.

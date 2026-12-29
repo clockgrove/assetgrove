@@ -8,7 +8,7 @@ import { propSpec } from "../model3d/prop.ts";
 import { validatorCheck } from "../model3d/qa.ts";
 import { renderTurntable } from "../model3d/render.ts";
 import { declaresRig, loadRig, rigProfileOf } from "../model3d/rig/template.ts";
-import { clips, measure, yawBetween } from "../model3d/scene.ts";
+import { clipFields, measure, yawBetween } from "../model3d/scene.ts";
 import { sha256 } from "../request.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
 
@@ -74,6 +74,7 @@ export async function stageModel(
     reason: renders.map((r) => r.name).join(", "),
   });
 
+  const clips = clipFields(glb, "file");
   return {
     bytes,
     mediaType: GLB_MEDIA_TYPE,
@@ -89,10 +90,7 @@ export async function stageModel(
       bones,
       lods,
       ...(spec.gait !== undefined && { gait: spec.gait }),
-      clips: clips(glb).map(({ index, name, durationS }) => {
-        const extras = glb.json.animations?.[index]?.["extras"] as { loop?: boolean } | undefined;
-        return { name, durationMs: durationS * 1000, loop: extras?.loop === true };
-      }),
+      ...((clips.length || spec.kind !== PROP_3D_KIND) && { clips }),
     },
     provenance: {
       generator: "file",
