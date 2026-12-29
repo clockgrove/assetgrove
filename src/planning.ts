@@ -91,7 +91,7 @@ import { filteringState, mergeFiltering, STYLE_SCORE_CHECK } from "./qa/stabilit
 import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
 import { type ContactCandidate, writeContact } from "./contact.ts";
-import { frameSize, framesOf, isStripKind } from "./frames.ts";
+import { framesOf, isStripKind } from "./frames.ts";
 import { fullFrameOf } from "./full-frame.ts";
 import { mediaOf } from "./media.ts";
 import type { KindTraits } from "./frames.ts";
@@ -584,10 +584,11 @@ async function prepare(
   const colorRule =
     doc.data.colorRule === "palette" || profileStyle.color.rule === "palette" ? "palette" : "full";
   const effectivePalette = profileStyle.color.palette;
-  const frame = frameSize(spec, profile);
-  const frameCount = strip ? (spec.frames?.count ?? 1) : 1;
-  // The asked art height, checked against the frame as stage checks it.
-  const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
+  const {
+    frame,
+    count: frameCount,
+    artHeight,
+  } = frameGrid(strip ? spec : { ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
   // Plan and apply make images: a model or audio kind is not planned, whatever its frames.
   const media = mediaOf(spec.kind, kinds);
   if ((AUDIO_KINDS as readonly string[]).includes(spec.kind))
@@ -601,16 +602,12 @@ async function prepare(
   if (strip && (!spec.keyPose || !spec.animationFamily))
     throw new InputError(`${spec.kind} requires an approved keyPose and animationFamily`);
   if (
-    !Number.isInteger(frameCount) ||
-    frameCount < 1 ||
     !Number.isInteger(frame.width) ||
     !Number.isInteger(frame.height) ||
     frame.width < 1 ||
-    frame.height < 1 ||
-    (profile.frames?.maxEdge !== undefined &&
-      Math.max(frame.width, frame.height) > profile.frames.maxEdge)
+    frame.height < 1
   )
-    throw new InputError("invalid planned frame dimensions or count");
+    throw new InputError("invalid planned frame dimensions");
   if (
     spec.anchor &&
     (!Number.isFinite(spec.anchor.x) ||
