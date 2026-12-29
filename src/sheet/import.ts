@@ -1,6 +1,7 @@
 import { declarer } from "../machine-identity.ts";
 import { markTarget, targetOf } from "../spend.ts";
-import { frameSize } from "../frames.ts";
+import { webpFrameMs } from "../image/webp.ts";
+import { frameDurationMs, frameSize } from "../frames.ts";
 import { parseOrigin } from "../origin.ts";
 /**
  * The sheet import path: a raw contact sheet (from Assetgrove's own sheet generation, another tool
@@ -76,7 +77,7 @@ import type { FrameChanges } from "./transforms.ts";
 import { measureFrame } from "./register.ts";
 import { matteBackground } from "../animation/halo.ts";
 import { animationQa } from "../animation/qa.ts";
-import { choiceLoops, DEFAULT_DURATION_MS, renderPreviews } from "../animation/run.ts";
+import { choiceLoops, renderPreviews } from "../animation/run.ts";
 import { templateWithoutCall, UNDECIDED } from "../animation/template-choice.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
@@ -1071,6 +1072,7 @@ export async function writeFamilies(
   thresholdsFor(record.profile);
   const declaredTemplates = new Map<string, string>();
   for (const f of grouping.families) {
+    webpFrameMs(frameDurationMs(f.durationMs ?? record.durationMs, record.profile));
     const declared = f.template ?? ownValue(record.templates, f.name);
     if (declared !== undefined) declaredTemplates.set(f.name, declared);
   }
@@ -1501,7 +1503,7 @@ export async function writeFamilies(
       const previewFile = `preview/${s.family.name}.png`;
       await writeFile(join(options.importDir, previewFile), bytes);
       const { frame, anchor } = s.layout;
-      const durationMs = s.layout.durationMs ?? DEFAULT_DURATION_MS;
+      const durationMs = frameDurationMs(s.layout.durationMs, record.profile);
       const stripFrames = splitStrip(strip, frame);
       const animation = animationQa(
         {
@@ -1535,7 +1537,7 @@ export async function writeFamilies(
         count,
         jitterPx: s.jitterPx,
         frame,
-        durationMs: s.layout.durationMs ?? 120,
+        durationMs,
       });
       written.push({
         name: s.family.name,
@@ -1582,7 +1584,10 @@ export async function writeFamilies(
   previews.splice(0, previews.length, ...byGrouping(previews));
 
   const previewPath = join(options.importDir, PREVIEW_FILE);
-  await writeFile(previewPath, previewHtml(previews, record.frame, record.durationMs ?? 120));
+  await writeFile(
+    previewPath,
+    previewHtml(previews, record.frame, frameDurationMs(record.durationMs, record.profile)),
+  );
   if (commonScale !== undefined) record.scale ??= commonScale;
   record.written = [
     ...(record.written ?? []),

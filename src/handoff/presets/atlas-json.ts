@@ -7,7 +7,7 @@
  */
 import { posix } from "node:path";
 import { z } from "zod";
-import { type FrameLayout, frameLayoutOf, playback } from "../../frames.ts";
+import { type FrameLayout, frameLayoutOf, frameDurationMs, playback } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { decodePng } from "../../image/raster.ts";
 import { lookup } from "../../template.ts";
@@ -22,6 +22,8 @@ export interface StripGeometry extends FrameLayout {
   assetId: string;
   animation: string;
   durationMs: number;
+  /** Uniform whole times historically omit the duration in plain atlas JSON. */
+  includeDuration: boolean;
   /** The media path relative to the target directory, with `/`. */
   media: string;
 }
@@ -49,15 +51,17 @@ export function stripGeometry(ctx: PresetContext, preset: string): StripGeometry
     );
   }
   const family = spec["animationFamily"];
-  const duration = frames["durationMs"] ?? ctx.profile.frames?.durationMs;
+  const layout = frameLayoutOf({ frames });
+  const duration = layout?.durationMs ?? ctx.profile.frames?.durationMs;
   return {
-    ...frameLayoutOf({ frames }),
+    ...layout,
     assetId,
     animation: typeof family === "string" && family !== "" ? family : assetId,
     width: frames["width"],
     height: frames["height"],
     count: frames["count"],
-    durationMs: posInt(duration) ? duration : 100,
+    durationMs: Math.round(frameDurationMs(layout?.durationMs, ctx.profile)),
+    includeDuration: !!(layout?.durationsMs || layout?.direction) || !Number.isInteger(duration),
     media: media.replaceAll("\\", "/"),
   };
 }
@@ -84,7 +88,7 @@ export function buildAtlas(g: StripGeometry, shape: AtlasShape, withDuration: bo
     trimmed: false,
     spriteSourceSize: { x: 0, y: 0, w: g.width, h: g.height },
     sourceSize: { w: g.width, h: g.height },
-    ...((withDuration || g.durationsMs || g.direction) && {
+    ...((withDuration || g.includeDuration) && {
       duration: g.durationsMs?.[i] ?? g.durationMs,
     }),
   }));
@@ -182,7 +186,7 @@ export async function checkAtlas(
   }
   list.forEach((entry, i) => {
     const e = isObject(entry) ? entry : {};
-    if ((g.durationsMs || g.direction) && e["duration"] !== (g.durationsMs?.[i] ?? g.durationMs))
+    if (g.includeDuration && e["duration"] !== (g.durationsMs?.[i] ?? g.durationMs))
       problems.push(`${file} frame ${i} has the wrong duration`);
     const rect = e["frame"];
     const want = { x: i * g.width, y: 0, w: g.width, h: g.height };

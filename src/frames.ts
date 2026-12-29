@@ -31,6 +31,14 @@ export interface FrameLayout {
   durationMs?: number;
 }
 
+/** Keep the exact time for measurements and formats with fractional playback. */
+export function frameDurationMs(
+  layoutMs: number | undefined,
+  profile: Pick<TargetProfile, "frames">,
+): number {
+  return layoutMs ?? profile.frames?.durationMs ?? 100;
+}
+
 export const PLAYBACK_DIRECTION = z.enum(["forward", "reverse", "pingpong", "pingpong_reverse"]);
 
 /** One cycle in display order, without repeating either turning frame. */

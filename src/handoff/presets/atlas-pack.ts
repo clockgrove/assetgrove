@@ -17,7 +17,13 @@ import { posix } from "node:path";
 import { MaxRectsPacker } from "maxrects-packer";
 import type { Rectangle } from "maxrects-packer";
 import { z } from "zod";
-import { frameLayoutOf, playback, PLAYBACK_DIRECTION, type FrameLayout } from "../../frames.ts";
+import {
+  frameDurationMs,
+  frameLayoutOf,
+  playback,
+  PLAYBACK_DIRECTION,
+  type FrameLayout,
+} from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { decodeImage, decodePng, createRaster, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
@@ -154,8 +160,7 @@ function spriteOf(ctx: PresetContext): Sprite {
   }
   const layout = frameLayoutOf(output);
   if (layout?.direction) names.direction = layout.direction;
-  const wanted = g["durationMs"] ?? ctx.profile.frames?.durationMs;
-  const duration = posInt(wanted) ? wanted : 100;
+  const duration = Math.round(frameDurationMs(layout?.durationMs, ctx.profile));
   return {
     id,
     strip: true,

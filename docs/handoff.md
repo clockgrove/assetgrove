@@ -7,7 +7,7 @@ Besides `manifest`, core has five presets, listed in the target profile's `hando
 | Preset          | Writes                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------------------- |
 | `atlas-json`    | Sprite-atlas JSON beside a strip.                                                              |
-| `aseprite-json` | The same with frame durations and tags.                                                        |
+| `aseprite-json` | The same with explicit frame durations and tags.                                                        |
 | `atlas-pack`    | Every image kind (strips, stills, tile sheets) on shared pages ([below](#packed-atlas-pages)). |
 | `unity`         | A Unity `.meta` beside a sprite or tile sheet ([below](#unity)).                               |
 | `tiled`         | A Tiled tileset beside a tile sheet ([below](#tiled)).                                         |
@@ -58,6 +58,8 @@ After a successful call, read `validatorDecision.question`, `validatorDecision.a
 Both support strip kinds only and write from the strip's own geometry; nothing is repacked. The file sits beside the media, with `.atlas.json` or `.aseprite.json` in place of the extension. `meta` holds `app` (`assetgrove`), `version`, `image` (the strip's file name), `format` (`RGBA8888`), `size` and `scale` (`"1"`). `animations` maps the animation (`animationFamily`, else `assetId`) to its frame names in order.
 
 The check reads the JSON and the PNG back: shape, size, each frame's rectangle, frame count, image path, and that `animations` and `meta.frameTags` cover every frame.
+
+For fractional or unspecified frame times, `atlas-json` includes the rounded or default duration too. Explicit whole times keep the original compact shape unless the strip has per-frame timing or a playback direction.
 
 Phaser's `load.atlas` reads `atlas-json` in either shape, and `load.aseprite` reads `aseprite-json` in the `array` shape. PixiJS's `Spritesheet` reads `atlas-json` in the `hash` shape.
 

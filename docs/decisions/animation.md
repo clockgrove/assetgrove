@@ -43,3 +43,7 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 - **The decision does not say the expected side:** it asks which side of the body the feature is on, or that it is not shown.
 - **It does not qualify.** On `bench/handedness/` (72 cases, 3 repeats on `perplexity/pplx-decider-v1.2`) it passed 9 of 36 wrong-sided cases and failed 9 of 36 right-sided ones, against bars of 5% and 10%. So `handedness` stays advisory; fill a character with one-sided features with `generateFacings` and look at each direction.
 - **Re-measure** when the route's model or question changes: `node scripts/handedness-set.ts measure` reuses the committed images and labels.
+
+## Strip playback time
+
+Use the layout time, then the profile time, then 100 ms so previews and exports agree. Preserve fractional milliseconds for cycle checks, HTML and Godot speed. Round only for whole-millisecond outputs. Check every preview’s rounded WebP duration before writing any family so a later overflow cannot leave a partial import.

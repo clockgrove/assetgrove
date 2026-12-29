@@ -8,6 +8,8 @@ import {
   checkProvenance,
   ProvenanceError,
 } from "../provenance-binding.ts";
+import { frameDurationMs } from "../frames.ts";
+import { webpFrameMs } from "../image/webp.ts";
 import { access, appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { Budget } from "../budget.ts";
@@ -313,6 +315,7 @@ export async function planAnimationQa(
   let estimateUsd = 0;
   const asked = new Set<string>();
   for (const t of targets) {
+    webpFrameMs(frameDurationMs(t.durationMs, t.profile));
     const { raster } = await readStrip(t.path);
     const count = Math.floor(raster.width / t.frame.width);
     const frames = splitStrip(raster, t.frame);
@@ -621,6 +624,7 @@ export async function runFixFrame(options: {
   now?: () => Date;
 }): Promise<FixFrameRun> {
   const { target } = options;
+  webpFrameMs(frameDurationMs(target.durationMs, target.profile));
   const stripPath = resolve(options.outDir, basename(target.path));
   const provenancePath = `${stripPath}.provenance.json`;
   const sidecar = options.provenancePath ?? recordLocation(target.path).path;

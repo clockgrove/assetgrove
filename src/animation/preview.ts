@@ -1,7 +1,7 @@
 import { drawDigits, textWidth } from "../image/digits.ts";
 import { createRaster, getPixel, setPixel } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
-import { encodeAnimatedWebp } from "../image/webp.ts";
+import { encodeAnimatedWebp, webpFrameMs } from "../image/webp.ts";
 import type { Point, Size } from "../types.ts";
 
 /** Media types of the two preview files, for callers that declare each output's type. */
@@ -184,7 +184,7 @@ export function loopPreview(frames: Raster[], options: { durationMs: number }): 
     return out;
   });
   return encodeAnimatedWebp(flat, {
-    durationMs: options.durationMs,
+    durationMs: webpFrameMs(options.durationMs),
     loopCount: 0,
     background: [BACKDROP, BACKDROP, BACKDROP, 255],
   });

@@ -200,10 +200,12 @@ Fully transparent pixels that keep a colour are not a halo; writing a strip clea
 
 ## Onion skin and loop preview
 
+The strip’s frame time takes precedence over the profile’s `frames.durationMs`. Both WebP previews and atlases default to 100 ms. They round to the nearest millisecond (62.5 becomes 63). WebP accepts 0 through 16777215 ms after rounding. QA and Godot use the exact time.
+
 For each family, beside the strip:
 
 - `<family>.onion.png`: one cell per frame, over its previous frame (red) and next frame (blue), with the ground line, the anchor and the frame number. On a loop the seam wraps. Frames with a failed check have a red border. A last cell overlays every frame faintly, so drift shows.
-- `<family>.webp`: a lossless animated WebP, looping at the profile's frame duration (default 120 ms) on a neutral backdrop.
+- `<family>.webp`: a lossless animated WebP, looping at the strip's frame duration on a neutral backdrop.
 
 `write-families` writes them into the import's `preview/`; `animation-qa` writes them, with `<family>.qa.json`, into `--out`. A run's `contact.png` shows up to six key frames per strip, always including every frame a deterministic check fails.
 
