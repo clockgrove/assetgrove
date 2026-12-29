@@ -197,6 +197,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(generateSheetCommand, args, {
+    spendProfile: () => profile.value,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends,
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -379,7 +380,7 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       return dryRunOutcome(
         work,
         human,
-        ledger.forProfile(profile.value),
+        ledger,
         plan,
         resolveStyle(profile.value.style, bible.value.palette).color,
       );

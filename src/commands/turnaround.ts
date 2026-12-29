@@ -107,6 +107,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   ];
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(turnaroundCommand, args, {
+    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile"],
     sends: [
@@ -367,7 +368,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       return dryRunOutcome(
         work,
         human,
-        ledger.forProfile(profile.value),
+        ledger,
         plan,
         args.checkPhotos ? undefined : resolveStyle(profile.value.style, bible.value.palette).color,
       );

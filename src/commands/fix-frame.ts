@@ -95,6 +95,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     ownPaths: args.keyPose ? [args.keyPose] : [],
   });
   const work = await buildWorkPlan(fixFrameCommand, args, {
+    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["strip", "profile", "spec", "keyPose", "provenance", "bible"],
     // The key pose goes to the edit call alone.
@@ -236,17 +237,14 @@ limits, and needs no key.`,
     const index = args.frame;
     const neighbour = args.from;
     const keyPose = args.keyPose;
-    const { capUsd, providers, routes, profile, target, plan, work, choice } = await prepare(
-      args,
-      ctx,
-    );
+    const { capUsd, providers, routes, target, plan, work, choice } = await prepare(args, ctx);
     if (args.dryRun) {
       const perCall = withPolicyCalls(work, plan.perCall);
       const human = [
         `dry run: fix frame ${index}, ${perCall.length} planned call(s), nothing spent`,
         ...formatCalls(work, perCall),
       ].join("\n");
-      return dryRunOutcome(work, human, spendLedger(ctx, args.workItem).forProfile(profile.value), {
+      return dryRunOutcome(work, human, spendLedger(ctx, args.workItem), {
         ...plan,
         perCall,
         calls: perCall.length,

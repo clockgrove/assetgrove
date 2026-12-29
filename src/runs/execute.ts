@@ -40,14 +40,13 @@ import { Budget, capFromClause } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { checkPromptModel } from "../policy/model.ts";
 import type { PromptPart, PromptPolicyRecord } from "../policy/text.ts";
-import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { SpendHoldError, ledgerFor, type SpendLedger } from "../spend.ts";
 import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { ConfirmGate, KindRequest } from "../confirm/index.ts";
 import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
-import { DEFAULT_ROUND, inheritedProfileOf, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
+import { DEFAULT_ROUND, spendProfileOf, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
 import type { WorkPlan } from "./plan.ts";
 import {
   RUN_RECORD_FILE,
@@ -477,8 +476,6 @@ export async function executeRun(options: {
   round?: number;
   /** The work item the spend ledger counts the run's own prompt-policy call against. */
   workItem?: string;
-  /** The target profile whose spend limits and target the run's own prompt-policy call takes. */
-  profile?: string;
   prior?: () => Promise<ConfirmationRecord | undefined>;
   /**
    * False when a finished run is not returned as it ended but run again in its run directory: its
@@ -739,16 +736,13 @@ export async function executeRun(options: {
  */
 async function promptPolicyCheck(
   ctx: RunContext,
-  options: { providerScript?: string; workItem?: string; profile?: string },
+  options: { providerScript?: string; workItem?: string },
   plan: WorkPlan,
   text: readonly PromptPart[],
   record: PromptPolicyRecord,
 ): Promise<{ record: PromptPolicyRecord; spentUsd: number }> {
   const providers = await providerSet(options.providerScript, ctx);
-  const profile =
-    options.profile === undefined
-      ? await inheritedProfileOf(plan)
-      : (await loadProfile(options.profile)).value;
+  const profile = await spendProfileOf(plan);
   const budget = new Budget(
     plan.capUsd,
     ledgerFor(spendLedger(ctx, options.workItem), providers, profile),
@@ -774,13 +768,10 @@ async function promptPolicyCheck(
  */
 async function runCaps(
   ctx: RunContext,
-  options: { workItem?: string; profile?: string },
+  options: { workItem?: string },
   plan: WorkPlan,
 ): Promise<RunCaps> {
-  const profile =
-    options.profile === undefined
-      ? await inheritedProfileOf(plan)
-      : (await loadProfile(options.profile)).value;
+  const profile = await spendProfileOf(plan);
   return {
     runUsd: plan.capUsd,
     limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),

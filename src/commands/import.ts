@@ -377,6 +377,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(importCommand, args, {
+    spendProfile: () => profile.value,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
     sends,
@@ -660,7 +661,7 @@ strip. --asset must be the spec's assetId.`,
     } = await prepare(args, ctx);
     if (args.dryRun) {
       const human = formatWork("import", work);
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value));
+      return dryRunOutcome(work, human, ledger);
     }
     if (spec !== undefined)
       return importBySpec(

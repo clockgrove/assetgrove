@@ -548,6 +548,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     ...Object.values(palettes).map((path) => ({ path })),
   ];
   const work = await buildWorkPlan(requestChangeCommand, args, {
+    spendProfile: () => spendProfile(source),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible"],
     ...(choice.plan && { styleReferences: choice.plan }),

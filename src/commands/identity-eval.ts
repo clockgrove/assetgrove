@@ -116,6 +116,7 @@ async function prepare(args: IdentityEvalArgs, ctx: RunContext) {
     ),
   ];
   const work = await buildWorkPlan(identityEvalCommand, args, {
+    spendProfile: () => profile,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["cases", "bible", "profile"],
     reads: set.reads,
@@ -194,7 +195,7 @@ hold a game's private art. See docs/generation-knobs.md.`,
       return dryRunOutcome(
         work,
         formatWork("identity-eval", work),
-        spendLedger(ctx, args.workItem).forProfile(profile),
+        spendLedger(ctx, args.workItem),
       );
     const report = await evaluateIdentity({
       ...(args.bible !== undefined && { biblePath: args.bible }),

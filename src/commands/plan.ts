@@ -153,6 +153,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     ...choice.reads,
   };
   const work: WorkPlan = await buildWorkPlan(planCommand, args, {
+    spendProfile: () => profile.value,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     inputs: ["spec", "bible", "profile", "brief", "runOptions", "template"],
     reads,
@@ -246,11 +247,11 @@ Review the saved plan before apply; this command never generates images.`,
   },
   async run(args, ctx) {
     if (args.dryRun) {
-      const { profile, work, color, ruleFindings, includeStripStyles } = await prepare(args, ctx);
+      const { work, color, ruleFindings, includeStripStyles } = await prepare(args, ctx);
       const outcome = await dryRunOutcome(
         work,
         formatWork("plan", work),
-        spendLedger(ctx, args.workItem).forProfile(profile.value),
+        spendLedger(ctx, args.workItem),
         undefined,
         color,
       );

@@ -210,13 +210,11 @@ with an optional --palette <image>. Each passing version has its own run for pic
       ctx,
     );
     const ledger = spendLedger(ctx, args.workItem);
-    const profile = await spendProfile(run);
-    if (args.dryRun)
-      return dryRunOutcome(work, formatWork("vary", work), ledger.forProfile(profile));
+    if (args.dryRun) return dryRunOutcome(work, formatWork("vary", work), ledger);
     if ((weather || choice.plan) && ctx.run && ctx.run.plan.digest !== work.digest)
       return refusal("plan_changed", "the variation inputs changed after confirmation", {}, "");
     const dir = ctx.run?.dir ?? work.runDir;
-    const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile));
+    const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(run)));
     if (weather)
       return makeWeather(
         weather,

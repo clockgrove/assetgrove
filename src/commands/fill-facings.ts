@@ -327,6 +327,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(fillFacingsCommand, args, {
+    spendProfile: () => profile.value,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends,
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -530,10 +531,10 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         ...formatCalls(work, planned),
         ...formatStyleReferences(work),
       ].join("\n");
-      const outcome = dryRunOutcome(
+      const outcome = await dryRunOutcome(
         work,
         human,
-        ledger.forProfile(profile.value),
+        ledger,
         plan,
         p.rendering || !p.directionSpecs.length
           ? undefined

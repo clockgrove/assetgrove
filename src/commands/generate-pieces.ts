@@ -162,6 +162,7 @@ async function prepare(args: Args, ctx: RunContext) {
   ];
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(generatePiecesCommand, args, {
+    spendProfile: () => profile.value,
     inputs: ["spec", "bible", "profile", "palette"],
     ...(picked && { reads: picked.reads, hashes: picked.hashes }),
     promptText: [
@@ -236,7 +237,7 @@ export const generatePiecesCommand = defineCommand<Args>({
     const { work, profile, providers, sheets, grid, estimate } = request;
     if (ctx.run && ctx.run.plan.digest !== work.digest)
       return refusal("plan_changed", "The piece request changed after confirmation.", {}, "");
-    const ledger = spendLedger(ctx, args.workItem).forProfile(profile.value);
+    const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun)
       return dryRunOutcome(
         work,

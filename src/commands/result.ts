@@ -11,6 +11,7 @@ import { PROMPT_POLICY_OPERATION } from "../routes.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
 import { candidateCredits } from "../loop.ts";
+import { spendProfileOf } from "../runs/plan.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
 import type { CreditSpend, SpendLedger, SpendStatus } from "../spend.ts";
@@ -160,17 +161,17 @@ function formatSpend(spend: SpendStatus, counted: boolean): string[] {
  * when the forecast is over the run's cap or, for a paid request, over what is left under a limit.
  * An unpaid request's calls are not counted (`spend.counted` false), so the limits never refuse it.
  */
-export function dryRunOutcome(
+export async function dryRunOutcome(
   work: WorkPlan,
   human: string,
   ledger: SpendLedger,
   detail?: Record<string, unknown>,
   color?: ResolvedStyle["color"],
-): Outcome {
+): Promise<Outcome> {
   const palette = color?.palette;
   const paletteOnly = color?.rule === "palette";
   const counted = work.paid;
-  const spend = { ...ledger.status(), counted };
+  const spend = { ...ledger.forProfile(await spendProfileOf(work)).status(), counted };
   const over = counted
     ? spend.limits.find((l) => work.forecastUsd > l.remainingUsd + 1e-9)
     : undefined;

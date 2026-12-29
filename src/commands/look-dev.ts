@@ -76,6 +76,7 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   lookdevPaths(spec.value, look);
   const { seasons, traits } = look;
   const work = await buildWorkPlan(lookDevCommand, args, {
+    spendProfile: () => profile.value,
     // Renders of the model, and the subject's own references, go to the restyling and view calls;
     // the rest of the bible stays.
     sends: [
@@ -181,7 +182,7 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
         ...formatCalls(work, calls),
         `  seasons: ${plan.seasons.join(", ")}`,
       ].join("\n");
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value), { ...plan, calls });
+      return dryRunOutcome(work, human, ledger, { ...plan, calls });
     }
     // The runner opened the request's run directory `<runs>/r-<16 hex>/`; look-dev runs in it.
     const dir = ctx.run?.dir ?? work.runDir;

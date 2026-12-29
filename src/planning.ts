@@ -1568,10 +1568,11 @@ async function checkedPlan(
 export async function applyJobs(
   input: SavedPlan | string,
   options: ResolveOptions,
-): Promise<JobForecast> {
+): Promise<JobForecast & { profile: TargetProfile }> {
   const { plan, prepared } = await checkedPlan(input, options);
   return {
     color: { rule: prepared.postprocess.colorRule, palette: prepared.postprocess.palette },
+    profile: prepared.profile,
     jobs: prepared.applyJobs,
     promptParts: await savedPlanPromptParts(plan, prepared),
     candidates: prepared.runOptions.candidates,

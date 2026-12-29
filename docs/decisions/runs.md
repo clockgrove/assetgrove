@@ -31,6 +31,8 @@ A dropped connection or a killed process must not lose paid work or pay for it a
 
 **The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. Model-input images are hashed as sent (`encodeModelPng`). A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
 
+**The paying project.** The work plan supplies the same profile to the dry run, reconciliation caps and prompt check so the full forecast must fit before the first paid call. A profile used only to locate cards does not pay. Staged runs reread the project limit. Sheet imports save the profile’s real path alongside the snapshot so later animation checks charge the same target.
+
 **The ledger.** Reservations name `provider`, `runId` and `callKey`, and a settlement records the provider's own `requestId`. A reservation a killed call left unsettled keeps its estimate: the provider may have billed it. A retry makes its own reservation, checked against the limits now.
 
 **Progress.** Over MCP, a tool call with a `progressToken` gets `notifications/progress` at the start, per answered call and per job left at the end. If the client drops, the run goes on.
