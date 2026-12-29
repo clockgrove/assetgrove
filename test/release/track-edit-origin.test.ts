@@ -11,13 +11,12 @@ import {
   readDigitalSourceType,
 } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
+import { cli } from "../../src/testing/cli.ts";
 import {
   AUDIO_SCRIPT,
   audioProject,
   cleanAudioProjects,
-  cli,
   confirm,
-  doc,
   pickAudio,
 } from "../fixtures/audio-project.ts";
 import { toneWav } from "../fixtures/wav.ts";
@@ -30,7 +29,7 @@ for (const [source, edit, expected] of [
   ["generated", ["--extend", "10"], types.generated],
   ["undeclared", ["--extend", "10"], types.composite],
 ] as const) {
-  test(`edit-track ${edit[0]} of a ${source} master labels the file, record, card and credits`, async () => {
+  test(`edit-track ${edit[0]} of master marked ${source} labels the file, record, card and credits`, async () => {
     writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
     useAttended();
     const p = await audioProject();
@@ -49,6 +48,7 @@ resource: theme.wav
 kind: music
 generated:
   by: assetgrove/0.2.0 via scripted:audio:google/lyria-4
+  at: 2026-01-01T00:00:00Z
 lock:
   sha256: ${sha256(bytes)}
 ---
@@ -71,10 +71,10 @@ lock:
     ];
     const asked = await cli(args);
     assert.equal(asked.code, 8, asked.stdout + asked.stderr);
-    await confirm(doc(asked)["error"].confirmation.id);
+    await confirm(JSON.parse(asked.stdout).error.confirmation.id);
     const staged = await cli(args);
     assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-    const dir = doc(staged)["runDir"] as string;
+    const dir = JSON.parse(staged.stdout).runDir as string;
     const run = JSON.parse(await readFile(join(dir, "run.json"), "utf8"));
     const candidate = run.candidates[0];
     const mark = async (path: string) => readDigitalSourceType(await readFile(path), "audio/wav");
