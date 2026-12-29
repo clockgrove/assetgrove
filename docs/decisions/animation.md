@@ -66,4 +66,4 @@ Action QA, direct strip QA and fix-frame read timing from the card and the ancho
 
 ## Strip playback time
 
-Use the layout time, then the profile time, then 100 ms so previews and exports agree. Preserve fractional milliseconds for cycle checks, HTML and Godot speed. Round only for whole-millisecond outputs and reject results below 1 ms so a positive interval never becomes zero. Check every preview’s rounded WebP duration before writing any family so an invalid time cannot leave a partial import.
+Use the layout time, then the profile time, then 100 ms so previews and exports agree. Godot reads frame times through `ExtensionContext.raster.frameDurationMs` so its default speed and individual holds follow the same rule as QA. Preserve fractional milliseconds for cycle checks, HTML and Godot speed. Round only for whole-millisecond outputs and reject results below 1 ms so a positive interval never becomes zero. Check every preview’s rounded WebP duration before writing any family so an invalid time cannot leave a partial import.

@@ -343,3 +343,19 @@ test("fractional frame time reaches SpriteFrames as exact fps", async () => {
   const input = JSON.parse(String(seen[0]!.files![INPUT_PATH])) as BuildInput;
   assert.equal(input.animations[0]!.speed, 1000 / 83.333);
 });
+
+test("SpriteFrames takes both its default speed and individual holds from core", async () => {
+  const core = extensionContext("godot", undefined, {});
+  // Distinct values make a local copy of the timing rule observable.
+  const frameDurationMs: typeof core.raster.frameDurationMs = (layout, _profile, index = 0) =>
+    layout ? 60 + index * 100 : 125;
+  const timed = spriteFramesPreset({ ...core, raster: { ...core.raster, frameDurationMs } });
+  const seen: ToolRunOptions[] = [];
+  const base = context(scripted(seen, { ok: true, errors: [] }));
+  const frames = { count: 2, width: 16, height: 16, durationsMs: [50, 150] };
+  const families = [{ ...base.families[0]!, frames }];
+  await (timed.write as typeof write)({ ...base, families }, options, targetReader({ "game/characters/fern-idle.png.import": "[remap]\n" }));
+  const input = JSON.parse(String(seen[0]!.files![INPUT_PATH])) as BuildInput;
+  assert.equal(input.speed, 8);
+  assert.deepEqual(input.animations[0]!.playback, [[0, 60], [1, 160]]);
+});
