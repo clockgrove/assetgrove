@@ -361,14 +361,21 @@ function validateAxes(a: Obj, label: string, partial: boolean) {
  * resolve inside the root.
  */
 export function projectRoot(dir: string, home: string = homeDir()): string {
+  return markedProjectRoots(dir, home).next().value ?? realish(resolve(dir));
+}
+
+/** Enclosing projects from nearest to outermost, excluding the home directory and its parents. */
+export function* markedProjectRoots(
+  dir: string,
+  home: string = homeDir(),
+): Generator<string, void> {
   const start = realish(resolve(dir));
   const stop = realish(resolve(home));
   for (let current = start; current !== stop; current = dirname(current)) {
     if (isGitMarker(join(current, ".git")) || existsSync(join(current, ".assetgrove")))
-      return current;
+      yield current;
     if (dirname(current) === current) break;
   }
-  return start;
 }
 
 /** `path` with symlinks resolved as far as it exists, so a link cannot leave the root unseen. */

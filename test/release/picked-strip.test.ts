@@ -183,3 +183,21 @@ for (const prior of [false, true])
     await edit(dir, media, raster, 3);
     assert.ok(localMarkOf(media));
   });
+for (const layout of layouts)
+  test("nested library " + layout, async () => {
+    const { dir, card, media, raster, review, mark, qa } = await picked(layout);
+    const root = join(dir, "assets");
+    if (layout === "folder") mkdirSync(join(root, ".assetgrove"));
+    else writeFileSync(join(root, ".git"), "gitdir: ../.git/modules/assets\n");
+    await run(["review", card, "--comment", "foot", "--frames", "3"]);
+    assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
+    if (layout === "embedded") {
+      const doc = read(review);
+      delete doc["ag:versions"].at(-1).provenancePath;
+      put(review, doc);
+    }
+    mark();
+    await edit(dir, media, raster);
+    if (layout === "beside") rmSync(join(dir, ".git"), { recursive: true });
+    assert.ok(localMarkOf(media));
+  });

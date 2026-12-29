@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { projectRoot, requireInsideProject } from "../bible.ts";
+import { markedProjectRoots, requireInsideProject } from "../bible.ts";
 import { InputError } from "../errors.ts";
 import { findProvenance } from "../manifest.ts";
 import { parseIndex } from "./folder.ts";
@@ -8,19 +8,9 @@ import { parseCard } from "./card.ts";
 import { libraryPath } from "./paths.ts";
 import { currentVersion, parseReview, targetVersion } from "./review.ts";
 
-/** A target can be a plain folder without a Git checkout or project settings. */
-function markedProject(dir: string) {
-  const root = projectRoot(dir);
-  return root !== realpathSync.native(dir) ||
-    existsSync(join(root, ".git")) ||
-    existsSync(join(root, ".assetgrove"))
-    ? root
-    : undefined;
-}
-
 /** The library root above `dir`: the nearest `index.md` with the root's OKF front matter. */
 export function libraryRootOf(dir: string, address: string): { root: string; game: string } {
-  const boundary = markedProject(dir);
+  const boundary = markedProjectRoots(dir).next().value;
   for (let folder = dir; ; folder = dirname(folder)) {
     const path = libraryPath(folder, folder, "index.md", address);
     if (existsSync(path)) {
@@ -76,8 +66,11 @@ function reviewedAsset(dir: string, file: string): string | undefined {
 
 /** Both recorded paths and pre-location layouts must stay inside the project. */
 export function recordInTarget(dir: string, target: string, rel: string, source: string) {
-  if (markedProject(dir)) requireInsideProject([target], dir, source);
-  return libraryPath(target, target, rel, source);
+  const path = libraryPath(target, target, rel, source);
+  // The library can be a submodule with its record in the enclosing project.
+  const project = Array.from(markedProjectRoots(dir)).at(-1);
+  if (project) requireInsideProject([path], project, source);
+  return path;
 }
 
 /** Select the file without opening it, so plans hash even an optional sidecar. */
