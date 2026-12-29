@@ -260,6 +260,11 @@ async function prepareDescribe(args: CardDescribeArgs, ctx: RunContext) {
       ...(args.propose && { propose: true }),
     },
     ctx.extensions,
+    {
+      ...(profile && { profile }),
+      ...(args.target && { target: resolve(args.target) }),
+      ...(ctx.extensions && { registry: ctx.extensions }),
+    },
   );
   const provider = await providerSet(args.providerScript, ctx);
   const jobs = [jobOf("vision", provider.routes["vision"] as Route, pending.length)];

@@ -2,16 +2,12 @@
  * Filling a character's facings: which missing facings are generated and which are the
  * horizontal mirror of one that exists, and the import of a mirrored strip.
  */
-import { existsSync } from "node:fs";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import { InputError } from "../errors.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
-import { recordedFrameParameters } from "../frames.ts";
-import { readStripRecord } from "../library/extent.ts";
-import { libraryPath } from "../library/paths.ts";
-import { provenanceLayout } from "../handoff.ts";
+import { recordedFrameParameters, recordedFrameSize } from "../frames.ts";
+import { readStripRecord, resolveRecord } from "../library/extent.ts";
 import type { PresetRegistry } from "../handoff/presets/index.ts";
-import { layoutValues, relativeRecordPath } from "../paths.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -114,41 +110,12 @@ export async function libraryFamilies(
     if (card.subject !== subject || card.action !== action || card.resource === undefined) continue;
     if (!isFacing(card.facing)) continue;
     const strip = join(card.dir, card.resource);
-    let path = `${strip}.provenance.json`;
-    if (card.provenanceResource !== undefined) {
-      path = libraryPath(root, card.dir, card.provenanceResource, join(card.dir, `${card.id}.md`));
-    } else {
-      // The card cannot link to a sibling of the library root. Undo assetIdOf's family suffix.
-      const family = card.animationFamily;
-      const spec: AssetSpec = {
-        kind: card.kind ?? "sprite-strip",
-        assetId:
-          family && card.id.endsWith(`-${family}`) ? card.id.slice(0, -family.length - 1) : card.id,
-        ...(family && { animationFamily: family }),
-        subject,
-        action,
-        facing: card.facing,
-      };
-      const context = {
-        ...layoutValues(profile, spec),
-        bible: { version: card.bible },
-        output: { extension: extname(strip).slice(1) },
-      };
-      const rel = provenanceLayout(
-        { profile, spec, ...(registry && { registry }), context },
-        relativeRecordPath(target, strip),
-      );
-      if (rel !== undefined) {
-        const configured = libraryPath(target, target, rel, "profile provenance");
-        // Older strips may still have a sidecar even under a profile that now embeds records.
-        if (existsSync(configured)) path = configured;
-      }
-    }
+    const record = await resolveRecord(card, root, strip, { profile, target, registry });
     found.push({
       facing: card.facing,
       assetId: card.id,
       strip,
-      record: await readStripRecord(path),
+      record,
     });
   }
   return found.sort(
@@ -237,17 +204,7 @@ export async function readSourceStrip(
   const local = noteRead(source.strip, source.strip, bytes, undefined, record);
   const provenance = record.data;
   const parameters = recordedFrameParameters(provenance["parameters"]);
-  const recorded = parameters.frame;
-  const frame = {
-    width:
-      typeof recorded?.width === "number" && recorded.width > 0
-        ? recorded.width
-        : fallbackFrame.width,
-    height:
-      typeof recorded?.height === "number" && recorded.height > 0
-        ? recorded.height
-        : fallbackFrame.height,
-  };
+  const frame = recordedFrameSize(provenance["parameters"], () => fallbackFrame);
   const frameCount =
     typeof parameters.frameCount === "number"
       ? parameters.frameCount

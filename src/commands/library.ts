@@ -1,5 +1,5 @@
 import { libraryDiff, formatLibraryDiff } from "../library/diff.ts";
-import { describeAnchor } from "../library/extent.ts";
+import { describeAnchor, resolveRecord } from "../library/extent.ts";
 import { worklist } from "../library/worklist.ts";
 /**
  * `library check`, `library rebuild`, `library stats`, `library drift` and `library adopt` (design
@@ -25,7 +25,7 @@ import {
   projectOf,
   workingFile,
 } from "../library/adopt.ts";
-import { libraryConfig, scanCards } from "../library/write.ts";
+import { foundCard, libraryConfig, scanCards } from "../library/write.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { runConcurrently } from "../concurrent.ts";
@@ -382,6 +382,7 @@ async function prepareJudge(args: JudgeStaleArgs, ctx: RunContext) {
   const noHistory: string[] = [];
   const noThumbnail: string[] = [];
   const changes = new Map<string, BibleChange | undefined>();
+  const assets = new Map(state.assets.map((asset) => [asset.id, asset]));
   for (const subject of subjects) {
     if (cache.get(subject.sha256, subject.from, bible) !== undefined) continue;
     if (!changes.has(subject.from)) changes.set(subject.from, bibleChange(biblePath, subject.from));
@@ -390,7 +391,15 @@ async function prepareJudge(args: JudgeStaleArgs, ctx: RunContext) {
       noHistory.push(subject.asset);
       continue;
     }
-    const images = await stalenessThumbnail(subject, ctx.extensions);
+    const asset = assets.get(subject.asset)!;
+    const record = await resolveRecord(
+      foundCard(asset.card!.parsed, asset.dir, asset.id),
+      state.config.root,
+      subject.media,
+      { profile, target: targetDir, registry: ctx.extensions },
+      asset.review?.record,
+    );
+    const images = await stalenessThumbnail(subject, ctx.extensions, record);
     if (images.length === 0) noThumbnail.push(subject.asset);
     else pending.push({ subject, images, change });
   }

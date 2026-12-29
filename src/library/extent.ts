@@ -14,8 +14,17 @@ import { InputError } from "../errors.ts";
 import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
 import { recordedFrameParameters } from "../frames.ts";
-import { provenanceResource } from "./card.ts";
-import { findProvenance } from "./adopt.ts";
+import { existsSync } from "node:fs";
+import { extname, join } from "node:path";
+import { provenanceLayout } from "../handoff.ts";
+import type { PresetRegistry } from "../handoff/presets/index.ts";
+import { PROFILE_PATH } from "../init.ts";
+import { loadProfile } from "../inputs.ts";
+import { layoutValues, relativeRecordPath } from "../paths.ts";
+import type { AssetSpec, TargetProfile } from "../types.ts";
+import { foundCard, readOwnReview, type FoundCard } from "./write.ts";
+import { latestRunVersion, type ReviewRecord } from "./review.ts";
+import { findProvenance, projectOf, targetFromLibrary } from "./adopt.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
@@ -73,7 +82,7 @@ export function frameLayoutOf(
 export async function readStripRecord(path: string) {
   try {
     const value = JSON.parse(await readFile(path, "utf8"));
-    const data = findProvenance(value) ?? value;
+    const data = findProvenance(value) ?? (path.endsWith(".provenance.json") ? value : undefined);
     if (data && typeof data === "object") return { path, data: data as Record<string, unknown> };
   } catch {
     // No readable record.
@@ -81,17 +90,100 @@ export async function readStripRecord(path: string) {
   return { path, data: {} as Record<string, unknown> };
 }
 
-export function cardRecordPath(asset: LoadedAsset) {
-  const resource = provenanceResource(asset.card);
-  return resource === undefined
-    ? undefined
-    : libraryPath(asset.config.root, asset.dir, resource, asset.cardPath);
+interface RecordContext {
+  profile: TargetProfile;
+  target: string;
+  registry?: PresetRegistry | undefined;
+  spec?: AssetSpec;
+}
+
+/** Handoff may link a plain manifest when the record is outside the library. */
+export async function resolveRecord(
+  card: FoundCard,
+  root: string,
+  media: string,
+  layout?: RecordContext,
+  review?: ReviewRecord,
+) {
+  const sidecar = media + ".provenance.json";
+  if (card.provenanceResource !== undefined) {
+    const link = libraryPath(
+      root,
+      card.dir,
+      card.provenanceResource,
+      join(card.dir, card.id + ".md"),
+    );
+    const linked = await readStripRecord(link);
+    if (Object.keys(linked.data).length) return linked;
+  }
+  if (layout) {
+    const { profile, target, registry } = layout;
+    const family = card.animationFamily;
+    const spec: AssetSpec = layout.spec ?? {
+      kind: card.kind ?? "sprite-strip",
+      assetId:
+        family && card.id.endsWith("-" + family) ? card.id.slice(0, -family.length - 1) : card.id,
+      ...(family && { animationFamily: family }),
+      ...(card.subject && { subject: card.subject }),
+      ...(card.action && { action: card.action }),
+      ...(card.facing && { facing: card.facing }),
+    };
+    review ??= await readOwnReview(
+      join(card.dir, card.id + ".review.json"),
+      root,
+      card.dir,
+      undefined,
+    );
+    const picked = review && latestRunVersion(review);
+    const context = {
+      ...layoutValues(profile, spec, card.origin?.kind, card.license ?? profile.license),
+      bible: { version: card.bible },
+      run: { runId: picked?.run, candidateId: picked?.candidate, pickedAt: picked?.at },
+      output: { extension: extname(media).slice(1), sha256: card.sha256 },
+    };
+    const rel = provenanceLayout(
+      { profile, spec, ...(registry && { registry }), context },
+      relativeRecordPath(target, media),
+    );
+    if (rel === undefined)
+      throw new InputError(`Cannot resolve the provenance layout for ${card.id}`);
+    const path = libraryPath(target, target, rel, "profile provenance");
+    const configured = await readStripRecord(path);
+    if (path === sidecar || Object.keys(configured.data).length) return configured;
+  }
+  return readStripRecord(sidecar);
+}
+
+export async function assetRecord(
+  asset: LoadedAsset,
+  profile?: TargetProfile,
+  registry?: PresetRegistry,
+  spec?: AssetSpec,
+  target?: string,
+) {
+  if (!profile) {
+    target ??= projectOf(asset);
+    const path = target && join(target, PROFILE_PATH);
+    if (path && existsSync(path)) profile = (await loadProfile(path)).value;
+  }
+  const layout = profile && {
+    profile,
+    target: target ?? targetFromLibrary(asset.config.root, profile),
+    registry,
+    ...(spec && { spec }),
+  };
+  return resolveRecord(
+    foundCard(asset.card, asset.dir, asset.assetId),
+    asset.config.root,
+    asset.mediaPath,
+    layout,
+    asset.record,
+  );
 }
 
 async function currentParameters(asset: LoadedAsset): Promise<unknown> {
   try {
-    const path = cardRecordPath(asset);
-    return path && (await readStripRecord(path)).data["parameters"];
+    return (await assetRecord(asset)).data["parameters"];
   } catch {
     return undefined;
   }

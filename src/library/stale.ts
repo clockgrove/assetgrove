@@ -233,6 +233,7 @@ export function thumbnailSends(media: string, images: LoadedReference[]): ImageS
 export async function stalenessThumbnail(
   subject: StaleSubject,
   traits: KindTraits = CORE_REGISTRY,
+  resolved?: Awaited<ReturnType<typeof readStripRecord>>,
 ): Promise<LoadedReference[]> {
   const budget = 4 * 1024 * 1024;
   let png: Uint8Array | undefined;
@@ -252,7 +253,8 @@ export async function stalenessThumbnail(
     try {
       const media = await readMedia(subject.media);
       if (media.kind !== "lfs-pointer") {
-        const record = subject.provenance ? await readStripRecord(subject.provenance) : undefined;
+        const record =
+          resolved ?? (subject.provenance ? await readStripRecord(subject.provenance) : undefined);
         local = noteRead(subject.media, subject.media, media.bytes, undefined, record);
         png = thumbnail(
           [media.bytes],

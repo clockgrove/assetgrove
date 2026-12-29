@@ -17,7 +17,8 @@ import { InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { KindTraits } from "../frames.ts";
 import { BIBLE_PATH } from "../init.ts";
-import { findProvenance } from "../library/adopt.ts";
+import { resolveRecord } from "../library/extent.ts";
+import { foundCard } from "../library/write.ts";
 import { machineFieldsOf } from "../library/card.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { logEntriesFromReview, renderLog } from "../library/folder.ts";
@@ -383,13 +384,16 @@ function readBytes(path: string | undefined): Uint8Array | undefined {
 }
 
 /** How a library asset's image is cut for its thumbnail, from its own provenance record. */
-function shapeOf(view: View, asset: Asset): ThumbShape {
+async function shapeOf(view: View, asset: Asset): Promise<ThumbShape> {
   const { project, traits } = view;
   if (!isStripKind(asset.kind, traits)) return "image";
-  const path = sourcePath(project, asset, "provenance");
-  // The record may be the file itself or embedded in a manifest, as `library check` finds it.
-  const record = path === undefined ? undefined : findProvenance(readJsonObject(path));
-  return stripShape(asset.kind, record?.parameters, traits);
+  const record = await resolveRecord(
+    foundCard(asset.card, asset.dir, asset.id),
+    project.library.root,
+    mediaPath(project, asset),
+    { profile: project.profile, target: project.dir },
+  );
+  return stripShape(asset.kind, record.data["parameters"], traits);
 }
 
 function stillAsset(view: View, id: string): Asset {
@@ -722,7 +726,7 @@ async function readImage(
     if (images.length > 0) r.thumb(images, "row");
     return media.bytes;
   }
-  if (!r.thumb([media.bytes], shapeOf(view, asset))) {
+  if (!r.thumb([media.bytes], await shapeOf(view, asset))) {
     r.json({ address: r.address, kind: "file", ...where, bytes: media.bytes.length });
   }
   return media.bytes;
@@ -763,7 +767,7 @@ async function readVersions(
     current: n === versions.length,
     image: found?.from ?? null,
   });
-  if (found && !is3d(path)) r.thumb([found.bytes], shapeOf(view, asset));
+  if (found && !is3d(path)) r.thumb([found.bytes], await shapeOf(view, asset));
   return undefined;
 }
 

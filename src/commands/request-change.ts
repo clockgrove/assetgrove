@@ -1,3 +1,4 @@
+import { recordedFrameSize } from "../frames.ts";
 import { editStyleReferences } from "../style-references.ts";
 import { editedFields } from "../image/edited-fields.ts";
 import {
@@ -66,13 +67,7 @@ import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/
 import { currentProvenance, freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
-import {
-  anchorMembers,
-  cardRecordPath,
-  checkAnchor,
-  readStripRecord,
-  versionExtent,
-} from "../library/extent.ts";
+import { anchorMembers, assetRecord, checkAnchor, versionExtent } from "../library/extent.ts";
 import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
@@ -318,6 +313,19 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       registry,
     );
   }
+  const selected =
+    isAudio || is3d ? undefined : await assetRecord(asset, source.profile, registry, source.spec);
+  const mediaRecord =
+    selected && Object.keys(selected.data).length
+      ? selected
+      : sourceProvenance && {
+          path: join(runsDir, made.run, "run.json"),
+          data: { ...sourceProvenance },
+        };
+  const editFrame =
+    kind === "frame"
+      ? recordedFrameSize(mediaRecord?.data["parameters"], () => profileFrame(source.profile))
+      : undefined;
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
@@ -399,7 +407,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
         throw new InputError(
           "For a still with paintedWords, give regions without frame numbers so the edited picture can be checked",
         );
-      checkFrames(frames, imageSize(bytes), profileFrame(source.profile));
+      checkFrames(frames, imageSize(bytes), editFrame!);
       // This same choice supplies the mask to fixFrame when the forecast is run.
       frameMasks = providers.declares(route, "mask");
       promptText.push(
@@ -491,6 +499,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     }
   }
   const reads: Record<string, string> = {};
+  if (selected && Object.keys(selected.data).length) reads["provenance"] = selected.path;
   regions.forEach((r, i) => {
     if (r.shape.kind === "mask") reads[`region${i + 1}/mask`] = r.shape.path;
     r.refs.forEach((path, j) => (reads[`region${i + 1}/ref${j + 1}`] = path));
@@ -523,8 +532,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     ownPaths: [asset.mediaPath, ...regionImages],
   });
   Object.assign(reads, choice.reads);
-  const recordPath = cardRecordPath(asset);
-  const mediaRecord = recordPath ? await readStripRecord(recordPath) : undefined;
+
   const sends: ImageSend[] = [
     ...(choice.sends ?? []),
     ...(kind !== "3d" && kind !== "audio"
@@ -609,6 +617,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     choice,
     changeQa,
     fit,
+    editFrame,
     frameMasks,
     generators,
     work,
@@ -714,9 +723,7 @@ async function recordRequests(
       for (const path of region.refs) refs.push(await copyBeside(asset, path, "reference", files));
       const selector = selectorOf(
         region,
-        region.frame !== undefined
-          ? profileFrame(prepared.source.profile)
-          : imageSize(prepared.bytes),
+        region.frame !== undefined ? prepared.editFrame! : imageSize(prepared.bytes),
       );
       const input = {
         type: "Annotation",
@@ -1079,7 +1086,7 @@ version is appended with answers naming the requests. The run that made the asse
       const family = source.spec.animationFamily ?? "strip";
       const subject = source.spec.subject ?? source.spec.assetId ?? asset.assetId;
       // Only a frame fix reads the profile's frame size: a profile with none edits a still whole.
-      const frame = job === "fix-frame" ? profileFrame(source.profile) : { width: 0, height: 0 };
+      const frame = prepared.editFrame ?? { width: 0, height: 0 };
       // The motion-template decision is shared by every candidate: asked once, on the first
       // candidate's caller, before the others start. Each candidate reuses its answer, or its failure.
       const templates = new TemplateChooser(templatesFor(source.profile), callers[0]);

@@ -510,12 +510,13 @@ export async function currentProvenance(
   if (resource !== undefined) {
     const path = libraryPath(asset.config.root, asset.dir, resource, asset.cardPath);
     found = await provenanceIn(path);
-    if (found === undefined) throw new InputError(`${path} holds no provenance record`);
-  } else {
+  }
+  if (found === undefined) {
     const target =
       targetDir === undefined
         ? targetFromLibrary(asset.config.root, source.profile)
         : resolve(targetDir);
+    const picked = latestRunVersion(asset.record);
     const rel = provenanceLayout(
       {
         profile: source.profile,
@@ -528,7 +529,11 @@ export async function currentProvenance(
           fields: source.fields,
         },
         provenance: source.provenance ?? ({} as Provenance),
-        run: { runId: "", candidateId: "", pickedAt: "" },
+        run: {
+          runId: picked?.run ?? "",
+          candidateId: picked?.candidate ?? "",
+          pickedAt: picked?.at ?? "",
+        },
         targetDir: target,
         ...(registry && { registry }),
       },
@@ -546,7 +551,7 @@ export async function currentProvenance(
 }
 
 /** A change request knows the library root, even when its runs live outside the target. */
-function targetFromLibrary(root: string, profile: TargetProfile): string {
+export function targetFromLibrary(root: string, profile: TargetProfile): string {
   const { rootRel } = libraryConfig(profile, root);
   const target = resolve(
     root,

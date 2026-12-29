@@ -125,6 +125,17 @@ export function recordedFrameParameters(parameters: unknown) {
   };
 }
 
+/** The dimensions to use for both cutting and editing a recorded strip. */
+export function recordedFrameSize(parameters: unknown, fallback: () => Size): Size {
+  const frame = recordedFrameParameters(parameters).frame;
+  const width = frame?.width;
+  const height = frame?.height;
+  return {
+    width: typeof width === "number" && width > 0 ? width : fallback().width,
+    height: typeof height === "number" && height > 0 ? height : fallback().height,
+  };
+}
+
 /**
  * A strip candidate's provenance parameters with its layout's `frame` and `frameCount`, which
  * thumbnails and staleness read; added only when the kind left them out, and refused when they

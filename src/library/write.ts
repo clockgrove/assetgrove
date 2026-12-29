@@ -1,3 +1,4 @@
+import type { LibraryOrigin } from "../origin.ts";
 import { frameLayoutOf, type FrameLayout } from "../frames.ts";
 import type { StorageField } from "../storage.ts";
 import {
@@ -180,6 +181,47 @@ export function assetIdOf(spec: AssetSpec): string {
   return spec.animationFamily ? `${spec.assetId}-${spec.animationFamily}` : spec.assetId;
 }
 
+export function foundCard(card: Card, dir: string, id: string): FoundCard {
+  const data = card.data as {
+    title: string;
+    origin?: LibraryOrigin;
+    license?: string;
+    description?: string;
+    bible?: string;
+    resource?: unknown;
+    lock?: { bible?: string; sha256?: unknown };
+    kind?: unknown;
+    subject?: unknown;
+    animationFamily?: unknown;
+    action?: unknown;
+    facing?: unknown;
+  };
+  const frames = frameLayoutOf(data.lock);
+  const provenance = provenanceResource(card);
+  return {
+    ...(frames && { frames }),
+    ...(provenance !== undefined && { provenanceResource: provenance }),
+    ...(data.origin && { origin: data.origin }),
+    ...(data.license && { license: data.license }),
+    dir,
+    id,
+    title: data.title,
+    ...(typeof data.description === "string" && { description: data.description }),
+    ...((data.bible ?? data.lock?.bible) !== undefined && {
+      bible: String(data.bible ?? data.lock?.bible),
+    }),
+    ...(typeof data.resource === "string" && { resource: data.resource }),
+    ...(typeof data.lock?.sha256 === "string" && { sha256: data.lock.sha256 }),
+    ...(typeof data.kind === "string" && { kind: data.kind }),
+    ...(typeof data.subject === "string" && { subject: data.subject }),
+    ...(typeof data.animationFamily === "string" && {
+      animationFamily: data.animationFamily,
+    }),
+    ...(typeof data.action === "string" && { action: data.action }),
+    ...(typeof data.facing === "string" && { facing: data.facing }),
+  };
+}
+
 /** A card found in the library. */
 export interface FoundCard {
   /** The folder holding it, absolute. */
@@ -191,6 +233,8 @@ export interface FoundCard {
   /** The card's `resource`: the media file name beside it. */
   resource?: string;
   provenanceResource?: string;
+  origin?: LibraryOrigin;
+  license?: string;
   /** The card's `lock.sha256`. */
   sha256?: string;
   /** The card's `kind`, `subject`, `animationFamily`, and the family's `action` and `facing`. */
@@ -270,40 +314,7 @@ export function scanLibrary(
       }
       try {
         const card = parseCard(text, path);
-        const data = card.data as {
-          title: string;
-          description?: string;
-          bible?: string;
-          resource?: unknown;
-          lock?: { bible?: string; sha256?: unknown };
-          kind?: unknown;
-          subject?: unknown;
-          animationFamily?: unknown;
-          action?: unknown;
-          facing?: unknown;
-        };
-        const frames = frameLayoutOf(data.lock);
-        const provenance = provenanceResource(card);
-        found.push({
-          ...(frames && { frames }),
-          ...(provenance !== undefined && { provenanceResource: provenance }),
-          dir,
-          id,
-          title: data.title,
-          ...(typeof data.description === "string" && { description: data.description }),
-          ...((data.bible ?? data.lock?.bible) !== undefined && {
-            bible: String(data.bible ?? data.lock?.bible),
-          }),
-          ...(typeof data.resource === "string" && { resource: data.resource }),
-          ...(typeof data.lock?.sha256 === "string" && { sha256: data.lock.sha256 }),
-          ...(typeof data.kind === "string" && { kind: data.kind }),
-          ...(typeof data.subject === "string" && { subject: data.subject }),
-          ...(typeof data.animationFamily === "string" && {
-            animationFamily: data.animationFamily,
-          }),
-          ...(typeof data.action === "string" && { action: data.action }),
-          ...(typeof data.facing === "string" && { facing: data.facing }),
-        });
+        found.push(foundCard(card, dir, id));
       } catch {
         // Not a card this build reads; `library check` reports it, and its folder's projections keep
         // its rows as they are.

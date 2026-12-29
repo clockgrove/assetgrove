@@ -6,11 +6,12 @@ import { test } from "node:test";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { fixtureLibrary } from "../fixtures/library.ts";
+import { project } from "../fixtures/request-change.ts";
+import { fixtureLibrary, libraryProfile } from "../fixtures/library.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const layouts = ["beside", "folder", "manifest"] as const;
-type Layout = (typeof layouts)[number];
+type Layout = (typeof layouts)[number] | "outside";
 const frame = { width: 16, height: 32 };
 const parameters = { frame, frameCount: 4, anchor: { x: 5, y: 28 } };
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
@@ -23,13 +24,15 @@ async function run(args: string[], expected = 0) {
 
 async function world(layout: Layout | "none", linked = false) {
   const w = await syntheticWorld();
+  const outside = layout === "outside";
   const profile = {
     ...w.profile,
-    ...(linked && { library: { root: "assets" } }),
+    ...((linked || outside) && { library: { root: "assets" } }),
     animation: { facings: { set: "four" } },
     layout: {
       media: "assets/source/{{spec.assetId}}-{{spec.animationFamily}}.png",
       manifest: "assets/manifests/{{spec.assetId}}-{{spec.animationFamily}}.json",
+      ...(outside && { provenance: "records/{{spec.assetId}}-{{spec.animationFamily}}.json" }),
       ...(layout === "folder" && {
         provenance: "assets/records/{{spec.assetId}}-{{spec.animationFamily}}.json",
       }),
@@ -38,7 +41,7 @@ async function world(layout: Layout | "none", linked = false) {
   };
   const root = join(w.targetDir, "assets", "source");
   await mkdir(root, { recursive: true });
-  const folder = layout === "manifest" ? "../manifests" : "../records";
+  const folder = outside ? "../../records" : layout === "manifest" ? "../manifests" : "../records";
   await mkdir(join(root, folder), { recursive: true });
   const strip = createRaster(64, 32);
   for (let f = 0; f < 4; f++)
@@ -69,10 +72,11 @@ async function world(layout: Layout | "none", linked = false) {
         : png,
     );
     if (layout !== "none") await put(id);
+    if (outside) await writeFile(join(root, id + ".json"), JSON.stringify({ id }));
     const sources =
-      !linked || layout === "none"
+      (!linked && !outside) || layout === "none"
         ? ""
-        : `sources:\n  - id: provenance\n    resource: ${record(id)}\n`;
+        : `sources:\n  - id: provenance\n    resource: ${outside ? id + ".json" : record(id)}\n`;
     await writeFile(
       join(root, `${id}.md`),
       `---\nformat: assetgrove-card/1\ntype: Game Asset\ntitle: Fern\nkind: sprite-strip\nsubject: fern\naction: walk\nanimationFamily: walk-${facing}\nfacing: ${facing}\nresource: ${id}.png\n${sources}---\n`,
@@ -116,6 +120,7 @@ async function mirror(layout: Layout, linked = false) {
   assert.deepEqual(families[0].frame, frame);
   assert.deepEqual(families[0].anchor, { x: 10, y: 28 });
 }
+test("mirror-outside", () => mirror("outside"));
 test("mirror-folder", () => mirror("folder"));
 test("mirror-manifest", () => mirror("manifest"));
 test("card-linked", async () => {
@@ -137,6 +142,7 @@ test("across-layouts", async () => {
   await check("folder");
   await check("manifest");
 });
+test("qa-outside", () => check("outside"));
 test("no-record", () => check("none"));
 
 test("existing-layouts", async (t) => {
@@ -161,8 +167,8 @@ test("existing-layouts", async (t) => {
   }
 });
 
-test("record-digest", async () => {
-  for (const layout of layouts) {
+for (const layout of [...layouts, "outside"] as const)
+  test("record-digest-" + layout, async () => {
     const { qa, fill, put } = await world(layout);
     for (const args of [qa, fill]) {
       const digest = async () => (await run([...args, "--dry-run"])).digest;
@@ -171,8 +177,7 @@ test("record-digest", async () => {
       await put("fern-walk-east", { prompt: args[0] });
       assert.notEqual(await digest(), first);
     }
-  }
-});
+  });
 test("local-source", async () => {
   for (const layout of layouts) {
     const { qa, put } = await world(layout);
@@ -195,4 +200,53 @@ test("local-thumbnail", async (t) => {
     2,
   );
   assert.equal(error.localImages.length, 1);
+});
+
+async function external() {
+  const profile = libraryProfile();
+  profile.layout.provenance = "records/{{run.runId}}/{{sourceKind}}.json";
+  const p = await project(
+    {
+      kind: "sprite-strip",
+      assetId: "fern",
+      animationFamily: "walk-east",
+      action: "walk",
+      facing: "east",
+    },
+    createRaster(64, 32),
+    { profile, parameters },
+  );
+  const path = join(p.dir, ".assetgrove", "profile.json");
+  await writeFile(path, JSON.stringify(profile));
+  const record = join(p.dir, "records", "r1", "generated.json");
+  await writeFile(
+    record,
+    JSON.stringify({ ...(await json(record)), sourceFile: { use: "local" } }),
+  );
+  return { ...p, path };
+}
+test("local-template", async () => {
+  const { dir, path } = await external();
+  const qa = ["animation-qa", "--profile", path, "--target", dir];
+  const { error } = await run([...qa, "--subject", "fern", "--action", "walk", "--dry-run"], 2);
+  assert.equal(error.localImages.length, 1);
+});
+test("local-library-sends", async () => {
+  const { dir, card, runs } = await external();
+  for (const args of [
+    ["request-change", card, "--runs", runs, "--region", "0,0,10,10 frame 1 : red"],
+    ["card", "describe", card, "--propose", "--target", dir],
+  ]) {
+    const { error } = await run([...args, "--dry-run"], 2);
+    assert.equal(error.localImages.length, 1);
+  }
+});
+test("frame-edit", async () => {
+  const { card, runs } = await project(
+    { kind: "sprite-strip", assetId: "fern", animationFamily: "walk" },
+    createRaster(64, 32),
+    { parameters },
+  );
+  const edit = ["request-change", card, "--runs", runs];
+  await run([...edit, "--region", "0,0,10,10 frame 3 : red", "--dry-run"]);
 });
