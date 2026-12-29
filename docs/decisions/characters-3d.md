@@ -98,3 +98,5 @@ Rig and LOD recover external images from plain relative URIs inside the model fo
 ## Texture storage and budgets
 
 Measure and draw each image from its buffer view, its data URI (decoded by glTF-Transform), or a supplied file keyed by the decoded relative name. The reader never opens files. Missing or unreadable images stay unmeasured so a texture budget fails closed. Measure each tier file against its own fitted resources so the reported size and review render describe what ships. Resized inline images become embedded PNGs through the same writer as other embedded textures.
+
+A tier takes bytes and format together from the resize step so the validator and file readers agree. External conversions use a PNG declaration and suffix. Reserve existing tier names first and number collisions before the suffix so a converted JPEG cannot replace a PNG. Keep fitting textures in their source format and infer missing side file types from the bytes.
