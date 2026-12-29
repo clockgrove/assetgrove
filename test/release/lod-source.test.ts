@@ -4,7 +4,10 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { compressGlb } from "../../src/model3d/compress.ts";
+import { readRun, writeRun } from "../../src/loop.ts";
+import { GLB_MEDIA_TYPE } from "../../src/model3d/glb.ts";
+import { stageSideFiles } from "../../src/model3d/side-files.ts";
+import { compressGlb, uncompressedGlb } from "../../src/model3d/compress.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { lodModel } from "../fixtures/lod.ts";
@@ -18,7 +21,14 @@ async function lod(dir: string, ...args: string[]) {
   const step = provenance.steps.at(-1);
   assert.equal(step.op, "lod-chain");
   const { sourceSha256, levels } = provenance.parameters.lod;
-  return { runDir, id, file, levels, hashes: [sourceSha256, step.inputs] };
+  return {
+    runDir,
+    id,
+    file,
+    candidate: candidates[0],
+    levels,
+    hashes: [sourceSha256, step.inputs],
+  };
 }
 
 async function fromModel(bytes: Uint8Array) {
@@ -45,7 +55,9 @@ async function fromModel(bytes: Uint8Array) {
   });
   delete target.validator;
   await writeFile(profile, JSON.stringify(target));
-  return lod(dir, "--model", model, "--provenance", record, "--spec", spec, "--profile", profile);
+  const inputs = ["--spec", spec, "--profile", profile];
+  const result = await lod(dir, "--model", model, "--provenance", record, ...inputs);
+  return { ...result, dir, model, inputs };
 }
 
 test("lod records the compressed input hash in both provenance fields", async () => {
@@ -71,4 +83,41 @@ test("lod makes matching levels from plain and meshopt models", async () => {
   const expected = await fromModel(plain);
   assert.equal(expected.levels.length, 3);
   assert.deepEqual((await fromModel(bytes)).levels, expected.levels);
+});
+
+test("stagedMeshopt lod makes identical levels and records the original file hash", async () => {
+  const { bytes } = await compressGlb("prop.glb", lodModel(), { meshopt: true });
+  const direct = await fromModel(bytes);
+  const stage = await cli([
+    "stage-source",
+    "--source",
+    direct.model,
+    ...direct.inputs,
+    "--digital-source-type",
+    "digitalCreation",
+    "--runs",
+    join(direct.dir, "runs"),
+    "--json",
+  ]);
+  assert.equal(stage.code, 0, stage.stdout + stage.stderr);
+  const { runDir } = JSON.parse(stage.stdout);
+  const staged = await lod(direct.dir, "--run", runDir, "--candidate", "c1");
+  const hash = sha256(bytes);
+  assert.deepEqual(staged.hashes, [hash, [hash]]);
+  assert.equal(staged.levels.length, 3);
+  assert.deepEqual(staged.levels, direct.levels);
+  assert.equal(staged.candidate.sha256, direct.candidate.sha256);
+});
+
+test("stagedSide lod decodes a compressed model carried beside the main file", async () => {
+  const { runDir, dir, id } = await fromModel(lodModel());
+  const run = await readRun(runDir);
+  const { bytes } = await compressGlb("extra.glb", lodModel(), { meshopt: true });
+  run.candidates[0]!.sidecars = await stageSideFiles(runDir, "extras", [
+    { name: "extra.glb", field: "extra", mediaType: GLB_MEDIA_TYPE, bytes },
+  ]);
+  await writeRun(runDir, run);
+  const result = await lod(dir, "--run", runDir, "--candidate", id);
+  const [side] = result.candidate.sidecars;
+  assert.equal(side.sha256, sha256(await uncompressedGlb(bytes)));
 });
