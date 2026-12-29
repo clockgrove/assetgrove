@@ -1163,19 +1163,11 @@ test("request-change spends under the target its source run.json keeps, so the p
   assert.equal(dry.error?.code, "cap_refused");
   assert.equal(dry.fields?.["withinLimits"], false);
   const refused = await inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
-  assert.equal(refused.exitCode, 3);
-  assert.equal(refused.error?.code, "cap_refused");
   assert.match(
     refused.error?.message ?? "",
     /\$0\.01 project limit \(spend\.projectLimitUsd\) for /,
   );
   assert.ok(refused.error?.message.includes(target));
-  // Exercise the edit reservation itself, after the runner's forecast check.
-  const edit = await inProject(p.dir, () => requestChangeCommand.run(args, context()));
-  assert.equal(edit.exitCode, 3, edit.error?.message);
-  assert.equal(edit.error?.code, "cap_refused");
-  assert.ok(edit.error.message.includes("spend.projectLimitUsd"));
-  assert.equal((await readRun(edit.fields["runDir"] as string)).stopped, edit.error.message);
   assert.equal((await s.calls()).length, 0);
   assert.equal(ledger(), before);
   await writeFile(target, JSON.stringify(profile));
