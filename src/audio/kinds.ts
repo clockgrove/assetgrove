@@ -425,10 +425,8 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       const route = routes[AUDIO_OPERATION];
       if (!route) throw new InputError(`no model route for operation "${AUDIO_OPERATION}"`);
       const editing = editOf(spec) !== undefined;
-      const durationS =
-        editing && field<number>(spec, "durationS") === undefined
-          ? undefined
-          : requestedDurationS(spec, settings, route.codexSound);
+      // Only the picked parent can tell us the edit length. Generation checks it before the call.
+      const durationS = editing ? undefined : requestedDurationS(spec, settings, route.codexSound);
       const sections = field<TimedSections>(spec, "timedSections");
       if (sections) refuseOverlap(sections);
       if (route.codexSound) {
@@ -577,7 +575,6 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
             ...(output.fields?.["audio"] as object),
             ...(mp3 && { source: received }),
             ...record,
-            // An edit's spec sets no durationS: audio:duration judges the length the edit makes.
             ...(edit !== undefined && { targetDurationS: durationS }),
           },
         };

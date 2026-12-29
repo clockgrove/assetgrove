@@ -101,7 +101,7 @@ function extend() {
 test("edit-track forecast covers one extension and the result is 55 seconds", async () => {
   const { plan, audio } = await extend();
   assert.equal(plan["forecastUsd"], 0.101);
-  assert.equal(plan["requested"], 1);
+  assert.equal(plan["candidates"], 1);
   assert.equal(audio.frames, 55 * 44100);
   assert.equal(audio.targetDurationS, 55);
 });
@@ -133,14 +133,14 @@ async function cut(seconds: number) {
   ];
 }
 
-test("adopt refuses refuses a 20 second cut of a picked extension", async () => {
+test("adopt refuses a 20 second cut of a picked extension", async () => {
   const refused = await cli(await cut(20), p.target);
   assert.equal(refused.code, 5, refused.stdout + refused.stderr);
   assert.equal(doc(refused)["error"].code, "qa_found_nothing");
   assert.match(doc(refused)["error"].message, /audio:duration: .*55\.00 s/);
 });
 
-test("adopt accepts accepts a cut at the half-second tolerance", async () => {
+test("adopt accepts a cut at the half-second tolerance", async () => {
   const args = await cut(54.5);
   const asked = await cli(args, p.target);
   assert.equal(asked.code, 8, asked.stdout + asked.stderr);

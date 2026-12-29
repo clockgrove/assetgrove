@@ -191,6 +191,12 @@ const FORMAT = check("audio:format", ({ audio, kind, settings }) => {
       );
 });
 
+/** Only the edit target survives a hand edit. The original measurements and refusal do not. */
+export function editTargetDurationS(fields: Record<string, unknown>): number | undefined {
+  const audio = fields["audio"] as { targetDurationS?: unknown } | undefined;
+  return num(audio?.targetDurationS);
+}
+
 const DURATION = check("audio:duration", ({ input, audio, kind, settings }) => {
   const name = "audio:duration";
   const frames = audio.channels[0]?.length ?? 0;
@@ -208,10 +214,10 @@ const DURATION = check("audio:duration", ({ input, audio, kind, settings }) => {
       frames === loop.frames,
       `the master is ${frames} frames, the loop is ${loop.frames} frames`,
     );
-  // A music edit's spec sets none: its candidate records the length the edit makes.
-  const target = (input.output.fields?.["audio"] as { targetDurationS?: unknown } | undefined)
-    ?.targetDurationS;
-  const want = num(field(spec, "durationS")) ?? num(target);
+  const want =
+    field(spec, "edit") !== undefined
+      ? editTargetDurationS(input.output.fields)
+      : num(field(spec, "durationS"));
   if (want === undefined) return reason(name, true, "the spec sets no durationS");
   const tol = settings.durationToleranceS;
   return reason(
