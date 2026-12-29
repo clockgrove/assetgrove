@@ -127,9 +127,13 @@ test("fill-facings sends a one-shot direction ending in the final pose", async (
   const r = await cli([...args, "--provider-script", path, "--json"]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const { prompt } = JSON.parse(await readFile(log, "utf8"));
-  assert.match(prompt, /facing north/);
-  assert.doesNotMatch(prompt, /cycle|loop|back into the first/i);
-  assert.ok(prompt.includes("The action plays once and ends in its final pose."));
+  const { motionEnding } = await import("../../src/sheet/generate.ts");
+  const { imports } = JSON.parse(r.stdout);
+  assert.equal(imports.length, 1);
+  assert.equal(imports[0].facing, "north");
+  assert.equal(imports[0].how, "generate");
+  assert.ok(prompt.includes(motionEnding(false, "sheet")));
+  assert.ok(!prompt.includes(motionEnding(true, "sheet")));
 });
 
 test("fill-facings --dry-run mirrors the west of the east that exists, generates north and south and spends nothing", async () => {

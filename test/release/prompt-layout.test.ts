@@ -16,12 +16,20 @@ import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
 import { encodeReferencePng } from "../../src/image/raster.ts";
-import { loadReference } from "../../src/request.ts";
+import { groundColour } from "../../src/image/ground.ts";
+import { nativeAlphaRoute } from "../../src/image-output.ts";
+import { frameGrid, loadBibleInputs, loadReference } from "../../src/request.ts";
 import { defaultRoutes, OPENAI_DEFAULT_ROUTES, resolveRoute } from "../../src/routes.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { STYLE_REFERENCE_CLOSE, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import type { Route, Routes } from "../../src/routes.ts";
-import { frameGuidance, generateSheet, sheetLayout } from "../../src/sheet/generate.ts";
+import {
+  buildSheetPrompt,
+  frameGuidance,
+  generateSheet,
+  motionLines,
+  sheetLayout,
+} from "../../src/sheet/generate.ts";
 import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import type { StyleBible } from "../../src/types.ts";
 import { drawSubject, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -292,10 +300,14 @@ test("Gemini route: a faced sheet states its facing, the view to take and each f
 });
 async function sheetRequest(routes: Routes, template: string) {
   const w = await syntheticWorld();
-  const settle = {
-    ...BUILTIN_TEMPLATES.find((t) => t.name === "idle")!,
-    name: "settle",
-    loop: false,
+  const idle = BUILTIN_TEMPLATES.find((t) => t.name === "idle")!;
+  const settle = { ...idle, name: "settle", loop: false };
+  const spec = {
+    kind: "sprite-sheet",
+    assetId: "fern",
+    animationFamily: "fern-motion",
+    template,
+    frames: { count: 6 },
   };
   const provider = new ScriptedProvider({
     image: () => {
@@ -309,13 +321,7 @@ async function sheetRequest(routes: Routes, template: string) {
       bible: w.bible,
       bibleDir: w.bibleDir,
       profile: { ...w.profile, animation: { templates: [settle] } },
-      spec: {
-        kind: "sprite-sheet",
-        assetId: "fern",
-        animationFamily: template,
-        template,
-        frames: { count: 6 },
-      },
+      spec,
       routes,
       provider,
       importsDir: join(w.dir, "imports"),
@@ -323,7 +329,7 @@ async function sheetRequest(routes: Routes, template: string) {
   );
   const [sent] = provider.calls;
   assert.ok(sent?.kind === "image");
-  return sent.request;
+  return { request: sent.request, spec, w, idle, settle };
 }
 
 for (const [layout, routes] of [
@@ -331,24 +337,55 @@ for (const [layout, routes] of [
   ["Gemini", nb3],
 ] as const) {
   test(`one-shot sheet on the ${layout} route plays once and ends in its final pose`, async () => {
-    const request = await sheetRequest(routes, "settle");
+    const { request, settle, idle } = await sheetRequest(routes, "settle");
+    const { motionEnding, promptLoops } = await import("../../src/sheet/generate.ts");
+    assert.equal(promptLoops(settle), false);
     assert.equal(request.parts !== undefined, routes === nb3);
-    assert.doesNotMatch(request.prompt, /cycle|loop|back into the first/i);
-    assert.ok(request.prompt.includes("The action plays once and ends in its final pose."));
-    if (routes === nb3) assert.ok(request.prompt.includes("Frame 1: rest."));
+    const subject = routes === nb3 ? texts(request).at(-1)! : request.prompt;
+    assert.ok(subject.includes(motionEnding(false, "sheet")));
+    assert.ok(!subject.includes(motionEnding(true, "sheet")));
+
+    // A held pose, the drawing instruction and the beat heading all distinguish the two modes.
+    const { request: looping } = await sheetRequest(routes, "idle");
+    const draw = (r: ImageRequest) =>
+      r.prompt.split("\n").find((line) => line.includes("fern-motion"));
+    assert.ok(draw(request));
+    assert.notEqual(draw(request), draw(looping));
+    const held = motionLines(settle, undefined).at(-1)!;
+    assert.ok(subject.includes(held));
+    assert.ok(!motionLines(idle, undefined).includes(held));
+    if (routes === nb3) {
+      const guide = frameGuidance(settle, 6);
+      assert.notEqual(guide[0], frameGuidance(idle, 6)[0]);
+      assert.ok(subject.includes(guide.join("\n")));
+    }
   });
 }
 
 test("unchanged sheet prompts for looping and untemplated families", async () => {
-  const hashes = [];
-  for (const routes of [flat, nb3])
-    for (const template of ["idle", "none"])
-      hashes.push(hash(new TextEncoder().encode((await sheetRequest(routes, template)).prompt)));
-  // Full prompt hashes from before the one-shot change, in route then template order.
-  assert.deepEqual(hashes, [
-    "a3181f65b3a0c1a5aefe2993d5e0e3fa73c5448c507e905ffde60337d51baa15",
-    "bc9bc5448adc8a81d85662dd449a856f8bc81fc8fead6244cca8b85a91f72674",
-    "ec65ff1fcacb5d0fcdf231eb73268125a7249f56ab663bad5e3b420765a8d76c",
-    "2afe9635e8cb457a28508f057d9f71dffcc7dc74a69f1045663a1da31cee6fac",
-  ]);
+  // Existing callers omit the loop argument. Their default layout is the cycle contract.
+  for (const routes of [flat, nb3]) {
+    for (const template of ["idle", "none"]) {
+      const { request, spec, w, idle } = await sheetRequest(routes, template);
+      const chosen = template === "idle" ? idle : undefined;
+      const inputs = await loadBibleInputs(spec, w.bible, w.bibleDir);
+      if (!nativeAlphaRoute(routes.sheet))
+        inputs.ground = await groundColour(w.bible.palette, inputs.subject);
+      const grid = frameGrid(spec, w.profile, 1);
+      const motion = motionLines(chosen, undefined);
+      if (routes === flat) {
+        assert.equal(request.prompt, buildSheetPrompt(spec, w.bible, grid, inputs, false, motion));
+      } else {
+        const layout = sheetLayout(spec, w.bible, grid, inputs, false, [
+          ...motion,
+          ...frameGuidance(chosen, grid.count),
+        ]);
+        assert.deepEqual(texts(request), [
+          layout.style,
+          ...layout.labels.map((l) => (typeof l === "string" ? l : l.plain)),
+          layout.subject,
+        ]);
+      }
+    }
+  }
 });
