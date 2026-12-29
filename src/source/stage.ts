@@ -379,6 +379,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
     path: await realpath(source),
     sha256: sourceSha,
     format: "aseprite",
+    ...(input.local && { use: "local" as const }),
     ...(tag !== undefined && { tag }),
     frames,
     durationsMs,

@@ -24,7 +24,7 @@ Every generation record Assetgrove writes beside media carries `binding`: `media
 
 ## Local sources
 
-`stage-source` takes `sourceFile.use` from the same read that reports `localImages`. This keeps the staged record and the command result in agreement when a sheet inherits a local mark from the project bible or a prior record. An explicit `#use=local` takes precedence. Staging sends no pixels to a model, so a local mark never prevents staging.
+`stage-source` takes `sourceFile.use` (or `editableSource.use` for Aseprite) from the same read that reports `localImages`. This keeps the staged record and the command result in agreement when a sheet inherits a local mark from the project bible or a prior record. Later reads check both records so the strip retains the mark even without the original bible. An explicit `#use=local` takes precedence. Staging sends no pixels to a model, so a local mark never prevents staging.
 
 ## Source declarations for 3D models
 

@@ -602,6 +602,7 @@ export interface EditableSource {
   /** The sha256 of the file's bytes when it was staged. */
   sha256: string;
   format: "aseprite" | "glb";
+  use?: "local";
   /**
    * The tag whose frames were read, or a glb's clip; absent when the file has no tags and every
    * frame was, or a glb was rendered at its rest pose.
