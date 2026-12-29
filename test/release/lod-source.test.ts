@@ -39,7 +39,7 @@ async function fromModel(bytes: Uint8Array) {
   const profile = join(dir, "profile.json");
   await writeFile(model, bytes);
   await writeFile(record, JSON.stringify({ calls: [], digitalSourceType: "digitalCreation" }));
-  await writeFile(spec, JSON.stringify({ kind: "prop-3d", assetId: "prop" }));
+  await writeFile(spec, JSON.stringify({ kind: "prop-3d", assetId: "prop", heightM: 1 }));
   const target = syntheticProfile({
     model3d: {
       format: "glb",
