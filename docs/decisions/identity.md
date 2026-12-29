@@ -38,6 +38,8 @@ Enforce mode needs a measured bar: ROC AUC ≥ 0.95, false accepts ≤ 5% and fa
 
 `identity.question: "cast"` is opt-in. It judges a candidate as a choice among the whole cast, every identity record in the bible. It also asks whether the candidate is on-model against the subject's approved references, which win over the written record. The score is p(subject) × p(on-model).
 
+For each case bible, `identity-eval` plans the turnarounds and references of every lock for `cast` and only the case subjects for `score` and `boolean`. This catches local pictures before the first record check and prevents reuse after a reference changes.
+
 - With no threshold set or recorded, shadow mode labels `cast` scores at 0.5 (`DEFAULT_CAST_IDENTITY_THRESHOLD`), because its score is a product of probabilities.
 - One call sends at most 16 images (`IDENTITY_CAST_MAX_IMAGES`), so a bible with more than 15 identity records is refused.
 

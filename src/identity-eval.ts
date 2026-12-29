@@ -6,6 +6,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { loadBible, requireInsideProject } from "./bible.ts";
 import type { BibleDocument } from "./bible.ts";
+import { bibleReads } from "./runs/plan.ts";
 import { Budget } from "./budget.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
@@ -317,12 +318,18 @@ export async function planEvaluation(options: {
 }> {
   const set = await loadEvalSet(options);
   const files = new Set<string>();
+  const bibles = new Map<string, { doc: BibleDocument; subjects: Set<string> }>();
   for (const { c, doc } of set.prepared) {
     files.add(resolve(set.dir, c.image));
+    const group = bibles.get(doc.path) ?? { doc, subjects: new Set<string>() };
+    group.subjects.add(c.subject);
+    bibles.set(doc.path, group);
+  }
+  for (const { doc, subjects } of bibles.values()) {
     files.add(doc.path);
-    const lock = doc.data.identities[c.subject];
-    for (const path of lock ? [lock.turnaround, ...(lock.references ?? [])] : [])
-      files.add(resolve(doc.dir, path));
+    const names =
+      set.settings.question === "cast" ? Object.keys(doc.data.identities) : [...subjects];
+    for (const path of Object.values(await bibleReads("bible", doc, names))) files.add(path);
   }
   const reads = Object.fromEntries(
     [...files].map((path) => [`cases/${relative(set.dir, path).split(sep).join("/")}`, path]),
@@ -332,7 +339,7 @@ export async function planEvaluation(options: {
     identities: set.identities.size,
     operation: set.operation,
     reads,
-    bibles: [...new Set(set.prepared.map(({ doc }) => doc.path))],
+    bibles: [...bibles.keys()],
   };
 }
 
