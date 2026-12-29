@@ -123,6 +123,8 @@ for (const [name, provider, model, examples] of [
         const r = await stage(provider, model, spec, dry);
         assert.deepEqual([r.code, r.doc.error?.code], [2, "invalid_input"], r.detail);
         if (provider !== "codex-sound") {
+          const numbers = r.doc.error.message.match(/\d+(?:\.\d+)?/g) ?? [];
+          for (const value of [asked, bound]) assert.ok(numbers.includes(String(value)), r.detail);
           assert.equal(asked < bound ? r.range?.minDurationS : r.range?.maxDurationS, bound);
           // A route accepting only the expected length also checks the planner's loop overlap.
           const exact = await stage(provider, model, spec, true, { exact: asked });
