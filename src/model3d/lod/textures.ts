@@ -1,3 +1,4 @@
+import type { SideFile } from "../side-files.ts";
 /**
  * Texture renditions for a quality tier: every image larger than the tier's
  * `textureMaxPx` is area-averaged down to fit, aspect kept, so UVs still land on the same texels.
@@ -114,15 +115,6 @@ export function fitEmbeddedImages(glb: Glb, maxPx: number): number {
   }
   if (resized > 0) compactBin(glb);
   return resized;
-}
-
-/** One external side image beside a `.glb`, as staging and `pick` carry it. */
-export interface SideFile {
-  name: string;
-  bytes: Uint8Array;
-  mediaType: string;
-  field: string;
-  extra?: Record<string, unknown>;
 }
 
 type LookdevImages = Record<string, { image?: number; uri?: string } & Record<string, unknown>>;

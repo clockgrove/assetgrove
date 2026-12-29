@@ -4,8 +4,8 @@
  * that `pick` hands off unchanged. No provider call is made and nothing is spent.
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, posix, resolve } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import { InputError } from "../../errors.ts";
 import { checkWrites } from "../../paths.ts";
 import { embedDigitalSourceType, metadataStep } from "../../metadata.ts";
@@ -16,7 +16,7 @@ import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
 import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
-import type { Glb } from "../glb.ts";
+import { sidesBeside, stageSideFiles } from "../side-files.ts";
 import { CHARACTER_3D_KIND, characterSpec, model3dSettings } from "../profile.ts";
 import { qaPassed } from "../qa.ts";
 import { profileSha256, riggedCandidate } from "./candidate.ts";
@@ -64,7 +64,8 @@ export async function rerig(
   const sourceSha256 = sha256(options.model.bytes);
   // A handed-off model may be meshopt-compressed: it is re-rigged from its decoded geometry.
   const source = parseGlb(await uncompressedGlb(options.model.bytes), []);
-  const resources = await externalImages(source, dirname(resolve(options.model.path)));
+  const sides = await sidesBeside(source, dirname(resolve(options.model.path)));
+  const resources = Object.fromEntries(sides.map((s) => [s.name, s.bytes]));
   const candidate = await riggedCandidate({
     source,
     sourceSha256,
@@ -86,6 +87,7 @@ export async function rerig(
     `${now().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
   const runDir = resolve(options.runsDir, runId);
   const id = "c1";
+  const folder = posix.join(`${id}-${CHARACTER_3D_KIND}`, "files");
   const phone = await phonePreview(candidate.written, {
     candidate: id,
     spec,
@@ -98,6 +100,7 @@ export async function rerig(
     ...candidate.artifacts.map((artifact) =>
       posix.join(`${id}-${CHARACTER_3D_KIND}`, basename(artifact.name)),
     ),
+    ...sides.map((s) => posix.join(folder, s.name)),
     `${id}.glb`,
   ]);
   await mkdir(runDir, { recursive: true });
@@ -170,6 +173,7 @@ export async function rerig(
   if (passed) {
     const file = `${id}.glb`;
     await writeFile(join(runDir, file), bytes);
+    const sidecars = await stageSideFiles(runDir, folder, sides);
     const staged: StagedCandidate = {
       id,
       file,
@@ -180,6 +184,7 @@ export async function rerig(
       fields,
       provenance: record,
       artifacts,
+      ...(sidecars.length > 0 && { sidecars }),
     };
     run.candidates.push(staged);
   } else {
@@ -187,27 +192,6 @@ export async function rerig(
   }
   await writeRun(runDir, run);
   return { run, runDir, passed };
-}
-
-/**
- * The source's external images (a look-dev'd model's groom maps, tint and eye mask) read from
- * beside the model, by `uri`. Only plain relative paths inside the model's directory are read; an
- * image that cannot be read is left out, and the validator then names it.
- */
-async function externalImages(source: Glb, dir: string): Promise<Record<string, Uint8Array>> {
-  const out: Record<string, Uint8Array> = {};
-  for (const image of source.json.images ?? []) {
-    const uri = image.uri;
-    if (uri === undefined || /^[a-z][a-z0-9+.-]*:/i.test(uri)) continue;
-    const path = decodeURIComponent(uri);
-    if (isAbsolute(path) || path.split(/[\\/]/).includes("..")) continue;
-    try {
-      out[path] = new Uint8Array(await readFile(join(dir, path)));
-    } catch {
-      // Left out: the validator reports the image it cannot load.
-    }
-  }
-  return out;
 }
 
 /**
