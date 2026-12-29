@@ -91,24 +91,16 @@ async function setup(atlas = false) {
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, data);
     }
-    await writeFile(
-      path(rel),
-      `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${data.length}\n`,
-    );
+    const version = "version https://git-lfs.github.com/spec/v1";
+    await writeFile(path(rel), `${version}\noid sha256:${oid}\nsize ${data.length}\n`);
   };
   const check = async () => {
-    await writeFile(path("profile.json"), JSON.stringify(profile));
-    const result = await cli([
-      "atlas",
-      "check",
-      "--target",
-      target,
-      "--profile",
-      path("profile.json"),
-      "--json",
-    ]);
-    assert.equal(result.code, 0);
-    return JSON.parse(result.stdout);
+    const file = path("profile.json");
+    await writeFile(file, JSON.stringify(profile));
+    const args = ["atlas", "check", "--target", target, "--profile", file, "--json"];
+    const { code, stdout } = await cli(args);
+    assert.equal(code, 0);
+    return JSON.parse(stdout);
   };
   return { path, bytes, point, check, walk: () => pick("walk"), families: () => seen };
 }
@@ -146,7 +138,9 @@ test("card mismatch stops a family hand-off even for a valid local object", asyn
   const f = await setup();
   await writeFile(f.path(idle), strip(90));
   await f.point(idle);
-  await assert.rejects(f.walk(), (e) => failureOutcome(e).exitCode === 2);
+  const mismatch = (e: unknown) =>
+    failureOutcome(e).exitCode === 2 && String(e).includes("idle.png");
+  await assert.rejects(f.walk(), mismatch);
 });
 
 test("ordinary strips keep their files and family content", async () => {
