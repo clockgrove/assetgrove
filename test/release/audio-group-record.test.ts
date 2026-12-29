@@ -59,7 +59,7 @@ test("voiceGroup inherits a local take from an external record and requires that
   const path = await p.spec({
     ...spec,
     assetId: "crowd",
-    voiceGroup: { voices: 5, takes: [relative(p.dir, take)] },
+    voiceGroup: { voices: 5, width: 0, takes: [relative(p.dir, take)] },
   });
   const group = () => stage(join(p.target, "assets/lead.wav"), path);
   const result = await group();
