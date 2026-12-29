@@ -4,6 +4,8 @@
 
 A GLB can omit fallback geometry or images when an extension is required. Only paths that handle meshopt compression, `KHR_mesh_quantization` or KTX2 can accept the corresponding required extension. Sprite renders use the deterministic CPU rasterizer and the existing PNG and JPEG decoders. An unreadable texture stops the render because a white substitute can look like a valid asset. Unsupported optional effects leave [failed reasons on the sprite](../rendered-sprites.md#what-the-renderer-draws) so a reviewer can inspect the result.
 
+Lit sprites, model reviews and USDZ previews share the glTF emission rule. The factor supplies the glow on its own, even without UVs. An emissive texture multiplies that colour. The CPU renderer adds glow before tone mapping and omits it from unlit views so look-dev can repaint the base colour.
+
 The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
 ## Turntable view numbers
