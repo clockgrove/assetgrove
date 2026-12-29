@@ -244,7 +244,8 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const styles = variants.flatMap((v) => v.choice.plan ?? []);
   const style = styles.toSorted((a, b) => b.references.length - a.references.length)[0];
   const candidates = variants[0]!.plan.requested;
-  const work: WorkPlan = await buildWorkPlan(built?.command ?? stageCommand, args, {
+  const requestArgs = { ...args, candidates };
+  const work: WorkPlan = await buildWorkPlan(built?.command ?? stageCommand, requestArgs, {
     ...(style && {
       styleReferences: {
         ...style,
