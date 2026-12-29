@@ -94,3 +94,11 @@ test("separate-folder pairs an intact pick and reports deletion", async (t) => {
   await l.remove(join("cave", "oil-lamp.png"));
   await l.stranded("oil-lamp");
 });
+
+test("suffix collision cannot pair lamp.json with cave-oil-lamp.png", async (t) => {
+  const l = await library(t, `${area}-${id}.png`);
+  await l.pick("lamp");
+  await l.pick("oil-lamp");
+  await l.remove("cave-lamp.png");
+  await l.stranded("lamp");
+});
