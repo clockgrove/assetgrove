@@ -75,8 +75,8 @@ import type { AssetLocation, LoadedAsset } from "./actions.ts";
 import { sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
-import { currentVersion, recordHead } from "./review.ts";
-import { AssetIdError } from "./write.ts";
+import { currentVersion, latestRunVersion, recordHead } from "./review.ts";
+import { AssetIdError, libraryConfig } from "./write.ts";
 
 /** The asset's working file, edited by hand. */
 export interface WorkingFile {
@@ -214,6 +214,7 @@ export function adoptRequest(
 /** Rebuilds a pending adopt request from its body (`assetgrove confirm`); undefined when it names none. */
 export async function rebuildAdoptRequest(
   body: Record<string, unknown>,
+  registry?: PresetRegistry,
 ): Promise<KindRequest | undefined> {
   const { card, original, target } = body;
   if (typeof card !== "string" || typeof original !== "string" || typeof target !== "string") {
@@ -226,7 +227,7 @@ export async function rebuildAdoptRequest(
     edited,
     await originalFile(asset, original),
     { card, original, target },
-    await adoptSource(asset, target, edited.bytes),
+    await adoptSource(asset, target, edited.bytes, registry),
   );
 }
 
@@ -291,16 +292,15 @@ export async function adoptSource(
   asset: LoadedAsset,
   targetDir: string,
   edited: Uint8Array,
+  registry?: PresetRegistry,
 ): Promise<AdoptSource> {
-  const made = [...asset.record.versions]
-    .reverse()
-    .find((v) => v.run !== undefined && v.run !== "");
+  const made = latestRunVersion(asset.record);
   if (made === undefined) {
     throw new InputError(
       `${asset.reviewPath} names no run that made ${asset.assetId}; adopt renders the hand-off again from it`,
     );
   }
-  const id = made.run!;
+  const id = made.run;
   if (!SAFE_SEGMENT.test(id)) {
     throw new InputError(
       `${asset.reviewPath} names the run "${id}" for ${asset.assetId}, which is not one path segment; adopt reads only a run or import of the project`,
@@ -310,7 +310,7 @@ export async function adoptSource(
   const runDir = join(target, DEFAULT_RUNS, id);
   const importDir = join(target, DEFAULT_IMPORTS, id);
   if (existsSync(join(importDir, IMPORT_FILE)) && !existsSync(join(runDir, RUN_FILE))) {
-    return importSource(asset, target, importDir, id, made.candidate ?? "", edited);
+    return importSource(asset, target, importDir, id, made.candidate ?? "", edited, registry);
   }
   let run: RunRecord;
   try {
@@ -371,6 +371,7 @@ async function importSource(
   id: string,
   family: string,
   edited: Uint8Array,
+  registry?: PresetRegistry,
 ): Promise<AdoptSource> {
   const record = await readImport(importDir);
   if (family === "") {
@@ -408,7 +409,9 @@ async function importSource(
     fields: preliminary.fields,
   };
   // The registration jitter is the family's as written; a hand edit does not register it again.
-  const provenance = await currentProvenance(asset, source, target).catch(() => undefined);
+  const provenance = await currentProvenance(asset, source, target, registry).catch(
+    () => undefined,
+  );
   const jitter = provenance?.parameters?.["jitterPx"];
   if (typeof jitter === "number") source.fields = { ...source.fields, jitterPx: jitter };
   return source;
@@ -484,14 +487,18 @@ export function findProvenance(value: unknown, depth = 0): Provenance | undefine
 /**
  * The asset's current provenance: the record its card's `provenance` source names (a file of its
  * own, or a manifest in the library that embeds it), else the one where the profile's layout puts
- * it for this asset, inside the library root or not, else the candidate's from the run. A
+ * it for this asset. Only a direct pick can fall back to the run's candidate. A
  * `human-edit` step made on the current version, left by an adopt that never recorded its version,
  * is dropped with the steps after it.
  */
 export async function currentProvenance(
   asset: LoadedAsset,
-  source: AdoptSource,
-  targetDir: string,
+  source: Pick<
+    AdoptSource,
+    "profile" | "spec" | "bibleVersion" | "mediaType" | "extension" | "fields" | "provenance"
+  >,
+  targetDir?: string,
+  registry?: PresetRegistry,
 ): Promise<Provenance> {
   const sources = (asset.card.data["sources"] ?? []) as { id?: string; resource?: string }[];
   const named = sources.find((s) => s.id === "provenance");
@@ -501,7 +508,10 @@ export async function currentProvenance(
     found = await provenanceIn(path);
     if (found === undefined) throw new InputError(`${path} holds no provenance record`);
   } else {
-    const target = resolve(targetDir);
+    const target =
+      targetDir === undefined
+        ? targetFromLibrary(asset.config.root, source.profile)
+        : resolve(targetDir);
     const rel = provenanceLayout(
       {
         profile: source.profile,
@@ -516,18 +526,34 @@ export async function currentProvenance(
         provenance: source.provenance ?? ({} as Provenance),
         run: { runId: "", candidateId: "", pickedAt: "" },
         targetDir: target,
+        ...(registry && { registry }),
       },
       relativeRecordPath(target, mediaIn(target, asset.mediaPath)),
     );
     if (rel !== undefined && existsSync(join(target, rel))) {
       found = await provenanceIn(join(target, rel));
     }
-    found ??= source.provenance;
+    if (currentVersion(asset.record)?.run) found ??= source.provenance;
   }
   if (found === undefined) {
-    throw new InputError(`no provenance of ${asset.assetId} to add the human-edit step to`);
+    throw new InputError(`no current provenance for ${asset.assetId}`);
   }
   return withoutUnrecordedEdit(found, currentVersion(asset.record)?.sha256);
+}
+
+/** A change request knows the library root, even when its runs live outside the target. */
+function targetFromLibrary(root: string, profile: TargetProfile): string {
+  const { rootRel } = libraryConfig(profile, root);
+  const target = resolve(
+    root,
+    ...rootRel
+      .split("/")
+      .filter(Boolean)
+      .map(() => ".."),
+  );
+  if (relative(resolve(target, rootRel), root) !== "")
+    throw new InputError(`the library at ${root} does not match the run's library root ${rootRel}`);
+  return target;
 }
 
 /** The asset's media as a path under the target, through the target's own spelling when they differ. */
@@ -746,9 +772,10 @@ export interface AdoptResult {
 export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult> {
   const { asset, edited, original } = options;
   const targetDir = resolve(options.targetDir);
-  const source = options.source ?? (await adoptSource(asset, targetDir, edited.bytes));
+  const source =
+    options.source ?? (await adoptSource(asset, targetDir, edited.bytes, options.registry));
   requireMediaType(asset, edited, source);
-  const base = await currentProvenance(asset, source, targetDir);
+  const base = await currentProvenance(asset, source, targetDir, options.registry);
   const now = options.now ?? (() => new Date());
   const at = now().toISOString();
   const composite = DIGITAL_SOURCE_TYPES.composite;
