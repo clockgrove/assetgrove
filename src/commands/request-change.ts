@@ -29,7 +29,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { choiceLoops, defaultAnchor, profileFrame } from "../animation/run.ts";
 import { qaStyle } from "../animation/commands.ts";
-import { fixFrame } from "../animation/fix.ts";
+import { fixFrame, planFix } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, concurrentCalls, RefusingCaller } from "../calls.ts";
@@ -371,12 +371,8 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
           "For a still with paintedWords, give regions without frame numbers so the edited picture can be checked",
         );
       checkFrames(frames, imageSize(bytes), profileFrame(source.profile));
-      // On a route that takes a mask the frame is fixed in place, with no scale decision:
-      // the fix-scale route is needed, and its decisions forecast, only for a whole-frame fix.
+      // This same choice supplies the mask to fixFrame when the forecast is run.
       frameMasks = providers.declares(route, "mask");
-      const scaleRoute = frameMasks ? undefined : routes["fix-scale"];
-      if (!frameMasks && !scaleRoute)
-        throw new InputError('no model route for operation "fix-scale"');
       promptText.push(
         source.spec.animationFamily ?? "strip",
         source.spec.subject ?? source.spec.assetId ?? asset.assetId,
@@ -398,10 +394,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
           ),
           routes,
         ),
-        jobOf("edit", route, candidates * frames.size),
-        ...(scaleRoute !== undefined
-          ? [jobOf("fix-scale", scaleRoute, candidates * frames.size)]
-          : []),
+        ...jobsOf(planFix(routes, frameMasks), routes, candidates * frames.size),
       ];
       job = "fix-frame";
     } else {

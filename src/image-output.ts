@@ -200,6 +200,16 @@ export function returnedImage(image: ImageInput): ReturnedImage {
 
 /** A language-served model's returned ratio may differ by this share (1264x848 for 3:2). */
 const RATIO_TOLERANCE = 0.03;
+
+export function matchesRatio(width: number, height: number, expected: number): boolean {
+  return Math.abs(width / height / expected - 1) <= RATIO_TOLERANCE;
+}
+
+export function matchesAspectRatio(width: number, height: number, ratio: string): boolean {
+  const [rw, rh] = ratio.split(":").map(Number) as [number, number];
+  return matchesRatio(width, height, rw / rh);
+}
+
 /** A language-served model's returned area, as a share of its tier's edge squared. */
 const TIER_AREA = { min: 0.75, max: 1.35 } as const;
 
@@ -235,8 +245,7 @@ export function compareOutput(
   }
   if (returned.size !== undefined && requested.aspectRatio !== undefined) {
     const [w, h] = pixels(returned.size);
-    const [rw, rh] = requested.aspectRatio.split(":").map(Number) as [number, number];
-    if (Math.abs(w / h / (rw / rh) - 1) > RATIO_TOLERANCE)
+    if (!matchesAspectRatio(w, h, requested.aspectRatio))
       differ("aspectRatio", requested.aspectRatio, returned.size, "image");
   }
   if (returned.size !== undefined && requested.imageSize !== undefined && imageModel) {
