@@ -8,6 +8,12 @@ Lit sprites, model reviews and USDZ previews share the glTF emission rule. The f
 
 The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
+## Vertex paint follows the posed geometry
+
+Rig writes the decoded RGB or RGBA as floats in vertex order. Surface and fur samples multiply the base colour by interpolated paint. Look-dev projects that colour into its albedo, including paint on unseen texels, so repainted primitives keep only the vertex alpha multiplier. Painted UVs without a texture start on white.
+
+The [phone writer](handoff.md) folds the factor into vertex colour and opacity and binds primvar readers on painted meshes. A textured surface needs two varying inputs multiplied together, so the preview keeps the texture and the run reports the omitted paint.
+
 ## Turntable view numbers
 
 Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. For sets without plain camera names, compare uses filename order and keeps prefixed side views. Change requests match the new camera to the full-detail render or the first staged season so both sides show the same angle.
