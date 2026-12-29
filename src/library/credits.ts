@@ -17,6 +17,7 @@ import type { StorageLevel } from "../storage.ts";
 import { parseCard, SUGGESTION_BY } from "./card.ts";
 import { isSummaryEntry } from "./summary.ts";
 import { escapeText } from "./folder.ts";
+import { findProvenance } from "../paths.ts";
 import { libraryPath } from "./paths.ts";
 import type { FoundCard, LibraryConfig } from "./write.ts";
 
@@ -117,18 +118,6 @@ const distinct = (values: string[]) => [...new Set(values)];
 const text = (value: unknown) =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
-/** The provenance record in a parsed JSON file: the object itself, or one a manifest embeds. */
-function findRecord(value: unknown, depth = 0): Record<string, unknown> | undefined {
-  if (value === null || typeof value !== "object" || depth > 4) return undefined;
-  const o = value as Record<string, unknown>;
-  if (typeof o["route"] === "string" && typeof o["license"] === "string") return o;
-  for (const child of Object.values(o)) {
-    const found = findRecord(child, depth + 1);
-    if (found) return found;
-  }
-  return undefined;
-}
-
 /** The provenance record the card names (`sources` id `provenance`), when it is readable. */
 function namedProvenance(
   root: string,
@@ -145,7 +134,7 @@ function namedProvenance(
   if (named === undefined) return undefined;
   try {
     const path = libraryPath(root, dir, named.resource, cardPath);
-    return findRecord(JSON.parse(readFileSync(path, "utf8")));
+    return findProvenance(JSON.parse(readFileSync(path, "utf8")));
   } catch {
     return undefined;
   }

@@ -43,7 +43,7 @@ import { loadStyleBible } from "../inputs.ts";
 import { readRun, RUN_FILE } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
-import { readRecordPath, relativeRecordPath } from "../paths.ts";
+import { findProvenance, readRecordPath, relativeRecordPath } from "../paths.ts";
 import { GLB_MEDIA_TYPE, parseGlb, UnsupportedGlbExtension } from "../model3d/glb.ts";
 import { shapeModelHandoff } from "../model3d/handoff.ts";
 import { shapeAudioHandoff } from "../audio/handoff.ts";
@@ -462,29 +462,6 @@ export function requireMediaType(asset: LoadedAsset, edited: WorkingFile, source
       `the edited ${asset.resource} is not ${source.mediaType}, the media type of ${asset.assetId}'s version; save the edit in the same format`,
     );
   }
-}
-
-/** Provenance: generator and route are strings. */
-function isProvenance(value: unknown): value is Provenance {
-  const record = value as Partial<Provenance> | null;
-  return (
-    record !== null &&
-    typeof record === "object" &&
-    !Array.isArray(record) &&
-    typeof record.route === "string" &&
-    Array.isArray(record.models)
-  );
-}
-
-/** The first provenance record in `value`, searched a few levels down (a manifest may embed it). */
-export function findProvenance(value: unknown, depth = 0): Provenance | undefined {
-  if (isProvenance(value)) return value;
-  if (value === null || typeof value !== "object" || depth > 4) return undefined;
-  for (const child of Object.values(value)) {
-    const found = findProvenance(child, depth + 1);
-    if (found !== undefined) return found;
-  }
-  return undefined;
 }
 
 /**
