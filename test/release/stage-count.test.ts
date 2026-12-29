@@ -16,7 +16,7 @@ const speech = { kind: "speech", assetId: "narrator" };
 const transcript = "Look!";
 const audition = { ...speech, transcript, voices };
 
-async function command(spec: object) {
+async function command(spec: Record<string, unknown>) {
   writeSettings({
     routes: { speech: { provider: "scripted", model, estimatedCostUsd: 0.07 } },
   });
@@ -24,7 +24,7 @@ async function command(spec: object) {
   return [
     "stage",
     "--spec",
-    await p.spec({ ...spec }),
+    await p.spec(spec),
     "--bible",
     p.bible,
     "--profile",
@@ -56,8 +56,8 @@ test("audition reuses the finished run without spending again", async () => {
 });
 
 test("recorded audition options match the two planned candidates", async () => {
-  const args = await command(audition);
   for (const flags of [[], ["--candidates", "2"]]) {
+    const args = await command(audition);
     const run = await stage([...args, ...flags]);
     const request = JSON.parse(await readFile(join(run["runDir"], "request.json"), "utf8"));
     assert.equal(request.candidates, 2);
@@ -65,7 +65,7 @@ test("recorded audition options match the two planned candidates", async () => {
   }
 });
 
-async function sameCount(spec: object, count: number) {
+async function sameCount(spec: Record<string, unknown>, count: number) {
   const args = [...(await command(spec)), "--dry-run"];
   const implicit = await stage(args);
   const explicit = await stage([...args, "--candidates", String(count)]);
@@ -73,13 +73,17 @@ async function sameCount(spec: object, count: number) {
   assert.equal(implicit["digest"], explicit["digest"]);
 }
 
-test("single candidate identifies both saved cast and conversation requests", async () => {
-  const lines = voices.map((voice, i) => ({
-    speaker: String(i),
-    transcript,
-    cast: { voice, providerId: "scripted", modelId: model, gateway: "vercel" },
-  }));
+const lines = voices.map((voice, i) => ({
+  speaker: String(i),
+  transcript,
+  cast: { voice, providerId: "scripted", modelId: model, gateway: "vercel" },
+}));
+
+test("single candidate is implicit for a saved cast", async () => {
   await sameCount({ ...speech, transcript, cast: lines[0]!.cast }, 1);
+});
+
+test("single candidate is implicit for a conversation", async () => {
   await sameCount({ ...speech, lines }, 1);
 });
 
