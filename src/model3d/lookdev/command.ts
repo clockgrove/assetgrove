@@ -37,12 +37,7 @@ import {
 } from "../side-files.ts";
 import type { RunRecord } from "../../loop.ts";
 import { thinkingLevelOf } from "../../image-output.ts";
-import {
-  DIGITAL_SOURCE_TYPES,
-  combineDigitalSourceTypes,
-  embedDigitalSourceType,
-  metadataStep,
-} from "../../metadata.ts";
+import { modelEditSourceType, embedDigitalSourceType, metadataStep } from "../../metadata.ts";
 import { declaredSourceType } from "../../provenance-binding.ts";
 import { sha256, styleNotes, subjectOf } from "../../request.ts";
 import {
@@ -1285,10 +1280,9 @@ export async function lookDev(
   }
   // Refused before any call or write when neither the record nor the model declares it. Look-dev
   // repaints the model from a model's output, so a source no model made becomes a composite.
-  const digitalSourceType = combineDigitalSourceTypes([
+  const digitalSourceType = modelEditSourceType(
     declaredSourceType(provenance, { ...options.model, mediaType: GLB_MEDIA_TYPE }),
-    DIGITAL_SOURCE_TYPES.generated,
-  ]);
+  );
   const plan = planLookdev(
     profile,
     options.routes,

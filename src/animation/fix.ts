@@ -12,7 +12,7 @@ import { partReference } from "../request.ts";
 import { decodeImage, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { forDecision } from "../identity.ts";
-import { DIGITAL_SOURCE_TYPES, combineDigitalSourceTypes } from "../metadata.ts";
+import { DIGITAL_SOURCE_TYPES, modelEditSourceType } from "../metadata.ts";
 import { sha256 } from "../request.ts";
 import type { Routes } from "../routes.ts";
 import { measureFrame, pinX } from "../sheet/register.ts";
@@ -761,10 +761,7 @@ function finishFix(
   void _outside;
   const provenance: FixedProvenance = {
     ...extended,
-    digitalSourceType: combineDigitalSourceTypes([
-      base.digitalSourceType ?? DIGITAL_SOURCE_TYPES.undeclared,
-      DIGITAL_SOURCE_TYPES.generated,
-    ]),
+    digitalSourceType: modelEditSourceType(base.digitalSourceType),
     models: unique([...base.models, ...added.map((r) => r.model)]),
     requestIds: [...base.requestIds, ...added.map((r) => r.requestId)],
     referenceHashes: unique([

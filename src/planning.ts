@@ -8,6 +8,7 @@ import {
   DIGITAL_SOURCE_TYPES,
   embedDigitalSourceType,
   metadataStep,
+  modelEditSourceType,
   readDigitalSourceType,
 } from "./metadata.ts";
 import { pixelHash } from "./transform/run.ts";
@@ -1901,11 +1902,9 @@ export async function applyPlan(
       const extension = "png";
       const file = `${id}.${extension}`;
       const keyPose = refs.find((ref) => ref.role.startsWith("key-pose"));
-      const digitalSourceType =
-        keyPose &&
-        readDigitalSourceType(keyPose.bytes, keyPose.mediaType) !== DIGITAL_SOURCE_TYPES.generated
-          ? DIGITAL_SOURCE_TYPES.composite
-          : DIGITAL_SOURCE_TYPES.generated;
+      const digitalSourceType = keyPose
+        ? modelEditSourceType(readDigitalSourceType(keyPose.bytes, keyPose.mediaType))
+        : DIGITAL_SOURCE_TYPES.generated;
       const calls = caller.records;
       const bytes = embedDigitalSourceType(encodePng(strip), "image/png", digitalSourceType, {
         models: [...new Set(calls.map((c) => c.model))],
