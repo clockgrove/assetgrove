@@ -81,7 +81,7 @@ import { applyStability, kindQaRegistry, mergeFiltering } from "../qa/stability.
 import { parseRegions } from "../regions.ts";
 import type { Region } from "../regions.ts";
 import { sentImage } from "../image/sent.ts";
-import { sha256, sniffMediaType } from "../request.ts";
+import { sha256, sharedTexts, sniffMediaType, withSharedText } from "../request.ts";
 import {
   DEFAULT_RUNS,
   DRY_RUN_PROPERTY,
@@ -1517,6 +1517,9 @@ version is appended with answers naming the requests. The run that made the asse
         ? [`pick one with: assetgrove pick --run ${dir} --candidate <id> --target <project>`]
         : []),
     ].join("\n");
-    return runOutcome(run, fields, human);
+    const result = prepared.bible
+      ? withSharedText(fields, sharedTexts(prepared.bible.value))
+      : fields;
+    return runOutcome(run, result, human);
   },
 });
