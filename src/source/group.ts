@@ -11,7 +11,7 @@ import { findProvenance } from "../paths.ts";
 import { canonicalJson } from "../library/canonical.ts";
 import { libraryPath } from "../library/paths.ts";
 import { requireLicensable } from "../license.ts";
-import { localAssetMark } from "../local-use.ts";
+import { localAssetMark, localMarkOf } from "../local-use.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   combineDigitalSourceTypes,
@@ -80,6 +80,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
   return {
     item,
     provenance,
+    local: localMarkOf(path) !== undefined,
     info: {
       assetId,
       sha256: digest,
@@ -147,6 +148,7 @@ export async function prepareGroup(
   );
   return {
     item,
+    local: picked.some((t) => t.local),
     takes,
     voices,
     seed,

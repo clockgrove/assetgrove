@@ -127,6 +127,7 @@ async function importBySpec(
     sheet: image.bytes,
     sheetPath: resolve(image.path),
     ...(image.region && { sheetRegion: image.region }),
+    ...(image.local && { local: true }),
     tool: args.tool,
     origin,
     ...(declared !== undefined && { digitalSourceType: declared }),

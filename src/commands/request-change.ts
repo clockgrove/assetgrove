@@ -124,6 +124,7 @@ import {
 } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
+import { musicSends } from "../audio/music-inputs.ts";
 import { noteRead } from "../local-use.ts";
 
 export const DEFAULT_CHANGE_CANDIDATES = 2;
@@ -556,6 +557,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
             : []),
         ]
       : []),
+    ...(kind === "audio" ? musicSends({ value: source.spec, dir: source.specDir }, jobs) : []),
     ...Object.values(palettes).map((path) => ({ path })),
   ];
   const work = await buildWorkPlan(requestChangeCommand, args, {

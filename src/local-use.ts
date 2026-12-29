@@ -14,8 +14,8 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { InputError } from "./errors.ts";
 import { pickedRecord } from "./library/picked.ts";
 import { splitImageArg } from "./image/region.ts";
@@ -175,13 +175,18 @@ interface MediaRecord {
   sourceFile?: MadeFrom;
   editableSource?: MadeFrom;
   sources?: MadeFrom[];
+  /** The direction an import holds, when it was rendered from a model. */
+  render?: { editableSource?: MadeFrom };
+  /** The sounds of a mixed scene. */
+  parts?: MadeFrom[];
   outputs?: { path?: unknown }[];
-  candidates?: { file?: unknown; provenance?: MediaRecord }[];
+  candidates?: { file?: unknown; artifacts?: unknown; provenance?: MediaRecord }[];
 }
 
 /**
  * The files the media at `file` was made from, by its record: the provenance beside it or, for the
- * outputs of one transform, in their folder; the import that holds it; the run that staged it.
+ * outputs of one transform or scene, in their folder; the import that holds it; the run that staged
+ * it. A run's renders are made from their candidate, and its other sheets from every candidate.
  */
 function madeFrom(file: string): { record: string; from: MadeFrom }[] {
   const dir = dirname(file);
@@ -191,6 +196,8 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
       made?.sheet,
       made?.sourceFile,
       made?.editableSource,
+      made?.render?.editableSource,
+      ...(Array.isArray(made?.parts) ? made.parts : []),
       ...(Array.isArray(made?.sources) ? made.sources : []),
     ].flatMap((from) => (from ? [{ record, from }] : []));
   const read = (record: string, pick: (r: MediaRecord) => MediaRecord | undefined) => {
@@ -201,6 +208,19 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
       // No record, or none that can be read: it names no file.
       return [];
     }
+  };
+  const staged = (record: string, path: string) => {
+    let run: MediaRecord;
+    try {
+      run = JSON.parse(readFileSync(record, "utf8"));
+    } catch {
+      return [];
+    }
+    const all = Array.isArray(run?.candidates) ? run.candidates : [];
+    const own = all.filter(
+      (c) => c.file === path || (Array.isArray(c.artifacts) && c.artifacts.includes(path)),
+    );
+    return (own.length > 0 ? own : all).flatMap((c) => sources(record, c.provenance));
   };
   const picked = pickedRecord(file);
   const importDir =
@@ -217,8 +237,28 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
         : undefined,
     ),
     ...(importDir === undefined ? [] : read(join(importDir, "import.json"), (r) => r)),
-    ...read(join(dir, "run.json"), (r) => r.candidates?.find((c) => c.file === name)?.provenance),
+    ...[dir, dirname(dir)].flatMap((runDir) => {
+      const path = relative(runDir, file).split(sep).join("/");
+      return staged(join(runDir, "run.json"), path);
+    }),
   ];
+}
+
+/**
+ * Keeps the mark on a sheet a command has written from `inputs` (paths, or images already read as
+ * local): a record beside it names each local one. A sheet of other images replaces that record.
+ */
+export function recordLocalSources(
+  file: string,
+  inputs: readonly (string | LocalImage | undefined)[],
+): void {
+  const sources = inputs.flatMap((input) => {
+    const image = typeof input === "string" ? localImageAt(resolve(input)) : input;
+    return image ? [{ path: resolve(image.path), sha256: image.sha256, use: image.use }] : [];
+  });
+  const record = `${file}.provenance.json`;
+  if (sources.length > 0 || existsSync(record))
+    writeFileSync(record, `${JSON.stringify({ sources }, null, 2)}\n`);
 }
 
 /** The mark of library asset `id`, when a loaded bible's style reference marks it local. */

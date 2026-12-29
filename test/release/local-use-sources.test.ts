@@ -320,10 +320,15 @@ test("a file is local when its record names a local image, and no other file is"
   };
   const local = { use: "local" };
   await put("in/import.json", { sheet: { path: "/none/sheet.png", ...local } });
+  await put("filled/import.json", { sheet: {}, render: { editableSource: local } });
+  await put("scene/provenance.json", {
+    parts: [{ file: "bed.wav", ...local }],
+    outputs: [{ path: "scene.wav" }],
+  });
   await put("run/run.json", {
     candidates: [
-      { file: "c1.png", provenance: { sourceFile: local } },
-      { file: "c2.png", provenance: {} },
+      { file: "c1.png", artifacts: ["c1-views/front.png"], provenance: { sourceFile: local } },
+      { file: "c2.png", artifacts: ["c2-views/front.png"], provenance: {} },
     ],
   });
   await put("op/provenance.json", {
@@ -338,11 +343,14 @@ test("a file is local when its record names a local image, and no other file is"
   const marked = (path: string) => localImageNamed(join(root, path)) !== undefined;
   for (const path of [
     ...["in/preview/walk.png", "in/frames/f001.png", "in/contact.png", "run/c1.png", "op/a.png"],
+    ...["filled/contact.png", "filled/frames/f001.png", "scene/scene.wav"],
+    ...["run/c1-views/front.png", "run/contact.png"],
     ...["one.png", "one.png#frame-2", "part#1.png", "part#1.png#frame-2"],
   ])
     assert.ok(marked(path), path);
   for (const path of [
     ...["in/notes/own.png", "in/own.png", "run/c2.png", "op/b.png", "two.png"],
+    ...["run/c2-views/front.png", "scene/own.wav"],
     ...["broken-0.png", "broken-1.png", "broken-2.png", "broken-3.png", "broken-4.png"],
   ])
     assert.ok(!marked(path), path);
@@ -416,4 +424,46 @@ test("a strip rendered from a local model and a sound made from a local sound st
   );
   assert.equal(made.code, 0, made.stdout + made.stderr);
   assert.ok(localMarkOf(louder));
+});
+
+test("a sheet, preview or mix made from a local file stays local, and one made again from others does not", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const at = (name: string) => join(root, name);
+  const put = (name: string, value: unknown) => writeFile(at(name), JSON.stringify(value));
+  const picture = createRaster(24, 24);
+  for (let i = 0; i < 24 * 24 * 4; i++) picture.data[i] = 255;
+  for (let y = 8; y < 16; y++)
+    for (let x = 8; x < 16; x++) setPixel(picture, x, y, [90, 40, 9, 255]);
+  for (const name of ["mine.png", "own.png"]) await writeFile(at(name), encodePng(picture));
+  await writeFile(at("bed.wav"), toneWav({ channels: 2, length: 44100 }));
+  for (const name of ["mine.png", "bed.wav"])
+    await put(`${name}.provenance.json`, { sourceFile: { use: "local" } });
+  const ok = async (...args: string[]) => {
+    const out = await cli([...args, "--json"], { cwd: root });
+    assert.equal(out.code, 0, out.stdout + out.stderr);
+  };
+  for (const [input, local] of [
+    ["mine.png", true],
+    ["own.png", false],
+  ] as const) {
+    await ok("lineup", "--input", at(input), "--out", at("lineup"));
+    await ok("compare", at(input), at("own.png"), "--out", at("compare"));
+    await ok(
+      ...["look", "segment", "--image", at(input), "--out", at("mask.png")],
+      ...["--preview", at("preview.png")],
+    );
+    for (const made of ["lineup/lineup.png", "compare/compare.png", "preview.png"])
+      assert.equal(localMarkOf(at(made)) !== undefined, local, `${made} of ${input}`);
+  }
+
+  const loudness = { target: -23, tolerance: 1, truePeakCeiling: -1, encoderHeadroom: 1 };
+  await put("profile.json", { ...sampleProfile(), audio: { loudness } });
+  await put("scene.json", {
+    parts: [{ id: "bed", file: "bed.wav", role: "bed", name: "Wind", start: 0 }],
+  });
+  await ok(
+    ...["scene", "--file", at("scene.json"), "--profile", at("profile.json")],
+    ...["--out", at("mix")],
+  );
+  assert.ok(localMarkOf(at("mix/scene.wav")));
 });

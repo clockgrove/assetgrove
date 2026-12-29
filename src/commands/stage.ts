@@ -2,6 +2,7 @@ import { StillInputs, checkStageInputs } from "../still-inputs.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
+import { musicSends } from "../audio/music-inputs.ts";
 import { withSettingsLoudness } from "../audio/profile.ts";
 import { InputError } from "../errors.ts";
 import { canonicalJson, sha256Hex } from "../library/canonical.ts";
@@ -24,7 +25,7 @@ import type { StagePlan } from "../loop.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
-import { AUDIO_OPERATION, CLIP_MAP_OPERATION, roleOf, routeOverride } from "../routes.ts";
+import { CLIP_MAP_OPERATION, roleOf, routeOverride } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
@@ -32,7 +33,6 @@ import {
   takesEditStyle,
   sentReferenceHashes,
   subjectReferencePaths,
-  routesFor,
   stillSends,
 } from "../style-references.ts";
 import {
@@ -149,19 +149,6 @@ function imageRoute(ctx: RunContext, base: ProviderSet, operation: string, model
         : `unknown image model: ${model}`,
     );
   return { provider: provider.id, model };
-}
-
-/** The track a music request sends: the one it edits, or the one that guides it. */
-function musicSends(spec: { value: AssetSpec; dir: string }, jobs: WorkPlan["jobs"]) {
-  if (spec.value.kind !== "music") return [];
-  const { edit, reference } = spec.value as AssetSpec & {
-    edit?: { parent?: string };
-    reference?: string;
-  };
-  const path = edit?.parent ?? reference;
-  return path === undefined
-    ? []
-    : [{ path, baseDir: spec.dir, ...routesFor(jobs, [AUDIO_OPERATION]) }];
 }
 
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */

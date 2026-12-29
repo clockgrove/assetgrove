@@ -90,6 +90,17 @@ test("a bought sheet imports by its stated grid with its bytes as given, its emp
   assert.equal(picked.exitCode, 0, picked.human);
 });
 
+test("a sheet marked local is staged with its mark", async () => {
+  write("meadow.png.provenance.json", JSON.stringify({ sourceFile: { use: "local" } }));
+  const outcome = await importSheet({ grid: BOUGHT_GRID });
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const run = join(outcome.fields["runDir"] as string, "run.json");
+  assert.equal(
+    JSON.parse(readFileSync(run, "utf8")).candidates[0].provenance.sheet.use,
+    "local",
+  );
+});
+
 test("without a stated grid the grid read from the sheet is handed back to confirm, and nothing is staged", async () => {
   const outcome = await importSheet({});
   assert.equal(outcome.error?.code, "invalid_input", outcome.human);

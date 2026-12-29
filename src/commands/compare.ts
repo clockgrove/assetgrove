@@ -1,6 +1,14 @@
+import { statSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { comparisonFields, compareRasters, loadView, writeCompareSheet } from "../compare.ts";
+import { recordLocalSources } from "../local-use.ts";
+import {
+  comparisonFields,
+  compareRasters,
+  loadView,
+  turntableViews,
+  writeCompareSheet,
+} from "../compare.ts";
 import { InputError } from "../errors.ts";
 import { parseRegions } from "../regions.ts";
 import { defineCommand } from "./types.ts";
@@ -92,6 +100,12 @@ Free: no provider call.`,
     const dir = resolve(args.out ?? ".assetgrove/compare");
     await mkdir(dir, { recursive: true });
     const sheet = await writeCompareSheet(dir, [{ number: 1, comparison }]);
+    recordLocalSources(
+      sheet,
+      [args.before, args.candidate].flatMap((address) =>
+        statSync(address).isDirectory() ? turntableViews(address) : [address],
+      ),
+    );
     const numbers = comparisonFields(comparison);
     return {
       exitCode: 0,

@@ -171,6 +171,10 @@ test("edit-track stages one edit of a picked track, pick records the parent's ha
   for (const request of [
     ["stage", "--spec", guided, ...common, "--candidates", "1", ...provider],
     args,
+    [
+      ...["request-change", join(p.target, "assets", "battle.md"), "--region", "t=1,2 : softer"],
+      ...["--bible", p.bible, "--runs", p.runs, "--candidates", "1", ...provider],
+    ],
   ]) {
     const refused = await cli(request, p.target);
     assert.equal(refused.code, 2, refused.stdout + refused.stderr);
