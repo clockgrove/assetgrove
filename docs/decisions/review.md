@@ -14,7 +14,7 @@ A pick checks files after writing them, so a failed check could otherwise destro
 
 To keep picks portable, cards and review records reserve their ids across Unicode case variants. Different ids cannot share a media destination. A replacement confirmation names the working file if Git cannot find its bytes or their LFS pointer in reachable local commits. A staged copy alone can disappear on the next `git add`. The confirmation binds the path, working hash and warning so a later edit requires a new decision.
 
-An interrupted hand-off can leave files without any library record. So `library check` also looks for media without cards and manifests or provenance without media using the profile's layout. Recorded sidecars distinguish auxiliary files from dotted asset ids. A media hash or resource path identifies a pair when layout fields cannot.
+An interrupted hand-off can leave files without any library record. So `library check` also looks for media without cards and manifests or provenance without media using the profile's layout. A placeholder matches one folder, so files kept deeper in the tree stay outside the scan. Add a layout with the folders written out for each value that holds several, taken from the profile or read from the media path of an asset with a card. A layout without such a value never changes. Normalize expanded paths as on write. Recover the spec id by removing only the card’s recorded family suffix from the library id. Read a card's picture by its kind's layout first, so one kind's folder cannot vouch for another kind's missing picture. Recorded sidecars distinguish auxiliary files from dotted asset ids. A media hash or resource path identifies a pair when layout fields cannot.
 
 ## Asset records reflect their inputs
 
