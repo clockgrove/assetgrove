@@ -13,6 +13,8 @@ Confirmation, the run journal, estimates and the gate need a request's work and 
 
 The digest covers input files' bytes, including files a material profile's commands name, but not the settings: a changed grant is the same request. A new `--round` runs it again.
 
+For requested gaits, character staging and 3D view changes hash each reference frame under its filename. Names determine comparison order, so renaming a frame also starts a new run. Look-dev skips these inputs because it renders no gait comparison.
+
 For a 3D view change with a declared rig, `request-change` hashes the template and shipped gaits with `rigReads`, as `stage` and `look-dev` do. It resolves the template from the source run’s profile directory so a local skeleton edit invalidates the finished run even though no provider receives the file.
 
 ## 2D plans check the subject and perspective before confirmation
