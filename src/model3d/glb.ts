@@ -12,6 +12,14 @@ const BIN_CHUNK = 0x004e4942; // "BIN\0"
 
 export const GLB_MEDIA_TYPE = "model/gltf-binary";
 
+export type EmissiveMaterial = Pick<GLTF.IMaterial, "emissiveFactor" | "emissiveTexture">;
+
+export function materialEmission(material: EmissiveMaterial | undefined) {
+  const factor = material?.emissiveFactor;
+  if (!Array.isArray(factor) || !factor.some((v) => v > 0)) return null;
+  return { factor, texture: material?.emissiveTexture };
+}
+
 /** The glTF 2.0 document, loosely typed: only the fields Assetgrove reads are named. */
 export interface GltfDocument {
   asset: { version: string; generator?: string; [key: string]: unknown };
@@ -29,14 +37,16 @@ export interface GltfDocument {
     byteStride?: number;
   }>;
   buffers?: Array<{ byteLength: number; uri?: string }>;
-  materials?: Array<{
-    name?: string;
-    pbrMetallicRoughness?: {
-      baseColorFactor?: number[];
-      baseColorTexture?: { index: number; texCoord?: number };
-    };
-    [key: string]: unknown;
-  }>;
+  materials?: Array<
+    EmissiveMaterial & {
+      name?: string;
+      pbrMetallicRoughness?: {
+        baseColorFactor?: number[];
+        baseColorTexture?: { index: number; texCoord?: number };
+      };
+      [key: string]: unknown;
+    }
+  >;
   textures?: Array<{ source?: number; [key: string]: unknown }>;
   images?: Array<{ name?: string; bufferView?: number; mimeType?: string; uri?: string }>;
   extensionsUsed?: string[];
