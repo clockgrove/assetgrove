@@ -26,7 +26,7 @@ Characters are rigged real-time 3D models with an animation clip per family. Zoo
 
 ## A clip carries its baked speed
 
-Rigging writes ground speed in metres per second to each animation’s extras alongside `generated` and `loop`, including zero for a stationary motion. The scene reader uses the baked value for shared rigs because editing a profile cannot change existing keys. Supplied and provider clips have no generated speed. A prop lists its animations only when present.
+Rigging writes ground speed in metres per second to each animation’s extras alongside `generated` and `loop`, including zero for a stationary motion. The scene reader uses the baked value for shared rigs because editing a profile cannot change existing keys. For older generated animations without a stored speed, it multiplies the recorded gait rate by the recorded body length or returns zero for a recorded motion. Supplied and provider clips have no generated speed. Supplied static props keep an empty clip list so manifest templates can require it.
 
 ## Missing clips are reported, not faked
 

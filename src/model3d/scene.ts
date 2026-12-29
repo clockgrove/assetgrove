@@ -160,6 +160,24 @@ export function clips(glb: Glb): Clip[] {
   });
 }
 
+/** Before speeds were stored in extras, the rig record captured the bake inputs. */
+function recordedSpeed(record: Provenance, name: string): number | undefined {
+  const rig = record.parameters?.["rig"] as
+    | {
+        motions?: Record<string, unknown>;
+        gaits?: Record<string, { profile?: { speedBodyLengthsPerSecond?: unknown } }>;
+        fit?: { bodyLengthM?: unknown };
+      }
+    | undefined;
+  if (rig?.motions && Object.hasOwn(rig.motions, name)) return 0;
+  const rate = rig?.gaits?.[name]?.profile?.speedBodyLengthsPerSecond;
+  const length = rig?.fit?.bodyLengthM;
+  if (typeof rate === "number" && typeof length === "number") {
+    return Math.round(rate * length * 1e6) / 1e6;
+  }
+  return undefined;
+}
+
 /** A supplied file or provider can have its own extras. Only a shared rig bakes speeds. */
 export function clipFields(glb: Glb, source: "rig" | "provider" | "file" | Provenance) {
   const origin =
@@ -175,7 +193,9 @@ export function clipFields(glb: Glb, source: "rig" | "provider" | "file" | Prove
       | { loop?: unknown; generated?: unknown; speedMps?: unknown }
       | undefined;
     const generated = origin === "rig" && extras?.generated === true;
-    const speed = extras?.speedMps;
+    const speed =
+      extras?.speedMps ??
+      (generated && typeof source !== "string" ? recordedSpeed(source, name) : undefined);
     const ms = durationS * 1000;
     return {
       name,

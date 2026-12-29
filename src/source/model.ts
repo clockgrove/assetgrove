@@ -74,7 +74,6 @@ export async function stageModel(
     reason: renders.map((r) => r.name).join(", "),
   });
 
-  const clips = clipFields(glb, "file");
   return {
     bytes,
     mediaType: GLB_MEDIA_TYPE,
@@ -90,7 +89,7 @@ export async function stageModel(
       bones,
       lods,
       ...(spec.gait !== undefined && { gait: spec.gait }),
-      ...((clips.length || spec.kind !== PROP_3D_KIND) && { clips }),
+      clips: clipFields(glb, "file"),
     },
     provenance: {
       generator: "file",

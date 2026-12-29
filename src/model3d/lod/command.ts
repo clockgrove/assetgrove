@@ -109,7 +109,8 @@ async function stagedSource(options: LodOptions): Promise<Source> {
 /** The clip and rig fields of a given model, read from the file (`extras.loop`, `asset.extras.rig`). */
 function fieldsOf(glb: Glb, provenance: Provenance, spec: AssetSpec): Record<string, unknown> {
   const clips = clipFields(glb, provenance);
-  if (spec.kind === PROP_3D_KIND) return clips.length ? { clips } : {};
+  if (spec.kind === PROP_3D_KIND)
+    return clips.length || provenance.generator === "file" ? { clips } : {};
   const rig = (glb.json.asset.extras as { rig?: unknown } | undefined)?.rig;
   const missing = provenance.parameters?.["missingClips"];
   return {
