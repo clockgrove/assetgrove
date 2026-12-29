@@ -94,7 +94,13 @@ const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
  * Runs generate-sheet --technique video with a scripted provider whose video call answers `clip`
  * (at $0.21) and logs each request's frames: their hashes, and the last frame's bytes as a file.
  */
-async function videoRun(dir: string, base: string[], clip: Uint8Array, extra: string[] = []) {
+async function videoRun(
+  dir: string,
+  base: string[],
+  clip: Uint8Array,
+  extra: string[] = [],
+  paid = false,
+) {
   const log = join(dir, "video-requests.jsonl");
   const scriptPath = join(dir, "script.mjs");
   const encoded = Buffer.from(clip).toString("base64");
@@ -104,6 +110,7 @@ async function videoRun(dir: string, base: string[], clip: Uint8Array, extra: st
     import { createHash } from "node:crypto";
     const sha = (b) => createHash("sha256").update(b).digest("hex");
     export default {
+      paid: ${paid},
       image: () => { throw new Error("no image call on the video route"); },
       video: (request) => {
         appendFileSync(${JSON.stringify(log)}, JSON.stringify({ first: sha(request.firstFrame.bytes), last: request.lastFrame && sha(request.lastFrame.bytes) }) + "\\n");
@@ -186,7 +193,7 @@ test("video grouping refuses before reserving the prompt check or clip", async (
   const { world, base } = await localTurnaround();
   const before = existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : "";
   const r = executable
-    ? (await videoRun(world.dir, base, await syntheticClip(world.dir))).r
+    ? (await videoRun(world.dir, base, await syntheticClip(world.dir), [], true)).r
     : await cli(["generate-sheet", ...base, "--technique", "video", "--json"]);
   checkRefusal(r, world.bibleDir, ["vision"]);
   assert.equal(existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : "", before);
