@@ -15,6 +15,7 @@ import { runCommand } from "../../src/commands/runner.ts";
 import {
   createRaster,
   decodePng,
+  encodePng,
   getPixel,
   setPixel,
   stripBounds,
@@ -23,7 +24,7 @@ import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { libraryProfile } from "../fixtures/library.ts";
-import { context, inProject, project } from "../fixtures/request-change.ts";
+import { context, inProject, project, script } from "../fixtures/request-change.ts";
 
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 
@@ -80,6 +81,35 @@ function profileOf(framed: boolean): TargetProfile {
   };
   return profile;
 }
+
+test("pixel alpha change rejects one partial pixel in an unframed picture", async () => {
+  const profile = profileOf(false);
+  profile.style = { rendering: "pixel" };
+  const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), { profile });
+  const edited = mushroom();
+  setPixel(edited, 24, 20, [120, 70, 40, 100]);
+  const { path } = await script(p.dir, {
+    mask: false,
+    reply: Buffer.from(encodePng(edited)).toString("base64"),
+  });
+  const outcome = await inProject(p.dir, () =>
+    runCommand(
+      requestChangeCommand,
+      {
+        address: p.card,
+        region: ["0%,0%,100%,40% : soften the cap"],
+        candidates: 1,
+        runs: p.runs,
+        providerScript: path,
+      },
+      context(),
+    ),
+  );
+  assert.equal(outcome.error?.code, "qa_found_nothing");
+  const run = await readRun(outcome.fields["runDir"] as string);
+  const check = run.rejections?.[0]?.reasons.find((r) => r.check === "transparency");
+  assert.equal(check?.passed, false);
+});
 
 async function edit(framed: boolean, opaque: boolean, mask = false) {
   const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), {

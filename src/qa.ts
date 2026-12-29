@@ -38,6 +38,7 @@ export function deterministicChecks(strip: Raster, expected: SpecExpectation): R
       false,
       `${soft} of ${total} pixels have partial alpha; the asset's style allows only alpha 0 or 255 (alpha mode binary)`,
     );
+    transparency.partialAlphaPixels = soft;
   } else if (needTransparent && transparent === 0) {
     transparency = det("transparency", false, "no pixel is transparent");
   } else if (soft > 0) {

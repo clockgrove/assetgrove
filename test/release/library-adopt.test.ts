@@ -37,7 +37,7 @@ import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
 import { parseReview } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
-import type { Provenance } from "../../src/types.ts";
+import type { Provenance, Reason, StyleProfile } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 
@@ -74,10 +74,15 @@ const PNG_STRIP = (): HandedOffMedia => ({
   extension: "png",
 });
 
-async function handedOff(provenanceLayout?: string, made: HandedOffMedia = PNG_STRIP()) {
+async function handedOff(
+  provenanceLayout?: string,
+  made: HandedOffMedia = PNG_STRIP(),
+  style?: StyleProfile,
+) {
   const targetDir = await mkdtemp(join(tmpdir(), "assetgrove-adopt-"));
   const png = made.mediaType === "image/png";
   const profile = syntheticProfile({
+    ...(style && { style }),
     handoff: [
       { preset: "manifest" },
       ...(png ? [{ preset: "atlas-json", options: { shape: "array" } }] : []),
@@ -242,6 +247,65 @@ test("a provenance file of another name keeps its card source and gets the adopt
       .update(await readFile(provenancePath))
       .digest("hex"),
   );
+});
+
+async function adoptPixel(style: StyleProfile | undefined, alpha = 100) {
+  useAttended();
+  const { targetDir, media, original, profile, reviewPath } = await handedOff(
+    undefined,
+    PNG_STRIP(),
+    style,
+  );
+  const profilePath = join(targetDir, "profile.json");
+  await writeFile(profilePath, JSON.stringify(profile));
+  const raster = createRaster(64, 8);
+  raster.data[3] = alpha;
+  await writeFile(media, encodePng(raster));
+  const outcome = await runCommand(
+    libraryAdoptCommand,
+    { target: targetDir, profile: profilePath, asset: "fern-shelter", original },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: { method: "tty", confirm: async () => true },
+    },
+  );
+  const versions = parseReview(await readFile(reviewPath, "utf8"), "review").versions;
+  return { outcome, count: versions.length };
+}
+
+for (const [name, style] of [
+  ["implicit", { rendering: "pixel" }],
+  ["explicit", { rendering: "pixel", alpha: { mode: "binary" } }],
+] as const) {
+  test(`pixel alpha rejects ${name} binary before adoption`, async () => {
+    const { outcome, count } = await adoptPixel(style);
+    assert.equal(outcome.error?.code, "qa_found_nothing");
+    assert.equal(outcome.exitCode, 5);
+    const qa = outcome.fields["qa"] as Reason[];
+    const transparency = qa.find((r) => r.check === "transparency");
+    assert.equal(transparency?.passed, false);
+    if (name === "implicit") assert.equal(transparency.partialAlphaPixels, 1);
+    assert.ok(outcome.error.message.includes(transparency.reason));
+    assert.equal(count, 1);
+  });
+}
+
+test("pixel alpha allows soft overrides and unstyled edits", async () => {
+  for (const style of [{ rendering: "pixel", alpha: { mode: "soft" } }, undefined] as const) {
+    const { outcome, count } = await adoptPixel(style);
+    assert.equal(outcome.exitCode, 0, outcome.error?.message);
+    assert.equal(count, 2);
+  }
+});
+
+test("pixel alpha allows binary edits even without a palette for the colour rule", async () => {
+  const { outcome, count } = await adoptPixel(
+    { rendering: "pixel", color: { rule: "palette" } },
+    255,
+  );
+  assert.equal(outcome.exitCode, 0, outcome.error?.message);
+  assert.equal(count, 2);
 });
 
 test("library adopt asks a person first: attended with no TTY it exits 8 and writes nothing; after confirm <id> the version records the confirmation", async (t) => {
