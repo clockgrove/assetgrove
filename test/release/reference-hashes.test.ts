@@ -129,7 +129,7 @@ test("sprite stage records the key pose file", async (t) => {
 test("sprite generate-sheet records the key pose file", async (t) => {
   const f = await setup(t);
   await writeFile(f.pose, tagged(await readFile(f.pose)));
-  const families = [{ name: "shelter", count: 6, facing: 1, walk: false }];
+  const families = [{ name: "shelter", count: 6, facing: 1 as const, walk: false }];
   const png = syntheticSheet({ families }).png;
   const provider = join(f.dir, "sheet.mjs");
   await writeFile(
