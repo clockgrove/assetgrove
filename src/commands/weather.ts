@@ -1,3 +1,4 @@
+import { sourceRecord } from "../image/region.ts";
 import type { LoadedReference } from "../types.ts";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -72,7 +73,7 @@ export async function prepareWeather(
   )
     throw new InputError("source must be the unchanged current pick of this candidate");
   const reference = await loadReference(asset.mediaPath, "current picture", ".");
-  if ((reference.region?.sha256 ?? reference.sha256) !== current.sha256)
+  if (sourceRecord(reference).sha256 !== current.sha256)
     throw new InputError("the source media has changed since pick");
   const before = decodeImage(reference.bytes);
   for (const box of words)

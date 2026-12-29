@@ -4,6 +4,7 @@
  * match the request's look, groups them by kind, and
  * hands the loaded files to the `Caller` and the choice to the WorkPlan.
  */
+import { sourceRecord } from "./image/region.ts";
 import { existsSync } from "node:fs";
 import { BIBLE_PATH } from "./init.ts";
 import { loadStyleBible } from "./inputs.ts";
@@ -126,7 +127,7 @@ export async function resolveStyleReferences(
           source: "anchor",
           path,
           ...(entry.kind !== undefined && { kind: entry.kind }),
-          sha256: loaded.sha256,
+          sha256: sourceRecord(loaded).sha256,
         },
       });
       return;
@@ -166,7 +167,12 @@ export async function resolveStyleReferences(
     const mark = localAssetMark(entry.ref);
     if (mark !== undefined)
       noteLocalImage(
-        (loaded.local = { path: mark.path, sha256: loaded.sha256, use: "local", from: mark.from }),
+        (loaded.local = {
+          path: mark.path,
+          sha256: sourceRecord(loaded).sha256,
+          use: "local",
+          from: mark.from,
+        }),
       );
     resolved.push({
       entry,
@@ -176,7 +182,7 @@ export async function resolveStyleReferences(
         path,
         asset: entry.ref,
         ...(kind !== undefined && { kind }),
-        sha256: loaded.sha256,
+        sha256: sourceRecord(loaded).sha256,
       },
     });
   };
@@ -204,7 +210,7 @@ export async function chooseStyleReferences(input: {
   /** To open the project for assets. */
   stateDir: string;
   /**
-   * The sha256 of each reference the request's calls already send as their own (anchors, subject
+   * The file sha256 of each reference the request's calls already send as their own (anchors, subject
    * references, key pose): such an entry is left out before the cut, so the recorded choice is what
    * the calls send and a library asset takes its place.
    */

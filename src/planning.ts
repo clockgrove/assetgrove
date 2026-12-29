@@ -1,3 +1,4 @@
+import { sourceRecord } from "./image/region.ts";
 import { unanswered } from "./picture-check.ts";
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
@@ -772,7 +773,7 @@ async function prepare(
       inputs[`reference/${index + 1}`] = {
         // loadReference keeps the path as given: a key pose is relative to the spec, the rest to the bible.
         path: resolve(r.role.startsWith("key-pose") ? specDir : doc.dir, r.path),
-        sha256: r.sha256,
+        sha256: sourceRecord(r).sha256,
       };
     });
   return {
@@ -2195,13 +2196,13 @@ function familyOf(model: string): string {
   return model.split("/").at(-1) ?? model;
 }
 
-/** The sha256 of each reference a planned call sends as its own, for the style-reference choice. */
+/** The file sha256 of each reference a planned call sends as its own, for the style-reference choice. */
 export async function plannedReferenceHashes(
   doc: BibleDocument,
   spec: AssetSpec,
   specDir: string,
 ): Promise<string[]> {
-  return (await referencesFor(doc, spec, specDir)).references.map((r) => r.sha256);
+  return (await referencesFor(doc, spec, specDir)).references.map((r) => sourceRecord(r).sha256);
 }
 
 /** Whether the bible marks the image at `path` (as the bible writes it) `use: local`. */

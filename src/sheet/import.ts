@@ -90,7 +90,7 @@ import type {
   IdentityScore,
   IdentitySettings,
 } from "../identity.ts";
-import { regionFields } from "../image/region.ts";
+import { sourceRecord } from "../image/region.ts";
 
 export const IMPORT_FILE = "import.json";
 export const GROUPING_FILE = "grouping.json";
@@ -620,10 +620,12 @@ export async function importSheet(
     ...(options.render !== undefined && { render: options.render }),
     sheet: {
       path: options.sheetPath,
-      sha256: options.sheetRegion?.sha256 ?? sheetSha,
-      mediaType: options.sheetRegion?.mediaType ?? sniffMediaType(options.sheet),
+      ...sourceRecord({
+        sha256: sheetSha,
+        mediaType: sniffMediaType(options.sheet),
+        region: options.sheetRegion,
+      }),
       tool: options.tool,
-      ...regionFields(options.sheetRegion),
     },
     profile,
     bibleVersion: options.bible?.version ?? "none",
@@ -811,10 +813,8 @@ async function keepRefusedSheet(
     file,
     sheet: {
       path: options.sheetPath,
-      sha256: options.sheetRegion?.sha256 ?? sha256(options.sheet),
-      mediaType: options.sheetRegion?.mediaType ?? mediaType,
+      ...sourceRecord({ sha256: sha256(options.sheet), mediaType, region: options.sheetRegion }),
       tool: options.tool,
-      ...regionFields(options.sheetRegion),
     },
     digitalSourceType,
     generation: options.generation,

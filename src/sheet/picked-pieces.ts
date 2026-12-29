@@ -1,3 +1,4 @@
+import { sourceRecord } from "../image/region.ts";
 import { join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { sameFilePath } from "../handoff.ts";
@@ -39,10 +40,7 @@ export async function pickedPieces(
     const source = await loadReference(asset.mediaPath, "picked piece", ".");
     if (source.local || localAssetMark(assetId))
       throw new InputError(`${assetId} is marked for local use only`);
-    if (
-      card.sha256 !== version.sha256 ||
-      (source.region?.sha256 ?? source.sha256) !== version.sha256
-    )
+    if (card.sha256 !== version.sha256 || sourceRecord(source).sha256 !== version.sha256)
       throw new InputError(`changed picked piece: ${assetId}`);
     const size = imageSize(source.bytes);
     if (!size || size.width !== frame.width || size.height !== frame.height)
@@ -60,7 +58,7 @@ export async function pickedPieces(
       checkReference(id, card);
     }
     palette = await loadReference(palettePath, "palette only", ".");
-    hashes["palette"] = palette.region?.sha256 ?? palette.sha256;
+    hashes["palette"] = sourceRecord(palette).sha256;
   }
 
   // Rebuild in request order, including when a repair combines gaps from different sheets.
