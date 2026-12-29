@@ -9,6 +9,10 @@ import { pickCommand } from "../../src/commands/pick.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { stageCommand } from "../../src/commands/stage.ts";
+import { z } from "zod";
+import { EXTENSION_API } from "../../src/extension/api.ts";
+import { CORE_ENTRY, ExtensionRegistry } from "../../src/extensions/registry.ts";
+import { libraryProfile } from "../fixtures/library.ts";
 import { decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { locateAsset } from "../../src/library/actions.ts";
 import { parseReview, writeReview } from "../../src/library/review.ts";
@@ -19,7 +23,25 @@ import { gitTarget } from "../fixtures/git.ts";
 import { context, project, script } from "../fixtures/request-change.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
-const attended = () => context({ method: "tty", confirm: async () => true });
+const extensions = new ExtensionRegistry([
+  CORE_ENTRY,
+  {
+    info: { package: "example", version: "1.0.0", entry: null },
+    extension: {
+      api: EXTENSION_API,
+      name: "example",
+      presets: [
+        {
+          name: "example:extra",
+          optionsSchema: z.object({}),
+          write: () => [],
+          check: async () => [],
+        },
+      ],
+    },
+  },
+]);
+const attended = () => ({ ...context({ method: "tty", confirm: async () => true }), extensions });
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 
 async function adopt(target: string, address: string, x = 1) {
@@ -40,7 +62,7 @@ async function pick(target: string, run: string) {
 }
 
 async function change(dir: string, address: string, frame = "", expected = 0) {
-  const providerScript = (await script(dir)).path;
+  const { path: providerScript, calls } = await script(dir);
   const region = [`0,0,16,16 ${frame} : brighten the edge`];
   const runs = join(dir, ".assetgrove/runs");
   const result = await runCommand(
@@ -49,6 +71,7 @@ async function change(dir: string, address: string, frame = "", expected = 0) {
     attended(),
   );
   assert.equal(result.exitCode, expected, result.error?.message);
+  if (expected === 2) assert.deepEqual(await calls(), []);
   return (result.fields as { runDir: string }).runDir;
 }
 
@@ -59,6 +82,7 @@ test("adopted-strip keeps its frame data, calls and human edit through the next 
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
   delete world.profile.validator;
+  world.profile.handoff = [{ preset: "manifest" }, { preset: "example:extra" }];
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeFile(profile, JSON.stringify(world.profile));
   await writeStyleBible(bible, world.bible);
@@ -68,7 +92,7 @@ test("adopted-strip keeps its frame data, calls and human edit through the next 
   const stage = await runCommand(
     stageCommand,
     { spec, bible, profile, providerScript, runs, candidates: 1 },
-    context(),
+    { ...context(), extensions },
   );
   assert.equal(stage.exitCode, 0, stage.error?.message);
   const first = (stage.fields as { runDir: string }).runDir;
@@ -94,6 +118,10 @@ test("adopted-strip keeps its frame data, calls and human edit through the next 
   assert.deepEqual(candidate.provenance.calls.slice(0, calls.length), calls);
   const edit = adopted.steps?.find((s) => s.op === "human-edit");
   assert.ok(edit);
+  assert.deepEqual(
+    candidate.provenance.steps?.find((s) => s.op === "human-edit"),
+    edit,
+  );
   const picked: Provenance = after.provenance.generated;
   assert.deepEqual(
     picked.steps?.find((s) => s.op === "human-edit"),
@@ -135,4 +163,15 @@ test("double-adopt records both hand edits", async () => {
   assert.equal(record.versions.length, 3);
   const picked: Provenance = await json(`${locateAsset(card).mediaPath}.provenance.json`);
   assert.equal(picked.steps?.filter((s) => s.op === "human-edit").length, 2);
+});
+
+test("missing-adopted-record refuses a still change before spend", async () => {
+  const profile = libraryProfile();
+  profile.manifest = { provenance: "{{provenance}}" };
+  const { dir, card } = await project(undefined, undefined, { profile });
+  await adopt(dir, card);
+  const manifest = join(dir, "manifests/lamp.json");
+  assert.equal((await json(manifest)).provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
+  await writeFile(manifest, "{}");
+  await change(dir, card, "", 2);
 });
