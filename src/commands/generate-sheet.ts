@@ -152,7 +152,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     operations: video ? [] : ["sheet"],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    own: await sentReferenceHashes(subjectPaths),
+    own: await sentReferenceHashes(bible.value, subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined

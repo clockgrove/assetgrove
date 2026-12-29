@@ -187,7 +187,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   if (args.model && (!args.model.length || !imageOperations.length))
     throw new InputError("--model requires an image model and an image operation");
   const base = await providerSet(args.providerScript, ctx);
-  const own = await sentReferenceHashes(subjectPaths);
+  const own = await sentReferenceHashes(bible.value, subjectPaths);
   const variants = [];
   for (const model of args.model ?? [undefined]) {
     let providers = base;

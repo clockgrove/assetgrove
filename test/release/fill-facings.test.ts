@@ -78,11 +78,18 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
   );
   await writeFile(files.profile, JSON.stringify(profile));
   approveProfile(profile, { targetDir: w.targetDir });
+  const inputs = ["--spec", files.spec, "--bible", files.bible, "--profile", files.profile];
+  const imports = ["--imports", join(w.dir, "imports")];
   const args = [
-    ...["fill-facings", "--target", w.targetDir, "--spec", files.spec, "--bible", files.bible],
-    ...["--profile", files.profile, "--runs", w.runsDir, "--imports", join(w.dir, "imports")],
+    "fill-facings",
+    "--target",
+    w.targetDir,
+    ...inputs,
+    "--runs",
+    w.runsDir,
+    ...imports,
   ];
-  return { w, args, files };
+  return { w, args, sheetArgs: ["generate-sheet", ...inputs, ...imports], files };
 }
 
 const sheet = (count: number) =>
@@ -206,12 +213,11 @@ test("fill-facings generates each missing direction and imports the west as a mi
 
 for (const command of ["fill-facings", "generate-sheet"]) {
   test(`${command} excludes the subject before filling style slots`, async () => {
-    const { w, args, files } = await world(["north", "south"]);
+    const { w, args, files, sheetArgs } = await world(["north", "south"]);
     const { hashes } = await styles(w, "png", true);
     const spec = await json(files.spec);
     if (command === "generate-sheet")
       await writeFile(files.spec, JSON.stringify({ ...spec, animationFamily: "walk" }));
-    const sheetArgs = [command, ...args.slice(3, args.indexOf("--runs")), ...args.slice(-2)];
     const base = command === "generate-sheet" ? sheetArgs : args;
     const flags = [...base, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
     const dry = await run(...flags, "--dry-run");

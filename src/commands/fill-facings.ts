@@ -279,7 +279,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     operations: directionSpecs.length > 0 && !rendering ? ["sheet"] : [],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    own: await sentReferenceHashes(subjectPaths),
+    own: await sentReferenceHashes(bible.value, subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined

@@ -2207,7 +2207,7 @@ function familyOf(model: string): string {
   return model.split("/").at(-1) ?? model;
 }
 
-/** The sha256 of the sent bytes of each reference a planned call sends as its own, for the style-reference choice. */
+/** Sent hashes of a planned call's own references, for the style-reference choice. */
 export async function plannedReferenceHashes(
   doc: BibleDocument,
   spec: AssetSpec,

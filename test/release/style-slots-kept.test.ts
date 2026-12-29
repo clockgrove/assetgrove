@@ -15,7 +15,10 @@ test("plan and apply already include positive anchors as own references", async 
   await writeFile(template, "Create original art.\n{{constitution}}\n{{spec}}\n");
   const script = join(w.dir, "compiler.mjs");
   const answer = { prompt: "A fox", negativePrompt: "No text", violations: [], clamps: [] };
-  await writeFile(script, `export default {vision:()=>({text:'${JSON.stringify(answer)}'})}`);
+  await writeFile(
+    script,
+    `export default {image(){},vision:()=>({text:'${JSON.stringify(answer)}'})}`,
+  );
   approve(script);
   const provider = ["--provider-script", script];
   const args = ["plan", "--template", template, ...base, ...provider, "--out", out];
