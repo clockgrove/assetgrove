@@ -87,7 +87,7 @@ async function project(t: TestContext, rigged = true) {
   const region = ["--region", "0,0,40,40 view 2 : darker ear tips", "--round", "1"];
   const change = (...extra: string[]) =>
     run("request-change", card, ...common, "--candidates", "1", ...region, ...extra);
-  return { template, change, stage, base, staged };
+  return { template, change, stage, base, staged, card, common, region };
 }
 
 test("an edited joint starts another view change with the new template", async (t) => {
@@ -144,4 +144,32 @@ test("stage and look-dev retain the template and gait inputs", async (t) => {
     assert.equal(inputs["profile/model3d.rig.template"], await hash(template));
     assert.equal(inputs["profile/model3d.gaits.walk"], await hash(gaitFile));
   }
+});
+
+test("over-budget triangles filter every model in a view change", async (t) => {
+  const { staged, card, common, region } = await project(t, false);
+  const file = join(staged.runDir, "run.json");
+  const source = JSON.parse(await readFile(file, "utf8"));
+  source.profile.model3d.budgets.triangles = 100;
+  await writeFile(file, JSON.stringify(source));
+  const result = await cli([
+    "request-change",
+    card,
+    ...common,
+    "--candidates",
+    "2",
+    ...region,
+    "--json",
+  ]);
+  const doc = JSON.parse(result.stdout);
+  assert.equal(result.code, 5, JSON.stringify(doc.error));
+  assert.equal(doc.error.code, "qa_found_nothing");
+  assert.ok(doc.error.message.includes("budget-triangles"));
+  assert.equal(doc.rejections.length, 2);
+  for (const rejection of doc.rejections)
+    assert.ok(
+      rejection.reasons.some(
+        (r: { check: string; passed: boolean }) => r.check === "budget-triangles" && !r.passed,
+      ),
+    );
 });

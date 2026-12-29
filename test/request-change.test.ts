@@ -1163,6 +1163,8 @@ test("request-change spends under the target its source run.json keeps, so the p
   assert.equal(dry.error?.code, "cap_refused");
   assert.equal(dry.fields?.["withinLimits"], false);
   const refused = await inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
+  assert.equal(refused.exitCode, 3);
+  assert.equal(refused.error?.code, "cap_refused");
   assert.match(
     refused.error?.message ?? "",
     /\$0\.01 project limit \(spend\.projectLimitUsd\) for /,
