@@ -4,6 +4,10 @@
 
 A strip starts from a key pose, and each frame is a reference-guided edit of it. A sprite-strip spec must name an author-approved `keyPose` and an `animationFamily`, or it is refused before any spend. So frames inherit an identity a person has accepted.
 
+## Motion in generation prompts
+
+Sheet and video prompts assume a cycle unless the chosen template sets `loop: false`. A one-shot action plays once and ends in its final pose. Both sheet layouts follow that rule throughout, including beat and held-pose guidance, so the model never gets conflicting instructions about returning to the first frame.
+
 ## Grouping references
 
 Import, generated sheets (including video cycles) and generated facings declare the subject references sent to vision during grouping. Planning checks these pictures before reserving spend because grouping runs after the sheet or clip has been paid for.

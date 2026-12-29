@@ -17,6 +17,7 @@ import { approve } from "../fixtures/env.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlap, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { markLocal } from "../fixtures/local-mark.ts";
+import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -24,9 +25,19 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
  * A library holding fern's walk in the given facings (each strip 4 frames of 32px, its provenance
  * beside it unless `provenance` is false), a profile that sets four facings and the command's arguments.
  */
-async function world(facings = ["east"], provenance = true) {
+async function world(facings = ["east"], provenance = true, oneShot = false) {
   const w = await syntheticWorld();
-  const profile = { ...w.profile, animation: { facings: { set: "four" } } };
+  const profile = {
+    ...w.profile,
+    animation: {
+      facings: { set: "four" },
+      ...(oneShot && {
+        templates: [
+          { ...BUILTIN_TEMPLATES.find((t) => t.name === "idle")!, name: "settle", loop: false },
+        ],
+      }),
+    },
+  };
   const root = libraryConfig(profile, w.targetDir).root;
   await mkdir(root, { recursive: true });
   const strip = createRaster(128, 32);
@@ -60,7 +71,7 @@ async function world(facings = ["east"], provenance = true) {
       kind: "sprite-strip",
       assetId: "fern",
       action: "walk",
-      template: "none",
+      template: oneShot ? "settle" : "none",
       frames: { count: 6 },
     }),
   );
@@ -108,6 +119,22 @@ async function script(
   approve(path);
   return path;
 }
+
+test("fill-facings sends a one-shot direction ending in the final pose", async () => {
+  const { w, args } = await world(["east", "west", "south"], true, true);
+  const log = join(w.dir, "image-calls.jsonl");
+  const path = await script(w.dir, [png], log);
+  const r = await cli([...args, "--provider-script", path, "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const { prompt } = JSON.parse(await readFile(log, "utf8"));
+  const { motionEnding } = await import("../../src/sheet/generate.ts");
+  const { imports } = JSON.parse(r.stdout);
+  assert.equal(imports.length, 1);
+  assert.equal(imports[0].facing, "north");
+  assert.equal(imports[0].how, "generate");
+  assert.ok(prompt.includes(motionEnding(false, "sheet")));
+  assert.ok(!prompt.includes(motionEnding(true, "sheet")));
+});
 
 test("fill-facings --dry-run mirrors the west of the east that exists, generates north and south and spends nothing", async () => {
   const bare = await world(["east"], false);

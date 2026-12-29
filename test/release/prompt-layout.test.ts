@@ -16,12 +16,20 @@ import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
 import { encodeReferencePng } from "../../src/image/raster.ts";
-import { loadReference } from "../../src/request.ts";
+import { groundColour } from "../../src/image/ground.ts";
+import { nativeAlphaRoute } from "../../src/image-output.ts";
+import { frameGrid, loadBibleInputs, loadReference } from "../../src/request.ts";
 import { defaultRoutes, OPENAI_DEFAULT_ROUTES, resolveRoute } from "../../src/routes.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { STYLE_REFERENCE_CLOSE, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import type { Route, Routes } from "../../src/routes.ts";
-import { frameGuidance, generateSheet, sheetLayout } from "../../src/sheet/generate.ts";
+import {
+  buildSheetPrompt,
+  frameGuidance,
+  generateSheet,
+  motionLines,
+  sheetLayout,
+} from "../../src/sheet/generate.ts";
 import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import type { StyleBible } from "../../src/types.ts";
 import { drawSubject, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -289,4 +297,95 @@ test("Gemini route: a faced sheet states its facing, the view to take and each f
   assert.match(faced.subject.split("\n").at(-1)!, /faces east .* in every frame\.$/);
   const plain = sheetLayout(spec as never, bible, grid, inputs, false);
   assert.doesNotMatch(plain.subject, /facing/);
+});
+async function sheetRequest(routes: Routes, template: string) {
+  const w = await syntheticWorld();
+  const idle = BUILTIN_TEMPLATES.find((t) => t.name === "idle")!;
+  const settle = { ...idle, name: "settle", loop: false };
+  const spec = {
+    kind: "sprite-sheet",
+    assetId: "fern",
+    animationFamily: "fern-motion",
+    template,
+    frames: { count: 6 },
+  };
+  const provider = new ScriptedProvider({
+    image: () => {
+      throw new Error("captured");
+    },
+    vision: () => ({ text: "" }),
+  });
+  await assert.rejects(
+    generateSheet({
+      specDir: w.dir,
+      bible: w.bible,
+      bibleDir: w.bibleDir,
+      profile: { ...w.profile, animation: { templates: [settle] } },
+      spec,
+      routes,
+      provider,
+      importsDir: join(w.dir, "imports"),
+    }),
+  );
+  const [sent] = provider.calls;
+  assert.ok(sent?.kind === "image");
+  return { request: sent.request, spec, w, idle, settle };
+}
+
+for (const [layout, routes] of [
+  ["flat", flat],
+  ["Gemini", nb3],
+] as const) {
+  test(`one-shot sheet on the ${layout} route plays once and ends in its final pose`, async () => {
+    const { request, settle, idle } = await sheetRequest(routes, "settle");
+    const { motionEnding, promptLoops } = await import("../../src/sheet/generate.ts");
+    assert.equal(promptLoops(settle), false);
+    assert.equal(request.parts !== undefined, routes === nb3);
+    const subject = routes === nb3 ? texts(request).at(-1)! : request.prompt;
+    assert.ok(subject.includes(motionEnding(false, "sheet")));
+    assert.ok(!subject.includes(motionEnding(true, "sheet")));
+
+    // A held pose, the drawing instruction and the beat heading all distinguish the two modes.
+    const { request: looping } = await sheetRequest(routes, "idle");
+    const draw = (r: ImageRequest) =>
+      r.prompt.split("\n").find((line) => line.includes("fern-motion"));
+    assert.ok(draw(request));
+    assert.notEqual(draw(request), draw(looping));
+    const held = motionLines(settle, undefined).at(-1)!;
+    assert.ok(subject.includes(held));
+    assert.ok(!motionLines(idle, undefined).includes(held));
+    if (routes === nb3) {
+      const guide = frameGuidance(settle, 6);
+      assert.notEqual(guide[0], frameGuidance(idle, 6)[0]);
+      assert.ok(subject.includes(guide.join("\n")));
+    }
+  });
+}
+
+test("unchanged sheet prompts for looping and untemplated families", async () => {
+  // Existing callers omit the loop argument. Their default layout is the cycle contract.
+  for (const routes of [flat, nb3]) {
+    for (const template of ["idle", "none"]) {
+      const { request, spec, w, idle } = await sheetRequest(routes, template);
+      const chosen = template === "idle" ? idle : undefined;
+      const inputs = await loadBibleInputs(spec, w.bible, w.bibleDir);
+      if (!nativeAlphaRoute(routes.sheet))
+        inputs.ground = await groundColour(w.bible.palette, inputs.subject);
+      const grid = frameGrid(spec, w.profile, 1);
+      const motion = motionLines(chosen, undefined);
+      if (routes === flat) {
+        assert.equal(request.prompt, buildSheetPrompt(spec, w.bible, grid, inputs, false, motion));
+      } else {
+        const layout = sheetLayout(spec, w.bible, grid, inputs, false, [
+          ...motion,
+          ...frameGuidance(chosen, grid.count),
+        ]);
+        assert.deepEqual(texts(request), [
+          layout.style,
+          ...layout.labels.map((l) => (typeof l === "string" ? l : l.plain)),
+          layout.subject,
+        ]);
+      }
+    }
+  }
 });
