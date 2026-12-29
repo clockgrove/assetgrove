@@ -97,6 +97,19 @@ image:({prompt,references})=>{
   return { project, cli, file, json, write, vary, source, versions };
 }
 
+test("weather palette includes restored lettering and newly dimmed colours", async (t) => {
+  const { cli, vary, json, write } = await setup(t);
+  const path = join("runs", basename(vary[vary.indexOf("--run") + 1]!), "run.json");
+  const run = await json(path);
+  run.candidates[0].fields.palette = ["#c8c8c8", "#141414"];
+  run.candidates[0].allowedPalette = ["#0A0A0A", "#C8C8C8", "#141414", "#646464"];
+  await write(path, run);
+  const set = await cli(...vary, "--only", "dim");
+  const [dim] = set["results"] as { runDir: string }[];
+  const result = JSON.parse(await readFile(join(dim!.runDir, "run.json"), "utf8"));
+  assert.deepEqual(result.candidates[0].fields.palette, ["#0a0a0a", "#c8c8c8", "#646464"]);
+});
+
 test("weather links nested review paths", async (t) => {
   const { cli, vary, project, json } = await setup(t, { nested: true });
   const set = await cli(...vary, "--only", "dim");

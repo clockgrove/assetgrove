@@ -147,6 +147,22 @@ for (const edited of [true, false]) {
   });
 }
 
+test("edited manifest palette tracks adoption and the next requested change", async () => {
+  const profile = libraryProfile();
+  profile.style = { color: { rule: "palette", palette: ["#FA0A0A", "#AA5A64", "#5A78A0"] } };
+  profile.manifest = { ...profile.manifest, palette: "{{output.palette?}}" };
+  const { dir, card, runs } = await project(undefined, undefined, { profile });
+  const path = join(runs, "r1/run.json");
+  const run = await json(path);
+  run.candidates[0].fields.palette = ["#5a78a0"];
+  await writeFile(path, JSON.stringify(run));
+  const manifest = join(dir, "manifests/lamp.json");
+  await adopt(dir, card);
+  assert.deepEqual((await json(manifest)).palette, ["#aa5a64", "#5a78a0"]);
+  await pick(dir, await change(dir, card));
+  assert.deepEqual((await json(manifest)).palette, ["#fa0a0a", "#5a78a0"]);
+});
+
 test("missing-run refuses the change before editing", async () => {
   const { dir, card, review } = await project();
   const record = parseReview(await readFile(review, "utf8"), review);

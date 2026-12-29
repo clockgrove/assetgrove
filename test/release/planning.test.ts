@@ -31,6 +31,7 @@ import {
 } from "../../src/routes.ts";
 import { failImageCall, overlapPeak } from "../fixtures/overlap.ts";
 import { pick } from "../../src/handoff.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { stage } from "../../src/loop.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { deterministicChecks } from "../../src/qa.ts";
@@ -1276,7 +1277,7 @@ test("manifest palette follows profile order and lowercase in stage, apply and s
   const expected = ["#eeeeee", "#0a0a0a"];
   assert.deepEqual(await result.staged(), expected);
   const { importDir } = await importSheet({
-    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
     sheet: syntheticSheet({ layout: "scatter" }).png,
     sheetPath: "scatter.png",
     tool: "hand drawn",
