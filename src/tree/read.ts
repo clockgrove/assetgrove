@@ -17,7 +17,7 @@ import { InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { KindTraits } from "../frames.ts";
 import { BIBLE_PATH } from "../init.ts";
-import { findProvenance } from "../library/adopt.ts";
+import { findProvenance } from "../paths.ts";
 import { machineFieldsOf } from "../library/card.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { logEntriesFromReview, renderLog } from "../library/folder.ts";
@@ -271,15 +271,19 @@ export function runIds(project: Project): string[] {
 
 type JsonObject = Record<string, unknown>;
 
-function readJsonObject(path: string): JsonObject | undefined {
+function readJson(path: string): unknown {
   try {
-    const value = JSON.parse(readFileSync(path, "utf8")) as unknown;
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? (value as JsonObject)
-      : undefined;
+    return JSON.parse(readFileSync(path, "utf8"));
   } catch {
     return undefined;
   }
+}
+
+function readJsonObject(path: string): JsonObject | undefined {
+  const value = readJson(path);
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as JsonObject)
+    : undefined;
 }
 
 interface CandidateInfo {
@@ -388,7 +392,7 @@ function shapeOf(view: View, asset: Asset): ThumbShape {
   if (!isStripKind(asset.kind, traits)) return "image";
   const path = sourcePath(project, asset, "provenance");
   // The record may be the file itself or embedded in a manifest, as `library check` finds it.
-  const record = path === undefined ? undefined : findProvenance(readJsonObject(path));
+  const record = path === undefined ? undefined : findProvenance(readJson(path));
   return stripShape(asset.kind, record?.parameters, traits);
 }
 

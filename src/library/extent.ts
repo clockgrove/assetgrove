@@ -13,7 +13,7 @@ import { read as readKtx2 } from "ktx-parse";
 import { InputError } from "../errors.ts";
 import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
-import { findProvenance } from "./adopt.ts";
+import { findProvenance } from "../paths.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";

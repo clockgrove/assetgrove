@@ -7,7 +7,8 @@
 import { encodePng } from "../image/raster.ts";
 import { sniffMediaType, subjectOf } from "../request.ts";
 import type { AssetSpec, StyleBible } from "../types.ts";
-import type { Glb } from "./glb.ts";
+import { materialEmission } from "./glb.ts";
+import type { EmissiveMaterial, Glb } from "./glb.ts";
 import {
   boundsOf,
   fromTrs,
@@ -36,6 +37,10 @@ export function realSize(spec: AssetSpec, bible?: StyleBible): RealSize | undefi
   return look === undefined ? undefined : { box: look };
 }
 
+export function phonePreviewName(spec: AssetSpec, candidate: string): string {
+  return `${subjectOf(spec)}-${candidate}.usdz`;
+}
+
 /**
  * A candidate's phone preview, `<subject>-<candidate>.usdz`, at `realSize`: an artifact written
  * beside its renders, which `pick` lists under `details.previews`.
@@ -56,7 +61,7 @@ export async function phonePreview(
     ...(size !== undefined && { size }),
     ...(options.resources !== undefined && { resources: options.resources }),
   });
-  return { name: `${subjectOf(options.spec)}-${options.candidate}.usdz`, bytes: usdz.bytes };
+  return { name: phonePreviewName(options.spec, options.candidate), bytes: usdz.bytes };
 }
 
 export interface Usdz {
@@ -194,7 +199,7 @@ interface TextureInfo {
   scale?: number;
   texCoord?: number;
 }
-interface Material {
+interface Material extends EmissiveMaterial {
   pbrMetallicRoughness?: {
     baseColorFactor?: number[];
     baseColorTexture?: TextureInfo;
@@ -204,8 +209,6 @@ interface Material {
   };
   normalTexture?: TextureInfo;
   occlusionTexture?: TextureInfo;
-  emissiveTexture?: TextureInfo;
-  emissiveFactor?: number[];
   alphaMode?: string;
   alphaCutoff?: number;
   doubleSided?: boolean;
@@ -370,13 +373,13 @@ function material(
   if (normal) inputs.push(`        normal3f inputs:normal.connect = <${normal}.outputs:rgb>`);
   const occlusion = texture("Occlusion", m.occlusionTexture, "raw", [1, 1, 1, 1]);
   if (occlusion) inputs.push(`        float inputs:occlusion.connect = <${occlusion}.outputs:r>`);
-  const emissive = m.emissiveFactor ?? [0, 0, 0];
-  if (emissive.some((v) => v > 0)) {
-    const glow = texture("Emissive", m.emissiveTexture, "sRGB", [...emissive, 1]);
+  const emission = materialEmission(m);
+  if (emission) {
+    const glow = texture("Emissive", emission.texture, "sRGB", [...emission.factor, 1]);
     inputs.push(
       glow
         ? `        color3f inputs:emissiveColor.connect = <${glow}.outputs:rgb>`
-        : `        color3f inputs:emissiveColor = ${tuple(emissive, 0, 3)}`,
+        : `        color3f inputs:emissiveColor = ${tuple(emission.factor, 0, 3)}`,
     );
   }
   inputs.push("        int inputs:useSpecularWorkflow = 0", "        token outputs:surface");
