@@ -423,6 +423,7 @@ export class OpenRouterProvider implements GenerationProvider {
         messages: userMessage(req.prompt, req.images),
         ...(req.json && { output: jsonText(ai.Output) }),
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
+        ...(req.reasoning !== undefined && { reasoning: req.reasoning }),
         providerOptions: { openrouter: { ...own, provider } } as never,
       }),
     );

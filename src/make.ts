@@ -67,12 +67,16 @@ export interface Request {
   seed?: number;
   durationS?: number;
 }
+/** The AI SDK's portable levels. A model without the asked level uses its nearest one. */
+export type Reasoning = "minimal" | "low" | "medium" | "high";
 export interface ReadRequest<T> {
   picture: Media;
   painter: string;
   prompt: string;
   route: Route;
   maxOutputTokens: number;
+  /** How much the reader thinks before it answers. Unset leaves the model's own. */
+  reasoning?: Reasoning;
   decode: (value: unknown) => T;
 }
 export interface PreparedCall {
@@ -88,6 +92,7 @@ export interface PreparedCall {
   seed?: number;
   durationS?: number;
   maxOutputTokens?: number;
+  reasoning?: Reasoning;
 }
 export interface Answer {
   speechMarks?: SpeechMarks;
@@ -494,7 +499,7 @@ export async function readPicture<T>(
   request: ReadRequest<T>,
   ctx: Context,
 ): Promise<Result<T | null>> {
-  const { picture, painter, prompt, route, maxOutputTokens, decode } = request;
+  const { picture, painter, prompt, route, maxOutputTokens, reasoning, decode } = request;
   if (
     !painter.trim() ||
     canonicalModel(route.model) === canonicalModel(painter) ||
@@ -511,6 +516,7 @@ export async function readPicture<T>(
         "\nReply with JSON only. Reply with just null only when the picture shows nothing of what is asked.",
       route: { ...route },
       maxOutputTokens,
+      ...(reasoning !== undefined && { reasoning }),
     },
     ctx,
     [{ ...picture, role: "piece" }],

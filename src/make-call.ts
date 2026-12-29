@@ -67,6 +67,7 @@ export function visionRequest({
   providerOptions,
   json,
   maxOutputTokens,
+  reasoning,
 }: VisionRequest): VisionRequest {
   return {
     model,
@@ -75,6 +76,7 @@ export function visionRequest({
     ...(providerOptions !== undefined && { providerOptions }),
     ...(json && { json }),
     ...(maxOutputTokens !== undefined && { maxOutputTokens }),
+    ...(reasoning !== undefined && { reasoning }),
   };
 }
 

@@ -598,6 +598,7 @@ export class VercelGateway implements GenerationProvider {
           providerOptions: req.providerOptions as Record<string, never>,
         }),
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
+        ...(req.reasoning !== undefined && { reasoning: req.reasoning }),
       }),
     );
     const gw = gatewayMeta(result.providerMetadata as Metadata);

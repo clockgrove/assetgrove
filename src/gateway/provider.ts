@@ -3,6 +3,7 @@
  * scripted provider implements it for tests. No provider SDK type appears here.
  */
 import type { LanguageImageSettings } from "../image-model.ts";
+import type { Reasoning } from "../make.ts";
 
 export interface ImageInput {
   mediaType: string;
@@ -166,6 +167,8 @@ export interface VisionRequest {
   json?: true;
   /** The most output tokens, thinking included, the model may return; unset leaves the model's own. */
   maxOutputTokens?: number;
+  /** How much the model thinks first; unset leaves the model's own. */
+  reasoning?: Reasoning;
 }
 
 export interface VisionResult extends ProviderResult {

@@ -355,6 +355,10 @@ export class CloudflareProvider implements GenerationProvider {
         },
       ],
       max_tokens: req.maxOutputTokens ?? 8192,
+      // The one chat model here starts at low.
+      ...(req.reasoning !== undefined && {
+        reasoning_effort: req.reasoning === "minimal" ? "low" : req.reasoning,
+      }),
       ...(req.json && { response_format: { type: "json_object" } }),
     });
     const text =
