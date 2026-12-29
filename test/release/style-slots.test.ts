@@ -6,11 +6,13 @@ import { test } from "node:test";
 import { checkStyles, json, run, setup } from "../fixtures/style-slots.ts";
 
 for (const format of ["png", "jpeg"])
-  for (const slots of [1, 4]) {
-    test(`stage excludes the subject before filling ${slots} style slots (${format})`, async () => {
-      for (const copy of [false, true]) await (await setup(format, slots, copy)).stage();
-    });
-  }
+  for (const slots of [1, 4])
+    for (const copy of [true, false]) {
+      const source = copy ? "copy" : "original";
+      test(`stage excludes ${format} ${source} before filling ${slots} style slots`, async () => {
+        await (await setup(format, slots, copy)).stage();
+      });
+    }
 test("vary excludes the candidate before filling edit style slots", async () => {
   const { w, spec, bible, provider, hashes, path } = await setup("png", 4, true);
   const candidates = [{ id: "c1", file: path, mediaType: "image/png", provenance: {} }];
