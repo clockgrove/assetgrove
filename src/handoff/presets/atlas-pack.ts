@@ -266,7 +266,7 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
   const pages: Array<{ path: string; bytes: Uint8Array; names: string[] }> = [];
   for (const [n, texture] of doc.textures.entries()) {
     const path = pageOf(index, n);
-    const bytes = await read(path);
+    const bytes = await read(path, "media");
     let page: Raster;
     try {
       if (bytes === undefined) throw new Error("missing");

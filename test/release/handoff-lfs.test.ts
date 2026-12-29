@@ -4,11 +4,7 @@ import { z } from "zod";
 import { gitTarget } from "../fixtures/git.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { lfsObjectPath } from "../../src/library/lfs.ts";
-import {
-  PRESETS,
-  type FamiliesPreset,
-  type HandedOffFamily,
-} from "../../src/handoff/presets/index.ts";
+import type { FamiliesPreset, HandedOffFamily } from "../../src/handoff/presets/index.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -62,17 +58,17 @@ async function setup(atlas = false) {
     },
     check: async () => [],
   };
-  const profile = syntheticProfile({
-    handoff: atlas
-      ? [{ preset: "atlas-pack" }]
-      : [{ preset: "manifest" }, { preset: collect.name }],
-  });
+  const handoff = atlas
+    ? [{ preset: "atlas-pack" }]
+    : [{ preset: "manifest" }, { preset: collect.name }];
+  const profile = syntheticProfile({ handoff });
   delete profile.validator;
+  const presets = new Map([...CORE_REGISTRY.presets, [collect.name, collect] as const]);
   const pick = (family: string) =>
     writeToTarget({
       profile,
       targetDir: target,
-      registry: { ...CORE_REGISTRY, presets: new Map([...PRESETS, [collect.name, collect]]) },
+      registry: { ...CORE_REGISTRY, presets },
       spec: { ...shelterSpec, animationFamily: family } as AssetSpec,
       bibleVersion: "v1",
       output: {
@@ -144,7 +140,7 @@ test("card mismatch stops a family hand-off even for a valid local object", asyn
   await f.point(idle);
   await assert.rejects(
     f.walk(),
-    (e) => failureOutcome(e).exitCode === 2 && String(e).includes(idle),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("idle.png"),
   );
 });
 
