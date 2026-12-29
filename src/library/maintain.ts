@@ -75,7 +75,6 @@ import {
 import type { ReviewRecord, VersionStatus } from "./review.ts";
 import {
   assetgroveVersion,
-  assetIdOf,
   bibleLines,
   libraryConfig,
   readText,
@@ -481,29 +480,55 @@ function layoutPattern(
   context: ReturnType<typeof layoutValues>,
   nested: NestedValues | "discover",
 ) {
-  const fields: string[] = [];
-  const pattern = renderPartial(
-    template.replaceAll("\\", "/").replace(/^\.\//, ""),
-    context,
-    (field) => {
-      const prior = fields.indexOf(field);
-      if (prior !== -1) return `(?:\\${prior + 1})`;
-      fields.push(field);
-      if (field === "output.extension") return "([^./]+)";
-      if (field.startsWith("spec.") && field !== "spec.assetId") {
-        if (nested === "discover") return "(.+)";
-        const values = nested.get(field);
-        if (values) return `(${[...values].map(layoutLiteral).join("|")}|[^/]+)`;
-      }
-      return "([^/]+)";
-    },
-    layoutLiteral,
-  );
-  const matcher = new RegExp(`^${pattern}$`);
+  const normalized = template.replaceAll("\\", "/").replace(/^\.\//, "");
+  function compile(assetId?: string) {
+    const captures: string[] = [];
+    const pattern = renderPartial(
+      normalized,
+      context,
+      (field) => {
+        const prior = captures.indexOf(field);
+        if (prior !== -1) return `(?:\\${prior + 1})`;
+        captures.push(field);
+        if (field === "spec.assetId" && assetId) return `(${layoutLiteral(assetId)})`;
+        if (field === "output.extension") return "([^./]+)";
+        if (field.startsWith("spec.") && field !== "spec.assetId") {
+          if (nested === "discover") return "(.+)";
+          const values = nested.get(field);
+          if (values) return `(${[...values].map(layoutLiteral).join("|")}|[^/]+)`;
+        }
+        return "([^/]+)";
+      },
+      layoutLiteral,
+    );
+    return { matcher: new RegExp(`^${pattern}$`), fields: captures };
+  }
+  const { matcher, fields } = compile();
+  const idIndex = fields.indexOf("spec.assetId");
   return {
     fields,
-    match(path: string) {
-      const match = matcher.exec(path);
+    // Pair fully shared layouts by rendered path. A joined record such as
+    // lamp-walk-north.json has no card to tell us which hyphen separates fields.
+    render(values: Map<string, string>) {
+      return renderPartial(
+        normalized,
+        context,
+        (field) => values.get(field)!,
+        (text) => text.replaceAll("\\", "/"),
+      );
+    },
+    match(path: string, owner?: Asset) {
+      let match = matcher.exec(path);
+      if (match && owner?.card && idIndex !== -1) {
+        const family = owner.card.parsed.data["animationFamily"];
+        const suffix = typeof family === "string" && family ? `-${family}` : "";
+        const id =
+          suffix && owner.id.endsWith(suffix) ? owner.id.slice(0, -suffix.length) : owner.id;
+        // Keep the fast path for unambiguous captures. A changed kind override
+        // cannot tell us which layout wrote this card.
+        if (match[idIndex + 1] !== id)
+          match = path.includes(id) ? compile(id).matcher.exec(path) : null;
+      }
       return match && new Map(fields.map((field, i) => [field, match[i + 1]!]));
     },
   };
@@ -562,29 +587,6 @@ async function recordReferences(path: string, template: unknown, auxiliary: Set<
   return fields;
 }
 
-// The same path can match a different kind's layout with a different asset id.
-function matchesOwner(
-  owner: Asset,
-  values: Map<string, string>,
-  profile: TargetProfile,
-  media: string,
-) {
-  const data = owner.card?.parsed.data;
-  const kind = data?.["kind"];
-  if (typeof kind === "string" && layoutFor(profile, kind).media !== media) return false;
-  const assetId = values.get("spec.assetId");
-  if (!assetId || !data) return true;
-  const family = data["animationFamily"];
-  return (
-    owner.id ===
-    assetIdOf({
-      kind: String(kind),
-      assetId,
-      ...(typeof family === "string" && { animationFamily: family }),
-    })
-  );
-}
-
 /** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
 export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
   const files = new Map<string, string>();
@@ -630,8 +632,8 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
     const discover = layoutPattern(layout.media, context, "discover");
     const nested: NestedValues = new Map();
     for (const [path, owner] of known) {
-      const values = discover.match(relative(target, path).split(sep).join("/"));
-      if (!values || !matchesOwner(owner, values, profile, layout.media)) continue;
+      const values = discover.match(relative(target, path).split(sep).join("/"), owner);
+      if (!values) continue;
       for (const [field, value] of values) {
         if (!value.includes("/")) continue;
         const folders = nested.get(field) ?? new Set<string>();
@@ -677,7 +679,16 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           }
         }
         if (shared.includes("output.sha256")) needHash = true;
-        metadata.push({ path, code: record.code, values, shared });
+        const exact =
+          record.pattern.fields.includes("spec.assetId") &&
+          record.pattern.fields.every((field) => shared.includes(field));
+        metadata.push({
+          path,
+          code: record.code,
+          values,
+          shared,
+          exact: exact ? record.pattern : undefined,
+        });
       }
     }
     const candidates = new Map<string, Map<string, string>>();
@@ -688,10 +699,8 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
         records.some((r) => r.pattern.match(name))
       )
         continue;
-      const values = media.match(name);
-      const owner = known.get(path);
-      if (values && (!owner || matchesOwner(owner, values, profile, layout.media)))
-        candidates.set(path, values);
+      const values = media.match(name, known.get(path));
+      if (values) candidates.set(path, values);
     }
     const filters = lfsFilters(
       target,
@@ -721,10 +730,10 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       present.push(values);
     }
     const indexes = new Map<string, Set<string>>();
-    for (const { path, code, values, shared } of metadata) {
+    for (const { path, code, values, shared, exact } of metadata) {
       const key = (fields: Map<string, string>) =>
-        JSON.stringify(shared.map((field) => fields.get(field)));
-      const index = JSON.stringify(shared);
+        exact ? exact.render(fields) : JSON.stringify(shared.map((field) => fields.get(field)));
+      const index = JSON.stringify([shared, exact && code]);
       let keys = indexes.get(index);
       if (!keys) {
         keys = new Set(present.map(key));

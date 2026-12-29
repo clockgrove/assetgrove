@@ -13,10 +13,12 @@ async function picked(
   t: TestContext,
   field: string,
   folder = "ui/icons",
-  hash = false,
-  media?: string,
-  assetId = "lamp",
-  animationFamily?: string,
+  {
+    hash = false,
+    media,
+    assetId = "lamp",
+    animationFamily,
+  }: { hash?: boolean; media?: string; assetId?: string; animationFamily?: string } = {},
 ) {
   const world = await syntheticWorld();
   t.after(() => rm(world.dir, { recursive: true, force: true }));
@@ -84,7 +86,7 @@ for (const [name, field] of [
 
 for (const hash of [false, true]) {
   test(`existing-layout with single folder and ${hash ? "hash and extension" : "asset id"}`, async (t) => {
-    const { check } = await picked(t, "spec.area", "icons", hash);
+    const { check } = await picked(t, "spec.area", "icons", { hash });
     const result = await check();
     assert.equal(result.code, 0, result.stdout + result.stderr);
   });
@@ -162,13 +164,17 @@ test("missing-picture cannot borrow another card's media through an override", a
   );
 });
 
-for (const [layout, id, family] of [
+for (const [layout, assetId, animationFamily] of [
   ["{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}", "lamp", "walk-north"],
   ["{{spec.assetId}}-{{spec.size}}.png", "lamp"],
   ["{{spec.area}}-{{spec.assetId}}.png", "oil-lamp"],
 ] as const) {
   test(`existing-layout joined fields in ${layout}`, async (t) => {
-    const { check } = await picked(t, "spec.area", "cave", false, `assets/${layout}`, id, family);
+    const { check } = await picked(t, "spec.area", "cave", {
+      media: `assets/${layout}`,
+      assetId,
+      ...(animationFamily && { animationFamily }),
+    });
     const result = await check();
     assert.equal(result.code, 0, result.stdout + result.stderr);
   });
