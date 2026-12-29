@@ -23,6 +23,7 @@ import type { AssetSpec } from "../../src/types.ts";
 import script from "../fixtures/lookdev-script.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
+import { bindProvenance } from "../../src/provenance-binding.ts";
 import { sha256 } from "../../src/request.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { assertPhoneSized } from "../fixtures/previews.ts";
@@ -656,7 +657,12 @@ async function legacyClipModel() {
   for (const animation of glb.json.animations!) {
     delete (animation["extras"] as Doc)["speedMps"];
   }
-  await writeFile(model.input.model, writeGlb(glb));
+  const bytes = writeGlb(glb);
+  await writeFile(model.input.model, bytes);
+  await writeFile(
+    model.input.provenance,
+    JSON.stringify(bindProvenance(model.input.source, bytes)),
+  );
   return model;
 }
 
