@@ -13,13 +13,9 @@ async function picked(
   t: TestContext,
   field: string,
   folder = "ui/icons",
-  {
-    hash = false,
-    media,
-    assetId = "lamp",
-    animationFamily,
-  }: { hash?: boolean; media?: string; assetId?: string; animationFamily?: string } = {},
+  options: { hash?: boolean; media?: string; assetId?: string; animationFamily?: string } = {},
 ) {
+  const { hash, media, assetId = "lamp", animationFamily } = options;
   const world = await syntheticWorld();
   t.after(() => rm(world.dir, { recursive: true, force: true }));
   const target = realpathSync(gitTarget(world.targetDir));
