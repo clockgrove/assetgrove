@@ -6,11 +6,11 @@
  */
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, posix, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import { InputError } from "../../errors.ts";
 import { readRun, writeRun } from "../../loop.ts";
 import { checkWrites } from "../../paths.ts";
-import type { RunRecord, StagedCandidate } from "../../loop.ts";
+import type { RunRecord } from "../../loop.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
 import { uncompressedGlb } from "../compress.ts";
@@ -24,7 +24,7 @@ import { profileSha256 } from "../rig/candidate.ts";
 import { boundsOf, clips, imageSize, measure, posedPrimitives, yawBetween } from "../scene.ts";
 import { buildChain, dropUnusedMeshes } from "./chain.ts";
 import { lodSettings } from "./settings.ts";
-import type { SideFile } from "./textures.ts";
+import { type SideFile, sidesBeside, stageSideFiles } from "../side-files.ts";
 import { phonePreview } from "../usdz.ts";
 
 export const LOD_STEP = "lod-chain";
@@ -104,54 +104,6 @@ async function stagedSource(options: LodOptions): Promise<Source> {
     bibleVersion: record.bibleVersion,
     name: candidate.file,
   };
-}
-
-/**
- * The side images a given model references by a plain relative `uri` inside its directory (a
- * look-dev'd model's groom maps, tint and eye mask), each with the output field look-dev gave it.
- */
-async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
-  const extras = glb.json.asset.extras as
-    | {
-        lookdev?: {
-          images?: Record<string, { image?: number }>;
-          groom?: { maxLengthM?: Record<string, number> };
-          eyes?: { material?: string };
-        };
-      }
-    | undefined;
-  const fieldOf = new Map(
-    Object.entries(extras?.lookdev?.images ?? {}).map(([field, e]) => [e.image, field]),
-  );
-  const out: SideFile[] = [];
-  for (const [index, image] of (glb.json.images ?? []).entries()) {
-    const uri = image.uri;
-    if (uri === undefined || /^[a-z][a-z0-9+.-]*:/i.test(uri)) continue;
-    const path = decodeURIComponent(uri);
-    if (isAbsolute(path) || path.split(/[\\/]/).includes("..")) continue;
-    let bytes: Uint8Array;
-    try {
-      bytes = new Uint8Array(await readFile(join(dir, path)));
-    } catch {
-      continue; // The validator names an image it cannot load.
-    }
-    const field = fieldOf.get(index) ?? `images.${index}`;
-    const season = /^groom\.([^.]+)\.length$/.exec(field)?.[1];
-    const maxLengthM =
-      field === "groom.length"
-        ? Object.values(extras?.lookdev?.groom?.maxLengthM ?? {})[0]
-        : season && extras?.lookdev?.groom?.maxLengthM?.[season];
-    const material = field === "eyes" ? extras?.lookdev?.eyes?.material : undefined;
-    out.push({
-      name: path,
-      bytes,
-      mediaType: image.mimeType ?? "image/png",
-      field,
-      ...(typeof maxLengthM === "number" && { extra: { maxLengthM } }),
-      ...(material && { extra: { material } }),
-    });
-  }
-  return out;
 }
 
 /** The clip and rig fields of a given model, read from the file (`extras.loop`, `asset.extras.rig`). */
@@ -415,20 +367,7 @@ export async function lodChain(
   if (passed) {
     const file = `${id}.glb`;
     await writeFile(join(runDir, file), chain.bytes);
-    const sidecars: NonNullable<StagedCandidate["sidecars"]> = [];
-    for (const side of chain.sidecars) {
-      const staged = posix.join(folder, "files", side.name);
-      await mkdir(join(runDir, folder, "files"), { recursive: true });
-      await writeFile(join(runDir, staged), side.bytes);
-      sidecars.push({
-        file: staged,
-        name: side.name,
-        mediaType: side.mediaType,
-        sha256: sha256(side.bytes),
-        field: side.field,
-        ...(side.extra !== undefined && { extra: side.extra }),
-      });
-    }
+    const sidecars = await stageSideFiles(runDir, posix.join(folder, "files"), chain.sidecars);
     run.candidates.push({
       id,
       file,

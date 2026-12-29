@@ -20,7 +20,7 @@ import type { LodLevel, ResolvedLods, TierBudget } from "./settings.ts";
 import { appendSimplifiedMesh, levelGlb, pruneAccessors, simplifyPrimitives } from "./simplify.ts";
 import type { SimplifiedPrimitive } from "./simplify.ts";
 import { TextureFitError, fitEmbeddedImages, tierSideImages } from "./textures.ts";
-import type { SideFile } from "./textures.ts";
+import type { SideFile } from "../side-files.ts";
 
 export interface LevelRecord extends LodLevel {
   triangles: number;

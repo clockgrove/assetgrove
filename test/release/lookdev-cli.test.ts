@@ -17,12 +17,12 @@ import {
   LOCATE_DARK_BACKGROUND,
   lookDev,
 } from "../../src/model3d/lookdev/command.ts";
-import { readProvenance } from "../../src/model3d/rig/command.ts";
+import { readProvenance, rerig } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import script from "../fixtures/lookdev-script.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { sha256 } from "../../src/request.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { assertPhoneSized } from "../fixtures/previews.ts";
@@ -1107,3 +1107,139 @@ test("look-dev groom and markings calls overlap, in serial order", OVERLAP_TIMEO
   assert.deepEqual(reason.match(/(summer|winter) (kept|drifted)/g), want);
 });
 type Groomed = { groom: Record<"summer" | "winter", { density: { face: number } }> };
+
+async function successful(args: string[]) {
+  const result = await cli(args.includes("--json") ? args : [...args, "--json"]);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  return doc(result);
+}
+
+async function roundTrip(seasons: boolean, embedded = false) {
+  const w = await world(seasons ? {} : { groom: { sizePx: 256 } });
+  const input = await riggedModel(w);
+  const profile = JSON.parse(await readFile(w.files.profile, "utf8"));
+  profile.model3d.budgets.lods = 2;
+  profile.model3d.lods = [
+    { level: 0, triangleRatio: 1, minScreenHeight: 0.15 },
+    { level: 1, triangleRatio: 0.5, minScreenHeight: 0 },
+  ];
+  if (embedded) {
+    profile.model3d.handoff = { sideImages: "embedded" };
+    for (const key of ["groom", "eyes", "textures"]) delete profile.manifest[key];
+  }
+  await writeFile(w.files.profile, JSON.stringify(profile));
+  const look = await successful(lookDevArgs(w, input));
+  const pick = async (run: Doc, target: string) => {
+    approveProfile(profile, { targetDir: target });
+    await successful(["pick", "--run", run["runDir"], "--candidate", "c1", "--target", target]);
+    return join(target, "characters/kit");
+  };
+  const dir = await pick(look, w.target);
+  const model = join(dir, "kit.glb");
+  const modelArgs = (path: string) => [
+    "--model",
+    path,
+    "--provenance",
+    path + ".provenance.json",
+    "--profile",
+    w.files.profile,
+    "--spec",
+    w.files.spec,
+    "--runs",
+    w.runs,
+  ];
+  const args = modelArgs(model);
+  const rig = await successful(["rig", ...args]);
+  return { w, look, rig, dir, args, pick, modelArgs };
+}
+
+for (const seasons of [false, true]) {
+  test(`side files survive re-rig and LOD (seasons ${seasons})`, async (t) => {
+    const { w, look, rig, dir, args, pick } = await roundTrip(seasons);
+    const sides = (run: Doc): Doc[] => run["candidates"][0].sidecars ?? [];
+    const fields = (run: Doc) =>
+      sides(run).map((s) => [s["field"], s["name"], s["mediaType"], s["extra"]]);
+    assert.equal(sides(look).length, seasons ? 9 : 5);
+    const manifest = async (folder: string) =>
+      JSON.parse(await readFile(join(folder, "manifest.json"), "utf8"));
+    const before = await manifest(dir);
+    await t.test("rig stages matching files and metadata", async () => {
+      assert.deepEqual(fields(rig), fields(look));
+      for (const [i, side] of sides(rig).entries()) {
+        const expected =
+          side["field"] === "textures.baseColor"
+            ? join(look["runDir"], sides(look)[i]!["file"])
+            : join(dir, side["name"]);
+        const actual = await readFile(join(rig["runDir"], side["file"]));
+        assert.deepEqual(actual, await readFile(expected));
+        assert.equal(sha256(actual), side["sha256"]);
+      }
+    });
+    await t.test("fresh pick restores manifest fields and image URIs", async () => {
+      const fresh = await pick(rig, gitTarget(join(w.dir, "fresh")));
+      const after = await manifest(fresh);
+      for (const key of ["groom", "textures", "eyes"]) {
+        assert.ok(before[key]);
+        assert.deepEqual(after[key], before[key]);
+      }
+      const glb = parseGlb(await readFile(join(fresh, "kit.glb")));
+      const external = glb.json.images!.filter((image) => image.uri);
+      assert.equal(external.length, sides(look).length - 1);
+      for (const image of external) assert.ok(existsSync(join(fresh, image.uri!)));
+    });
+    const chain = (run: Doc) =>
+      successful(["lod", "--run", run["runDir"], "--candidate", "c1", "--runs", w.runs]);
+    await t.test("LOD chains the rig run", async () => {
+      assert.deepEqual(fields(await chain(rig)), fields(look));
+    });
+    await t.test("LOD from a picked model matches the look-dev run", async () => {
+      assert.deepEqual(fields(await chain(look)), fields(look));
+      const lod = await successful(["lod", ...args]);
+      assert.deepEqual(fields(lod), fields(look));
+      const levelled = await pick(lod, gitTarget(join(w.dir, "levelled")));
+      assert.deepEqual((await manifest(levelled)).textures, before.textures);
+    });
+  });
+}
+
+test("repeated look-dev stages each side file once with current fields", async () => {
+  const { w, rig, modelArgs, pick } = await roundTrip(false);
+  const folder = await pick(rig, gitTarget(join(w.dir, "rerigged")));
+  const model = join(folder, "kit.glb");
+  const second = await successful(
+    lookDevArgs(w, { model, provenance: model + ".provenance.json" }),
+  );
+  const picked = await pick(second, gitTarget(join(w.dir, "second")));
+  const input = join(picked, "kit.glb");
+  const fields = (run: Doc) =>
+    run["candidates"][0].sidecars.map((s: Doc) => [s["name"], s["field"], s["extra"]]);
+  for (const command of ["rig", "lod"]) {
+    const run = await successful([command, ...modelArgs(input)]);
+    assert.deepEqual(fields(run), fields(second));
+  }
+});
+
+test("side files stay embedded and rig ignores paths outside the model folder", async () => {
+  const { w, rig, dir } = await roundTrip(false, true);
+  const c = rig["candidates"][0];
+  assert.equal(c.sidecars, undefined);
+  const glb = parseGlb(await readFile(join(rig["runDir"], c.file)));
+  assert.equal(glb.json.images!.length, 6);
+  assert.ok(glb.json.images!.every((i) => i.bufferView !== undefined && i.uri === undefined));
+  assert.ok(!(await readdir(dir)).some((name) => name.endsWith(".png")));
+  await writeFile(join(w.dir, "outside.png"), encodePng(drawSubject(64, 0)));
+  glb.json.images!.push({ uri: "%2e%2e/outside.png" });
+  const result = await rerig({
+    model: { bytes: writeGlb(glb), path: join(w.runs, "kit.glb") },
+    provenance: c.provenance,
+    spec: JSON.parse(await readFile(w.files.spec, "utf8")),
+    specDir: w.dir,
+    profile: (await loadProfile(w.files.profile)).value,
+    profileDir: w.dir,
+    runsDir: w.runs,
+  });
+  assert.equal(result.passed, false);
+  assert.ok(
+    result.run.rejections?.[0]?.reasons.some((r) => r.check === "gltf-validator" && !r.passed),
+  );
+});

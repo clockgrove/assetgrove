@@ -28,7 +28,8 @@ import {
 import type { Raster } from "../../image/raster.ts";
 import { grantOf } from "../../license.ts";
 import { writeRun } from "../../loop.ts";
-import type { RunRecord, StagedCandidate } from "../../loop.ts";
+import { EYE_MASK_SUFFIX, baseColorSide, type SideFile, stageSideFiles } from "../side-files.ts";
+import type { RunRecord } from "../../loop.ts";
 import { thinkingLevelOf } from "../../image-output.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -1172,13 +1173,6 @@ function resolveLighting(
   return { ...lighting, exposure: lit > 0 ? unlit / lit : 1 };
 }
 
-interface Sidecar {
-  name: string;
-  field: string;
-  bytes: Uint8Array;
-  extra?: Record<string, unknown>;
-}
-
 export async function lookDev(
   options: LookdevOptions,
 ): Promise<{ run: RunRecord; runDir: string; passed: boolean; plan: LookdevPlan }> {
@@ -1555,7 +1549,7 @@ export async function lookDev(
 
   // 3. Groom: each season's maps.
   const reasons: Reason[] = [];
-  const sidecars: Sidecar[] = [];
+  const sidecars: SideFile[] = [];
   const asset = spec.assetId;
   const seasonGrooms: Record<string, SeasonGroom> = {};
   const seasonMaps: Record<string, GroomMaps> = {};
@@ -1592,6 +1586,7 @@ export async function lookDev(
     const key = look.seasons ? `${season}.` : "";
     for (const map of look.maps) {
       sidecars.push({
+        mediaType: "image/png",
         name: `${asset}.groom.${key}${map}.png`,
         field: `groom.${key}${map}`,
         bytes: encodePng(maps[map]),
@@ -1600,6 +1595,7 @@ export async function lookDev(
     }
     if (maps.tint && look.seasons) {
       sidecars.push({
+        mediaType: "image/png",
         name: `${asset}.tint.${season}.png`,
         field: `textures.tint.${season}`,
         bytes: encodePng(maps.tint),
@@ -1638,12 +1634,13 @@ export async function lookDev(
   }
   const eyeMaskTexture = markerMask(texels, markers.eyes);
   sidecars.push({
-    name: `${asset}.eyes.mask.png`,
+    mediaType: "image/png",
+    name: asset + EYE_MASK_SUFFIX,
     field: "eyes",
     bytes: encodePng(greyMask(eyeMaskTexture, textureSize)),
     extra: { material: EYE_MATERIAL },
   });
-  sidecars.push({ name: `${asset}.baseColor.png`, field: "textures.baseColor", bytes: albedoPng });
+  sidecars.push(baseColorSide(asset, albedoPng));
 
   // Budgets are measured on the embedded model; the external maps are checked by their own size.
   compactBin(glb);
@@ -2137,19 +2134,7 @@ export async function lookDev(
     await writeFile(join(runDir, dir, a.name), a.bytes);
     artifactNames.push(posix.join(dir, a.name));
   }
-  const stagedSidecars: NonNullable<StagedCandidate["sidecars"]> = [];
-  for (const s of sidecars) {
-    const file = posix.join(dir, s.name);
-    await writeFile(join(runDir, file), s.bytes);
-    stagedSidecars.push({
-      file,
-      name: s.name,
-      mediaType: "image/png",
-      sha256: sha256(s.bytes),
-      field: s.field,
-      ...(s.extra && { extra: s.extra }),
-    });
-  }
+  const stagedSidecars = await stageSideFiles(runDir, dir, sidecars);
 
   const bytes = embedDigitalSourceType(raw, GLB_MEDIA_TYPE, digitalSourceType);
   const calls = [...provenance.calls, ...caller.records];
