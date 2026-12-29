@@ -38,6 +38,7 @@ import { pick } from "../../src/handoff.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { stage } from "../../src/loop.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
+import type { Reason } from "../../src/types.ts";
 import { deterministicChecks } from "../../src/qa.ts";
 import { paletteSwatch } from "../../src/request.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
@@ -1756,7 +1757,9 @@ async function erase(all: boolean, staged = false) {
     5,
   );
   assert.equal(result.error.code, "qa_found_nothing");
-  assert.ok(result.error.message.includes(`frame-count: frame ${all ? 1 : 2} of 4 is empty`));
+  const frames = result.qa.find((r: Reason) => r.check === "frame-count");
+  assert.equal(frames.passed, false);
+  assert.deepEqual(frames.emptyFrame, { index: all ? 1 : 2, count: 4 });
 }
 test("erase one applied frame", () => erase(false));
 test("erase all applied frames", () => erase(true));
