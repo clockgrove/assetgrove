@@ -73,6 +73,8 @@ test("deep records supply credits, rebuild and adoption", async () => {
   manifest.history.a.b.c.d.calls[0].outputGrant = {
     license: "MIT",
     plan: "test",
+    commercial: true,
+    relabel: true,
     attribution: "Example Artist",
   };
   await writeFile(path, JSON.stringify(manifest));
@@ -118,13 +120,8 @@ test("missing records and unrelated objects leave the card without provenance", 
   const { targetDir, pick } = await library();
   await pick("shelter", { history: token });
   const path = join(targetDir, "assets/manifests/fern/shelter.json");
-  await writeFile(
-    path,
-    JSON.stringify({
-      made: { route: "other", models: [] },
-      history: [{ route: "other", license: "MIT" }, { models: [] }],
-    }),
-  );
+  const history = [{ route: "other", license: "MIT" }, { models: [] }];
+  await writeFile(path, JSON.stringify({ made: { route: "other", models: [] }, history }));
   const report = await disclose(targetDir);
   assert.deepEqual(report.withoutProvenance, [
     join(targetDir, "assets/source/fern/fern-shelter.md"),
