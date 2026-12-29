@@ -43,6 +43,8 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 - **The cross-direction checks catch real differences:** `direction-frame-size` named a direction losing figures in 7 of 8 fills, `direction-footprint` off-centre ones.
 - **Ask for six frames:** four make the sheet model draw a fifth figure on most sheets; six fill the 3 × 2 grid.
 
+Action QA, direct strip QA, fix-frame and library mirrors read the uniform time from the card and the anchor from provenance. Direct paths match a neighbouring card by resource. Frame edits in request-change share the same registration point so repaired feet stay level with adjacent frames. The QA or fix-frame anchor flag and mirror spec time take precedence. Missing values fall back to bottom centre and the profile time. Mirror imports can store only one time and no playback direction, so planning refuses cards with per-frame times or a direction before spending.
+
 ## Handedness: mirrors fail by construction, the decision is measured
 
 - **A mirror fails with no model asked.** Flipping swaps left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.

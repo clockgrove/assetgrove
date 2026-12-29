@@ -220,10 +220,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     if (s.how === "mirror" && s.from.assetId !== undefined)
       mirrorSources.set(
         s.facing,
-        await readMirrorSource(
-          { assetId: s.from.assetId, strip: s.from.strip as string },
-          grid.frame,
-        ),
+        await readMirrorSource(existing.find((f) => f.facing === s.from.facing)!, grid.frame),
       );
   const rendering = await modelOf(
     args,
@@ -655,7 +652,9 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
           }),
           ...(p.spec.value.gait !== undefined && { gait: p.spec.value.gait }),
           ...(p.spec.value.anchor && { anchor: p.spec.value.anchor }),
-          ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
+          ...(p.spec.value.frames?.durationMs !== undefined && {
+            durationMs: p.spec.value.frames.durationMs,
+          }),
         });
         imports.push({
           facing,

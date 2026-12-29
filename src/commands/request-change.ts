@@ -68,7 +68,7 @@ import { pickedRecord } from "../library/picked.ts";
 import { currentProvenance, freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
-import { anchorMembers, checkAnchor, versionExtent, frameLayoutOf } from "../library/extent.ts";
+import { anchorMembers, checkAnchor, versionExtent, stripGeometry } from "../library/extent.ts";
 import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
@@ -286,8 +286,9 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const isAudio = generators.find((g) => g.kind === source.spec.kind)?.media === "audio";
   const kind = jobKind(regions, is3d, isAudio);
   const picked = kind === "frame" ? pickedRecord(asset.mediaPath, asset.assetId) : undefined;
-  const layout = frameLayoutOf(picked?.record?.parameters);
-  const stripFrame = layout && { width: layout.width, height: layout.height };
+  const geometry =
+    picked && stripGeometry(picked.record?.parameters, () => profileFrame(source.profile));
+  const stripFrame = geometry?.frame;
   const profile = withSettingsLoudness(source.profile, ctx.settings.audio?.loudness);
   if (kind === "audio") {
     const extent = await versionExtent(asset, version);
@@ -598,6 +599,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     sourceCandidate,
     sourceProvenance,
     stripFrame,
+    stripAnchor: geometry?.anchor,
     adoptedSteps: made !== version ? sourceProvenance?.steps : undefined,
     providers,
     capUsd,
@@ -1094,7 +1096,7 @@ version is appended with answers naming the requests. The run that made the asse
           callers.map((caller, index) => async (): Promise<void> => {
             try {
               if (job === "fix-frame") {
-                const anchor = defaultAnchor(frame);
+                const anchor = prepared.stripAnchor ?? defaultAnchor(frame);
                 let strip = original;
                 let provenance: Provenance | undefined = sourceProvenance;
                 const choice = await choose();

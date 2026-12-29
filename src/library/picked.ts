@@ -28,6 +28,10 @@ export function libraryRootOf(dir: string, address: string): { root: string; gam
 
 /** The card id beside `dir` whose `resource` is `file`. */
 export function cardFor(dir: string, file: string): string | undefined {
+  return matchingCard(dir, file)?.id;
+}
+
+export function matchingCard(dir: string, file: string) {
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".md") || name === "index.md" || name === "log.md") continue;
     try {
@@ -35,7 +39,8 @@ export function cardFor(dir: string, file: string): string | undefined {
         readFileSync(libraryPath(dir, dir, name, file), "utf8"),
         join(dir, name),
       );
-      if (card.data["resource"] === file) return name.slice(0, -".md".length);
+      if (card.data["resource"] === file)
+        return { id: name.slice(0, -".md".length), path: join(dir, name), data: card.data };
     } catch {
       // Not a card.
     }
