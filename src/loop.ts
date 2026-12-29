@@ -17,6 +17,7 @@ import { join, posix, resolve } from "node:path";
 import {
   DIGITAL_SOURCE_TYPES,
   embedDigitalSourceType,
+  modelEditSourceType,
   readDigitalSourceType,
   metadataStep,
 } from "./metadata.ts";
@@ -712,8 +713,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         if (spec.keyPose && call.records.some((record) => record.operation === "edit")) {
           const source = new Uint8Array(await readFile(resolve(options.specDir, spec.keyPose)));
           const sourceType = readDigitalSourceType(source, sniffMediaType(source));
-          if (sourceType !== DIGITAL_SOURCE_TYPES.generated)
-            digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
+          digitalSourceType = modelEditSourceType(sourceType);
         }
         const bytes = embedDigitalSourceType(
           generated.output.bytes,

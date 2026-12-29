@@ -7,6 +7,7 @@ import { resolveProgram } from "../approvals.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   combineDigitalSourceTypes,
+  modelEditSourceType,
   readDigitalSourceType,
 } from "../metadata.ts";
 import { InputError } from "../errors.ts";
@@ -149,10 +150,7 @@ export const materialEngine: ImageEngine = {
                   ],
                 );
                 bytes = result.bytes;
-                digitalSourceType =
-                  digitalSourceType === DIGITAL_SOURCE_TYPES.generated
-                    ? DIGITAL_SOURCE_TYPES.generated
-                    : DIGITAL_SOURCE_TYPES.composite;
+                digitalSourceType = modelEditSourceType(digitalSourceType);
               }
               inputHash = sha256(bytes);
               const source = decodeImage(bytes);

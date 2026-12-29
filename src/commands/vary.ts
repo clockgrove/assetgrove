@@ -21,8 +21,7 @@ import type { Raster } from "../image/raster.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { framesOf } from "../frames.ts";
 import { mediaOf } from "../media.ts";
-import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
-import type { DigitalSourceType } from "../metadata.ts";
+import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
 import { readRun, spendProfile } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -234,8 +233,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
       "Draw a variation of it: keep the subject, identity, design, palette, style, framing and scale; change only incidental detail.",
       "No text.",
     ].join("\n");
-    const sourceType = (candidate.provenance.digitalSourceType ??
-      DIGITAL_SOURCE_TYPES.generated) as DigitalSourceType;
+    const editType = modelEditSourceType(candidate.provenance.digitalSourceType);
     const rows: CompareRow[] = [];
     const variations: Array<Record<string, unknown>> = [];
     const shown: Array<{ number: number; image: Raster }> = [];
@@ -278,7 +276,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
         step = "variation output preparation";
         const extension = extensionOf(image.mediaType);
         const name = `v${index + 1}`;
-        const bytes = embedDigitalSourceType(image.bytes, image.mediaType, sourceType);
+        const bytes = embedDigitalSourceType(image.bytes, image.mediaType, editType);
         await writeFile(join(dir, `${name}.${extension}`), bytes);
         const calls = caller.records;
         const provenance: Provenance = {
@@ -300,7 +298,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
           finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
           costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
           calls,
-          digitalSourceType: sourceType,
+          digitalSourceType: editType,
         };
         delete provenance.steps;
         await writeFile(

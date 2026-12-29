@@ -77,8 +77,7 @@ import { missingAnswer, missingCheck, pictureCheck } from "../picture-check.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
-import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
-import type { DigitalSourceType } from "../metadata.ts";
+import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { applyStability, kindQaRegistry, mergeFiltering } from "../qa/stability.ts";
 import { parseRegions } from "../regions.ts";
@@ -1049,8 +1048,7 @@ version is appended with answers naming the requests. The run that made the asse
           sha256: sha256(maskBytes),
         };
       }
-      const sourceType = (sourceProvenance?.digitalSourceType ??
-        DIGITAL_SOURCE_TYPES.generated) as DigitalSourceType;
+      const editType = modelEditSourceType(sourceProvenance?.digitalSourceType);
       const frames = [
         ...new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : []))),
       ].sort((a, b) => a - b);
@@ -1376,7 +1374,7 @@ version is appended with answers naming the requests. The run that made the asse
               finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
               costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
               calls,
-              digitalSourceType: sourceType,
+              digitalSourceType: editType,
             };
             delete provenance.steps;
             const steps = [...(adoptedSteps ?? []), ...(fitted?.steps ?? [])];
@@ -1396,7 +1394,11 @@ version is appended with answers naming the requests. The run that made the asse
           const extension = extensionOf(made.mediaType);
           const stem = filtered ? `filtered-${id}` : id;
           const file = `${stem}.${extension}`;
-          const bytes = embedDigitalSourceType(made.bytes, made.mediaType, sourceType);
+          const bytes = embedDigitalSourceType(
+            made.bytes,
+            made.mediaType,
+            made.provenance.digitalSourceType!,
+          );
           await writeFile(join(dir, file), bytes);
           await writeFile(
             join(dir, `${stem}.provenance.json`),

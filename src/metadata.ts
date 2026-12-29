@@ -75,6 +75,14 @@ export function combineDigitalSourceTypes(values: readonly DigitalSourceType[]):
   return values[0]!;
 }
 
+/** A model contributes generated media even when the source carries no declaration. */
+export function modelEditSourceType(source: DigitalSourceType | undefined): DigitalSourceType {
+  return combineDigitalSourceTypes([
+    source ?? DIGITAL_SOURCE_TYPES.undeclared,
+    DIGITAL_SOURCE_TYPES.generated,
+  ]);
+}
+
 export function metadataStep(value: DigitalSourceType, pixelHashes: string[]): TransformStep {
   return {
     op: "embed-digital-source-type",

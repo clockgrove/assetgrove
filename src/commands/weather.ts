@@ -23,7 +23,7 @@ import { reviewAssetId } from "../library/relations.ts";
 import { assetIdOf } from "../library/write.ts";
 import { licenseFields } from "../license.ts";
 import { type RunRecord, type StagedCandidate, writeRun } from "../loop.ts";
-import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
+import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
 import type { ProviderSet } from "../providers/index.ts";
 import { bindProvenance } from "../provenance-binding.ts";
 import { loadReference, sha256 } from "../request.ts";
@@ -175,7 +175,7 @@ export async function makeWeather(
       restoreWords(before, edited, words);
       const output = editedFields(candidate, run.profile, edited);
       step = "version output preparation";
-      const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
+      const digitalSourceType = modelEditSourceType(candidate.provenance.digitalSourceType);
       const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
       const calls = caller.records;
       const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
