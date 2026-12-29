@@ -1,0 +1,174 @@
+import "../fixtures/env.ts";
+import { realpathSync } from "node:fs";
+import { z } from "zod";
+import { gitTarget } from "../fixtures/git.ts";
+import { failureOutcome } from "../../src/commands/result.ts";
+import { lfsObjectPath } from "../../src/library/lfs.ts";
+import {
+  PRESETS,
+  type FamiliesPreset,
+  type HandedOffFamily,
+} from "../../src/handoff/presets/index.ts";
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
+import { writeToTarget } from "../../src/handoff.ts";
+import type { TargetWrite } from "../../src/handoff.ts";
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { sha256Hex } from "../../src/library/canonical.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { cli } from "../../src/testing/cli.ts";
+import type { AssetSpec, Provenance } from "../../src/types.ts";
+import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
+const provenance: Provenance = {
+  digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+  generator: "sprite-strip",
+  route: "scripted",
+  models: ["scripted"],
+  prompt: "a grey fox",
+  parameters: {},
+  requestIds: [],
+  referenceHashes: [],
+  bibleVersion: "synthetic-1",
+  license: "MIT",
+  providerTerms: [],
+  startedAt: "2026-01-01T00:00:00.000Z",
+  finishedAt: "2026-01-01T00:00:01.000Z",
+  costUsd: 0,
+  calls: [],
+};
+/** A strip of `count` 16x8 frames, each its own colour. */
+function strip(seed: number, count: number) {
+  const r = createRaster(16 * count, 8);
+  for (let i = 0; i < count; i++)
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 16; x++) setPixel(r, i * 16 + x, y, [seed + i * 7, x * 9, y * 9, 255]);
+  return encodePng(r);
+}
+
+const idle = "assets/source/fern/idle.png";
+const page = "atlas/sprites-0.png";
+const frames = { width: 16, height: 8, count: 4, durationMs: 90 };
+
+async function setup(atlas = false) {
+  const target = gitTarget(realpathSync(await mkdtemp(join(tmpdir(), "handoff-lfs-"))));
+  let seen: HandedOffFamily[] = [];
+  const collect: FamiliesPreset = {
+    name: "test:collect",
+    scope: "families",
+    optionsSchema: z.strictObject({}),
+    write: async (ctx) => {
+      seen = ctx.families;
+      return [];
+    },
+    check: async () => [],
+  };
+  const profile = syntheticProfile({
+    handoff: atlas
+      ? [{ preset: "atlas-pack" }]
+      : [{ preset: "manifest" }, { preset: collect.name }],
+  });
+  delete profile.validator;
+  const pick = (family: string) =>
+    writeToTarget({
+      profile,
+      targetDir: target,
+      registry: { ...CORE_REGISTRY, presets: new Map([...PRESETS, [collect.name, collect]]) },
+      spec: { ...shelterSpec, animationFamily: family } as AssetSpec,
+      bibleVersion: "v1",
+      output: {
+        bytes: strip(family === "idle" ? 10 : 60, 4),
+        mediaType: "image/png",
+        extension: "png",
+        fields: { frames },
+      },
+      provenance,
+      run: { runId: "r1", candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
+    });
+  await pick("idle");
+  const path = (rel: string) => join(target, rel);
+  const bytes = await readFile(path(idle));
+  const point = async (rel: string, local = true) => {
+    const data = await readFile(path(rel));
+    const oid = sha256Hex(data);
+    if (local) {
+      const file = lfsObjectPath(path(".git"), oid);
+      await mkdir(join(file, ".."), { recursive: true });
+      await writeFile(file, data);
+    }
+    await writeFile(
+      path(rel),
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${data.length}\n`,
+    );
+  };
+  const check = async () => {
+    await writeFile(path("profile.json"), JSON.stringify(profile));
+    return cli(["atlas", "check", "--target", target, "--profile", path("profile.json"), "--json"]);
+  };
+  return { path, bytes, point, check, walk: () => pick("walk"), families: () => seen };
+}
+
+test("resolved idle strip reaches the preset with its card hash and four frames", async () => {
+  const f = await setup();
+  await f.point(idle);
+  await f.walk();
+  const family = f.families().find((x) => x.name === "idle")!;
+  assert.deepEqual(Buffer.from(family.content!), f.bytes);
+  assert.equal(family.sha256, sha256Hex(f.bytes));
+  assert.deepEqual(family.frames, frames);
+});
+
+test("unavailable idle object stops before writing and identifies the fetch", async () => {
+  const f = await setup();
+  await f.point(idle, false);
+  const files = () => readdir(f.path("assets"), { recursive: true });
+  const before = await files();
+  await assert.rejects(
+    f.walk(),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes(`git lfs pull -I "${idle}"`),
+  );
+  assert.deepEqual(await files(), before);
+});
+
+test("atlas-pack repacks a local page object and preserves both sprites", async () => {
+  const f = await setup(true);
+  await f.point(page);
+  await f.walk();
+  const result = await f.check();
+  assert.equal(result.code, 0);
+  assert.deepEqual(JSON.parse(result.stdout).sprites, ["fern-idle", "fern-walk"]);
+});
+
+test("card mismatch stops a family hand-off even for a valid local object", async () => {
+  const f = await setup();
+  await writeFile(f.path(idle), strip(90, 4));
+  await f.point(idle);
+  await assert.rejects(
+    f.walk(),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes(idle),
+  );
+});
+
+test("ordinary strips keep their files and family content", async () => {
+  const f = await setup();
+  await f.walk();
+  assert.deepEqual(await readFile(f.path(idle)), f.bytes);
+  for (const family of f.families())
+    assert.deepEqual(Buffer.from(family.content!), await readFile(f.path(family.media)));
+  assert.deepEqual(
+    f.families().map((x) => x.name),
+    ["idle", "walk"],
+  );
+});
+
+test("atlas checks accept local page and strip objects", async () => {
+  const f = await setup(true);
+  await f.point(page);
+  await f.point(idle);
+  const result = await f.check();
+  assert.equal(result.code, 0);
+  assert.deepEqual(JSON.parse(result.stdout).problems, []);
+});
