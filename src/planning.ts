@@ -1945,7 +1945,9 @@ export async function applyPlan(
       const missing = identity?.unscored
         ? unanswered(identityReasons[0]!.check, identityReasons[0]!.source, identity.reason)
         : undefined;
+      const allowedPalette = style.color.rule === "palette" ? style.color.palette : [];
       const candidate = {
+        allowedPalette,
         id,
         file,
         mediaType: "image/png",
@@ -1972,7 +1974,7 @@ export async function applyPlan(
             x: Math.floor(prepared.postprocess.frame.width / 2),
             y: prepared.postprocess.frame.height - 1,
           },
-          palette: style.color.rule === "palette" ? usedPalette(strip, style.color.palette) : [],
+          palette: usedPalette(strip, allowedPalette),
           bounds: styled.bounds,
         },
         provenance,

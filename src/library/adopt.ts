@@ -9,6 +9,7 @@ import type { RuleFinding } from "../project-rules.ts";
  * `compositeWithTrainedAlgorithmicMedia` and its optional C2PA credentials name the AI-made original as the
  * `parentOf` ingredient; the provenance gets a `human-edit` step.
  */
+import { editedFields } from "../image/edited-fields.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -357,7 +358,9 @@ export async function adoptSource(
     mediaType:
       candidate.mediaType ?? markableMediaType(asset.resource) ?? "application/octet-stream",
     extension: candidate.extension ?? extension,
-    fields: candidate.fields ?? {},
+    fields: Array.isArray(candidate.fields?.["palette"])
+      ? editedFields(candidate, run.profile, rasterOf(edited)).fields
+      : (candidate.fields ?? {}),
     ...(sidecars.length > 0 && { sidecars }),
     ...(candidate.provenance !== undefined && { provenance: candidate.provenance }),
   };

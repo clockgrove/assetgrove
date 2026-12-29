@@ -223,6 +223,8 @@ export function planStage(options: {
 
 /** A candidate that passed QA, as staged for the author. */
 export interface StagedCandidate {
+  /** Complete colour choices for later edits, separate from the used manifest colours. */
+  allowedPalette?: string[];
   id: string;
   /** File name inside the run directory. */
   file: string;
@@ -819,6 +821,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         sha256: sha256(bytes),
         reasons: qa.reasons,
         fields: generated.output.fields,
+        ...(generated.allowedPalette && { allowedPalette: generated.allowedPalette }),
         provenance,
         ...(generated.summary !== undefined && {
           summary: { ...generated.summary, operation: "vision", model: routes["vision"].model },

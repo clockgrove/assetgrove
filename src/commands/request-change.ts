@@ -1,4 +1,5 @@
 import { editStyleReferences } from "../style-references.ts";
+import { editedFields } from "../image/edited-fields.ts";
 import {
   isCandidateCrash,
   crashMessage,
@@ -1395,6 +1396,7 @@ version is appended with answers naming the requests. The run that made the asse
             ctx.log(`candidate ${index + 1}/${candidates}: filtered by QA`);
             continue;
           }
+          const output = editedFields(sourceCandidate, source.profile, made.image);
           const numbers = made.comparison ? comparisonFields(made.comparison) : undefined;
           staged.push({
             id,
@@ -1403,10 +1405,8 @@ version is appended with answers naming the requests. The run that made the asse
             extension,
             sha256: sha256(bytes),
             reasons: [...(numbers?.reasons ?? []), ...checkReasons],
-            fields:
-              made.bounds !== undefined
-                ? { ...(sourceCandidate?.fields ?? {}), bounds: made.bounds }
-                : (sourceCandidate?.fields ?? {}),
+            ...output,
+            ...(made.bounds !== undefined && { fields: { ...output.fields, bounds: made.bounds } }),
             provenance: made.provenance,
           });
           if (currentRunScope()?.checkpoint) await writeRun(dir, editRecord());

@@ -2,7 +2,7 @@
 
 ## Manifest palettes describe the delivered pixels
 
-Games build colour tables from `output.palette`. Filter the allowed palette in order to colours present in pixels with nonzero alpha, using lowercase hex across stage, apply and sheet imports. Keep the whole allowed palette for model inputs, checks and plan digests.
+Games build colour tables from `output.palette`. Filter the allowed palette in order to colours present in pixels with nonzero alpha, using lowercase hex across stage, apply and sheet imports. Keep the whole allowed palette for model inputs, checks and plan digests. Save it separately on staged candidates so edits and hand adoption can measure the final pixels even when a previously unused bible colour appears.
 
 ## Staging a list checks every file before publishing runs
 

@@ -150,7 +150,7 @@ for (const edited of [true, false]) {
 test("edited manifest palette tracks adoption and the next requested change", async () => {
   const profile = libraryProfile();
   profile.style = { color: { rule: "palette", palette: ["#FA0A0A", "#AA5A64", "#5A78A0"] } };
-  profile.manifest = { ...profile.manifest, palette: "{{output.palette?}}" };
+  Object.assign(profile.manifest as object, { palette: "{{output.palette?}}" });
   const { dir, card, runs } = await project(undefined, undefined, { profile });
   const path = join(runs, "r1/run.json");
   const run = await json(path);

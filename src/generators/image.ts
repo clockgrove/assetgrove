@@ -460,10 +460,11 @@ async function finish(
     : backgrounds.every((b) => b === null)
       ? "native-alpha"
       : "matting";
+  const rule =
+    style === undefined ? bible.palette : style.color.rule === "palette" ? style.color.palette : [];
   let palette: string[];
   let deterministic: Reason[];
   if (style) {
-    const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
       frameCount: grid.count,
@@ -573,6 +574,7 @@ async function finish(
         palette,
       },
     },
+    allowedPalette: rule,
     qa: combineQa([...deterministic, ...lettering], vision, [cutout, ...holed], checked.reasons),
     prompt,
     parameters: {
@@ -690,6 +692,7 @@ async function finishFullFrame(
         palette: usedPalette(strip, rule),
       },
     },
+    allowedPalette: rule,
     qa: combineQa([...deterministic, ...lettering], vision, checked.reasons),
     prompt,
     parameters: {

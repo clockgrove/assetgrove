@@ -55,6 +55,8 @@ export interface GeneratorContext {
 }
 
 export interface GeneratedCandidate {
+  /** Complete colour choices for later edits, separate from the used manifest colours. */
+  allowedPalette?: string[];
   output: MediaOutput;
   qa: QaResult;
   /** The prompt that defines the candidate (for animation, the key-pose prompt). */

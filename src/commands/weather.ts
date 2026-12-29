@@ -1,4 +1,5 @@
 import { sourceRecord } from "../image/region.ts";
+import { editedFields } from "../image/edited-fields.ts";
 import type { LoadedReference } from "../types.ts";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -172,6 +173,7 @@ export async function makeWeather(
       const moved = drift > MAX_LAYOUT_DRIFT;
       step = "word restoration";
       restoreWords(before, edited, words);
+      const output = editedFields(candidate, run.profile, edited);
       step = "version output preparation";
       const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
       const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
@@ -233,7 +235,8 @@ export async function makeWeather(
             mediaType: "image/png",
             extension: "png",
             sha256: sha256(bytes),
-            fields: { ...candidate.fields, weatherSet: provenance.weatherSet },
+            ...output,
+            fields: { ...output.fields, weatherSet: provenance.weatherSet },
             provenance,
             reasons: [
               {
