@@ -21,6 +21,7 @@ import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
 import { RENDER_ROUTE, renderFrames, type modelSource } from "../sprite/render.ts";
+import { frameDurationMs } from "../frames.ts";
 import type { FrameLayout, KindTraits } from "../frames.ts";
 import type { AssetSpec, Point, Size, TargetProfile } from "../types.ts";
 import { basename } from "node:path";
@@ -146,6 +147,7 @@ export async function readMirrorSource(
       `${read.name} cannot be mirrored: a mirror import cannot preserve per-frame times or playback direction. Generate this facing instead (generateFacings).`,
     );
   const { digitalSourceType, ...rest } = read;
+  const durationMs = frameDurationMs(rest);
   if (digitalSourceType === undefined)
     throw new InputError(
       `${read.name} declares no digital source type, in its bytes or its provenance, so write-families would refuse its mirror. Generate this facing instead (generateFacings).`,
@@ -161,7 +163,7 @@ export async function readMirrorSource(
   return {
     frame: rest.frame,
     frameCount: rest.frameCount,
-    ...(rest.durationMs !== undefined && { durationMs: rest.durationMs }),
+    ...(durationMs !== undefined && { durationMs }),
     ...(rest.anchor && { anchor: rest.anchor }),
     digitalSourceType,
     sha256: rest.sha256,
@@ -184,6 +186,7 @@ export async function readSourceStrip(
   frameCount: number;
   anchor?: Point;
   durationMs?: number;
+  durationsMs?: number[];
   digitalSourceType?: DigitalSourceType;
   sha256: string;
   /** Set when the strip is marked `use: local`: no frame of it may be sent. */
@@ -216,6 +219,7 @@ export async function readSourceStrip(
     width,
     frame,
     frameCount,
+    ...(source.frames?.durationsMs && { durationsMs: source.frames.durationsMs }),
     ...(source.frames?.durationMs !== undefined && { durationMs: source.frames.durationMs }),
     ...(anchor && { anchor }),
     ...(digitalSourceType !== undefined && { digitalSourceType }),

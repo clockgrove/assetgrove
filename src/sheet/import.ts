@@ -1083,7 +1083,7 @@ export async function writeFamilies(
   const renamedFamily = record.spec ? record.spec.writtenAs : renamedSpecFamily(record, grouping);
   const choices = new Map(
     grouping.families.map((f) => {
-      webpFrameMs(frameDurationMs(f.durationMs ?? record.durationMs, record.profile));
+      webpFrameMs(frameDurationMs(f.durationMs === undefined ? record : f, record.profile));
       const { template, judgedTemplate } = importTemplate(
         record,
         f.name,
@@ -1510,7 +1510,7 @@ export async function writeFamilies(
       const previewFile = `preview/${s.family.name}.png`;
       await writeFile(join(options.importDir, previewFile), bytes);
       const { frame, anchor } = s.layout;
-      const durationMs = frameDurationMs(s.layout.durationMs, record.profile);
+      const durationMs = frameDurationMs(s.layout, record.profile);
       const stripFrames = splitStrip(strip, frame);
       const animation = animationQa(
         {
@@ -1593,7 +1593,7 @@ export async function writeFamilies(
   const previewPath = join(options.importDir, PREVIEW_FILE);
   await writeFile(
     previewPath,
-    previewHtml(previews, record.frame, frameDurationMs(record.durationMs, record.profile)),
+    previewHtml(previews, record.frame, frameDurationMs(record, record.profile)),
   );
   if (commonScale !== undefined) record.scale ??= commonScale;
   record.written = [

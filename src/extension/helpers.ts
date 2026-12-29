@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readWavLoop } from "../audio/engine.ts";
+import { frameDurationMs } from "../frames.ts";
 import { biblePalette } from "../bible.ts";
 import { applyStyle } from "../image/apply-style.ts";
 import {
@@ -73,6 +74,7 @@ export const raster = Object.freeze({
   grid: sideBySide,
   /** A spec's frame size and count, from the spec and the target profile. */
   frameGrid,
+  frameDurationMs,
 });
 
 /** Core's deterministic QA checks: free, reproducible, no provider call. */

@@ -151,3 +151,13 @@ test("onionSkinSheet marks flagged frames with a red border", () => {
   assert.deepEqual(getPixel(plain, cellW, 0), [236, 236, 236, 255]);
   assert.deepEqual(getPixel(flagged, 0, 0), [236, 236, 236, 255]);
 });
+
+test("loop preview rounds each recorded interval separately", () => {
+  const bytes = loopPreview([frameWith(1, RED), frameWith(2, BLUE)], { durationMs: [50.4, 150.5] });
+  assert.deepEqual(
+    chunks(bytes)
+      .filter((c) => c.tag === "ANMF")
+      .map((c) => u24(bytes, c.start + 12)),
+    [50, 151],
+  );
+});

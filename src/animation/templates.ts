@@ -11,8 +11,29 @@ import type { AnimationThresholds, GaitRule, MotionBeat, MotionTemplate } from "
 /** The template value that declares, or the decision that answers, that no template applies. */
 export const NO_TEMPLATE = "none";
 
+/** Frame starts plus the cycle end. At a midpoint prefer the later pose. */
+export function nearestStart(starts: number[], time: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (time < (starts[mid]! + starts[mid + 1]!) / 2) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
 /** Zero-based frame nearest the beat. Only a loop wraps back to the first frame. */
-export function beatFrameIndex(template: MotionTemplate, beat: MotionBeat, count: number): number {
+export function beatFrameIndex(
+  template: MotionTemplate,
+  beat: MotionBeat,
+  count: number,
+  starts?: number[],
+): number {
+  if (starts) {
+    const span = starts[template.loop ? count : count - 1]!;
+    return nearestStart(starts, beat.at * span) % count;
+  }
   return template.loop ? Math.round(beat.at * count) % count : Math.round(beat.at * (count - 1));
 }
 
