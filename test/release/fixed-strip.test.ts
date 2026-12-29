@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
+import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
@@ -32,7 +33,10 @@ async function setup(t: TestContext) {
   const profile = join(root, "profile.json");
   const recipe = join(root, "tidy.json");
   const { strip } = syntheticStrip({ count: 8, style: "painterly", motion: "walk" });
-  await writeFile(original, encodePng(strip));
+  await writeFile(
+    original,
+    embedDigitalSourceType(encodePng(strip), "image/png", DIGITAL_SOURCE_TYPES.human),
+  );
   await writeFile(
     profile,
     JSON.stringify(syntheticProfile({ frames: { width: 64, height: 64, durationMs: 100 } })),
@@ -140,6 +144,14 @@ test("matching raw outputs can follow unrelated ones and are required", async (t
 test("mismatched strip bytes refuse the fixed record", async (t) => {
   const { original, fix, render } = await setup(t);
   const first = await fix(original, 2);
+  await writeFile(first.stripPath, await readFile(original));
+  assert.equal((await fix(first.stripPath, 3, 2)).error.code, "provenance_mismatch");
+  assert.equal((await render(first.stripPath, 2)).error.code, "provenance_mismatch");
+});
+
+test("a fixed recipe record with changed bytes fails binding checks", async (t) => {
+  const { original, tidy, fix, render } = await setup(t);
+  const first = await fix(await tidy(), 2);
   await writeFile(first.stripPath, await readFile(original));
   assert.equal((await fix(first.stripPath, 3, 2)).error.code, "provenance_mismatch");
   assert.equal((await render(first.stripPath, 2)).error.code, "provenance_mismatch");
