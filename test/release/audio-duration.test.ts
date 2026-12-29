@@ -1,0 +1,153 @@
+import { approve, ledgerPath } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { CORE_ADAPTERS, scriptedAdapter } from "../../src/providers/adapter.ts";
+import { resolveRoute } from "../../src/routes.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
+import { useSigning } from "../fixtures/signing.ts";
+
+after(cleanAudioProjects);
+
+const loop = (loopS: number) => ({ kind: "ambience", loopS });
+const track = (durationS: number) => ({ kind: "music", form: "track", durationS });
+const effect = (maxDurationS: number) => ({ kind: "sfx", maxDurationS });
+const ledger = () => (existsSync(ledgerPath) ? readFileSync(ledgerPath, "utf8") : "");
+
+// Resolve the provider's actual route, then serve it offline with paid scripted calls.
+async function stage(provider: string, model: string | undefined, spec: object, dry: boolean) {
+  const adapter = CORE_ADAPTERS.find((a) => a.id === provider)!;
+  const audio = resolveRoute(
+    { roles: model ? { audio: { provider, model } } : {}, routes: {} },
+    "audio",
+    [{ id: provider, adapter, settings: {} }],
+  );
+  const p = await audioProject();
+  const script = join(p.dir, "paid.ts");
+  await writeFile(
+    script,
+    `import tone from "${pathToFileURL(AUDIO_SCRIPT).href}";
+    export default { ...tone, paid:true, audio(req) { return {...tone.audio(req), costUsd:${audio.estimatedCostUsd}}; } };`,
+  );
+  approve(script);
+  await useSigning();
+  const defaults = scriptedAdapter.defaultRoutes!;
+  scriptedAdapter.defaultRoutes = { ...defaults, audio };
+  try {
+    const file = await p.spec({ assetId: "sample", brief: "gentle wind", ...spec });
+    const r = await cli([
+      "stage",
+      "--spec",
+      file,
+      "--profile",
+      p.profilePath,
+      "--bible",
+      p.bible,
+      "--runs",
+      p.runs,
+      "--candidates",
+      "1",
+      "--provider-script",
+      script,
+      "--json",
+      ...(dry ? ["--dry-run"] : []),
+    ]);
+    return { code: r.code, doc: JSON.parse(r.stdout), detail: r.stdout + r.stderr };
+  } finally {
+    scriptedAdapter.defaultRoutes = defaults;
+  }
+}
+
+for (const [name, provider, model, examples] of [
+  [
+    "Seed",
+    "openrouter",
+    undefined,
+    [
+      [loop(120), 120.51, 120],
+      [track(180), 180, 120],
+    ],
+  ],
+  [
+    "Stability",
+    "stability",
+    undefined,
+    [
+      [effect(0.5), 0.5, 1],
+      [track(200), 200, 190],
+    ],
+  ],
+  [
+    "Stability 3",
+    "stability",
+    "stable-audio-3.0",
+    [
+      [effect(0.5), 0.5, 1],
+      [track(381), 381, 380],
+    ],
+  ],
+  ["ElevenLabs", "elevenlabs", undefined, [[loop(30), 30.51, 30]]],
+  [
+    "existing Lyria",
+    "openrouter",
+    "google/lyria-4",
+    [
+      [track(44.99), 44.99, 45],
+      [track(307.01), 307.01, 307],
+    ],
+  ],
+  [
+    "existing Cloudflare",
+    "cloudflare",
+    undefined,
+    [
+      [effect(0.49), 0.49, 0.5],
+      [loop(30), 30.51, 30],
+    ],
+  ],
+  ["existing Sound", "codex-sound", "sound", [[track(180.1), 180.1, 180]]],
+] as const) {
+  for (const dry of [true, false])
+    test(`${name} ${dry ? "dry run" : "stage"} refuses impossible lengths before spend`, async () => {
+      const before = ledger();
+      for (const [spec, asked, bound] of examples) {
+        const r = await stage(provider, model, spec, dry);
+        assert.deepEqual([r.code, r.doc.error?.code], [2, "invalid_input"], r.detail);
+        if (provider !== "codex-sound") {
+          const seconds = Array.from(
+            String(r.doc.error.message).matchAll(/(\d+(?:\.\d+)?) s\b/g),
+            (m) => Number(m[1]),
+          );
+          assert.equal(seconds[0], asked, r.detail);
+          assert.ok(seconds.slice(1).includes(bound), r.detail);
+        }
+        assert.equal(ledger(), before);
+      }
+    });
+}
+
+for (const [provider, model, spec, estimate] of [
+  ["openrouter", undefined, loop(119), 0.3],
+  ["stability", undefined, track(190), 0.08],
+  ["elevenlabs", undefined, loop(20), 0.06],
+  ["stability", "stable-audio-3.0", track(200), 0.08],
+] as const) {
+  const seeded = provider === "stability";
+  test(`${model ?? provider} fits ${seeded ? "seeded " : ""}audio at the original estimate`, async () => {
+    const input = seeded ? { ...spec, seed: 42 } : spec;
+    const dry = await stage(provider, model, input, true);
+    assert.equal(dry.code, 0, dry.detail);
+    const job = dry.doc.jobs.find((j: { operation: string }) => j.operation === "audio");
+    assert.equal(job.estimatedCostUsd, estimate);
+    const made = await stage(provider, model, input, false);
+    assert.equal(made.code, 0, made.detail);
+    const run = JSON.parse(readFileSync(join(made.doc.runDir, "run.json"), "utf8"));
+    const [call] = run.candidates[0].provenance.calls;
+    assert.equal(call.model, job.model);
+    if (seeded) assert.equal(call.seed, 42);
+  });
+}
