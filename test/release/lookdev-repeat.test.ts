@@ -43,7 +43,7 @@ async function fixture() {
     model + ".provenance.json",
     JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human }),
   );
-  async function look(input: string, seasons: string[], runs: string) {
+  async function look(input: string, seasons: string[], runs: string, dry = false) {
     await writeFile(
       profile,
       JSON.stringify({
@@ -91,6 +91,7 @@ async function fixture() {
       runs,
       "--provider-script",
       script,
+      ...(dry ? ["--dry-run"] : []),
       "--json",
     ]);
   }
@@ -124,7 +125,7 @@ async function fixture() {
     pick,
     runDir,
     candidate,
-    repeat: () => look(join(source, "kit.glb"), ["summer"], runs),
+    repeat: (season = "summer", dry = false) => look(join(source, "kit.glb"), [season], runs, dry),
   };
 }
 
@@ -176,4 +177,35 @@ test("a staged look-dev reads named images by their recorded path and hash", asy
   assert.ok((await collect()).includes(tint.name));
   await writeFile(join(runDir, tint.file), encodePng(drawSubject(64, 0)));
   assert.ok(!(await collect()).includes(tint.name));
+});
+
+test("editing an inherited tint changes the dry and executed run directory", async () => {
+  const { source, repeat } = await fixture();
+  const before = JSON.parse((await repeat()).stdout).runDir;
+  const name = "kit.tint.winter.png";
+  const bytes = encodePng(drawSubject(64, 0));
+  await writeFile(join(source, name), bytes);
+  const dry = JSON.parse((await repeat("summer", true)).stdout);
+  assert.notEqual(dry.runDir, before);
+  const result = await repeat();
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const {
+    runDir,
+    candidates: [candidate],
+  } = JSON.parse(result.stdout);
+  assert.equal(runDir, dry.runDir);
+  const tint = candidate.sidecars.find((s: { name: string }) => s.name === name);
+  assert.deepEqual(new Uint8Array(await readFile(join(runDir, tint.file))), bytes);
+});
+
+test("a requested winter coat can regenerate its missing tint", async () => {
+  const { source, repeat } = await fixture();
+  await unlink(join(source, "kit.tint.winter.png"));
+  const result = await repeat("winter");
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  assert.ok(
+    JSON.parse(result.stdout).candidates[0].sidecars.some(
+      (s: { name: string }) => s.name === "kit.tint.winter.png",
+    ),
+  );
 });
