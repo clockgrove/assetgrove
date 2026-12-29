@@ -75,7 +75,7 @@ import type { AssetLocation, LoadedAsset } from "./actions.ts";
 import { sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
-import { currentVersion, recordHead } from "./review.ts";
+import { currentVersion, latestRunVersion, recordHead } from "./review.ts";
 import { AssetIdError } from "./write.ts";
 
 /** The asset's working file, edited by hand. */
@@ -292,15 +292,13 @@ export async function adoptSource(
   targetDir: string,
   edited: Uint8Array,
 ): Promise<AdoptSource> {
-  const made = [...asset.record.versions]
-    .reverse()
-    .find((v) => v.run !== undefined && v.run !== "");
+  const made = latestRunVersion(asset.record);
   if (made === undefined) {
     throw new InputError(
       `${asset.reviewPath} names no run that made ${asset.assetId}; adopt renders the hand-off again from it`,
     );
   }
-  const id = made.run!;
+  const id = made.run;
   if (!SAFE_SEGMENT.test(id)) {
     throw new InputError(
       `${asset.reviewPath} names the run "${id}" for ${asset.assetId}, which is not one path segment; adopt reads only a run or import of the project`,
@@ -490,7 +488,10 @@ export function findProvenance(value: unknown, depth = 0): Provenance | undefine
  */
 export async function currentProvenance(
   asset: LoadedAsset,
-  source: AdoptSource,
+  source: Pick<
+    AdoptSource,
+    "profile" | "spec" | "bibleVersion" | "mediaType" | "extension" | "fields" | "provenance"
+  >,
   targetDir: string,
 ): Promise<Provenance> {
   const sources = (asset.card.data["sources"] ?? []) as { id?: string; resource?: string }[];

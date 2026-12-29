@@ -60,12 +60,12 @@ import { imageSize } from "../model3d/scene.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
-import { freeChecks } from "../library/adopt.ts";
+import { currentProvenance, freeChecks, projectOf } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { anchorMembers, checkAnchor, versionExtent } from "../library/extent.ts";
 import { parseLfsPointer } from "../library/lfs.ts";
-import { appendAnnotation, nextStamp, versionStatus } from "../library/review.ts";
+import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
 import { AssetIdError, writeAtomic } from "../library/write.ts";
 import { missingAnswer, missingCheck, pictureCheck } from "../picture-check.ts";
@@ -154,21 +154,20 @@ function seedOf(text: string): number {
 }
 
 /** The run that made the asset: the newest version's run under the runs directory. */
-async function sourceRun(asset: LoadedAsset, runsDir: string): Promise<RunRecord> {
-  const made = [...asset.record.versions]
-    .reverse()
-    .find((v) => v.run !== undefined && v.run !== "");
+async function sourceRun(asset: LoadedAsset, runsDir: string) {
+  const made = latestRunVersion(asset.record);
   if (made === undefined)
     throw new InputError(
       `${asset.reviewPath} names no run that made ${asset.assetId}; request_change edits from that run's spec and profile`,
     );
-  const id = made.run!;
+  const id = made.run;
   if (!SAFE_SEGMENT.test(id))
     throw new InputError(
       `${asset.reviewPath} names the run "${id}", which is not one path segment`,
     );
   try {
-    return await readRun(join(runsDir, id));
+    const source = await readRun(join(runsDir, id));
+    return { source, made };
   } catch {
     throw new InputError(
       `the run ${id} that made ${asset.assetId} is not in ${runsDir}; give the runs directory that holds it with --runs`,
@@ -274,7 +273,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       `${asset.mediaPath} differs from version ${asset.record.versions.length} of ${asset.assetId} (sha256 ${version.sha256}): adopt the hand edit with \`library adopt\` before requesting a change`,
     );
   const runsDir = resolve(args.runs ?? DEFAULT_RUNS);
-  const source = await sourceRun(asset, runsDir);
+  const { source, made } = await sourceRun(asset, runsDir);
   const registry = ctx.extensions ?? CORE_REGISTRY;
   const generators = [...registry.kinds];
   if (source.spec.kind === "speech")
@@ -288,7 +287,25 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       if (r.shape.kind === "time")
         checkAnchor({ time: { start: r.shape.start, end: r.shape.end } }, extent, asset.assetId);
   }
-  const sourceCandidate = source.candidates.find((candidate) => candidate.id === version.candidate);
+  const sourceCandidate = source.candidates.find((candidate) => candidate.id === made.candidate);
+  // Only an adopted version has a newer record than the one in the run.
+  const adopted =
+    made !== version && sourceCandidate !== undefined
+      ? await currentProvenance(
+          asset,
+          {
+            profile: source.profile,
+            spec: source.spec,
+            bibleVersion: source.bibleVersion,
+            mediaType: sourceCandidate.mediaType,
+            extension: sourceCandidate.extension,
+            fields: sourceCandidate.fields,
+            provenance: sourceCandidate.provenance,
+          },
+          projectOf(location) ?? dirname(dirname(runsDir)),
+        )
+      : undefined;
+  const sourceProvenance = adopted ?? sourceCandidate?.provenance;
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
@@ -559,6 +576,8 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     source,
     profile,
     sourceCandidate,
+    sourceProvenance,
+    adopted,
     providers,
     capUsd,
     bible,
@@ -852,6 +871,8 @@ version is appended with answers naming the requests. The run that made the asse
       source,
       profile,
       sourceCandidate,
+      sourceProvenance,
+      adopted,
       providers,
       capUsd,
       work,
@@ -990,7 +1011,7 @@ version is appended with answers naming the requests. The run that made the asse
           sha256: sha256(maskBytes),
         };
       }
-      const sourceType = (sourceCandidate?.provenance.digitalSourceType ??
+      const sourceType = (sourceProvenance?.digitalSourceType ??
         DIGITAL_SOURCE_TYPES.generated) as DigitalSourceType;
       const frames = [
         ...new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : []))),
@@ -1036,7 +1057,7 @@ version is appended with answers naming the requests. The run that made the asse
               if (job === "fix-frame") {
                 const anchor = defaultAnchor(frame);
                 let strip = original;
-                let provenance: Provenance | undefined = sourceCandidate?.provenance;
+                let provenance: Provenance | undefined = sourceProvenance;
                 const choice = await choose();
                 const pin = registrationPin(choice.template, source.profile, source.spec.gait);
                 // Serial within the candidate: each frame is fixed from the strip the last one left.
@@ -1232,7 +1253,7 @@ version is appended with answers naming the requests. The run that made the asse
                   ? []
                   : await freeChecks(
                       image.bytes,
-                      sourceCandidate?.provenance ?? ({} as Provenance),
+                      sourceProvenance ?? ({} as Provenance),
                       prepared.biblePath,
                       {
                         ...(source.profile.style && { style: source.profile.style }),
@@ -1289,7 +1310,7 @@ version is appended with answers naming the requests. The run that made the asse
             }
             const calls = caller.records;
             const provenance: Provenance = {
-              ...(sourceCandidate?.provenance ?? ({} as Provenance)),
+              ...(sourceProvenance ?? ({} as Provenance)),
               route: calls.map((c) => c.route).join(" + "),
               models: [...new Set(calls.map((c) => c.model))],
               prompt,
@@ -1317,7 +1338,8 @@ version is appended with answers naming the requests. The run that made the asse
               digitalSourceType: sourceType,
             };
             delete provenance.steps;
-            if (fitted !== undefined && fitted.steps.length > 0) provenance.steps = fitted.steps;
+            const steps = [...(adopted?.steps ?? []), ...(fitted?.steps ?? [])];
+            if (steps.length > 0) provenance.steps = steps;
             step = "edit comparison";
             made = {
               bytes: image.bytes,
