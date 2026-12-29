@@ -705,7 +705,6 @@ async function recordRequests(
   });
 }
 
-/** Where a region lies, in words for the prompt. */
 // Derived runs include several sets and comparison sheets. Match the new round's
 // camera to the full-detail model or the first staged season.
 function versionView(files: readonly string[], n: number): string | undefined {
@@ -722,6 +721,7 @@ function versionView(files: readonly string[], n: number): string | undefined {
   );
 }
 
+/** Where a region lies, in words for the prompt. */
 function whereOf(region: Region): string {
   if (region.shape.kind === "mask") return "in the area the mask marks";
   if (region.shape.kind === "time") return `from ${region.shape.start} s to ${region.shape.end} s`;
