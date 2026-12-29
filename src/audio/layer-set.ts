@@ -137,7 +137,7 @@ export async function layerFrames(
   if (read instanceof Error) return { unmeasured: `its WAV cannot be read (${read.message})` };
   if (read.kind === "lfs-pointer")
     return {
-      unmeasured: `its WAV is a Git LFS pointer (fetch it with \`${lfsPullCommand(path)}\`)`,
+      unmeasured: `its WAV is a Git LFS pointer (fetch it with \`${lfsPullCommand(path, "file")}\`)`,
     };
   try {
     return { frames: frameCount(decodeAudio(read.bytes, card.id)) };

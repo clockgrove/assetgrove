@@ -11,6 +11,16 @@ const LFS_POINTER = "version https://git-lfs.github.com/spec/v1";
 const LFS_TEXT = /\.(import|uid|tres|tscn|gd|gdshader)$/;
 const SCENE_OR_RESOURCE = /\.(tscn|tres)$/;
 
+// Older supported core peers expose no LFS formatter. Mirror core's file advice:
+// escape wildcard syntax, then stand in for commas that would split the include list.
+function lfsInclude(file: string): string {
+  return file
+    .replace(/[*?[\]\\]/g, "\\$&")
+    .replaceAll(",", "?")
+    .replaceAll("\\\\", "\\\\\\\\")
+    .replace(/["$`]/g, "\\$&");
+}
+
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 async function readOrUndefined(read: TargetRead, path: string): Promise<Uint8Array | undefined> {
@@ -231,7 +241,7 @@ export async function godotDoctor(
       path: file,
       problem: `${file} is ${pointer ? "an LFS pointer in the work tree" : "routed to Git LFS"}, but Godot reads it as text; as an LFS object it diffs and merges as binary, and a clone without LFS gets a pointer Godot cannot parse.`,
       correction: pointer
-        ? `run git lfs pull --include="${file}" to restore its contents (or restore it from Godot), then ${store}`
+        ? `run git lfs pull --include="${lfsInclude(file)}" to restore its contents (or restore it from Godot), then ${store}`
         : store,
     });
   }

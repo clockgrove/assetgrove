@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { decodeAudio, frameCount } from "../../src/audio/engine.ts";
-import { layerSetHandoff } from "../../src/audio/handoff.ts";
+import { layerSetHandoff, shapeAudioHandoff } from "../../src/audio/handoff.ts";
 import { InputError } from "../../src/errors.ts";
 import type { LayerCard } from "../../src/audio/layer-set.ts";
 import { layerSetOf, layerSets, stemEditOf } from "../../src/audio/layer-set.ts";
@@ -15,7 +15,14 @@ import { appendVersion, emptyReview, writeReview } from "../../src/library/revie
 import { cli as run } from "../../src/testing/cli.ts";
 import { sampleWav } from "../../src/testing/index.ts";
 import type { AssetSpec } from "../../src/types.ts";
-import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import {
+  audioProject,
+  cleanAudioProjects,
+  cli,
+  confirm,
+  doc,
+  LOUDNESS,
+} from "../fixtures/audio-project.ts";
 import { fixtureLibrary, GAME, libraryProfile, RUN_ID, sha256 } from "../fixtures/library.ts";
 
 after(cleanAudioProjects);
@@ -23,7 +30,14 @@ after(cleanAudioProjects);
 const AT = "2026-11-11T10:00:00Z";
 
 /** A picked music card and its WAV in the library root; `parent` makes it a stem edit of that hash. */
-function music(root: string, id: string, frames: number, op?: string, parent?: string): string {
+function music(
+  root: string,
+  id: string,
+  frames: number,
+  op?: string,
+  parent?: string,
+  kind = "music",
+): string {
   const bytes = sampleWav({ frames });
   const sha = sha256(bytes);
   mkdirSync(root, { recursive: true });
@@ -59,7 +73,7 @@ function music(root: string, id: string, frames: number, op?: string, parent?: s
     provenanceResource: `${id}.wav.provenance.json`,
     review,
     reviewResource: `${id}.review.json`,
-    kind: "music",
+    kind,
     subject: "town",
     assetgrove: "0.2.0",
   });
@@ -255,6 +269,44 @@ export default {
   await pick(doc(staged)["runDir"]);
   assert.deepEqual(await layerSetOfManifest("theme"), whole);
 });
+
+for (const kind of ["sfx", "music"]) {
+  test(`LFS advice for an unmeasured ${kind} member escapes its path`, async () => {
+    const lib = fixtureLibrary();
+    const root = join(lib.root, "[mix], v1");
+    const id = kind === "music" ? "town" : "town-01";
+    const parent = music(root, id, 4410, undefined, undefined, kind);
+    writeFileSync(
+      join(root, `${id}.wav`),
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${parent}\nsize 17664\n`,
+    );
+    const input = {
+      profile: { ...libraryProfile(), audio: { loudness: LOUDNESS } },
+      targetDir: lib.dir,
+      bytes: sampleWav({ frames: 4411 }),
+    };
+    const result =
+      kind === "music"
+        ? await layerSetHandoff({
+            ...input,
+            spec: { kind, assetId: "town-no-bass", subject: "town" } as AssetSpec,
+            fields: { audio: { edit: { op: "remove-stem", parent, stem: "bass" } } },
+            mediaRel: "assets/town-no-bass.wav",
+          })
+        : await shapeAudioHandoff({
+            ...input,
+            spec: { kind, assetId: "town-02", subject: "town", variant: 2 } as unknown as AssetSpec,
+            fields: {},
+            sidecars: [],
+          });
+    assert.ok(
+      result?.warnings.some((w) =>
+        w.includes(`git lfs pull -I "assets/\\[mix\\]? v1/${id}.wav" -X ""`),
+      ),
+      JSON.stringify(result?.warnings),
+    );
+  });
+}
 
 test("a member whose WAV is a Git LFS pointer has null frames and is listed unmeasured", async () => {
   const lib = fixtureLibrary();
