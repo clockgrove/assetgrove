@@ -15,6 +15,7 @@ import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { resolveStyle } from "../style.ts";
 import { type ProviderSet, providerSet, spendLedger } from "../providers/index.ts";
+import { gaitReferenceReads } from "../model3d/rig/references.ts";
 import { rigReads } from "../model3d/rig/template.ts";
 import { CHARACTER_3D_KIND, PROP_3D_KIND, characterSpec } from "../model3d/profile.ts";
 import { clipDeliveries } from "../model3d/clip-map.ts";
@@ -275,6 +276,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
       ...bibleFiles,
       ...specReads("spec", spec),
       ...rigReads("profile", profile),
+      ...(await gaitReferenceReads(spec.value, profile.value, profile.dir)),
       ...paletteReads(variants.flatMap(({ plan }) => [...plan.perCandidate, ...plan.perRequest])),
       ...Object.fromEntries(variants.flatMap((v) => Object.entries(v.choice.reads))),
     },

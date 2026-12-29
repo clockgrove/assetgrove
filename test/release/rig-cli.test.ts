@@ -1,14 +1,16 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile } from "../fixtures/env.ts";
+import { approve, approveProfile, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { encodePng } from "../../src/image/raster.ts";
+import jpeg from "jpeg-js";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { createRaster, decodePng, encodePng, getPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli as runCli } from "../../src/testing/cli.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
@@ -180,6 +182,114 @@ async function world(
   const base = ["--spec", files.spec, "--bible", files.bible, "--profile", files.profile];
   return { dir, files, base, runs, target };
 }
+
+async function referenceWorld(expectedCode = 0) {
+  const w = await world({ reference: true });
+  const dir = join(w.dir, "gait-reference");
+  const frame = join(dir, "01.png");
+  const run = async (...args: string[]) => {
+    const result = await runCli([
+      ...args,
+      ...w.base,
+      "--runs",
+      w.runs,
+      "--provider-script",
+      SCRIPT,
+      "--json",
+    ]);
+    assert.equal(result.code, expectedCode, result.stderr + result.stdout);
+    return doc(result);
+  };
+  const stage = (...args: string[]) => run("stage", "--candidates", "1", ...args);
+  return { dir, frame, stage, run };
+}
+
+test("gait-reference-replacement renders the changed frame in a new run", async () => {
+  const { frame, stage } = await referenceWorld();
+  async function render(value: number) {
+    const raster = createRaster(64, 64);
+    raster.data.fill(value);
+    await writeFile(frame, encodePng(raster));
+    const run = await stage();
+    const image = decodePng(
+      await readFile(join(run["runDir"], "c1-character-3d", "walk-vs-reference.png")),
+    );
+    assert.deepEqual(getPixel(image, 32, image.height - 32), [value, value, value, 255]);
+    return run["runId"];
+  }
+  const first = await render(255);
+  assert.notEqual(await render(42), first);
+});
+
+test("gait-reference-membership includes image names and ignores notes", async () => {
+  const { dir, stage } = await referenceWorld();
+  const frame = join(dir, "01.JPEG");
+  const digest = async () => (await stage("--dry-run"))["digest"];
+  const initial = await digest();
+  await writeFile(join(dir, "note.txt"), "note");
+  assert.equal(await digest(), initial);
+  await writeFile(frame, jpeg.encode(drawSubject(48, 3), 90).data);
+  const added = await digest();
+  assert.notEqual(added, initial);
+  const second = join(dir, "02.JPEG");
+  await rename(frame, second);
+  const renamed = await digest();
+  assert.notEqual(renamed, added);
+  assert.notEqual(renamed, initial);
+  await rm(second);
+  assert.equal(await digest(), initial);
+});
+
+test("gait-reference-reuse returns the finished run without another ledger entry", async (t) => {
+  const model = t.mock.method(ScriptedProvider.prototype, "generateModel");
+  const decide = t.mock.method(ScriptedProvider.prototype, "decide");
+  const calls = () => [model.mock.callCount(), decide.mock.callCount()];
+  const { stage } = await referenceWorld();
+  const first = await stage();
+  const ledger = () => (existsSync(ledgerPath) ? readFile(ledgerPath) : undefined);
+  const spent = await ledger();
+  const before = calls();
+  assert.ok(before.every((n) => n > 0));
+  const again = await stage();
+  assert.equal(again["runId"], first["runId"]);
+  assert.equal(again["reused"], true);
+  assert.deepEqual(calls(), before);
+  assert.deepEqual(await ledger(), spent);
+});
+
+for (const state of ["missing", "empty"]) {
+  test(`gait-reference-missing or empty directory reports the walk check (${state})`, async () => {
+    const { dir, stage } = await referenceWorld(5);
+    await rm(dir, { recursive: true });
+    if (state === "empty") await mkdir(dir);
+    const run = await stage();
+    const reasons = run["rejections"][0].reasons;
+    assert.equal(
+      reasons.find((r: { check: string }) => r.check === "reference-walk")?.passed,
+      false,
+    );
+  });
+}
+
+test("gait-reference-look-dev keeps its digest when a frame changes", async () => {
+  const { frame, stage, run } = await referenceWorld();
+  const staged = await stage();
+  const look = async () =>
+    (
+      await run(
+        "look-dev",
+        "--model",
+        join(staged["runDir"], staged["candidates"][0].file),
+        "--provenance",
+        join(staged["runDir"], "run.json"),
+        "--dry-run",
+      )
+    )["digest"];
+  await writeFile(frame, encodePng(drawSubject(48, 1)));
+  const first = await look();
+  await writeFile(frame, encodePng(drawSubject(48, 2)));
+  assert.equal(await look(), first);
+});
 
 test("a target with a rig template forecasts no provider rig or clip call", async () => {
   const w = await world();

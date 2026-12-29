@@ -3,8 +3,8 @@
  * it, generate the clips its gait profiles and motions declare, write the re-rigged `.glb`, and check every
  * clip and render it for the person. No provider call is made.
  */
-import { readFile, readdir } from "node:fs/promises";
-import { extname, join, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { createRaster, decodeImage, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import { resampleTo } from "../../image/resample.ts";
@@ -17,6 +17,7 @@ import { boundsOf, posedPrimitives, samplePose } from "../scene.ts";
 import { buildRiggedGlb } from "./build.ts";
 import type { Skeleton } from "./fit.ts";
 import { bakeMesh, fitSkeleton, skinWeights, soleEnds, soles } from "./fit.ts";
+import { referenceFiles } from "./references.ts";
 import { generateGait } from "./gait.ts";
 import { generateMotion } from "./motion.ts";
 import type { GeneratedClip } from "./gait.ts";
@@ -202,8 +203,6 @@ export async function rigCharacter(options: {
   };
 }
 
-const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg"]);
-
 /**
  * The reference frames in a directory: PNG and JPEG files, by name. When there are none, `problem`
  * says why (the directory cannot be read, holds no image, or none of its images decodes).
@@ -211,15 +210,8 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg"]);
 export async function referenceFrames(
   dir: string,
 ): Promise<{ frames: Raster[]; problem?: string }> {
-  let names: string[];
-  try {
-    names = await readdir(dir);
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    return { frames: [], problem: `cannot be read (${code ?? "unreadable"})` };
-  }
-  const images = names.filter((n) => IMAGE_EXTENSIONS.has(extname(n).toLowerCase())).sort();
-  if (images.length === 0) return { frames: [], problem: "holds no PNG or JPEG frame" };
+  const { names: images, problem } = await referenceFiles(dir);
+  if (problem !== undefined) return { frames: [], problem };
   const frames: Raster[] = [];
   const undecodable: string[] = [];
   for (const name of images) {
