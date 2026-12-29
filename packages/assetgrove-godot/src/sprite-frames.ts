@@ -78,7 +78,7 @@ function playback(
 ) {
   const { direction } = layout;
   const times = layout.durationsMs?.map((_, i) => frameDurationMs(layout, profile, i));
-  const variable = times?.some((ms) => ms !== times[0]);
+  const variable = times?.some((ms) => ms !== times[0]) ? times : undefined;
   const speed = variable ? 1000 : 1000 / frameDurationMs(layout, profile);
   if (!variable && (!direction || direction === "forward")) return { speed };
   const cells = Array.from({ length: layout.count }, (_, i) => i);
@@ -86,7 +86,7 @@ function playback(
   const order = direction?.startsWith("pingpong")
     ? cells.concat(cells.slice(1, -1).reverse())
     : cells;
-  return { speed, playback: order.map((i): [number, number] => [i, variable ? times[i]! : 1]) };
+  return { speed, playback: order.map((i): [number, number] => [i, variable ? variable[i]! : 1]) };
 }
 
 /** The animation a family is: `<action>_<facing>` when it has both (the documented pattern), else its name. */
