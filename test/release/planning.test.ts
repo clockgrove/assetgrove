@@ -1738,7 +1738,9 @@ test("record layout alongside the unchanged plan postprocess", async () => {
   assert.deepEqual(p["frame"], pickedFrame);
   assert.equal(p["frameCount"], 4);
   assert.deepEqual(p["anchor"], pickedAnchor);
-  assert.ok(!Object.hasOwn(p["postprocess"] as object, "anchor"));
+  const postprocess = p["postprocess"] as object;
+  assert.ok(!Object.hasOwn(postprocess, "anchor"));
+  assert.deepEqual(frameLayoutOf({ postprocess }), { ...pickedFrame, count: 4 });
 });
 
 async function erase(all: boolean, staged = false) {
@@ -1776,6 +1778,8 @@ test("direction QA uses the applied frame size", async () => {
 test("mirror uses the applied anchor", async () => {
   const { source, strip, profile, dir } = await pickedStrip();
   const read = await readMirrorSource(source, profile.frames!);
+  const staged = await pickedStrip(true);
+  assert.deepEqual(read.anchor, (await readMirrorSource(staged.source, profile.frames!)).anchor);
   const { grouping } = await mirrorImport({
     strip,
     read,
