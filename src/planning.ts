@@ -536,7 +536,7 @@ async function prepare(
     inputsMissing.check(spec, profile, withoutLocalStyle(doc), "plan");
   }
   enforceProjectRules(ruleFindings);
-  checkLayout(profile, spec);
+  checkLayout(profile, spec, "ai-generated");
   if (spec.paintedWords !== undefined)
     throw new InputError("Use stage to check paintedWords on delivered stills");
   // Plan and apply cut every still out: a full-frame still, asked or defaulted by a

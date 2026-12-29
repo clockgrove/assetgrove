@@ -10,6 +10,7 @@ import { posix, relative, resolve, sep } from "node:path";
 import { AUDIO_KINDS } from "./audio/profile.ts";
 import { InputError } from "./errors.ts";
 import { DEFAULT_HANDOFF } from "./handoff/presets/index.ts";
+import type { LibraryOrigin } from "./origin.ts";
 import { lookup } from "./template.ts";
 import { staticPrefix, within } from "./library/write.ts";
 import { libraryPath } from "./library/paths.ts";
@@ -145,7 +146,7 @@ export function layoutFor(
  * Refuses a kind's layout override that renders outside the library root, naming the kind and the
  * field. Only overridden fields are checked; the root is `library.root` or the fixed prefix of the
  * shared `layout.media`. At profile load the default render fills `{{profile.*}}` from the
- * profile's values and name, and every other value with a plain segment.
+ * profile's values, name and style, and every other value with a plain segment.
  */
 export function checkKindLayoutPaths(
   profile: TargetProfile,
@@ -188,9 +189,32 @@ export function checkKindLayoutPaths(
   }
 }
 
+function specValues(spec: AssetSpec) {
+  return { ...spec.fields, ...spec };
+}
+
+/** Use only the values known at this phase. The declared licence belongs to the output. */
+export function layoutValues(
+  profile: TargetProfile,
+  spec?: AssetSpec,
+  kind?: LibraryOrigin["kind"],
+  license?: string,
+) {
+  return {
+    ...(kind !== undefined && { sourceKind: kind === "ai-generated" ? "generated" : kind }),
+    ...(spec !== undefined && { spec: specValues(spec) }),
+    profile: {
+      ...profile.values,
+      name: profile.name,
+      ...(license !== undefined && { license }),
+      ...(profile.style !== undefined && { style: profile.style }),
+    },
+  };
+}
+
 /** The load-time render: `{{profile.*}}` from the profile, any other value as `value`. */
 function loadRender(profile: TargetProfile): (template: string) => string {
-  const context = { profile: { ...profile.values, name: profile.name } };
+  const context = layoutValues(profile);
   return (template) =>
     template.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, path: string) => {
       const value = path.startsWith("profile.") ? lookup(context, path) : undefined;
@@ -216,7 +240,7 @@ export function checkSpecValues(
     throw new InputError(message);
   },
 ): void {
-  const values = { ...spec.fields, ...spec };
+  const values = specValues(spec);
   const check = (field: string, template: unknown): void => {
     if (typeof template === "string") {
       if (WHOLE_OPTIONAL.test(template)) return;
@@ -260,17 +284,18 @@ export function checkSpecValues(
  * `media`, `manifest` and `provenance` are rendered from the spec and the profile, with each value
  * only known at hand-off standing in as its own name, and checked as the hand-off checks them.
  */
-export function checkLayout(profile: TargetProfile, spec: AssetSpec): void {
+export function checkLayout(
+  profile: TargetProfile,
+  spec: AssetSpec,
+  kind?: LibraryOrigin["kind"],
+): void {
   checkSpecValues(profile, spec);
   const layout = layoutFor(profile, spec) as Partial<TargetProfile["layout"]> | undefined;
   if (typeof layout?.media !== "string" || typeof layout.manifest !== "string") return;
-  const context = {
-    spec: { ...spec.fields, ...spec },
-    profile: { ...profile.values, name: profile.name },
-  };
+  const context = layoutValues(profile, spec, kind);
   const stub = (template: string) =>
     template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, path: string) => {
-      const value = /^(spec|profile)\./.test(path) ? lookup(context, path) : undefined;
+      const value = lookup(context, path);
       if (value === undefined) return path;
       return typeof value === "string" ? value : JSON.stringify(value);
     });
