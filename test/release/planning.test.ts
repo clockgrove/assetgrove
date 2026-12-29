@@ -1757,9 +1757,9 @@ async function erase(all: boolean, staged = false) {
     5,
   );
   assert.equal(result.error.code, "qa_found_nothing");
-  const frames = result.qa.find((r: Reason) => r.check === "frame-count");
-  assert.equal(frames.passed, false);
-  assert.deepEqual(frames.emptyFrame, { index: all ? 1 : 2, count: 4 });
+  const frameCheck = result.qa.find((r: Reason) => r.check === "frame-count");
+  assert.equal(frameCheck.passed, false);
+  assert.deepEqual(frameCheck.emptyFrame, { index: all ? 1 : 2, count: 4 });
 }
 test("erase one applied frame", () => erase(false));
 test("erase all applied frames", () => erase(true));
