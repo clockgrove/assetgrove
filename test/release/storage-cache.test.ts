@@ -30,7 +30,8 @@ import {
   lfsWritePointers,
   readFetchExclude,
 } from "../../src/storage-lfs.ts";
-import { lfsMediaDir, readMedia } from "../../src/library/lfs.ts";
+import { loadReference } from "../../src/request.ts";
+import { lfsMediaDir, lfsPullCommand, readMedia } from "../../src/library/lfs.ts";
 import { evictVerified } from "../../src/commands/storage.ts";
 import { fetchFromStore } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -452,7 +453,7 @@ test("storage pin refuses a pins.json it cannot read and leaves it as it was", a
 });
 
 /** A work tree with `assets/fern[1].png` and `assets/fern1.png` in LFS, pushed to a `file://` remote, and a pointer-only clone. */
-async function lfsClone() {
+async function lfsClone(extra?: string) {
   const base = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-lfs-literal-")));
   const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
     execFileSync("git", args, { cwd, encoding: "utf8", env });
@@ -467,6 +468,10 @@ async function lfsClone() {
   const other = new TextEncoder().encode("plain");
   await writeFile(join(work, "assets", "fern[1].png"), wanted);
   await writeFile(join(work, "assets", "fern1.png"), other);
+  if (extra) {
+    mkdirSync(join(work, "art"));
+    await writeFile(join(work, "art", extra), extra);
+  }
   run(work, ["add", "-A"]);
   run(work, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "x"]);
   run(work, ["push", "-q", pathToFileURL(remote).href, "HEAD:refs/heads/main"]);
@@ -478,6 +483,48 @@ async function lfsClone() {
   run(clone, ["lfs", "install", "--local"]);
   return { remote, clone, wanted: sha(wanted), other: sha(other) };
 }
+
+for (const name of ["hero [final].png", "fern[1].png", "twig, bare.png"]) {
+  test(`intake pulls ${name} with the suggested LFS command`, async () => {
+    const fern = name === "fern[1].png";
+    const { clone, other } = await lfsClone(fern ? undefined : name);
+    const path = join(clone, fern ? "assets" : "art", name);
+    const { root } = await storageTarget("yes");
+    const intake = () => cli(["intake", path, "--target", root, "--json"]);
+    const refused = await intake();
+    assert.equal(refused.code, 2);
+    const message = JSON.parse(refused.stdout).error.message as string;
+    const command = message.match(/`(git lfs pull -I "[^"]+" -X "")`/)?.[1];
+    assert.ok(command, message);
+    execFileSync(command, { cwd: clone, shell: true });
+    const expected = fern ? "bracketed" : name;
+    assert.equal(await readFile(path, "utf8"), expected);
+    assert.equal(existsSync(lfsObject(clone, other)), false);
+    const accepted = await intake();
+    assert.equal(accepted.code, 0, accepted.stderr);
+    assert.equal(JSON.parse(accepted.stdout).sha256, sha(Buffer.from(expected)));
+  });
+}
+
+test("LFS advice for a reference escapes file syntax", async () => {
+  const { clone } = await lfsClone("hero [1], bare.png");
+  await assert.rejects(loadReference("art/hero [1], bare.png", "style", clone), (error: Error) =>
+    error.message.includes('git lfs pull -I "art/hero \\[1\\]? bare.png" -X ""'),
+  );
+});
+
+test("plain and folder LFS commands preserve their includes", async () => {
+  const { clone } = await lfsClone();
+  assert.equal(
+    lfsPullCommand(join(clone, "assets", "fern1.png"), "file"),
+    'git lfs pull -I "assets/fern1.png" -X ""',
+  );
+  const command = lfsPullCommand(join(clone, "assets", "**"), "pattern");
+  assert.equal(command, 'git lfs pull -I "assets/**" -X ""');
+  execFileSync(command, { cwd: clone, shell: true });
+  assert.equal(await readFile(join(clone, "assets", "fern[1].png"), "utf8"), "bracketed");
+  assert.equal(await readFile(join(clone, "assets", "fern1.png"), "utf8"), "plain");
+});
 
 test("an on-demand LFS fetch of a path with wildcard characters takes that path only", async () => {
   const r = await lfsClone();

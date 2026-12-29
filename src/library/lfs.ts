@@ -98,20 +98,35 @@ export function findGitDir(start: string): string | undefined {
 }
 
 /**
+ * `rel` as a Git LFS include or exclude pattern matching exactly that path: git-lfs reads these as
+ * wildcard patterns, so `*`, `?`, `[`, `]` and `\` are escaped with a backslash.
+ */
+export function lfsLiteral(rel: string): string {
+  return rel.replace(/[*?[\]\\]/g, (c) => `\\${c}`);
+}
+
+/**
  * The one command that fetches `target` (a file, or a folder pattern such as `bench/x/**`), named
  * relative to the Git work tree that holds it. Outside any work tree it names the path as given.
  * The work tree is found by walking up from `target` itself, so a symlinked prefix cannot skew
  * the relative path.
  */
-export function lfsPullCommand(target: string): string {
+export function lfsPullCommand(target: string, kind: "file" | "pattern"): string {
   const abs = resolve(target);
-  const posix = (path: string) => path.split(sep).join("/");
+  let path = target;
   for (let dir = dirname(abs); ; dir = dirname(dir)) {
     if (isGitMarker(join(dir, ".git"))) {
-      return `git lfs pull -I "${posix(relative(dir, abs))}" -X ""`;
+      path = relative(dir, abs);
+      break;
     }
-    if (dirname(dir) === dir) return `git lfs pull -I "${posix(target)}" -X ""`;
+    if (dirname(dir) === dir) break;
   }
+  const posix = path.split(sep).join("/");
+  // LFS splits on commas before matching. A single wildcard also matches the comma.
+  const include = kind === "file" ? lfsLiteral(posix).replaceAll(",", "?") : posix;
+  // Inside double quotes the shell consumes backslashes before these characters.
+  const quoted = include.replaceAll("\\\\", "\\\\\\\\").replace(/["$`]/g, "\\$&");
+  return `git lfs pull -I "${quoted}" -X ""`;
 }
 
 /**

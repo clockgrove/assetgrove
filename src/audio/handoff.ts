@@ -156,7 +156,7 @@ async function libraryMembers(
       );
       if (read instanceof Error) unmeasured = `its WAV cannot be read (${read.message})`;
       else if (read.kind === "lfs-pointer")
-        unmeasured = `its WAV is a Git LFS pointer (fetch it with \`${lfsPullCommand(join(card.dir, card.resource))}\`)`;
+        unmeasured = `its WAV is a Git LFS pointer (fetch it with \`${lfsPullCommand(join(card.dir, card.resource), "file")}\`)`;
       else {
         try {
           lufs = loudnessOf(decodeAudio(read.bytes), "sfx").lufs;

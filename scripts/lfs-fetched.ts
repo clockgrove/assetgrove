@@ -34,7 +34,7 @@ export function requireFetchedIn(root: string, ...paths: string[]): void {
     const folder = statSync(full).isDirectory();
     console.error(
       `${found[0]} is a Git LFS pointer, not the file (${found.length} under ${path}). ` +
-        `Fetch it with \`${lfsPullCommand(folder ? join(full, "**") : full)}\` and run again.`,
+        `Fetch it with \`${folder ? lfsPullCommand(join(full, "**"), "pattern") : lfsPullCommand(full, "file")}\` and run again.`,
     );
     process.exit(2);
   }

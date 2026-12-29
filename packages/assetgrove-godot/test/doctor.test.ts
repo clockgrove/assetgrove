@@ -86,6 +86,15 @@ const scene = (uid: string, ...externals: string[]) =>
 const importFile = (uid: string) =>
   `[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\nuid="${uid}"\n`;
 
+test("LFS advice escapes a Godot text resource's file name", async () => {
+  const { put, git, run } = fresh();
+  put("game/project.godot", "config_version=5\n");
+  put("game/level [1], bare.tscn", "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 3\n");
+  git("lfs", "install", "--local");
+  const finding = findingsOf(await run("game")).find(f => f.code === "lfs-text-resource");
+  assert.ok(finding?.correction.includes('git lfs pull --include="game/level \\[1\\]? bare.tscn"'));
+});
+
 test("a broken project is reported with exact paths and corrections, and left unchanged", async () => {
   const { project, put, git, run } = fresh();
   put("game/project.godot", "config_version=5\n");

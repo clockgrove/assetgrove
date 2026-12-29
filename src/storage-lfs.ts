@@ -18,6 +18,7 @@ import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitReadOnlyEnv, gitStoreEnv } from "./env.ts";
 import {
+  lfsLiteral,
   lfsMediaDir,
   lfsObjectPath,
   localLfsObjectPath,
@@ -342,14 +343,6 @@ export function refuseCommas(rels: readonly string[]): void {
       bad,
     );
   }
-}
-
-/**
- * `rel` as a Git LFS include or exclude pattern matching exactly that path: git-lfs reads these as
- * wildcard patterns, so `*`, `?`, `[`, `]` and `\` are escaped with a backslash.
- */
-export function lfsLiteral(rel: string): string {
-  return rel.replace(/[*?[\]\\]/g, (c) => `\\${c}`);
 }
 
 /** Adds `rels` (POSIX, relative to `repoDir`) to this clone's `lfs.fetchexclude`, as literal paths from the work tree's root. */

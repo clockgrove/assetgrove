@@ -42,7 +42,7 @@ export const intakeCommand = defineCommand<IntakeArgs>({
     const media = await readMedia(args.file);
     if (media.kind === "lfs-pointer")
       throw new InputError(
-        `intake needs local media bytes; ${resolve(args.file)} is an unfetched Git LFS pointer: fetch it with \`${lfsPullCommand(args.file)}\` and run again`,
+        `intake needs local media bytes; ${resolve(args.file)} is an unfetched Git LFS pointer: fetch it with \`${lfsPullCommand(args.file, "file")}\` and run again`,
       );
     const matches = await exactMatches(profile, target, [media.sha256]);
     return {

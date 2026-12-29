@@ -95,7 +95,7 @@ export function referenceImageProblem(bytes: Uint8Array, path?: string): string 
   if (isLfsPointer(bytes)) {
     return path === undefined
       ? "is a Git LFS pointer, not the image: fetch the LFS objects with `git lfs pull` and run again"
-      : `is a Git LFS pointer, not the image: fetch it with \`${lfsPullCommand(path)}\` and run again`;
+      : `is a Git LFS pointer, not the image: fetch it with \`${lfsPullCommand(path, "file")}\` and run again`;
   }
   const mediaType = sniffMediaType(bytes);
   if (!mediaType.startsWith("image/"))
