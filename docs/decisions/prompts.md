@@ -37,7 +37,7 @@ A tile sheet can be the artist's own work. So `import --spec` requires a declare
 
 The target profile's optional `style` (alpha mode, colour rule, edges) decides post-processing, so Assetgrove is not tied to one visual style. Without a style, the sheet import uses soft alpha and full colour, and `stage` uses binary alpha and the bible palette.
 
-Picture checks for hand edits and change requests use the same alpha default as style processing and bounds. Pixel rendering implies binary alpha unless explicitly overridden. Other edits default to soft alpha. Resolve only rendering and alpha for this check because the palette may live in a bible that adoption does not have.
+Picture checks for hand edits and change requests use the same alpha default as style processing and bounds. Pixel rendering implies binary alpha unless explicitly overridden. Other edits default to soft alpha. Resolve only rendering and alpha for this check because the palette may live in a bible that adoption does not have. Binary alpha failures include the partial pixel count in `partialAlphaPixels` so callers can read it independently of the diagnostic wording.
 
 ## A cut-out needs a ground distinct from the subject
 

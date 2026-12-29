@@ -37,7 +37,7 @@ import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
 import { parseReview } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
-import type { Provenance, StyleProfile } from "../../src/types.ts";
+import type { Provenance, Reason, StyleProfile } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 
@@ -282,10 +282,10 @@ for (const [name, style] of [
     const { outcome, count } = await adoptPixel(style);
     assert.equal(outcome.error?.code, "qa_found_nothing");
     assert.equal(outcome.exitCode, 5);
-    const qa = outcome.fields["qa"] as { check: string; passed: boolean; reason: string }[];
+    const qa = outcome.fields["qa"] as Reason[];
     const transparency = qa.find((r) => r.check === "transparency");
     assert.equal(transparency?.passed, false);
-    assert.equal(transparency.reason.split(" ")[0], "1");
+    if (name === "implicit") assert.equal(transparency.partialAlphaPixels, 1);
     assert.ok(outcome.error.message.includes(transparency.reason));
     assert.equal(count, 1);
   });

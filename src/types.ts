@@ -405,6 +405,8 @@ export interface TargetProfile {
 }
 
 export interface Reason {
+  /** Number of partially transparent pixels rejected by the binary alpha rule. */
+  partialAlphaPixels?: number;
   /** First empty frame (one-based) and expected strip length. */
   emptyFrame?: { index: number; count: number };
   /** A provider failure left this check unanswered. */
