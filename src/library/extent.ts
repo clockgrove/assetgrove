@@ -54,7 +54,7 @@ async function versionBytes(asset: LoadedAsset, sha256: string): Promise<Uint8Ar
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 
-/** A generated strip records these under postprocess, an import at the top. */
+/** Prefer top-level strip parameters. Older applied strips kept their layout under postprocess. */
 export function stripParameters(parameters: unknown) {
   const top = (parameters && typeof parameters === "object" ? parameters : {}) as Record<
     string,

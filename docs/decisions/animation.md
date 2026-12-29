@@ -4,6 +4,10 @@
 
 A strip starts from a key pose, and each frame is a reference-guided edit of it. A sprite-strip spec must name an author-approved `keyPose` and an `animationFamily`, or it is refused before any spend. So frames inherit an identity a person has accepted.
 
+## Picked strip layout
+
+`apply`, `stage` and sheet import record `frame`, `frameCount` and `anchor` on provenance parameters. Readers use `stripParameters` (via `frameLayoutOf` for a complete grid) so edits and animation checks follow the picked pixels even when the profile differs. Older applied strips keep their layout under `postprocess`, which remains part of the plan digest.
+
 ## Motion in generation prompts
 
 Sheet and video prompts assume a cycle unless the chosen template sets `loop: false`. A one-shot action plays once and ends in its final pose. Both sheet layouts follow that rule throughout, including beat and held-pose guidance, so the model never gets conflicting instructions about returning to the first frame. Sheet guidance and QA share `beatFrameIndex` so they agree on landing frames. A loop has one interval per frame including the return to the start. A one-shot has one fewer interval because its last frame ends the action.

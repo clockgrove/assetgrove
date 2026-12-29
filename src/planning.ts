@@ -1751,12 +1751,13 @@ export async function applyPlan(
         prepared.postprocess.palette,
       );
       const frameSize = prepared.postprocess.frame;
+      const anchor = prepared.spec.anchor ?? {
+        x: Math.floor(frameSize.width / 2),
+        y: frameSize.height - 1,
+      };
       const styled = styleFrames(frames, {
         frame: frameSize,
-        anchor: prepared.spec.anchor ?? {
-          x: Math.floor(frameSize.width / 2),
-          y: frameSize.height - 1,
-        },
+        anchor,
         style,
         // Pixel rendering: regrid each frame; pixel-grid and pixel-fit judge it, as stage.
         ...(pixelRendering(prepared.profile.style) && {
@@ -1908,6 +1909,7 @@ export async function applyPlan(
         models: [...new Set(calls.map((c) => c.model))],
       });
       await writeFile(join(runDir, file), bytes);
+      const trait = framesOf(prepared.spec.kind, options.kinds ?? CORE_REGISTRY);
       const provenance = {
         digitalSourceType,
         steps: [
@@ -1920,7 +1922,7 @@ export async function applyPlan(
         models: [...new Set(calls.map((c) => c.model))],
         prompt: prompts.generation,
         parameters: {
-          ...(framesOf(prepared.spec.kind, options.kinds ?? CORE_REGISTRY) === "single" && {
+          ...(trait === "single" && {
             likeness: prepared.spec.likeness ?? "exact",
           }),
           negativePrompt: prompts.negative,
@@ -1931,6 +1933,11 @@ export async function applyPlan(
           originalBrief: prepared.originalBrief,
           imagePrompts: prompts.images,
           postprocess: prepared.postprocess,
+          ...(trait === "strip" && {
+            frame: frameSize,
+            frameCount: prepared.postprocess.frameCount,
+            anchor,
+          }),
           template: prepared.template,
           identity: prepared.identity,
           runOptions: prepared.runOptions,
@@ -1979,10 +1986,7 @@ export async function applyPlan(
               durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs,
             }),
           },
-          anchor: prepared.spec.anchor ?? {
-            x: Math.floor(prepared.postprocess.frame.width / 2),
-            y: prepared.postprocess.frame.height - 1,
-          },
+          anchor,
           palette: usedPalette(strip, allowedPalette),
           bounds: styled.bounds,
         },
