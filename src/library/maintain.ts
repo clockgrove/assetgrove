@@ -539,6 +539,13 @@ async function recordReferences(path: string, template: unknown, auxiliary: Set<
   return fields;
 }
 
+// Undo assetIdOf only when the card confirms the suffix. An ID can itself contain hyphens.
+function specAssetId(asset: Asset) {
+  const family = asset.card?.parsed.data["animationFamily"];
+  const suffix = typeof family === "string" && family ? `-${family}` : undefined;
+  return suffix && asset.id.endsWith(suffix) ? asset.id.slice(0, -suffix.length) : asset.id;
+}
+
 /**
  * Each layout, with a value that holds several folders written into its paths: the profile's own, and a spec's as read
  * from the media path of an asset that has a card. A layout without such a value is returned as it is. A card's picture
@@ -576,10 +583,7 @@ function nestedLayouts(profile: TargetProfile, known: Map<string, Asset>, target
     const name = relative(target, path).split(sep).join("/");
     const data = asset.card?.parsed.data;
     const family = data?.["animationFamily"];
-    // Undo assetIdOf only when the card confirms the suffix. An ID can itself contain hyphens.
-    const suffix = typeof family === "string" && family ? `-${family}` : undefined;
-    const assetId =
-      suffix && asset.id.endsWith(suffix) ? asset.id.slice(0, -suffix.length) : asset.id;
+    const assetId = specAssetId(asset);
     const read = (layout: TargetProfile["layout"]) => {
       const media = fillString(layout.media, (field) => {
         if (field === "spec.assetId") return assetId;
@@ -685,6 +689,7 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       [...candidates.keys()].filter((path) => !known.has(path)),
     );
     const present = [];
+    const presentIds = new Set<string>();
     for (const [path, values] of candidates) {
       if (!known.has(path)) {
         if (
@@ -695,7 +700,21 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           continue;
         missing.set(path, "media_without_card");
       }
-      values.set("output.path", relative(target, path).split(sep).join("/"));
+      const name = relative(target, path).split(sep).join("/");
+      values.set("output.path", name);
+      const captured = values.get("spec.assetId");
+      if (captured !== undefined) {
+        // A joined name can split several ways. Use the known ID only if it fits this layout.
+        // Keep the original captures for sidecars that repeat the same joined fields.
+        const asset = known.get(path);
+        const id = asset ? specAssetId(asset) : captured;
+        const fits =
+          id === captured ||
+          layoutPattern(
+            fillString(layout.media, (field) => (field === "spec.assetId" ? id : undefined)),
+          ).match(name);
+        presentIds.add(fits ? id : captured);
+      }
       if (needHash && !values.has("output.sha256")) {
         let sha = hashes.get(path);
         if (!sha) {
@@ -709,6 +728,11 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
     }
     const indexes = new Map<string, Set<string>>();
     for (const { path, code, values, shared } of metadata) {
+      if (shared.length === 1 && shared[0] === "spec.assetId") {
+        if (presentIds.has(values.get("spec.assetId")!)) paired.add(path);
+        else missing.set(path, code);
+        continue;
+      }
       const key = (fields: Map<string, string>) =>
         JSON.stringify(shared.map((field) => fields.get(field)));
       const index = JSON.stringify(shared);
