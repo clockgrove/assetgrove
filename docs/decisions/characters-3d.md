@@ -10,7 +10,7 @@ The CPU renderer, detail-level copier and rig check share a synchronous accessor
 
 ## Detail levels count every draw
 
-Measure and budget triangles over the active scene. Simplify each triangle list once, charging its share and its small-part allowance for every node that draws it. Divide the excess by the largest part’s draw count and round up because each removed triangle saves one per draw. Keep up to 16 triangles per part and let QA reject a level that cannot fit. Strips and fans count in QA but are copied intact. Meshes referenced only outside the scene stay in the file without taking a share.
+Measure and budget triangles over the active scene. Simplify each triangle list once, charging its share and its small-part allowance for every node that draws it. Divide the excess by the largest part’s draw count and round up because each removed triangle saves one per draw. Keep up to 16 triangles per part and let QA reject a level that cannot fit. Strips and fans count in QA but are copied intact. Meshes referenced only outside the scene keep their own ratio targets so they still shrink without affecting the scene’s budget.
 
 ## Turntable view numbers
 

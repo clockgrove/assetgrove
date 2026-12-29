@@ -143,7 +143,7 @@ function attributeData(
   return { data, stride, weights };
 }
 
-/** Simplify each scene triangle list once, budgeting every draw. Ratio 1 keeps all triangles. */
+/** Simplify each referenced triangle list once, budgeting only active scene draws. Ratio 1 keeps all triangles. */
 export async function simplifyPrimitives(glb: Glb, ratio: number): Promise<SimplifiedPrimitive[]> {
   await MeshoptSimplifier.ready;
   const parts: Array<{
@@ -154,8 +154,8 @@ export async function simplifyPrimitives(glb: Glb, ratio: number): Promise<Simpl
     draws: number;
   }> = [];
   const counts = meshDrawCounts(glb.json);
-  for (const mesh of [...counts.keys()].sort((a, b) => a - b)) {
-    const draws = counts.get(mesh)!;
+  for (const mesh of referencedMeshes(glb)) {
+    const draws = counts.get(mesh) ?? 0;
     for (const [p, primitive] of glb.json.meshes![mesh]!.primitives.entries()) {
       if (!isTriangleList(primitive)) continue;
       parts.push({
@@ -175,10 +175,11 @@ export async function simplifyPrimitives(glb: Glb, ratio: number): Promise<Simpl
   );
   const excess =
     targets.reduce((n, t, i) => n + t * parts[i]!.draws, 0) - Math.floor(ratio * total);
-  if (excess > 0 && parts.length > 0) {
+  if (excess > 0) {
+    // Positive excess requires at least one drawn part. Spare meshes keep their own targets.
     const largest = parts.reduce(
-      (best, part, i) => (part.triangles > parts[best]!.triangles ? i : best),
-      0,
+      (best, part, i) => (part.draws > 0 && part.triangles > parts[best]!.triangles ? i : best),
+      parts.findIndex((part) => part.draws > 0),
     );
     // Removing one triangle from this mesh saves one per draw.
     const part = parts[largest]!;

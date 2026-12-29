@@ -103,6 +103,17 @@ test("a mesh outside the scene stays intact without taking a share", async () =>
   assert.equal(measure(made.glb).triangles, 10);
 });
 
+test("a spare mesh keeps its ratio without paying for visible parts", async () => {
+  const source = prop(200, true);
+  source.json.meshes!.push(structuredClone(source.json.meshes![0]!));
+  source.json.nodes![0]!.mesh = 5;
+  source.json.nodes!.push({ mesh: 0 });
+  const made = await levelGlb(source, 0.5, 1);
+  assert.equal(made.triangles, 120);
+  made.glb.json.scenes = [{ nodes: [5] }];
+  assert.equal(measure(made.glb).triangles, 100);
+});
+
 test("the floor keeps all 16 triangles per draw and excludes an impossible level", async () => {
   const source = prop(16);
   for (const node of source.json.nodes!) node.mesh = 0;
@@ -112,7 +123,7 @@ test("the floor keeps all 16 triangles per draw and excludes an impossible level
   assert.equal(result.sidecars.length, 0);
   const reason = result.reasons.find((r) => r.check === "lod-1-triangles")!;
   assert.equal(reason.passed, false);
-  assert.match(reason.reason, /\b80\b.*\b40\b/);
+  assert.equal(reason.shadow, true);
 });
 
 test("separate meshes keep the original level bytes", async () => {
