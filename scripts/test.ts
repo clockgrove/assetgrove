@@ -2,8 +2,8 @@
 // `pnpm test` runs the change suite, test/*.test.ts, which every change runs on Linux;
 // `pnpm test:release` runs the release files, test/release/*.test.ts; `pnpm test:all` (`--all`) runs
 // both, as the release suite does. `pnpm test <file>...` runs only the files named. An argument
-// starting with `-` (CI's `--test-shard=1/4`, `--test-name-pattern=...`) is a Node option, not a
-// file, and passes through. Pendulum's local validation runs
+// starting with `-` passes through to Node except for suite sharding, which uses recorded times.
+// Pendulum's local validation runs
 // `pnpm test:touched` (scripts/test-touched.ts), which calls this with the files a branch changed.
 //
 // Node's compile cache is on (NODE_COMPILE_CACHE, under the OS temp folder unless already set), so the
@@ -17,12 +17,15 @@
 //
 // scripts/short-byte-diff.mjs keeps a failed comparison of two files from exhausting memory.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { globSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { readTimes, splitFiles } from "./test-shards.ts";
+
 export interface TestInvocation {
+  emptyShard?: boolean;
   args: string[];
   env: NodeJS.ProcessEnv;
 }
@@ -53,14 +56,22 @@ export function testInvocation(
   const rest = argv.filter((arg) => arg !== "--all" && arg !== "--release");
   const flags = rest.filter((arg) => arg.startsWith("-"));
   const files = rest.filter((arg) => !arg.startsWith("-"));
+  let selected = files.length > 0 ? files : suite;
+  const shard = flags.findIndex((flag) => flag.startsWith("--test-shard="));
+  const match = /^--test-shard=([1-9]\d*)\/([1-9]\d*)$/.exec(flags[shard] ?? "");
+  if (!files.length && match) {
+    const index = Number(match[1]);
+    const count = Number(match[2]);
+    if (index <= count && Number.isSafeInteger(count)) {
+      flags.splice(shard, 1);
+      const paths = globSync(suite);
+      // No need to allocate trailing empty parts even for a very large denominator.
+      selected = splitFiles(paths, Math.min(count, paths.length), readTimes())[index - 1] ?? [];
+    }
+  }
   return {
-    args: [
-      BYTE_GUARD,
-      "--test",
-      `--test-concurrency=${concurrency}`,
-      ...flags,
-      ...(files.length > 0 ? files : suite),
-    ],
+    emptyShard: selected.length === 0,
+    args: [BYTE_GUARD, "--test", `--test-concurrency=${concurrency}`, ...flags, ...selected],
     env: {
       ...env,
       ...(linkedTemp === undefined
@@ -104,6 +115,11 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     undefined,
     link?.dir,
   );
+  // Node without file arguments would discover and run the entire tree.
+  if (invocation.emptyShard) {
+    link?.remove();
+    process.exit(0);
+  }
   const run = spawnSync(process.execPath, invocation.args, {
     stdio: "inherit",
     env: invocation.env,

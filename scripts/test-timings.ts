@@ -9,5 +9,9 @@ export default async function* timings(events: AsyncIterable<TestEvent>) {
     const path = relative(process.cwd(), data.file).split(sep).join("/");
     times.set(path, Math.max(1, Math.round(data.duration_ms)));
   }
-  yield JSON.stringify(Object.fromEntries([...times].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)), null, 2) + "\n";
+  yield JSON.stringify(
+    Object.fromEntries([...times].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    null,
+    2,
+  ) + "\n";
 }
