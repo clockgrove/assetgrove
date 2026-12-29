@@ -289,13 +289,12 @@ function concat(parts: Uint8Array[]): Uint8Array {
 
 /**
  * Encodes same-sized rasters as an animated lossless WebP (extended file format: VP8X, ANIM, then
- * one ANMF per frame holding that frame's VP8L chunk). Frames are not blended; every frame lasts
- * `durationMs`. The output is a pure function of the input.
+ * one ANMF per frame holding that frame's VP8L chunk). Frames are not blended. Timing may be uniform or per frame. The output is a pure function of the input.
  */
 export function encodeAnimatedWebp(
   frames: Raster[],
   options: {
-    durationMs: number;
+    durationMs: number | number[];
     /** 0 loops forever. */
     loopCount?: number;
     background?: [number, number, number, number];
@@ -308,9 +307,8 @@ export function encodeAnimatedWebp(
     throw new Error("Animated WebP frames must all share one size");
   }
   const { durationMs, loopCount = 0, background = [0, 0, 0, 0] } = options;
-  if (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > MAX_FRAME_MS) {
-    throw new Error(`WebP frame duration must be 0..${MAX_FRAME_MS} ms, got ${durationMs}`);
-  }
+  if (typeof durationMs !== "number" && durationMs.length !== frames.length)
+    throw new Error("Animated WebP needs one duration per frame");
   if (!Number.isInteger(loopCount) || loopCount < 0 || loopCount > 0xffff) {
     throw new Error(`WebP loop count must be 0..65535, got ${loopCount}`);
   }
@@ -332,13 +330,16 @@ export function encodeAnimatedWebp(
   ];
   const [br, bg, bb, ba] = background;
   parts.push(chunk("ANIM", [bb, bg, br, ba, loopCount & 0xff, loopCount >>> 8]));
-  for (const frame of frames) {
+  for (const [i, frame] of frames.entries()) {
+    const ms = typeof durationMs === "number" ? durationMs : durationMs[i]!;
+    if (!Number.isInteger(ms) || ms < 0 || ms > MAX_FRAME_MS)
+      throw new Error(`WebP frame duration must be 0..${MAX_FRAME_MS} ms, got ${ms}`);
     const header = [
       ...u24le(0),
       ...u24le(0),
       ...u24le(width - 1),
       ...u24le(height - 1),
-      ...u24le(durationMs),
+      ...u24le(ms),
       0x02,
     ];
     parts.push(

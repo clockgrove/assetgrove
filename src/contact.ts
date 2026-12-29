@@ -13,8 +13,8 @@ import { basename, join } from "node:path";
 import { animationQa } from "./animation/qa.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
-import { frameLayoutOf, isStripKind } from "./frames.ts";
-import type { KindTraits } from "./frames.ts";
+import { frameDurationMs, frameLayoutOf, isStripKind } from "./frames.ts";
+import type { FrameTiming, KindTraits } from "./frames.ts";
 import { waveformRaster } from "./audio/waveform.ts";
 import { decodeWav, mediaOf } from "./media.ts";
 import { drawDigits, drawText, textWidth } from "./image/digits.ts";
@@ -349,6 +349,7 @@ export function stripQaFlags(
   frames: Raster[],
   spec: AssetSpec,
   profile: TargetProfile | undefined,
+  layout?: FrameTiming,
 ): number[] {
   const first = frames[0];
   if (!profile || !first) return [];
@@ -361,9 +362,7 @@ export function stripQaFlags(
         // The spec's anchor, else the bottom centre of the frame, as animation-qa takes it.
         anchor: spec.anchor ?? { x: Math.floor(frame.width / 2), y: frame.height - 1 },
         family: spec.animationFamily ?? "strip",
-        ...((spec.frames?.durationMs ?? profile.frames?.durationMs) !== undefined && {
-          durationMs: (spec.frames?.durationMs ?? profile.frames?.durationMs) as number,
-        }),
+        durationsMs: frames.map((_, i) => frameDurationMs(layout ?? spec.frames, profile, i)),
         ...(spec.gait !== undefined && { gait: spec.gait }),
         ...(spec.template !== undefined && { template: spec.template }),
       },
@@ -443,7 +442,10 @@ async function candidateImages(
   const height = layout?.height ?? spec.frames?.height ?? image.height;
   if (width === undefined || height !== image.height || image.width % width !== 0) return [image];
   const all = splitStrip(image, { width, height });
-  const flagged = [...flaggedFrames(candidate.reasons), ...stripQaFlags(all, spec, profile)];
+  const flagged = [
+    ...flaggedFrames(candidate.reasons),
+    ...stripQaFlags(all, spec, profile, layout),
+  ];
   return keyIndexes(all.length, MAX_KEY_FRAMES, flagged).map((i) => all[i] as Raster);
 }
 

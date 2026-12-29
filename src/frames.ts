@@ -31,12 +31,15 @@ export interface FrameLayout {
   durationMs?: number;
 }
 
+export type FrameTiming = Pick<FrameLayout, "durationMs" | "durationsMs">;
+
 /** Keep the exact time for measurements and formats with fractional playback. */
 export function frameDurationMs(
-  layoutMs: number | undefined,
+  layout: FrameTiming | undefined,
   profile: Pick<TargetProfile, "frames">,
+  index = 0,
 ): number {
-  return layoutMs ?? profile.frames?.durationMs ?? 100;
+  return layout?.durationsMs?.[index] ?? layout?.durationMs ?? profile.frames?.durationMs ?? 100;
 }
 
 /** Whole-millisecond formats must still represent a positive playback interval. */

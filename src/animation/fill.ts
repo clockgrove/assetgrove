@@ -184,6 +184,7 @@ export async function readSourceStrip(
   frameCount: number;
   anchor?: Point;
   durationMs?: number;
+  durationsMs?: number[];
   digitalSourceType?: DigitalSourceType;
   sha256: string;
   /** Set when the strip is marked `use: local`: no frame of it may be sent. */
@@ -216,6 +217,7 @@ export async function readSourceStrip(
     width,
     frame,
     frameCount,
+    ...(source.frames?.durationsMs && { durationsMs: source.frames.durationsMs }),
     ...(source.frames?.durationMs !== undefined && { durationMs: source.frames.durationMs }),
     ...(anchor && { anchor }),
     ...(digitalSourceType !== undefined && { digitalSourceType }),

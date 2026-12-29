@@ -8,7 +8,14 @@ import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { Point, TargetProfile } from "../types.ts";
 import { edgeHaloReasons } from "./halo.ts";
-import { beatFrameIndex, gaitFor, templatesFor, thresholdsFor, withGait } from "./templates.ts";
+import {
+  beatFrameIndex,
+  nearestStart,
+  gaitFor,
+  templatesFor,
+  thresholdsFor,
+  withGait,
+} from "./templates.ts";
 import { describeChoice, templateWithoutCall, UNDECIDED } from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
 import { measureThreshold } from "./strip.ts";
@@ -216,8 +223,17 @@ export function checkAnimation(
     undecided ? pending.push({ check, reason: notRun }) : add(check, true, notApplicable);
   const silhouette = template?.silhouette ?? DEFAULT_SILHOUETTE;
 
+  const times = input.durationsMs;
+  const uniform = times?.[0] ?? input.durationMs;
+  // Keep the exact uniform calculation, including fractional milliseconds.
+  const starts = times?.some((ms) => ms !== uniform) ? [0] : undefined;
+  if (starts && times) for (const ms of times) starts.push(starts.at(-1)! + ms);
+  const cycle = starts?.[count] ?? (uniform === undefined ? undefined : count * uniform);
   const beatFrames = template
-    ? template.beats.map((beat) => ({ beat, frame: beatFrameIndex(template, beat, count) + 1 }))
+    ? template.beats.map((beat) => ({
+        beat,
+        frame: beatFrameIndex(template, beat, count, starts) + 1,
+      }))
     : [];
   if (!template) {
     // Undecided, there is no template reason: what was not run is listed under pending.
@@ -238,14 +254,14 @@ export function checkAnimation(
         ? `${count} frames is within the ${template.name} template's ${min}..${max}`
         : `${count} frames is outside the ${template.name} template's ${min}..${max}`,
     );
-    if (input.durationMs !== undefined && template.cycleMs) {
-      const cycle = count * input.durationMs;
+    if (cycle !== undefined && template.cycleMs) {
+      const timing = starts ? `${count} frames` : `${count} frames × ${uniform} ms`;
       const { min: lo, max: hi } = template.cycleMs;
       const inRange = cycle >= lo && cycle <= hi;
       add(
         "timing",
         inRange,
-        `${count} frames × ${input.durationMs} ms = ${cycle} ms cycle ${inRange ? "is within" : "is outside"} the ${template.name} template's ${lo}..${hi} ms`,
+        `${timing} = ${cycle} ms cycle ${inRange ? "is within" : "is outside"} the ${template.name} template's ${lo}..${hi} ms`,
       );
     }
     const beats = template.beats;
@@ -348,7 +364,7 @@ export function checkAnimation(
     withoutTemplate("footprint-drift");
   } else if (template.footprint === "moving") {
     // The contacts move by design, so a frame is held to its own phase: with two or more strides
-    // per cycle, the same frame one stride earlier (frame f against f − count/strides); with one,
+    // per cycle, the matching phase in the first stride, and with one,
     // the loop's mean footprint. Each frame that strays fails on its own, so the author can see
     // which frame slid.
     const strides = template.strides ?? 1;
@@ -357,12 +373,17 @@ export function checkAnimation(
     const fails: Array<{ f: number; text: string }> = [];
     let basis: string;
     if (strides >= 2 && stride >= 1) {
-      basis = `its phase one stride (${fix(stride)} frames) earlier`;
+      const strideMs = starts && starts[count]! / strides;
+      basis = `its phase one stride (${strideMs ? fix(strideMs) + " ms" : fix(stride) + " frames"}) earlier`;
       let compared = 0;
       for (const m of planted) {
-        const s = Math.floor((m.frame - 1) / stride);
+        const start = starts?.[m.frame - 1] ?? m.frame - 1;
+        const span = strideMs ?? stride;
+        const s = Math.floor(start / span);
         if (s === 0) continue;
-        const ref = byFrame.get(m.frame - Math.round(s * stride));
+        const ref = byFrame.get(
+          starts ? nearestStart(starts, start - s * span) + 1 : m.frame - Math.round(s * stride),
+        );
         if (!ref) continue;
         compared++;
         const d = Math.abs(centre(m) - centre(ref));
@@ -375,7 +396,9 @@ export function checkAnimation(
       }
       if (compared === 0) basis = "";
     } else {
-      const mean = planted.reduce((t, m) => t + centre(m), 0) / Math.max(1, planted.length);
+      const weight = (m: AnimationFrameMeasure) => (starts ? times![m.frame - 1]! : 1);
+      const total = planted.reduce((t, m) => t + weight(m), 0);
+      const mean = planted.reduce((t, m) => t + centre(m) * weight(m), 0) / (total || 1);
       basis = planted.length < 2 ? "" : `the loop's mean footprint centre ${fix(mean)}`;
       if (basis) {
         for (const m of planted) {

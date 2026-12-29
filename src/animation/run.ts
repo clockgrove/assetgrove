@@ -68,13 +68,27 @@ export interface Previews {
   preview: Uint8Array;
 }
 
+/** Validate every interval before any paid call or frame edit. */
+export function previewTimes(
+  strip: Pick<StripQaOptions, "durationMs" | "durationsMs" | "profile">,
+  count: number,
+) {
+  if (strip.durationsMs && strip.durationsMs.length !== count)
+    throw new InputError("The saved frame times do not match the strip's frame count");
+  return Array.from({ length: count }, (_, i) => {
+    const ms = frameDurationMs(strip, strip.profile, i);
+    webpFrameMs(ms);
+    return ms;
+  });
+}
+
 /** The onion-skin sheet (PNG) and the looping preview (animated WebP) of a strip's frames. */
 export function renderPreviews(
   frames: Raster[],
   options: {
     anchor: Point;
     loop: boolean;
-    durationMs: number;
+    durationMs: number | number[];
     report?: AnimationReport;
     digitalSourceType?: DigitalSourceType;
   },
@@ -109,6 +123,7 @@ export interface StripQaOptions {
   anchor?: Point;
   /** Defaults to the profile's frame duration, else 100 ms. */
   durationMs?: number;
+  durationsMs?: number[];
   /** The subject's gait from its asset spec; defaults to the profile's `animation.gait`. */
   gait?: string;
   /** The template the spec declares for the family (`none`: no template applies). */
@@ -191,9 +206,8 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   if (anchor.x < 0 || anchor.x >= frame.width || anchor.y < 0 || anchor.y >= frame.height) {
     throw new InputError(`anchor ${anchor.x},${anchor.y} lies outside the frame`);
   }
-  const durationMs = frameDurationMs(options.durationMs, profile);
-  webpFrameMs(durationMs);
   const split = splitStrip(options.strip, frame);
+  const durationsMs = previewTimes(options, split.length);
   // Validate templates and thresholds before any spend.
   thresholdsFor(profile);
   const choice =
@@ -205,7 +219,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
       frame,
       anchor,
       family,
-      durationMs,
+      durationsMs,
       ...(options.gait !== undefined && { gait: options.gait }),
       ...(options.backgrounds !== undefined && { backgrounds: options.backgrounds }),
     },
@@ -278,7 +292,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   const previews = renderPreviews(frames, {
     anchor,
     loop,
-    durationMs,
+    durationMs: durationsMs,
     report,
     ...(options.digitalSourceType !== undefined && {
       digitalSourceType: options.digitalSourceType,

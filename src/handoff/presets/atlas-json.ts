@@ -66,7 +66,7 @@ export function stripGeometry(ctx: PresetContext, preset: string): StripGeometry
     width: frames["width"],
     height: frames["height"],
     count: frames["count"],
-    durationMs: frameDurationMs(layout?.durationMs, ctx.profile),
+    durationMs: frameDurationMs(layout, ctx.profile),
     includeDuration: !!(layout?.durationsMs || layout?.direction) || !Number.isInteger(duration),
     media: media.replaceAll("\\", "/"),
   };
@@ -77,7 +77,7 @@ export function atlasFrameMs(
   layout: Pick<StripGeometry, "durationMs" | "durationsMs">,
   index: number,
 ): number {
-  return roundedFrameMs(layout.durationsMs?.[index] ?? layout.durationMs, "Atlas");
+  return roundedFrameMs(frameDurationMs(layout, {}, index), "Atlas");
 }
 
 export const frameName = (assetId: string, i: number) => `${assetId}_${String(i).padStart(3, "0")}`;

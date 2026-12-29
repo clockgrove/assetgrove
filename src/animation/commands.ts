@@ -8,8 +8,7 @@ import {
   checkProvenance,
   ProvenanceError,
 } from "../provenance-binding.ts";
-import { frameDurationMs } from "../frames.ts";
-import { webpFrameMs } from "../image/webp.ts";
+import type { FrameTiming } from "../frames.ts";
 import { access, appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -62,6 +61,7 @@ import {
   defaultAnchor,
   familyMayLoop,
   profileFrame,
+  previewTimes,
   qaStrip,
   stripQaFiles,
 } from "./run.ts";
@@ -98,7 +98,7 @@ export function fixedBackgrounds(
 }
 
 /** One strip to check: where it is and how to read it. */
-export interface StripTarget {
+export interface StripTarget extends FrameTiming {
   cardPath?: string;
   family: string;
   /** An explicit QA spec can still refer to a renamed strip by its requested name. */
@@ -106,7 +106,6 @@ export interface StripTarget {
   path: string;
   frame: Size;
   anchor: Point;
-  durationMs?: number;
   style: ResolvedStyle;
   profile: TargetProfile;
   subject: string;
@@ -253,7 +252,7 @@ export function stripTarget(options: {
   anchor?: Point;
   gait?: string;
   template?: string;
-  saved?: { frame: Size; anchor?: Point; durationMs?: number };
+  saved?: FrameTiming & { frame: Size; anchor?: Point };
 }): StripTarget {
   const card =
     !options.saved && existsSync(options.path)
@@ -264,17 +263,15 @@ export function stripTarget(options: {
     stripGeometry(pickedRecord(options.path, card?.id).record?.parameters, () =>
       profileFrame(options.profile),
     );
-  const durationMs =
-    options.saved?.durationMs ??
-    frameLayoutOf(card?.data["lock"])?.durationMs ??
-    options.profile.frames?.durationMs;
+  const timing = options.saved ?? frameLayoutOf(card?.data["lock"]);
   return {
     family: options.family,
     path: options.path,
     ...(card && { cardPath: card.path }),
     frame: geometry.frame,
     anchor: options.anchor ?? geometry.anchor ?? defaultAnchor(geometry.frame),
-    ...(durationMs !== undefined && { durationMs }),
+    ...(timing?.durationsMs && { durationsMs: timing.durationsMs }),
+    ...(timing?.durationMs !== undefined && { durationMs: timing.durationMs }),
     style: qaStyle(options.profile),
     profile: options.profile,
     subject: options.subject ?? options.family,
@@ -320,10 +317,10 @@ export async function planAnimationQa(
   let estimateUsd = 0;
   const asked = new Set<string>();
   for (const t of targets) {
-    webpFrameMs(frameDurationMs(t.durationMs, t.profile));
     const { raster } = await readStrip(t.path);
     const count = Math.floor(raster.width / t.frame.width);
     const frames = splitStrip(raster, t.frame);
+    previewTimes(t, frames.length);
     const sources = holeSourcesFor(t, frames.length);
     const key = JSON.stringify([t.family, t.subject]);
     const template =
@@ -493,6 +490,7 @@ export async function runAnimationQa(options: {
         style: t.style,
         frame: t.frame,
         anchor: t.anchor,
+        ...(t.durationsMs && { durationsMs: t.durationsMs }),
         ...(t.durationMs !== undefined && { durationMs: t.durationMs }),
         ...(t.gait !== undefined && { gait: t.gait }),
         outDir: options.outDir,
@@ -629,7 +627,6 @@ export async function runFixFrame(options: {
   now?: () => Date;
 }): Promise<FixFrameRun> {
   const { target } = options;
-  webpFrameMs(frameDurationMs(target.durationMs, target.profile));
   const stripPath = resolve(options.outDir, basename(target.path));
   const provenancePath = `${stripPath}.provenance.json`;
   const sidecar = options.provenancePath ?? recordLocation(target.path).path;
@@ -649,6 +646,7 @@ export async function runFixFrame(options: {
   ]);
   const style = resolveStyle(target.profile.style, options.bible?.palette);
   const { raster, origin } = await readStrip(target.path);
+  previewTimes(target, raster.width / target.frame.width);
   let provenance: Provenance | undefined;
   if (readSidecar) {
     let value: unknown;
@@ -775,6 +773,7 @@ export async function runFixFrame(options: {
     style,
     frame: target.frame,
     anchor: target.anchor,
+    ...(target.durationsMs && { durationsMs: target.durationsMs }),
     ...(target.durationMs !== undefined && { durationMs: target.durationMs }),
     ...(target.gait !== undefined && { gait: target.gait }),
     outDir: options.outDir,

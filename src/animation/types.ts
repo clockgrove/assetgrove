@@ -156,7 +156,8 @@ export interface StripInput {
   frame: Size;
   anchor: Point;
   family: string;
-  /** Frame duration in ms, when known (the profile's `frames.durationMs`). */
+  /** Per-cell times take precedence over a single frame duration. */
+  durationsMs?: number[];
   durationMs?: number;
   /** The subject's gait, from the asset spec; the profile's `animation.gait` when unset. */
   gait?: string;
