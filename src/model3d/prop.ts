@@ -329,7 +329,8 @@ export const prop3dGenerator: Generator = {
         ),
       },
     ]);
-    const phone = await phonePreview(written, {reasons,
+    const phone = await phonePreview(written, {
+      reasons,
       candidate: `c${context.index + 1}`,
       spec,
       bible,

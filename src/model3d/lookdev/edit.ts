@@ -3,6 +3,8 @@
  * own glossy material, reference the groom maps as external images, and drop binary data nothing
  * references any more.
  */
+import { createRaster, encodePng } from "../../image/raster.ts";
+import { readAccessor } from "../glb.ts";
 import type { Glb, GltfDocument } from "../glb.ts";
 import type { Vec3 } from "../scene.ts";
 import { posedPrimitives, worldMatrices } from "../scene.ts";
@@ -67,6 +69,68 @@ export function baseColorImage(
     if (source !== undefined) return { material: m, image: source };
   }
   return undefined;
+}
+
+/** Give painted UVs a neutral canvas when there is no albedo image to replace. */
+export function paintCanvas(glb: Glb, size: number): boolean {
+  const { json } = glb;
+  const painted = (json.meshes ?? [])
+    .flatMap((mesh) => mesh.primitives)
+    .filter(
+      (p) => p.attributes["COLOR_0"] !== undefined && p.attributes["TEXCOORD_0"] !== undefined,
+    );
+  if (!painted.length) return false;
+  const white = createRaster(size, size);
+  white.data.fill(255);
+  const source =
+    (json.images ??= []).push({
+      bufferView: appendBufferView(glb, encodePng(white)),
+      mimeType: "image/png",
+    }) - 1;
+  const index = (json.textures ??= []).push({ source }) - 1;
+  const materials = (json.materials ??= []);
+  let fallback: number | undefined;
+  for (const p of painted) {
+    p.material ??= fallback ??= materials.push({}) - 1;
+    const pbr = (materials[p.material]!.pbrMetallicRoughness ??= {});
+    pbr.baseColorTexture = { index };
+  }
+  return true;
+}
+
+/** Projected views already include RGB. Keep separate vertex alpha for cutouts. */
+export function repaint(glb: Glb, image: number, png: Uint8Array): void {
+  replaceImage(glb, image, { bytes: png, mediaType: "image/png" });
+  const { json } = glb;
+  const alpha = new Map<number, number>();
+  for (const mesh of json.meshes ?? [])
+    for (const p of mesh.primitives) {
+      const color = p.attributes["COLOR_0"];
+      if (
+        color === undefined ||
+        p.material === undefined ||
+        p.attributes["TEXCOORD_0"] === undefined
+      )
+        continue;
+      const texture = json.materials?.[p.material]?.pbrMetallicRoughness?.baseColorTexture;
+      if (!texture || json.textures?.[texture.index]?.source !== image) continue;
+      const accessors = json.accessors!;
+      const accessor = accessors[color]!;
+      if (accessor.type === "VEC3") {
+        delete p.attributes["COLOR_0"];
+        continue;
+      }
+      if (!alpha.has(color)) {
+        const values = Float32Array.from(readAccessor(glb, color), (v, i) => (i % 4 === 3 ? v : 1));
+        const bufferView = appendBufferView(glb, new Uint8Array(values.buffer));
+        alpha.set(
+          color,
+          accessors.push({ bufferView, componentType: 5126, type: "VEC4", count: accessor.count }) -
+            1,
+        );
+      }
+      p.attributes["COLOR_0"] = alpha.get(color)!;
+    }
 }
 
 /** Points the image at new bytes in the binary chunk. */

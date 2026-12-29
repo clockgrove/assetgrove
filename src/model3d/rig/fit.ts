@@ -14,10 +14,12 @@ import type { SkeletonTemplate, TemplateFoot } from "./template.ts";
 
 /** The mesh at rest: world-space primitives and every vertex in the facing frame. */
 export interface BakedMesh {
-  primitives: Array<PosedPrimitive & {
-    /** Index of this primitive's first vertex in `facing`. */
-    first: number;
-  }>;
+  primitives: Array<
+    PosedPrimitive & {
+      /** Index of this primitive's first vertex in `facing`. */
+      first: number;
+    }
+  >;
   /** Every vertex in the facing frame (+z forward, +y up, +x left), flat xyz. */
   facing: Float64Array;
   count: number;

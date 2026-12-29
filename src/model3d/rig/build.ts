@@ -150,7 +150,12 @@ export function buildRiggedGlb(
     }
     if (prim.colors) {
       const width = prim.colors.length / (prim.positions.length / 3);
-      attributes["COLOR_0"] = out.accessor(Float32Array.from(prim.colors), `VEC${width}`, width, ARRAY_BUFFER);
+      attributes["COLOR_0"] = out.accessor(
+        Float32Array.from(prim.colors),
+        `VEC${width}`,
+        width,
+        ARRAY_BUFFER,
+      );
     }
     attributes["JOINTS_0"] = out.accessor(
       skin.joints.slice(prim.first * 4, (prim.first + n) * 4),

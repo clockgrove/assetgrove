@@ -89,7 +89,8 @@ export async function rerig(
   const id = "c1";
   const dir = `${id}-${CHARACTER_3D_KIND}`;
   const folder = posix.join(dir, "files");
-  const phone = await phonePreview(candidate.written, {reasons:candidate.reasons,
+  const phone = await phonePreview(candidate.written, {
+    reasons: candidate.reasons,
     candidate: id,
     spec,
     forward: settings.forward,

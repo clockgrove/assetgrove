@@ -488,7 +488,8 @@ export const character3dGenerator: Generator = {
       reasons.push(identityReason(identity));
     }
 
-    const phone = await phonePreview(rigged ? rigged.written : built!.written, {reasons,
+    const phone = await phonePreview(rigged ? rigged.written : built!.written, {
+      reasons,
       candidate: `c${context.index + 1}`,
       spec,
       bible,
