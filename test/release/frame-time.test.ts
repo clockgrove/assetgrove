@@ -23,7 +23,13 @@ async function sheet(durationMs?: number, second?: number) {
       ...(durationMs !== undefined && { durationMs }),
     },
     style: { alpha: { mode: "soft" }, color: { rule: "full" } },
-    handoff: [{ preset: "atlas-json" }, { preset: "aseprite-json" }, { preset: "atlas-pack" }],
+    manifest: {
+      ...(syntheticProfile().manifest as Record<string, unknown>),
+      style: "{{profile.style?}}",
+    },
+    handoff: ["manifest", "atlas-json", "aseprite-json", "atlas-pack"].map((preset) => ({
+      preset,
+    })),
   });
   approveProfile(profile, { targetDir: target });
   const source = join(root, "sheet.png");
@@ -32,19 +38,9 @@ async function sheet(durationMs?: number, second?: number) {
   await writeFile(path, JSON.stringify(profile));
   const imported = await cli([
     "import",
-    "--sheet",
-    source,
-    "--profile",
-    path,
-    "--asset",
-    "fern",
-    "--tool",
-    "hand drawn",
-    "--no-propose",
-    "--digital-source-type",
-    "digitalCreation",
-    "--imports",
-    join(root, "imports"),
+    ...["--sheet", source, "--profile", path],
+    ...["--asset", "fern", "--tool", "hand drawn", "--no-propose"],
+    ...["--digital-source-type", "digitalCreation", "--imports", join(root, "imports")],
     "--json",
   ]);
   assert.equal(imported.code, 0, imported.stdout + imported.stderr);
@@ -65,12 +61,7 @@ async function sheet(durationMs?: number, second?: number) {
   );
   const result = await cli([
     "write-families",
-    "--import",
-    dir,
-    "--target",
-    target,
-    "--grouping",
-    grouping,
+    ...["--import", dir, "--target", target, "--grouping", grouping],
     "--json",
   ]);
   return { dir, target, result };
@@ -107,11 +98,7 @@ async function qa(dir: string, ms: number) {
   const out = join(dir, "qa");
   const result = await cli([
     "animation-qa",
-    "--import",
-    dir,
-    "--out",
-    out,
-    "--no-vision",
+    ...["--import", dir, "--out", out, "--no-vision"],
     "--json",
   ]);
   assert.equal(result.code, 0, result.stdout + result.stderr);
