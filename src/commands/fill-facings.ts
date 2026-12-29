@@ -20,7 +20,7 @@ import {
   sidedLock,
 } from "../animation/handedness.ts";
 import { templatesFor } from "../animation/templates.ts";
-import { knownTemplate } from "../animation/template-choice.ts";
+import { importTemplate, knownTemplate } from "../animation/template-choice.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { runConcurrently } from "../concurrent.ts";
@@ -810,7 +810,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       }
       const of = ownFamily(source.grouping, p.action, from.facing);
       const mirrorName = `${p.action}-${facing}`;
-      // The name the grouping model gave the source's family (its templates are keyed by it).
+      // The name the grouping model gave the source's family.
       const proposedName = of?.name;
       // A source family the grouping model named for the mirror's facing is the source's own:
       // renamed to its facing, so the mirror can take the name.
@@ -824,12 +824,6 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         fail(facing, "mirror", judged.failure, undefined, judged.handedness);
         continue;
       }
-      // The mirror is judged by its source's motion template, as the source is: the family's own,
-      // else the one the sheet's spec family declared or was decided.
-      const { templates, judgedTemplates, spec: asked } = source.record;
-      const template = [proposedName, ofName, asked?.animationFamily]
-        .flatMap((n) => (n === undefined ? [] : [templates?.[n], judgedTemplates?.[n]]))
-        .reduce((t, n) => t ?? n, of?.template);
       // A mirror of the same family the grouping model proposed would be a second family of this
       // facing (or of the same name), which write-families refuses: this one replaces it.
       // A dropped family's own frames are left to the person reviewing the grouping, in
@@ -844,6 +838,11 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       source.grouping.unassigned = [
         ...new Set([...(source.grouping.unassigned ?? []), ...freed]),
       ].sort((a, b) => a - b);
+      // ownFamily selects this facing even when several sources need manual confirmation.
+      // A proposal named for the mirror still has its original key in the record.
+      const sourceName = proposedName ?? ofName;
+      const choice = importTemplate(source.record, sourceName, of?.template, sourceName);
+      const template = choice.template ?? choice.judgedTemplate;
       source.grouping.families.push({
         name: mirrorName,
         mirrorOf: ofName,

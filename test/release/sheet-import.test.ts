@@ -658,7 +658,10 @@ test("sheet generation decides a family no template names before the sheet, and 
     grouping: {
       ...grouping,
       status: "confirmed",
-      families: grouping.families.map((f) => ({ ...f, name: "constructor" })),
+      families: [
+        { name: "constructor", mirrorOf: "trot", reason: "mirror" },
+        ...grouping.families.map((f) => ({ ...f, template: "none" })),
+      ],
     },
     targetDir,
   });
@@ -1550,4 +1553,87 @@ test("registration transforms report the preview and written scales and route fr
     family.transforms.frames.map((f: { scale: number }) => f.scale),
     frames.map((f) => f.transforms.find((t) => t.op === "scale")?.["factor"]),
   );
+});
+
+async function judgedSheet(name: string, template?: string, extra = false) {
+  const world = await syntheticWorld();
+  const { importsDir, targetDir } = await dirs();
+  const sheet = syntheticSheet({
+    families: [{ name: "trot", count: 6, facing: 1, walk: true }],
+    columns: 3,
+  });
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet.png }] }),
+    vision: () => ({
+      text: JSON.stringify({
+        families: [{ name, frames: [1, 2, 3, 4, 5, 6], reason: "cycle" }],
+        unassigned: [],
+      }),
+    }),
+    motionTemplate: () => ({ answer: { type: "choice", choice: "walk" } }),
+  });
+  const { importDir, grouping } = await generateSheet({
+    spec: { kind: "sprite-sheet", assetId: "fern", animationFamily: "trot", frames: { count: 6 } },
+    specDir: world.dir,
+    bible: world.bible,
+    bibleDir: world.bibleDir,
+    profile: painterlyProfile(),
+    routes: defaultRoutes,
+    providerName: "scripted",
+    importsDir,
+    provider,
+  });
+  const families = grouping.families.map((f) => ({ ...f, ...(template && { template }) }));
+  if (extra) families.push({ name: "other", mirrorOf: name, reason: "mirror" });
+  const written = await writeFamilies({
+    importDir,
+    targetDir,
+    grouping: { ...grouping, status: "confirmed", families },
+  });
+  const targets = await importTargets(importDir);
+  return { written, targets, importDir, provider };
+}
+
+test("renamed-decision survives even a built-in family name without another call", async () => {
+  const { written, targets, importDir, provider } = await judgedSheet("idle");
+  const calls = provider.calls.length;
+  const qa = await runAnimationQa({
+    targets,
+    outDir: join(importDir, "qa"),
+    routes: defaultRoutes,
+    capUsd: 1,
+    provider: { provider, name: "scripted" },
+    vision: false,
+  });
+  for (const report of [written.families[0]!.animation, qa.results[0]!.report]) {
+    assert.equal(report.template, "walk");
+    assert.equal(report.templateSource, "judged");
+  }
+  assert.equal(provider.calls.length, calls);
+  assert.deepEqual(qa.templateDecisions, []);
+});
+
+test("grouping-override wins over a renamed decision", async () => {
+  const { written, targets } = await judgedSheet("idle", "none");
+  assert.equal(written.families[0]!.animation.templateSource, "declared");
+  assert.equal(written.families[0]!.animation.template, undefined);
+  assert.equal(targets[0]!.template, "none");
+});
+
+test("family-isolation keeps the decision off another family", async () => {
+  const { written, targets } = await judgedSheet("trot", undefined, true);
+  assert.deepEqual(
+    written.families.map((f) => f.animation.templateSource),
+    ["judged", "undecided"],
+  );
+  assert.deepEqual(
+    targets.map((t) => t.judgedTemplate),
+    ["walk", undefined],
+  );
+});
+
+test("unchanged-name retains the recorded decision", async () => {
+  const { written, targets } = await judgedSheet("trot");
+  assert.equal(written.families[0]!.animation.template, "walk");
+  assert.equal(targets[0]!.judgedTemplate, "walk");
 });

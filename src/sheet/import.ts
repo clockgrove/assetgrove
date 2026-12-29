@@ -78,7 +78,12 @@ import { measureFrame } from "./register.ts";
 import { matteBackground } from "../animation/halo.ts";
 import { animationQa } from "../animation/qa.ts";
 import { choiceLoops, renderPreviews } from "../animation/run.ts";
-import { templateWithoutCall, UNDECIDED } from "../animation/template-choice.ts";
+import {
+  importTemplate,
+  renamedSpecFamily,
+  templateWithoutCall,
+  UNDECIDED,
+} from "../animation/template-choice.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import type { Facing } from "../animation/facing.ts";
@@ -272,6 +277,8 @@ export interface ImportRecord {
      * mirrored family's are its source's).
      */
     frames: Record<string, number[]>;
+    /** The spec family under another name in this write, retained across later writes. */
+    renamedFamily?: string;
     /** The motion template the confirmed grouping declared for a family, by family. */
     templates?: Record<string, string>;
     /**
@@ -1032,9 +1039,8 @@ export function specFamilyOf(
     delete spec.writtenAs;
     return { name: spec.animationFamily };
   }
-  const own = grouping.families.filter((f) => f.mirrorOf === undefined);
-  if (own.length === 1) {
-    const name = (own[0] as Grouping["families"][number]).name;
+  const name = renamedSpecFamily(record, grouping);
+  if (name !== undefined) {
     spec.writtenAs = name;
     return {
       name,
@@ -1073,25 +1079,21 @@ export async function writeFamilies(
   // chose one for, is undecided (animation-qa decides it).
   const templates = templatesFor(record.profile);
   thresholdsFor(record.profile);
-  const declaredTemplates = new Map<string, string>();
-  for (const f of grouping.families) {
-    webpFrameMs(frameDurationMs(f.durationMs ?? record.durationMs, record.profile));
-    const declared = f.template ?? ownValue(record.templates, f.name);
-    if (declared !== undefined) declaredTemplates.set(f.name, declared);
-  }
+  const specFamily = specFamilyOf(record, grouping);
+  const renamedFamily = record.spec ? record.spec.writtenAs : renamedSpecFamily(record, grouping);
   const choices = new Map(
-    grouping.families.map((f) => [
-      f.name,
-      templateWithoutCall(
+    grouping.families.map((f) => {
+      webpFrameMs(frameDurationMs(f.durationMs ?? record.durationMs, record.profile));
+      const { template, judgedTemplate } = importTemplate(
+        record,
         f.name,
-        templates,
-        declaredTemplates.get(f.name),
-        ownValue(record.judgedTemplates, f.name),
-      ),
-    ]),
+        f.template,
+        renamedFamily,
+      );
+      return [f.name, templateWithoutCall(f.name, templates, template, judgedTemplate)] as const;
+    }),
   );
   const byId = new Map(record.frames.map((f) => [f.id, f]));
-  const specFamily = specFamilyOf(record, grouping);
 
   const failedMatte = record.frames.filter((f) => f.checks.some((c) => !c.passed));
   const plan = grouping.families.map((family) => ({
@@ -1600,6 +1602,7 @@ export async function writeFamilies(
       at,
       target: resolve(options.targetDir),
       families: written.map((w) => w.name),
+      ...(renamedFamily !== undefined && { renamedFamily }),
       files: written.flatMap((w) => w.result.files),
       frames: Object.fromEntries(written.map((w) => [w.name, w.frames])),
       ...(grouping.families.some((f) => f.template !== undefined) && {
@@ -1689,12 +1692,4 @@ export function previewHtml(
     ...rows,
     "",
   ].join("\n");
-}
-
-/**
- * A family's own entry in a record's map, never an inherited one: a family named `constructor`
- * or `toString` has no entry unless the record wrote one.
- */
-function ownValue(map: Record<string, string> | undefined, family: string): string | undefined {
-  return map !== undefined && Object.hasOwn(map, family) ? map[family] : undefined;
 }
