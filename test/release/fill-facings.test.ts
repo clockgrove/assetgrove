@@ -1055,6 +1055,9 @@ test("rendered handedness sends only the turnaround from the lock", async () => 
 
 async function renamedWalk() {
   const { w, args, files } = await world(["north", "south"]);
+  const { validator: _, ...profile } = JSON.parse(await readFile(files.profile, "utf8"));
+  await writeFile(files.profile, JSON.stringify(profile));
+  approveProfile(profile, { targetDir: w.targetDir });
   const spec = JSON.parse(await readFile(files.spec, "utf8"));
   spec.frames.count = 3;
   await writeFile(files.spec, JSON.stringify(spec));
