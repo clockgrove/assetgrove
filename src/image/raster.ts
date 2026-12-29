@@ -176,6 +176,22 @@ export function toHex([r, g, b]: Rgb): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
+/** The palette colours (lowercase "#rrggbb", in palette order) that appear in pixels with nonzero alpha. */
+export function usedPalette(strip: Raster, palette: readonly string[]): string[] {
+  if (palette.length === 0) return [];
+  const seen = new Set<number>();
+  for (let i = 0; i < strip.data.length; i += 4) {
+    if ((strip.data[i + 3] ?? 0) === 0) continue;
+    seen.add(
+      ((strip.data[i] ?? 0) << 16) | ((strip.data[i + 1] ?? 0) << 8) | (strip.data[i + 2] ?? 0),
+    );
+  }
+  return palette
+    .map((hex) => parseHex(hex))
+    .filter(([r, g, b]) => seen.has((r << 16) | (g << 8) | b))
+    .map((rgb) => toHex(rgb));
+}
+
 /** `image` at the size of `to`, by nearest neighbour; the same raster when the sizes agree. */
 export function sizedTo(image: Raster, to: { width: number; height: number }): Raster {
   if (image.width === to.width && image.height === to.height) return image;

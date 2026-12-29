@@ -12,9 +12,8 @@ import {
   encodePng,
   encodeReferencePng,
   getPixel,
-  parseHex,
   setPixel,
-  toHex,
+  usedPalette,
 } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { edgeHaloReasons } from "../animation/halo.ts";
@@ -231,21 +230,6 @@ export async function judgeCutout(
       : `background removal kept the whole subject and removed the background (probability of a fault ${probability.toFixed(2)})`,
     source: "decision",
   };
-}
-
-/** The palette colours (lowercase "#rrggbb", in palette order) that appear in the strip's opaque pixels. */
-function usedPalette(strip: Raster, palette: readonly string[]): string[] {
-  const seen = new Set<number>();
-  for (let i = 0; i < strip.data.length; i += 4) {
-    if ((strip.data[i + 3] ?? 0) === 0) continue;
-    seen.add(
-      ((strip.data[i] ?? 0) << 16) | ((strip.data[i + 1] ?? 0) << 8) | (strip.data[i + 2] ?? 0),
-    );
-  }
-  return palette
-    .map((hex) => parseHex(hex))
-    .filter(([r, g, b]) => seen.has((r << 16) | (g << 8) | b))
-    .map((rgb) => toHex(rgb));
 }
 
 /**
@@ -476,10 +460,11 @@ async function finish(
     : backgrounds.every((b) => b === null)
       ? "native-alpha"
       : "matting";
+  const rule =
+    style === undefined ? bible.palette : style.color.rule === "palette" ? style.color.palette : [];
   let palette: string[];
   let deterministic: Reason[];
   if (style) {
-    const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
       frameCount: grid.count,
@@ -589,6 +574,7 @@ async function finish(
         palette,
       },
     },
+    allowedPalette: rule,
     qa: combineQa([...deterministic, ...lettering], vision, [cutout, ...holed], checked.reasons),
     prompt,
     parameters: {
@@ -706,6 +692,7 @@ async function finishFullFrame(
         palette: usedPalette(strip, rule),
       },
     },
+    allowedPalette: rule,
     qa: combineQa([...deterministic, ...lettering], vision, checked.reasons),
     prompt,
     parameters: {

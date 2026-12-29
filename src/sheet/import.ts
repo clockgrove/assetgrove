@@ -34,10 +34,9 @@ import {
   encodeReferencePng,
   getPixel,
   opaqueBox,
-  parseHex,
   setPixel,
   stripBounds,
-  toHex,
+  usedPalette,
 } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { applyStyle } from "../image/apply-style.ts";
@@ -901,15 +900,6 @@ export function familyHandoff(
 ): { spec: AssetSpec; fields: Record<string, unknown> } {
   const { style } = record;
   const { frame, anchor, durationMs } = layout;
-  const usedColours = new Set<string>();
-  for (let i = 0; i < count; i++) {
-    for (let y = 0; y < frame.height; y++) {
-      for (let x = 0; x < frame.width; x++) {
-        const px = getPixel(strip, i * frame.width + x, y);
-        if (px[3] > 0) usedColours.add(toHex([px[0], px[1], px[2]]));
-      }
-    }
-  }
   const union = stripBounds(strip, frame, count, style.alpha.threshold);
   if (!union) throw new InputError(`family ${family} has no visible pixel`);
   // The requesting spec's own values belong to the family it asked for.
@@ -945,7 +935,7 @@ export function familyHandoff(
     anchor,
     bounds: union,
     ...(style.color.rule === "palette" && {
-      palette: style.color.palette.filter((hex) => usedColours.has(toHex(parseHex(hex)))),
+      palette: usedPalette(strip, style.color.palette),
     }),
     jitterPx,
   };
