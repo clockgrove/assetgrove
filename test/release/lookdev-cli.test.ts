@@ -650,6 +650,28 @@ test("clipLook changing the profile leaves existing clip speeds alone", async ()
   assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
 });
 
+async function legacyClipModel() {
+  const model = await clipModel();
+  const glb = parseGlb(await readFile(model.input.model));
+  for (const animation of glb.json.animations!) {
+    delete (animation["extras"] as Doc)["speedMps"];
+  }
+  await writeFile(model.input.model, writeGlb(glb));
+  return model;
+}
+
+test("legacyLod recovers walk and stationary speeds from the rig record", async () => {
+  const { input, args, output } = await legacyClipModel();
+  const file = await successful(["lod", ...args, ...output]);
+  assert.deepEqual(file["candidates"][0].fields.clips, input.clips);
+});
+
+test("legacyLook keeps walk and stationary speeds after a profile change", async () => {
+  const { w, input } = await legacyClipModel();
+  const run = await successful(lookDevArgs(w, input));
+  assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
+});
+
 test("clipRerig doubling the gait bakes a faster walk", async () => {
   const { args, output } = await clipModel();
   const run = await successful(["rig", ...args, ...output]);

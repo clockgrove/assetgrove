@@ -254,8 +254,22 @@ test("clipDoor both LOD paths list the supplied door animation without speed", a
   }
 });
 
-test("clipStatic a static prop has no clip fields", async (t) => {
-  for (const fields of await propLod(t, [])) assert.equal(fields.clips, undefined);
+test("clipStatic both LOD paths keep the supplied empty clip list", async (t) => {
+  for (const fields of await propLod(t, [])) assert.deepEqual(fields.clips, []);
+});
+
+test("staticPick supplies an empty list for a required clips field", async (t) => {
+  const { staged, target } = await setup(t, {}, model(true, []));
+  const path = join(target, "profile.json");
+  const profile = JSON.parse(await readFile(path, "utf8"));
+  profile.manifest.clips = "{{output.clips}}";
+  await writeFile(path, JSON.stringify(profile));
+  const { pick, c } = await staged(prop);
+  assert.deepEqual(c.fields.clips, []);
+  const r = await pick();
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const manifest = JSON.parse(await readFile(JSON.parse(r.stdout).manifestPath, "utf8"));
+  assert.deepEqual(manifest.clips, []);
 });
 
 test("glb5 unskinned prop node animation reaches the manifest", async (t) => {
