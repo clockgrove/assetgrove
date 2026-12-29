@@ -103,7 +103,7 @@ export function familyReads(families: LibraryFamily[]) {
 export async function libraryFamilies(
   profile: TargetProfile,
   target: string,
-  registry: PresetRegistry,
+  registry: PresetRegistry | undefined,
   subject: string,
   action: string,
 ): Promise<LibraryFamily[]> {
@@ -134,7 +134,7 @@ export async function libraryFamilies(
         output: { extension: extname(strip).slice(1) },
       };
       const rel = provenanceLayout(
-        { profile, spec, registry, context },
+        { profile, spec, ...(registry && { registry }), context },
         relativeRecordPath(target, strip),
       );
       if (rel !== undefined) path = libraryPath(target, target, rel, "profile provenance");

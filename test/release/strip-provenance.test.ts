@@ -190,6 +190,9 @@ test("local-thumbnail", async (t) => {
   const generated = { ...(await json(join(root, old))), sources: [{ use: "local" }] };
   await writeFile(join(root, "walk.json"), JSON.stringify({ generated }));
   await writeFile(card, (await readFile(card, "utf8")).replace(old, "walk.json"));
-  const { error } = await run(["card", "describe", card, "--target", dir, "--dry-run"], 2);
+  const { error } = await run(
+    ["card", "describe", card, "--propose", "--target", dir, "--dry-run"],
+    2,
+  );
   assert.equal(error.localImages.length, 1);
 });
