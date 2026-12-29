@@ -8,6 +8,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { plannedCallParameters } from "../call-parameters.ts";
 import type { CallParameters, PlannedCallParameters } from "../call-parameters.ts";
+import type { BibleDocument } from "../bible.ts";
 import { bibleReferences, loadBible } from "../bible.ts";
 import type { CapSource } from "../budget.ts";
 import { refuseKeySend } from "../env.ts";
@@ -440,10 +441,10 @@ export function specReads(
  */
 export async function bibleReads(
   arg: string,
-  path: string,
+  bible: string | BibleDocument,
   subjects?: readonly string[],
 ): Promise<Record<string, string>> {
-  const doc = await loadBible(path);
+  const doc = typeof bible === "string" ? await loadBible(bible) : bible;
   const paths =
     subjects === undefined
       ? bibleReferences(doc.data).map((reference) => reference.path)
