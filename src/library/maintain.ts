@@ -12,7 +12,7 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
 import { readFileSync, readdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import { layoutFor, layoutValues } from "../paths.ts";
-import { renderPartial } from "../template.ts";
+import { fillString, lookup } from "../template.ts";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
@@ -468,73 +468,31 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
   return problems;
 }
 
-type NestedValues = Map<string, Set<string>>;
-
-function layoutLiteral(text: string) {
-  return text.replaceAll("\\", "/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Match the same template fields across folders, even when a record omits the extension. */
-function layoutPattern(
-  template: string,
-  context: ReturnType<typeof layoutValues>,
-  nested: NestedValues | "discover",
-) {
-  const normalized = template.replaceAll("\\", "/").replace(/^\.\//, "");
-  function compile(assetId?: string, bound?: Map<string, string>) {
-    const captures: string[] = [];
-    const pattern = renderPartial(
-      normalized,
-      context,
-      (field) => {
-        const value = bound?.get(field);
-        if (value !== undefined) return layoutLiteral(value);
-        const prior = captures.indexOf(field);
-        if (prior !== -1) return `(?:\\${prior + 1})`;
-        captures.push(field);
-        if (field === "spec.assetId" && assetId) return `(${layoutLiteral(assetId)})`;
-        if (field === "output.extension") return "([^./]+)";
-        if (field.startsWith("spec.") && field !== "spec.assetId") {
-          if (nested === "discover") return "(.+)";
-          const values = nested.get(field);
-          if (values) return `(${[...values].map(layoutLiteral).join("|")}|[^/]+)`;
-        }
-        return "([^/]+)";
-      },
-      layoutLiteral,
-    );
-    return { matcher: new RegExp(`^${pattern}$`), fields: captures };
-  }
-  const { matcher, fields } = compile();
-  const idIndex = fields.indexOf("spec.assetId");
+/**
+ * Match the same template fields across folders, even when a record omits the extension. A field is one path part;
+ * `folders` lets it span several, to read what a path known to be the asset's was written with.
+ */
+function layoutPattern(template: string, folders = false) {
+  const fields: string[] = [];
+  const parts = template
+    .replaceAll("\\", "/")
+    .replace(/^\.\//, "")
+    .split(/\{\{\s*([\w.-]+)\s*\}\}/);
+  const pattern = parts
+    .map((part, i) => {
+      if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const prior = fields.indexOf(part);
+      if (prior !== -1) return `(?:\\${prior + 1})`;
+      fields.push(part);
+      if (part === "output.extension") return "([^./]+)";
+      return folders && part.startsWith("spec.") ? "(.+)" : "([^/]+)";
+    })
+    .join("");
+  const matcher = new RegExp(`^${pattern}$`);
   return {
     fields,
-    // Keep record-only fields as captures, including backreferences for repeated fields.
-    bind(values: Map<string, string>) {
-      return compile(undefined, values).matcher;
-    },
-    // Pair fully shared layouts by rendered path. A joined record such as
-    // lamp-walk-north.json has no card to tell us which hyphen separates fields.
-    render(values: Map<string, string>) {
-      return renderPartial(
-        normalized,
-        context,
-        (field) => values.get(field)!,
-        (text) => text.replaceAll("\\", "/"),
-      );
-    },
-    match(path: string, owner?: Asset) {
-      let match = matcher.exec(path);
-      if (match && owner?.card && idIndex !== -1) {
-        const family = owner.card.parsed.data["animationFamily"];
-        const suffix = typeof family === "string" && family ? `-${family}` : "";
-        const id =
-          suffix && owner.id.endsWith(suffix) ? owner.id.slice(0, -suffix.length) : owner.id;
-        // Keep the fast path for unambiguous captures. A changed kind override
-        // cannot tell us which layout wrote this card.
-        if (match[idIndex + 1] !== id)
-          match = path.includes(id) ? compile(id).matcher.exec(path) : null;
-      }
+    match(path: string) {
+      const match = matcher.exec(path);
       return match && new Map(fields.map((field, i) => [field, match[i + 1]!]));
     },
   };
@@ -593,6 +551,50 @@ async function recordReferences(path: string, template: unknown, auxiliary: Set<
   return fields;
 }
 
+/**
+ * Each layout, with a value that holds several folders written into its paths: the profile's own, and a spec's as read
+ * from the media path of an asset that has a card. A layout without such a value is returned as it is. A card's picture
+ * is read by its kind's layout, and by the others only when that one does not explain it (it was picked under another),
+ * so one kind's picture never adds a folder to another kind's layout.
+ */
+function nestedLayouts(profile: TargetProfile, known: Map<string, Asset>, target: string) {
+  const values = layoutValues(profile);
+  const fill = (layout: TargetProfile["layout"], value: (field: string) => unknown) => ({
+    ...layout,
+    media: fillString(layout.media, value),
+    manifest: fillString(layout.manifest, value),
+    ...(layout.provenance !== undefined && { provenance: fillString(layout.provenance, value) }),
+  });
+  const nested = (value: unknown) =>
+    typeof value === "string" && value.includes("/") ? value : undefined;
+  const own = (layout: TargetProfile["layout"]) =>
+    fill(layout, (field) => nested(lookup(values, field)));
+  const shared = own(profile.layout);
+  const kinds = new Map(
+    Object.keys(profile.kinds ?? {})
+      .filter((kind) => profile.kinds?.[kind]?.layout)
+      .map((kind) => [kind, own(layoutFor(profile, kind))]),
+  );
+  const layouts = [shared, ...kinds.values()];
+  const found = new Map<string, TargetProfile["layout"]>();
+  for (const [path, asset] of known) {
+    const name = relative(target, path).split(sep).join("/");
+    const read = (layout: TargetProfile["layout"]) => {
+      const media = fillString(layout.media, (field) =>
+        field === "spec.assetId" ? asset.id : undefined,
+      );
+      const fields = layoutPattern(media, true).match(name);
+      return fields && fill(layout, (field) => nested(fields.get(field)));
+    };
+    const first = kinds.get(String(asset.card?.parsed.data["kind"])) ?? shared;
+    const match = read(first);
+    for (const layout of match ? [match] : layouts.map(read))
+      if (layout) found.set(JSON.stringify(layout), layout);
+  }
+  const plain = new Set(layouts.map((layout) => JSON.stringify(layout)));
+  return [...layouts, ...[...found].filter(([key]) => !plain.has(key)).map(([, layout]) => layout)];
+}
+
 /** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
 export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
   const files = new Map<string, string>();
@@ -623,53 +625,15 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
   }
   const missing = new Map<string, string>();
   const paired = new Set<string>();
-  const layouts = [
-    profile.layout,
-    ...Object.keys(profile.kinds ?? {})
-      .filter((kind) => profile.kinds?.[kind]?.layout)
-      .map((kind) => layoutFor(profile, kind)),
-  ];
+  const layouts = nestedLayouts(profile, known, target);
   const auxiliary = new Set<string>();
   const hashes = new Map<string, string>();
-  const context = layoutValues(profile);
-  const discovery = new Map(
-    layouts.map(({ media }) => [media, layoutPattern(media, context, "discover")]),
-  );
-  // Prefer the current kind only when learning folders. An override added after
-  // pick can match the same picture but move its manifest to a different path.
-  const preferred = new Map<string, string>();
-  for (const [path, owner] of known) {
-    const kind = owner.card?.parsed.data["kind"];
-    if (typeof kind !== "string") continue;
-    const { media } = layoutFor(profile, kind);
-    const name = relative(target, path).split(sep).join("/");
-    if (discovery.get(media)?.match(name, owner)) preferred.set(path, media);
-  }
   for (const layout of layouts) {
-    // Only recorded paths establish multi-folder values, even after the picture is deleted.
-    // A loose file under an unrelated subdirectory must not widen the layout by itself.
-    const discover = discovery.get(layout.media)!;
-    const nested: NestedValues = new Map();
-    for (const [path, owner] of known) {
-      if (preferred.has(path) && preferred.get(path) !== layout.media) continue;
-      const values = discover.match(relative(target, path).split(sep).join("/"), owner);
-      if (!values) continue;
-      for (const [field, value] of values) {
-        if (!value.includes("/")) continue;
-        const folders = nested.get(field) ?? new Set<string>();
-        folders.add(value);
-        nested.set(field, folders);
-      }
-    }
-    const media = layoutPattern(layout.media, context, nested);
+    const media = layoutPattern(layout.media);
     const records = [
-      { pattern: layoutPattern(layout.manifest, context, nested), code: "manifest_without_media" },
+      { pattern: layoutPattern(layout.manifest), code: "manifest_without_media" },
       {
-        pattern: layoutPattern(
-          layout.provenance ?? `${layout.media}.provenance.json`,
-          context,
-          nested,
-        ),
+        pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`),
         code: "provenance_without_media",
       },
     ];
@@ -699,17 +663,7 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           }
         }
         if (shared.includes("output.sha256")) needHash = true;
-        const hasId = record.pattern.fields.includes("spec.assetId");
-        const exact = hasId && record.pattern.fields.every((field) => shared.includes(field));
-        metadata.push({
-          path,
-          code: record.code,
-          values,
-          shared,
-          name,
-          exact: exact ? record.pattern : undefined,
-          partial: hasId && !exact && shared.includes("spec.assetId") ? record.pattern : undefined,
-        });
+        metadata.push({ path, code: record.code, values, shared });
       }
     }
     const candidates = new Map<string, Map<string, string>>();
@@ -720,7 +674,7 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
         records.some((r) => r.pattern.match(name))
       )
         continue;
-      const values = media.match(name, known.get(path));
+      const values = media.match(name);
       if (values) candidates.set(path, values);
     }
     const filters = lfsFilters(
@@ -751,52 +705,17 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       present.push(values);
     }
     const indexes = new Map<string, Set<string>>();
-    // Only an owner-corrected split can need a second comparison. Keep the
-    // original captures alongside the corrected ones for those pictures.
-    const ambiguous = [];
-    if (metadata.some((record) => record.partial)) {
-      for (const fields of present) {
-        const plain = media.match(fields.get("output.path")!)!;
-        if (plain.get("spec.assetId") === fields.get("spec.assetId")) continue;
-        ambiguous.push({ plain, fields });
-      }
-    }
-    const boundRecords = new Map<string, Map<string, RegExp[]>>();
-    for (const { path, code, values, shared, exact, partial, name } of metadata) {
+    for (const { path, code, values, shared } of metadata) {
       const key = (fields: Map<string, string>) =>
-        exact ? exact.render(fields) : JSON.stringify(shared.map((field) => fields.get(field)));
-      const index = JSON.stringify([shared, exact && code]);
+        JSON.stringify(shared.map((field) => fields.get(field)));
+      const index = JSON.stringify(shared);
       let keys = indexes.get(index);
       if (!keys) {
         keys = new Set(present.map(key));
         indexes.set(index, keys);
       }
-      if (keys.has(key(values))) {
-        paired.add(path);
-        continue;
-      }
-      // A record-only folder prevents exact rendering. Require both the same
-      // plain split on shared fields and a match with the owner's values fixed.
-      // Otherwise a free suffix can swallow part of another asset's id.
-      if (partial && ambiguous.length) {
-        const group = JSON.stringify([code, shared]);
-        let patterns = boundRecords.get(group);
-        if (!patterns) {
-          patterns = new Map();
-          for (const { plain, fields } of ambiguous) {
-            const identity = key(plain);
-            const matches = patterns.get(identity) ?? [];
-            matches.push(partial.bind(fields));
-            patterns.set(identity, matches);
-          }
-          boundRecords.set(group, patterns);
-        }
-        if (patterns.get(key(values))?.some((pattern) => pattern.test(name))) {
-          paired.add(path);
-          continue;
-        }
-      }
-      missing.set(path, code);
+      if (keys.has(key(values))) paired.add(path);
+      else missing.set(path, code);
     }
   }
   for (const [path, code] of missing) {

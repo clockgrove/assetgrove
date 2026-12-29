@@ -153,18 +153,37 @@ for (const id of ["walker", "lamp"]) {
   });
 }
 
+test("missing-picture cannot borrow another kind's picture with the same id", async (t) => {
+  const { problems, save, target, world, picture } = await picked(t);
+  const media = `assets/anim/{{spec.animationFamily}}/${id}.png`;
+  world.profile.library = { root: "assets" };
+  world.profile.kinds = {
+    strip: { layout: { media, manifest: `assets/anim/{{spec.animationFamily}}/${id}.json` } },
+  };
+  await save();
+  const dir = join(target, "assets/anim/walk");
+  await mkdir(dir, { recursive: true });
+  await rename(picture, join(dir, "lamp.png"));
+  await writeFile(
+    join(dir, "lamp.md"),
+    "---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Walker\nkind: strip\nresource: lamp.png\n---\n",
+  );
+  const issues = await problems();
+  assert.ok(issues.some((p) => p.file === missing.file && p.code === missing.code));
+});
+
 for (const [layout, assetId, animationFamily] of [
-  ["{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}", "lamp", "walk-north"],
-  ["{{spec.assetId}}-{{spec.size}}.png", "lamp"],
-  ["{{spec.area}}-{{spec.assetId}}.png", "oil-lamp"],
+  ["{{spec.assetId}}-{{spec.animationFamily}}", "lamp", "walk-north"],
+  ["{{spec.assetId}}-{{spec.size}}", "lamp"],
+  ["{{spec.area}}-{{spec.assetId}}", "oil-lamp"],
 ] as const) {
   test(`existing-layout joined fields in ${layout}`, async (t) => {
     const options = {
-      media: `assets/${layout}`,
+      media: `assets/${layout}.png`,
       assetId,
       ...(animationFamily && { animationFamily }),
     };
-    const { passes } = await picked(t, "spec.area", "cave", options);
+    const { passes } = await picked(t, "spec.area", "cave", options, `data/${layout}.json`);
     await passes();
   });
 }

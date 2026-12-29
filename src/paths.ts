@@ -11,7 +11,7 @@ import { AUDIO_KINDS } from "./audio/profile.ts";
 import { InputError } from "./errors.ts";
 import { DEFAULT_HANDOFF } from "./handoff/presets/index.ts";
 import type { LibraryOrigin } from "./origin.ts";
-import { lookup, renderPartial } from "./template.ts";
+import { fillString, lookup } from "./template.ts";
 import { staticPrefix, within } from "./library/write.ts";
 import { libraryPath } from "./library/paths.ts";
 import type { AssetSpec, TargetProfile } from "./types.ts";
@@ -293,7 +293,7 @@ export function checkLayout(
   const layout = layoutFor(profile, spec) as Partial<TargetProfile["layout"]> | undefined;
   if (typeof layout?.media !== "string" || typeof layout.manifest !== "string") return;
   const context = layoutValues(profile, spec, kind);
-  const stub = (template: string) => renderPartial(template, context, (path) => path);
+  const stub = (template: string) => fillString(template, (path) => lookup(context, path) ?? path);
   checkKindLayoutPaths(profile, spec.kind, stub);
   const media = stub(layout.media);
   const rels = [media, stub(layout.manifest)];

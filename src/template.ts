@@ -44,28 +44,21 @@ export function lookup(context: unknown, path: string): unknown {
   return value;
 }
 
-/** Render known values once, keeping unresolved fields separate from literal text. */
-export function renderPartial(
-  template: string,
-  context: unknown,
-  unresolved: (path: string) => string,
-  literal: (text: string) => string = (text) => text,
-): string {
-  return template
-    .split(INLINE)
-    .map((part, i) => {
-      if (i % 2 === 0) return literal(part);
-      const value = lookup(context, part);
-      if (value === undefined) return unresolved(part);
-      return literal(typeof value === "string" ? value : JSON.stringify(value));
-    })
-    .join("");
+/** `template` with each inline `{{a.b}}` replaced by `value("a.b")`; a field `value` leaves undefined stays as it is. */
+export function fillString(template: string, value: (path: string) => unknown): string {
+  return template.replace(INLINE, (field, path: string) => {
+    const filled = value(path);
+    if (filled === undefined) return field;
+    return typeof filled === "string" ? filled : JSON.stringify(filled);
+  });
 }
 
 /** Renders `template` as text; `name` (for example `layout.media`) names it in an error. */
 export function renderString(template: string, context: unknown, name = "profile"): string {
-  return renderPartial(template, context, (path) => {
-    throw new TemplateValueError(name, path, false);
+  return fillString(template, (path) => {
+    const value = lookup(context, path);
+    if (value === undefined) throw new TemplateValueError(name, path, false);
+    return value;
   });
 }
 
