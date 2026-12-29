@@ -7,7 +7,7 @@ Besides `manifest`, core has five presets, listed in the target profile's `hando
 | Preset          | Writes                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------------------- |
 | `atlas-json`    | Sprite-atlas JSON beside a strip.                                                              |
-| `aseprite-json` | The same with explicit frame durations and tags.                                                        |
+| `aseprite-json` | The same with explicit frame durations and tags.                                               |
 | `atlas-pack`    | Every image kind (strips, stills, tile sheets) on shared pages ([below](#packed-atlas-pages)). |
 | `unity`         | A Unity `.meta` beside a sprite or tile sheet ([below](#unity)).                               |
 | `tiled`         | A Tiled tileset beside a tile sheet ([below](#tiled)).                                         |
