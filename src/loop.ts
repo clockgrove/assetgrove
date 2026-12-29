@@ -12,7 +12,7 @@ import type { ClipDelivery } from "./model3d/clip-map.ts";
 import type { PromptPolicyRecord } from "./policy/text.ts";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -45,10 +45,10 @@ import { applyStability, kindQaRegistry, mergeFiltering } from "./qa/stability.t
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { checkFrameLayout, withLayoutParameters } from "./frames.ts";
-import { runKindChecks } from "./generators/generator.ts";
+import { editSourceType, runKindChecks } from "./generators/generator.ts";
 import { mediaCheckContext } from "./media.ts";
 import type { Generator, PlannedCall } from "./generators/generator.ts";
-import { checkLikeness, subjectOf, loadBibleInputs, sha256 } from "./request.ts";
+import { checkLikeness, subjectOf, loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
 import { candidateNumber, writeContact } from "./contact.ts";
 import type { ContactCandidate } from "./contact.ts";
 import { AUDIO_OPERATION, type Routes } from "./routes.ts";
@@ -707,10 +707,20 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         log(`candidate ${index + 1}/${requested}: ${proposal.reason}`);
       }
       const finish = async (): Promise<{ bytes: Uint8Array; provenance: Provenance }> => {
+        let sourceType = generated.editSourceType;
+        // Existing extension kinds identify key-pose edits through the recorded operation.
+        if (
+          sourceType === undefined &&
+          spec.keyPose &&
+          call.records.some((record) => record.operation === "edit")
+        ) {
+          const source = await readFile(resolve(options.specDir, spec.keyPose));
+          sourceType = editSourceType({ bytes: source, mediaType: sniffMediaType(source) });
+        }
         const digitalSourceType =
-          generated.editSourceType === undefined
+          sourceType === undefined
             ? DIGITAL_SOURCE_TYPES.generated
-            : modelEditSourceType(generated.editSourceType);
+            : modelEditSourceType(sourceType);
         const bytes = embedDigitalSourceType(
           generated.output.bytes,
           generated.output.mediaType,
