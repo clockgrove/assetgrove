@@ -5,6 +5,7 @@ import type { CallParameters } from "../call-parameters.ts";
 import type { ReferenceViewCache } from "../model3d/views.ts";
 import type { ClipMapCache } from "../model3d/clip-map.ts";
 import type { FramesTrait } from "../frames.ts";
+import { readDigitalSourceType, type DigitalSourceType } from "../metadata.ts";
 import type { AudioContext, MediaTrait } from "../media.ts";
 import type { StabilityEntry } from "../qa/stability.ts";
 import type { ResolvedStyle } from "../style.ts";
@@ -54,7 +55,13 @@ export interface GeneratorContext {
   stability?: readonly StabilityEntry[];
 }
 
+export function editSourceType(input: Pick<MediaOutput, "bytes" | "mediaType">): DigitalSourceType {
+  return readDigitalSourceType(input.bytes, input.mediaType) ?? "undeclared";
+}
+
 export interface GeneratedCandidate {
+  /** Omitted for new work, including generation guided only by style references. */
+  editSourceType?: DigitalSourceType;
   /** Complete colour choices for later edits, separate from the used manifest colours. */
   allowedPalette?: string[];
   output: MediaOutput;

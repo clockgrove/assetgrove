@@ -2,7 +2,7 @@
 
 ## Model edits
 
-Combine the edited source type (undeclared if absent) with generated media. Only a fully model-generated source stays fully generated. Every other result is composite because the model contributed to existing work. Mark the file with the result recorded in provenance. Keep source declarations for attribution and supplier terms. The result type takes precedence when classifying the card and credits.
+Read the mark from the input used for the edit, such as a key pose or a music master. A style reference guides new work and contributes no edited material. Combine the edited source type (undeclared if absent) with generated media. Only a fully model-generated source stays fully generated. Every other result is composite because the model contributed to existing work. Mark the file with the result recorded in provenance. Keep source declarations for attribution and supplier terms. The result type takes precedence when classifying the card and credits.
 
 Model source hashes identify the file a person can verify. Hash the supplied GLB before decoding meshopt geometry for inspection or editing. For a staged LOD input, use the candidate digest after verifying it against the staged file.
 
