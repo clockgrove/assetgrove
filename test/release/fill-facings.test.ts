@@ -14,10 +14,15 @@ import { facingLines } from "../../src/sheet/generate.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { Route } from "../../src/routes.ts";
-import { libraryConfig } from "../../src/library/write.ts";
-import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { parseCard } from "../../src/library/card.ts";
+import { libraryConfig, scanLibrary } from "../../src/library/write.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
+  readDigitalSourceType,
+} from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { approve } from "../fixtures/env.ts";
+import { approve, HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlap, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { markLocal } from "../fixtures/local-mark.ts";
@@ -664,6 +669,93 @@ function samePixels(a: ReturnType<typeof decodePng>, b: ReturnType<typeof decode
   }
   return true;
 }
+
+const modelDeclaration = {
+  value: DIGITAL_SOURCE_TYPES.human,
+  declaredBy: `process:headless:${HEADLESS_OPERATOR}`,
+};
+
+async function modelFamilies(mode: "declared" | "embedded" | "mirror" = "declared") {
+  const { w, args, modelPath, model } = await renderWorld({
+    declared: mode !== "embedded",
+    ...(mode !== "mirror" && { generateFacings: ["east", "west"] }),
+  });
+  if (mode === "embedded")
+    await writeFile(
+      modelPath,
+      embedDigitalSourceType(model, "model/gltf-binary", DIGITAL_SOURCE_TYPES.human),
+    );
+  const filled = await cli(args);
+  assert.equal(filled.code, 0, filled.stdout + filled.stderr);
+  const imports: { how: string; importDir: string }[] = JSON.parse(filled.stdout).imports;
+  const families = [];
+  for (const { how, importDir } of imports) {
+    if (how !== "render") continue;
+    const record = JSON.parse(await readFile(join(importDir, "import.json"), "utf8"));
+    for (const { result, name } of await writeImport(importDir, w.targetDir)) {
+      const provenance = result.provenancePath
+        ? JSON.parse(await readFile(result.provenancePath, "utf8"))
+        : JSON.parse(await readFile(result.manifestPath, "utf8")).provenance.generated;
+      families.push({ name, record, provenance, media: result.mediaPath });
+    }
+  }
+  assert.equal(families.length, 4);
+  return { families, root: libraryConfig(w.profile, w.targetDir).root };
+}
+
+test("declared-model-cards attribute each rendered direction to the operator", async () => {
+  const { root } = await modelFamilies();
+  const { cards } = scanLibrary(root);
+  assert.equal(cards.length, 4);
+  for (const { dir, id } of cards) {
+    const path = join(dir, `${id}.md`);
+    assert.deepEqual(parseCard(await readFile(path, "utf8"), path).data["origin"], {
+      kind: "human-made",
+      digitalSourceType: modelDeclaration.value,
+      evidence: `Declared ${modelDeclaration.value} by ${modelDeclaration.declaredBy}`,
+    });
+  }
+});
+
+test("declared-model-provenance keeps the declaration in each import and written family", async () => {
+  for (const { record, provenance } of (await modelFamilies()).families) {
+    assert.deepEqual(record.sourceDeclaration, modelDeclaration);
+    assert.deepEqual(provenance.sourceDeclaration, modelDeclaration);
+  }
+});
+
+test("declared-model-reports credit all rendered directions and resolve them for Godot", async () => {
+  const { root } = await modelFamilies();
+  const report = JSON.parse(await readFile(join(root, "credits.report.json"), "utf8"));
+  assert.equal(report.assets.length, 4);
+  for (const asset of report.assets) assert.equal(asset.origin, "human-made");
+  const summary = await cli(["disclosure", root, "--json"]);
+  assert.equal(summary.code, 0, summary.stdout + summary.stderr);
+  const { assets, godot } = JSON.parse(summary.stdout);
+  assert.equal(assets, 4);
+  assert.deepEqual(godot.unresolvedAssets, []);
+});
+
+test("embedded-model metadata marks the strip without a declaration", async () => {
+  for (const { record, provenance, media } of (await modelFamilies("embedded")).families) {
+    assert.equal(
+      readDigitalSourceType(await readFile(media), "image/png"),
+      DIGITAL_SOURCE_TYPES.human,
+    );
+    for (const data of [record, provenance]) {
+      assert.equal(data.digitalSourceType, DIGITAL_SOURCE_TYPES.human);
+      assert.equal(data.sourceDeclaration, undefined);
+    }
+  }
+});
+
+test("mirrored-model directions carry no declaration from the rendered family", async () => {
+  const { families } = await modelFamilies("mirror");
+  const west = families.find((f) => f.name === "walk-west");
+  assert.ok(west?.provenance.parameters.mirrorOf);
+  assert.equal(west.provenance.sourceDeclaration, undefined);
+  assert.equal(west.provenance.origin, undefined);
+});
 
 test("fill-facings renders each generated direction at the camera turned to it, and write-families writes the render as drawn", async () => {
   const { w, args, spec, profile, model, modelPath } = await renderWorld({

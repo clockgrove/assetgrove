@@ -36,11 +36,9 @@ import {
   readJson,
 } from "../inputs.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
-import { readDigitalSourceType, sourceDeclaration, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
-import type { DigitalSourceType } from "../metadata.ts";
-import { declarer } from "../machine-identity.ts";
+import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { assertGlbPath } from "../model3d/glb.ts";
-import { parseSpriteGlb } from "../sprite/render.ts";
+import { modelSource, parseSpriteGlb } from "../sprite/render.ts";
 import { clips } from "../model3d/scene.ts";
 import { libraryConfig, libraryFile } from "../library/write.ts";
 import {
@@ -154,15 +152,12 @@ async function modelOf(
     throw new InputError(
       `${path} has no clip named "${clip}"; its clips are ${all.map((c) => `"${c.name}"`).join(", ") || "none"}`,
     );
-  const declared = declarationOption(args.digitalSourceType);
-  const digitalSourceType: DigitalSourceType | undefined = declared
-    ? sourceDeclaration(declared, declarer()).value
-    : readDigitalSourceType(bytes, "model/gltf-binary");
-  if (digitalSourceType === undefined || digitalSourceType === DIGITAL_SOURCE_TYPES.undeclared)
+  const source = modelSource(bytes, declarationOption(args.digitalSourceType));
+  if (source.digitalSourceType === DIGITAL_SOURCE_TYPES.undeclared)
     throw new InputError(
       `${path} declares no digital source type, so its rendered facings would have none; pass --digital-source-type`,
     );
-  return { path, bytes, clip, digitalSourceType, traits: ctx.extensions ?? CORE_REGISTRY };
+  return { path, bytes, clip, source, traits: ctx.extensions ?? CORE_REGISTRY };
 }
 
 /** The plan step: the steps, one sheet's calls per generated facing, and the WorkPlan, with no call. */
@@ -732,7 +727,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
             clip: rendering.clip,
             modelBytes: rendering.bytes,
             modelPath: rendering.path,
-            digitalSourceType: rendering.digitalSourceType,
+            source: rendering.source,
             traits: rendering.traits,
             action: p.action,
             subject: p.subject,
