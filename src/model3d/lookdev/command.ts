@@ -756,7 +756,7 @@ export function parseHas(text: string): Record<BarePart, boolean> {
 function groomPrompt(
   spec: AssetSpec,
   bible: StyleBible,
-  season: string,
+  season: string | undefined,
   traits: string | undefined,
   heightM: number,
 ): string {
@@ -765,7 +765,7 @@ function groomPrompt(
   return [
     `The images are the approved references of ${subject}, a real-time 3D game character about ${heightM.toFixed(2)} m tall.`,
     description ? `Description: ${description}.` : "",
-    season === SINGLE_GROOM
+    season === undefined
       ? "Describe its fur groom."
       : `Describe its fur groom in its ${season} coat: ${traits ?? "(no traits given)"}.`,
     `Regions: ${GROOM_REGIONS.join(", ")} (face is the front of the head around the eyes and muzzle; cheek is the side of the head).`,
@@ -1562,7 +1562,7 @@ export async function lookDev(
       (season) => () =>
         caller.vision(
           LOOKDEV_GROOM_OPERATION,
-          groomPrompt(spec, bible, season, look.traits[season], heightM),
+          groomPrompt(spec, bible, look.seasons ? season : undefined, look.traits[season], heightM),
           groomReferences,
         ),
     ),
@@ -1899,7 +1899,7 @@ export async function lookDev(
           }),
           view: view.name,
           referenceRole: ref.role,
-          seasons: plan.seasons,
+          seasons: look.seasons,
         }),
         [
           ref,
@@ -1977,7 +1977,7 @@ export async function lookDev(
                 marking: m.name,
                 against: m.against,
                 view: view.name,
-                season: image,
+                season: look.seasons ? image : undefined,
               }),
               [
                 refCrop,

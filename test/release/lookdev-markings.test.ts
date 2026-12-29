@@ -280,7 +280,7 @@ test("prompt is generic and carries the description", () => {
     subject: "S",
     view: "side",
     referenceRole: "r",
-    seasons: ["default"],
+    seasons: undefined,
   });
   assert.doesNotMatch(single, /default/);
 });
