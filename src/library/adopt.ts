@@ -76,7 +76,7 @@ import { sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
 import { currentVersion, latestRunVersion, recordHead } from "./review.ts";
-import { AssetIdError } from "./write.ts";
+import { AssetIdError, libraryConfig } from "./write.ts";
 
 /** The asset's working file, edited by hand. */
 export interface WorkingFile {
@@ -492,7 +492,7 @@ export async function currentProvenance(
     AdoptSource,
     "profile" | "spec" | "bibleVersion" | "mediaType" | "extension" | "fields" | "provenance"
   >,
-  targetDir: string,
+  targetDir?: string,
 ): Promise<Provenance> {
   const sources = (asset.card.data["sources"] ?? []) as { id?: string; resource?: string }[];
   const named = sources.find((s) => s.id === "provenance");
@@ -502,7 +502,10 @@ export async function currentProvenance(
     found = await provenanceIn(path);
     if (found === undefined) throw new InputError(`${path} holds no provenance record`);
   } else {
-    const target = resolve(targetDir);
+    const target =
+      targetDir === undefined
+        ? targetFromLibrary(asset.config.root, source.profile)
+        : resolve(targetDir);
     const rel = provenanceLayout(
       {
         profile: source.profile,
@@ -529,6 +532,21 @@ export async function currentProvenance(
     throw new InputError(`no provenance of ${asset.assetId} to add the human-edit step to`);
   }
   return withoutUnrecordedEdit(found, currentVersion(asset.record)?.sha256);
+}
+
+/** A change request knows the library root, even when its runs live outside the target. */
+function targetFromLibrary(root: string, profile: TargetProfile): string {
+  const { rootRel } = libraryConfig(profile, root);
+  const target = resolve(
+    root,
+    ...rootRel
+      .split("/")
+      .filter(Boolean)
+      .map(() => ".."),
+  );
+  if (relative(resolve(target, rootRel), root) !== "")
+    throw new InputError(`the library at ${root} does not match the run's library root ${rootRel}`);
+  return target;
 }
 
 /** The asset's media as a path under the target, through the target's own spelling when they differ. */

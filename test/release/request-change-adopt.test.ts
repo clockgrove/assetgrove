@@ -28,7 +28,7 @@ async function adopt(target: string, address: string, x = 1) {
   const original = join(target, "original.png");
   await copyFile(mediaPath, original);
   const image = decodeImage(await readFile(original));
-  setPixel(image, x, 1, [90, 120, 160, 255]);
+  setPixel(image, x, 1, [170, 90, 100, 255]);
   await writeFile(mediaPath, encodePng(image));
   const result = await runCommand(libraryAdoptCommand, { address, target, original }, attended());
   assert.equal(result.exitCode, 0, result.error?.message);

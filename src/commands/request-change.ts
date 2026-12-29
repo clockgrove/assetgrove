@@ -60,7 +60,7 @@ import { imageSize } from "../model3d/scene.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
-import { currentProvenance, freeChecks, projectOf } from "../library/adopt.ts";
+import { currentProvenance, freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { anchorMembers, checkAnchor, versionExtent } from "../library/extent.ts";
@@ -291,19 +291,15 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   // Only an adopted version has a newer record than the one in the run.
   const adopted =
     made !== version && sourceCandidate !== undefined
-      ? await currentProvenance(
-          asset,
-          {
-            profile: source.profile,
-            spec: source.spec,
-            bibleVersion: source.bibleVersion,
-            mediaType: sourceCandidate.mediaType,
-            extension: sourceCandidate.extension,
-            fields: sourceCandidate.fields,
-            provenance: sourceCandidate.provenance,
-          },
-          projectOf(location) ?? dirname(dirname(runsDir)),
-        )
+      ? await currentProvenance(asset, {
+          profile: source.profile,
+          spec: source.spec,
+          bibleVersion: source.bibleVersion,
+          mediaType: sourceCandidate.mediaType,
+          extension: sourceCandidate.extension,
+          fields: sourceCandidate.fields,
+          provenance: sourceCandidate.provenance,
+        })
       : undefined;
   const sourceProvenance = adopted ?? sourceCandidate?.provenance;
   const providers = await providerSet(args.providerScript, ctx);
@@ -577,7 +573,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     profile,
     sourceCandidate,
     sourceProvenance,
-    adopted,
+    adoptedSteps: adopted?.steps,
     providers,
     capUsd,
     bible,
@@ -872,7 +868,7 @@ version is appended with answers naming the requests. The run that made the asse
       profile,
       sourceCandidate,
       sourceProvenance,
-      adopted,
+      adoptedSteps,
       providers,
       capUsd,
       work,
@@ -1338,7 +1334,7 @@ version is appended with answers naming the requests. The run that made the asse
               digitalSourceType: sourceType,
             };
             delete provenance.steps;
-            const steps = [...(adopted?.steps ?? []), ...(fitted?.steps ?? [])];
+            const steps = [...(adoptedSteps ?? []), ...(fitted?.steps ?? [])];
             if (steps.length > 0) provenance.steps = steps;
             step = "edit comparison";
             made = {
