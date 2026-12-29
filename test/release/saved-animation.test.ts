@@ -1,4 +1,5 @@
-import { approveProfile } from "../fixtures/env.ts";
+import "../fixtures/env.ts";
+import { libraryProfile } from "../fixtures/library.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +20,11 @@ async function walk(playback: object | undefined, override?: number) {
     ...BUILTIN_TEMPLATES.find((t) => t.name === "walk")!,
     cycleMs: { min: cycle, max: cycle },
   };
-  const profile = { ...w.profile, animation: { facings: { set: "four" }, templates: [template] } };
+  const profile = {
+    ...libraryProfile(),
+    layout: w.profile.layout,
+    animation: { facings: { set: "four" }, templates: [template] },
+  };
   const root = libraryConfig(profile, w.targetDir).root;
   await mkdir(root, { recursive: true });
   const frame = { width: 32, height: 32 };
@@ -64,7 +69,7 @@ lock: ${JSON.stringify({ sha256: sha256(bytes), ...lock })}
   const spec = join(w.dir, "spec.json");
   const path = join(w.dir, "profile.json");
   await writeFile(path, JSON.stringify(profile));
-  approveProfile(profile, { targetDir: w.targetDir });
+
   await writeFile(
     spec,
     JSON.stringify({
@@ -75,35 +80,19 @@ lock: ${JSON.stringify({ sha256: sha256(bytes), ...lock })}
       frames: { count, durationMs: override },
     }),
   );
-  const common = [
-    "--profile",
-    path,
-    "--target",
-    w.targetDir,
-    "--spec",
-    spec,
-    "--runs",
-    w.runsDir,
-    "--json",
-  ];
+  const common = ["--profile", path, "--target", w.targetDir, "--spec", spec];
+  const runs = ["--runs", w.runsDir, "--json"];
   const qa = [
     "animation-qa",
-    "--subject",
-    "fern",
     ...common,
-    "--action",
-    "walk",
-    "--no-vision",
-    "--out",
-    join(w.dir, "qa"),
+    ...runs,
+    ...["--subject", "fern", "--action", "walk", "--no-vision", "--out", join(w.dir, "qa")],
   ];
   const fill = [
     "fill-facings",
     ...common,
-    "--bible",
-    await syntheticBibleMd(w),
-    "--imports",
-    join(w.dir, "imports"),
+    ...runs,
+    ...["--bible", await syntheticBibleMd(w), "--imports", join(w.dir, "imports")],
   ];
   return { qa, fill, root, target: w.targetDir };
 }
@@ -123,6 +112,7 @@ async function mirror(args: string[], durationMs: number) {
   assert.equal(west.facing, "west");
   const record = JSON.parse(await readFile(join(west.importDir, "import.json"), "utf8"));
   assert.equal(record.durationMs, durationMs);
+  if (durationMs === 250) assert.deepEqual(record.anchor, { x: 16, y: 31 });
   return west.importDir as string;
 }
 
