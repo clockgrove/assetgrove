@@ -25,7 +25,6 @@ test("vary excludes the candidate before filling edit style slots", async () => 
   const { calls } = await json(join(runDir, "v1.provenance.json"));
   checkStyles(dry.styleReferences, calls, "edit", hashes);
 });
-
 test("stage keeps the same style order for clean subjects", async () => {
   await (await setup("clean", 4)).stage();
 });
@@ -35,12 +34,10 @@ test("plan and apply already include positive anchors as own references", async 
   const template = join(w.dir, "template.md");
   await writeFile(template, "Create original art.\n{{constitution}}\n{{spec}}\n");
   const script = join(w.dir, "compiler.mjs");
-  await writeFile(
-    script,
-    `
+  const compiler = `
     const answer = { prompt: "A fox", negativePrompt: "No text", violations: [], clamps: [] };
-    export default { image() {}, vision: () => ({ text: JSON.stringify(answer) }) };`,
-  );
+    export default { image() {}, vision: () => ({ text: JSON.stringify(answer) }) };`;
+  await writeFile(script, compiler);
   approve(script);
   const provider = ["--provider-script", script];
   const args = ["plan", "--template", template, ...base, ...provider, "--out", out];
