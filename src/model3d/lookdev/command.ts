@@ -1615,11 +1615,10 @@ export async function lookDev(
     if (k < restyleViews.length - 1) {
       const sofar = projectViews(glb, texels, projected, depths);
       painted = parseGlb(modelBytes);
-      replaceImage(
-        painted,
-        textured.image,
-        encodePng(dilate(fillUnseen(sofar, texels, source), texels.covered, 8)),
-      );
+      replaceImage(painted, textured.image, {
+        bytes: encodePng(dilate(fillUnseen(sofar, texels, source), texels.covered, 8)),
+        mediaType: "image/png",
+      });
     }
     const view = paths.views[k]!;
     await writeFile(join(runDir, view.render), encodePng(flat));
@@ -1631,7 +1630,7 @@ export async function lookDev(
   const albedoPng = encodePng(albedo);
 
   // The new albedo goes into the model before the close-ups are made.
-  replaceImage(glb, textured.image, albedoPng);
+  replaceImage(glb, textured.image, { bytes: albedoPng, mediaType: "image/png" });
 
   // 3. Groom: each season's maps.
   const reasons: Reason[] = [];

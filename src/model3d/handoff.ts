@@ -10,7 +10,7 @@ import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
 import { compressGlb, compressionSettings, compresses, uncompressedGlb } from "./compress.ts";
 import type { CompressionRecord, ModelCompression } from "./compress.ts";
-import { appendBufferView } from "./lookdev/edit.ts";
+import { replaceImage } from "./lookdev/edit.ts";
 import { validatorCheck } from "./qa.ts";
 import { boundsOf, clips, imageName, measure, posedPrimitives } from "./scene.ts";
 
@@ -115,16 +115,14 @@ function shapeClips(clipList: unknown, fields: Record<string, string>): unknown 
 /** Embeds every side image `bytes` references by `uri`, from `byName`; returns the new bytes. */
 function embedInto(bytes: Uint8Array, byName: Map<string, ModelHandoff["sidecars"][number]>) {
   const glb = parseGlb(bytes);
-  for (const image of glb.json.images ?? []) {
+  for (const [index, image] of (glb.json.images ?? []).entries()) {
     if (image.uri === undefined || image.uri.startsWith("data:")) continue;
     const name = imageName(image.uri);
     const sidecar = name === undefined ? undefined : byName.get(name);
     if (!sidecar) {
       throw new InputError(`the model's image "${image.uri}" is not one of its side files`);
     }
-    image.bufferView = appendBufferView(glb, sidecar.bytes);
-    image.mimeType = sidecar.mediaType;
-    delete image.uri;
+    replaceImage(glb, index, sidecar);
   }
   const extras = glb.json.asset.extras as
     | { lookdev?: { images?: Record<string, Record<string, unknown>> } }

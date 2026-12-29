@@ -3,7 +3,7 @@ import { dirname, join, posix, win32 } from "node:path";
 import { InputError } from "../errors.ts";
 import type { StagedCandidate } from "../loop.ts";
 import { isInside } from "../real-path.ts";
-import { sha256 } from "../request.ts";
+import { sha256, sniffMediaType } from "../request.ts";
 import { bufferViewBytes, type Glb } from "./glb.ts";
 import { imageName } from "./scene.ts";
 import { baseColorImage } from "./lookdev/edit.ts";
@@ -80,10 +80,11 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
         ? Object.values(extras?.lookdev?.groom?.maxLengthM ?? {})[0]
         : season && extras?.lookdev?.groom?.maxLengthM?.[season];
     const material = field === "eyes" ? extras?.lookdev?.eyes?.material : undefined;
+    const type = sniffMediaType(bytes);
     files.set(path, {
       name: path,
       bytes,
-      mediaType: image.mimeType ?? "image/png",
+      mediaType: image.mimeType ?? (type.startsWith("image/") ? type : "image/png"),
       field,
       ...(typeof maxLengthM === "number" && { extra: { maxLengthM } }),
       ...(material && { extra: { material } }),
