@@ -913,8 +913,7 @@ test("sided-mirror names the swapped feature without a call", async () => {
 });
 
 test("mixed-budget fits two handedness decisions beside a free mirror", async () => {
-  const { w, args } = await sidedWorld(["east"], '() => ({answer:{type:"choice",choice:"right"}})');
-  await markLocal(w.targetDir, join(w.bibleDir, "refs/den.png"));
+  const { args } = await sidedWorld(["east"], '() => ({answer:{type:"choice",choice:"right"}})');
   const dry = await cli([...args, "--dry-run", "--cap", "0.5025"]);
   assert.equal(dry.code, 0, dry.stdout);
   const { jobs, forecastUsd } = JSON.parse(dry.stdout);
@@ -951,4 +950,12 @@ test("rendered-policy plans handedness for each render and one prompt check", as
       ["handedness", 4],
     ],
   );
+});
+
+test("rendered handedness sends only the turnaround from the lock", async () => {
+  const { w, args } = await renderWorld();
+  await swordLock(w);
+  await markLocal(w.targetDir, join(w.bibleDir, "refs/den.png"));
+  const dry = await cli([...args, "--identity-mode", "off", "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout);
 });
