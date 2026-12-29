@@ -17,6 +17,7 @@ import type { Raster } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
 import { loadProfile, readBytes, readJson } from "../inputs.ts";
 import { licenseFields } from "../license.ts";
+import { noteRead } from "../local-use.ts";
 import { writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import {
@@ -340,6 +341,7 @@ export async function renderFrames(options: RenderFramesOptions): Promise<Render
     path: await realpath(options.path),
     sha256: modelSha,
     format: "glb",
+    ...(noteRead(resolve(options.path), options.path, bytes) && { use: "local" as const }),
     ...(clipName !== undefined && { tag: clipName }),
     frames,
     durationsMs: frames.map(() => durationMs ?? 0),

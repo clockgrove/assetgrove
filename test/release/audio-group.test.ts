@@ -18,6 +18,8 @@ import {
   pickedAudio,
 } from "../fixtures/audio-project.ts";
 
+import { localMarkOf } from "../../src/local-use.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
@@ -426,6 +428,11 @@ test("voiceGroup names both picked takes, combines AI and human marks and reject
   );
   const bytes = await readFile(join(p.target, "assets/crowd.wav"));
   assert.equal(readDigitalSourceType(bytes, "audio/wav"), DIGITAL_SOURCE_TYPES.composite);
+  // A take marked local marks the mix, though it is not the --source.
+  await markLocal(p.target, second);
+  const local = await stage(first, path);
+  assert.equal(local.code, 0, local.stdout + local.stderr);
+  assert.ok(localMarkOf(join(doc(local)["runDir"], "c1.wav")));
   await writeFile(second, await readFile(first));
   assert.equal((await stage(first, path)).code, 2);
 });

@@ -6,6 +6,7 @@ import { renderScene } from "../audio/scene.ts";
 import { gateOf } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { loadProfile, readJson } from "../inputs.ts";
+import { localMarkOf } from "../local-use.ts";
 import type { ToolStep } from "../extension/tools.ts";
 import { recordSha256 } from "../provenance-binding.ts";
 import { defineCommand } from "./types.ts";
@@ -64,7 +65,11 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
       sha256,
       path: "scene." + extension[format],
     }));
-    const record = { ...provenance, commands, outputs: files };
+    const parts = provenance.parts.map((part) => ({
+      ...part,
+      ...(localMarkOf(resolve(dir, part.file)) && { use: "local" as const }),
+    }));
+    const record = { ...provenance, parts, commands, outputs: files };
     const digest = recordSha256(record);
     const binding = Object.fromEntries(
       files.map(({ path, sha256 }) => [path, { mediaSha256: sha256, recordSha256: digest }]),

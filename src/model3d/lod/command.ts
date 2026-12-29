@@ -367,7 +367,7 @@ export async function lodChain(
       ...(sidecars.length > 0 && { sidecars }),
     });
   } else {
-    run.rejections = [{ candidate: 1, reasons, costUsd: 0, ...previews }];
+    run.rejections = [{ candidate: 1, reasons, costUsd: 0, provenance: record, ...previews }];
   }
   await writeRun(runDir, run);
   return { run, runDir, passed };

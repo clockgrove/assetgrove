@@ -13,7 +13,7 @@ import type { Raster } from "../image/raster.ts";
 import { crop, regionBox, splitImageArg } from "../image/region.ts";
 import { maskRaster, previewRaster, segment } from "../image/segment.ts";
 import type { PixelBox } from "../image/segment.ts";
-import { LOCAL_SUFFIX, noteRead, suffixSource } from "../local-use.ts";
+import { LOCAL_SUFFIX, noteRead, recordLocalSources, suffixSource } from "../local-use.ts";
 import type { LocalImage } from "../local-use.ts";
 import { defineCommand } from "./types.ts";
 
@@ -136,6 +136,7 @@ export async function segmentImage(args: LookSegmentArgs) {
     await mkdir(dirname(resolve(file)), { recursive: true });
     await writeFile(resolve(file), encodePng(raster));
   }
+  if (args.preview !== undefined) recordLocalSources(resolve(args.preview), [local]);
   const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
   return {
     fields: {

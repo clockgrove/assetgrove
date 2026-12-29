@@ -38,6 +38,8 @@ export interface MediaImportOptions {
   sheetPath: string;
   /** Set when `sheet` is a region of the file at `sheetPath`. */
   sheetRegion?: SourceRegion;
+  /** The sheet is marked local. */
+  local?: boolean;
   tool: string;
   origin: OriginRecord | undefined;
   digitalSourceType?: DigitalSourceType;
@@ -169,6 +171,7 @@ export async function importMedia(
     sheet: {
       path: options.sheetPath,
       ...sourceRecord({ sha256: sheetSha, mediaType, region: options.sheetRegion }),
+      ...(options.local && { use: "local" as const }),
       tool: options.tool,
     },
   };
