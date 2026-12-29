@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { buildRendition } from "../../src/transform/rendition.ts";
 
@@ -51,6 +52,7 @@ test("rendition refuses provenance linked to its source", async () => {
   );
   const options = {
     source,
+    digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
     sourceSha256: sha256Hex(bytes),
     recipes: root,
     recipe: "small",
