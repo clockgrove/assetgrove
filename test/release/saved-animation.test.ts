@@ -7,6 +7,7 @@ import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { libraryConfig, scanCards } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -32,7 +33,8 @@ async function walk(playback: object | undefined, override?: number) {
   for (const facing of ["east", "north", "south"]) {
     const id = "fern-walk-" + facing;
     const file = join(root, id + ".png");
-    await writeFile(file, encodePng(strip));
+    const bytes = encodePng(strip);
+    await writeFile(file, bytes);
     const anchor = playback ? { x: 16, y: override ? 23 : 27 } : undefined;
     await writeFile(
       file + ".provenance.json",
@@ -54,7 +56,7 @@ animationFamily: walk-${facing}
 action: walk
 facing: ${facing}
 resource: ${id}.png
-lock: ${JSON.stringify(lock)}
+lock: ${JSON.stringify({ sha256: sha256(bytes), ...lock })}
 ---
 `,
     );
@@ -86,6 +88,8 @@ lock: ${JSON.stringify(lock)}
   ];
   const qa = [
     "animation-qa",
+    "--subject",
+    "fern",
     ...common,
     "--action",
     "walk",
