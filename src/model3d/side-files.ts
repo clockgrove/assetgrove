@@ -1,7 +1,7 @@
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, posix, win32 } from "node:path";
 import { InputError } from "../errors.ts";
-import type { StagedCandidate } from "../loop.ts";
+import { readRun, type StagedCandidate } from "../loop.ts";
 import { isInside } from "../real-path.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { bufferViewBytes, type Glb } from "./glb.ts";
@@ -35,7 +35,21 @@ export function baseColorSide(asset: string, bytes: Uint8Array): SideFile {
  * The side images a given model references by a plain relative `uri` inside its directory (a
  * look-dev'd model's groom maps, tint and eye mask), each with the output field look-dev gave it.
  */
-export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
+export async function sidesBeside(
+  glb: Glb,
+  dir: string,
+  sourceSha256?: string,
+): Promise<SideFile[]> {
+  // A staged model lives at the run root and its named images in the candidate folder.
+  const run =
+    sourceSha256 && glb.json.images?.some((i) => i.uri)
+      ? await readRun(dir).catch(() => undefined)
+      : undefined;
+  const candidate = Array.isArray(run?.candidates)
+    ? run.candidates.find((c) => c.sha256 === sourceSha256)
+    : undefined;
+  const staged = new Map(candidate?.sidecars?.map((s) => [s.name, s]));
+
   const extras = glb.json.asset.extras as
     | {
         lookdev?: {
@@ -66,9 +80,11 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
         bytes = previous.bytes;
       } else {
         root ??= await realpath(dir);
-        const file = await realpath(join(dir, path));
+        const side = staged.get(path);
+        const file = await realpath(join(dir, side?.file ?? path));
         if (!isInside(file, root)) continue;
         bytes = new Uint8Array(await readFile(file));
+        if (side && sha256(bytes) !== side.sha256) continue;
       }
     } catch {
       continue; // The validator names an image it cannot load.

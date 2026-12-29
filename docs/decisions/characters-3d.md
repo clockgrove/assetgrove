@@ -113,7 +113,9 @@ Only an omitted `seasons` gives an unnamed groom. Use the declared seasons for p
 
 ## Look-dev files through rig and LOD
 
-Rig and LOD recover external images from plain relative URIs inside the model folder and use look-dev’s image indices for manifest fields. Repeated look-dev passes can append references to the same path. Stage that file once using the index named by the current look-dev metadata. The external eye mask also identifies the original asset name for a separate copy of the embedded base colour. This preserves the hand-off names even when the target renames the model, while a fully embedded model stays self-contained. Look-dev, rig and LOD stage these files with the same hashes and field metadata. A staged run already records those files, so LOD verifies and uses that record directly.
+Look-dev, rig and LOD recover external images from plain relative URIs inside the model folder and use look-dev’s image indices for manifest fields. Repeated look-dev passes can append references to the same path. Stage that file once using the index named by the current look-dev metadata. The external eye mask also identifies the original asset name for a separate copy of the embedded base colour. This preserves the hand-off names even when the target renames the model, while a fully embedded model stays self-contained. Look-dev, rig and LOD stage these files with the same hashes and field metadata. A staged run already records those files, so LOD verifies and uses that record directly.
+
+Before prompt policy, look-dev checks the model with guaranteed replacements accounted for. An optional tint may disappear, so its old image must still be usable. Keep older references under image indices and let generated files win by name. This keeps the staged and picked model complete without publishing an old season as current.
 
 ## Texture storage and budgets
 

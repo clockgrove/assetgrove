@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { cli } from "../../src/testing/cli.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
-import { encodePng } from "../../src/image/raster.ts";
+import { decodeImage, encodePng } from "../../src/image/raster.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { syntheticQuadruped } from "../fixtures/quadruped.ts";
 import { drawSubject, PALETTE, writeStyleBible } from "../fixtures/synthetic.ts";
@@ -132,7 +132,7 @@ test("a second look-dev stages and hands off the omitted winter maps", async () 
   );
   assert.equal(sides.size, candidate.sidecars.length);
   assert.deepEqual(await readFile(join(runDir, sides.get(tint)!)), expected);
-  assert.deepEqual(await readFile(join(target, tint)), expected);
+  assert.deepEqual(decodeImage(await readFile(join(target, tint))), decodeImage(expected));
   for (const path of [join(runDir, candidate.file), join(target, "kit.glb")]) {
     const glb = parseGlb(await readFile(path));
     const names = glb.json.images!.flatMap((i) => (i.uri ? [i.uri] : []));

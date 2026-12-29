@@ -5,7 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, join, posix, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import { Budget, BudgetExceededError } from "../../budget.ts";
 import { Caller, concurrentCalls, HeldCalls } from "../../calls.ts";
 import { runConcurrently } from "../../concurrent.ts";
@@ -32,6 +32,7 @@ import {
   baseColorName,
   baseColorSide,
   sideFilePath,
+  sidesBeside,
   type SideFile,
   stageSideFiles,
 } from "../side-files.ts";
@@ -66,7 +67,7 @@ import { decodeSourceModel } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
 import { phonePreview, phonePreviewName } from "../usdz.ts";
 import type { Glb } from "../glb.ts";
-import { CHARACTER_3D_KIND, characterSpec, model3dSettings, profileBudgets } from "../profile.ts";
+import { CHARACTER_3D_KIND, characterSpec, model3dSettings } from "../profile.ts";
 import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { qaPassed, validatorCheck } from "../qa.ts";
 import {
@@ -1261,7 +1262,126 @@ export function lookdevPaths(spec: AssetSpec, look: LookdevSettings) {
   ];
   checkWrites([file, locate, reply, ...artifacts, ...sides.map((name) => sideFilePath(dir, name))]);
   const previews = { artifacts, ...(artifactNames.length && { artifactNames }) };
-  return { id, dir, file, locate, reply, views, phone, comparisons, unlit, eyes, groom, previews };
+  return {
+    id,
+    dir,
+    file,
+    locate,
+    reply,
+    views,
+    phone,
+    comparisons,
+    unlit,
+    eyes,
+    groom,
+    previews,
+    sides,
+  };
+}
+
+type ModelInputs = Pick<LookdevOptions, "model" | "spec" | "profile" | "profileDir" | "provenance">;
+
+async function modelChecks(
+  bytes: Uint8Array,
+  resources: Record<string, Uint8Array>,
+  { profile, spec, provenance }: ModelInputs,
+  rig: LoadedRig | undefined,
+) {
+  const missingClips = (provenance.parameters as Record<string, unknown> | undefined)?.[
+    "missingClips"
+  ];
+  return [
+    await validatorCheck(bytes, resources),
+    ...(await coreModelChecks({
+      bytes,
+      profile,
+      spec,
+      resources,
+      ...(rig && { rig }),
+      ...(Array.isArray(missingClips) && {
+        missing: missingClips as Array<{ family: string; why?: string }>,
+      }),
+    })),
+  ];
+}
+
+/** Shared by command planning (before prompt policy) and direct lookDev calls. */
+export async function prepareLookdevModel(options: ModelInputs) {
+  const { profile, spec } = options;
+  const look = lookdevSettings(profile);
+  const paths = lookdevPaths(spec, look);
+  const rig = declaresRig(profile) ? await loadRig(profile, options.profileDir) : undefined;
+
+  let { sourceSha256, bytes: modelBytes } = await decodeSourceModel(options.model.bytes);
+  const glb = parseGlb(modelBytes, []);
+  if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
+    throw new InputError(
+      "the model's textures are KTX2; look-dev reads the staged candidate or a model handed off without ktx2",
+    );
+  }
+  const maxPx = coreModelSettings(profile, spec).budgets.textureMaxPx;
+  if (!baseColorImage(glb.json) && paintCanvas(glb, Math.min(look.sizePx ?? 1024, maxPx))) {
+    modelBytes = writeGlb(glb);
+  }
+  const textured = baseColorImage(glb.json);
+  if (!textured) throw new InputError("the model has no base-colour texture to look-dev");
+  const sourceImage = imageBytes(glb, textured.image);
+  if (!sourceImage) throw new InputError("the model's base-colour image is unavailable");
+  const sourceTexture = decodeImage(sourceImage);
+  const framing = boundsOf(posedPrimitives(glb));
+  if (!framing) throw new InputError("the model has no triangle geometry");
+  const heightM = framing.max[1] - framing.min[1];
+  const textureSize = Math.min(Math.max(sourceTexture.width, sourceTexture.height), maxPx);
+  const groomSize = look.sizePx ?? textureSize;
+
+  if (groomSize > maxPx)
+    throw new InputError(`groom size ${groomSize} exceeds textureMaxPx ${maxPx}`);
+
+  // Check the images that will survive repainting. The albedo, mask and declared
+  // maps are guaranteed PNGs within budget. A tint depends on the groom reply.
+  const preview = parseGlb(modelBytes);
+  const png = encodePng(createRaster(1, 1));
+  repaint(preview, textured.image, png);
+  // The new pass owns the look-dev fields and the separate copy of the albedo.
+  delete preview.json.asset.extras;
+  const inherited = await sidesBeside(preview, dirname(resolve(options.model.path)), sourceSha256);
+  const reserved = new Set(paths.sides);
+  for (const { name } of inherited) {
+    if (/[/]/.test(name) || name.includes(".."))
+      throw new InputError(`sidecar name "${name}" must be a bare file name`);
+    reserved.add(name);
+  }
+  checkWrites([
+    paths.locate,
+    paths.reply,
+    ...paths.previews.artifacts,
+    ...Array.from(reserved, (name) => sideFilePath(paths.dir, name)),
+  ]);
+  const resources = Object.fromEntries(inherited.map((s) => [s.name, s.bytes]));
+  for (const name of [
+    paths.eyes,
+    baseColorName(spec.assetId),
+    ...paths.groom.flatMap((g) => g.maps.map((m) => m.name)),
+  ])
+    resources[name] = png;
+  const failures = (await modelChecks(writeGlb(preview), resources, options, rig)).filter(
+    (r) => !r.passed,
+  );
+  if (failures.length) throw new InputError(failures.map((r) => r.reason).join("; "));
+  return {
+    paths,
+    rig,
+    sourceSha256,
+    modelBytes,
+    glb,
+    textured,
+    sourceTexture,
+    framing,
+    heightM,
+    textureSize,
+    groomSize,
+    inherited,
+  };
 }
 
 export async function lookDev(
@@ -1273,7 +1393,6 @@ export async function lookDev(
   }
   const { gait } = characterSpec(spec);
   const settings = model3dSettings(profile);
-  coreModelSettings(profile, spec);
   const look = lookdevSettings(profile);
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
@@ -1290,32 +1409,22 @@ export async function lookDev(
     lookdevViewCalls(spec, bible, options.routes),
   );
   const log = options.log ?? (() => {});
-  const rig = declaresRig(profile) ? await loadRig(profile, options.profileDir) : undefined;
-
-  let { sourceSha256, bytes: modelBytes } = await decodeSourceModel(options.model.bytes);
-  const glb = parseGlb(modelBytes, []);
-  if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
-    throw new InputError(
-      "the model's textures are KTX2; look-dev reads the staged candidate or a model handed off without ktx2",
-    );
-  }
-  const maxPx = profileBudgets(profile, spec).budgets.textureMaxPx;
-  if (!baseColorImage(glb.json) && paintCanvas(glb, Math.min(look.sizePx ?? 1024, maxPx))) {
-    modelBytes = writeGlb(glb);
-  }
-  const textured = baseColorImage(glb.json);
-  if (!textured) throw new InputError("the model has no base-colour texture to look-dev");
-  const sourceImage = imageBytes(glb, textured.image);
-  if (!sourceImage) throw new InputError("the model's base-colour image is unavailable");
-  const sourceTexture = decodeImage(sourceImage);
-  const framing = boundsOf(posedPrimitives(glb));
-  if (!framing) throw new InputError("the model has no triangle geometry");
-  const heightM = framing.max[1] - framing.min[1];
+  const {
+    paths,
+    rig,
+    sourceSha256,
+    modelBytes,
+    glb,
+    textured,
+    sourceTexture,
+    framing,
+    heightM,
+    textureSize,
+    groomSize,
+    inherited,
+  } = await prepareLookdevModel(options);
   const facingDeg = (yawBetween("+z", settings.forward) * 180) / Math.PI;
   const forward = AXIS_VECTORS[settings.forward]!;
-  const textureSize = Math.min(Math.max(sourceTexture.width, sourceTexture.height), maxPx);
-  const groomSize = look.sizePx ?? textureSize;
-
   // Spend: the whole forecast must fit the cap and the cross-run limits before the first call.
   const budget = new Budget(plan.capUsd, ledgerFor(options.ledger, options.provider, profile));
   budget.check(plan.estimateUsd, "a look-dev of one character");
@@ -1335,7 +1444,6 @@ export async function lookDev(
     options.runId ??
     `${now().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
   const runDir = resolve(options.runsDir, runId);
-  const paths = lookdevPaths(spec, look);
   const { id, dir, file, previews } = paths;
   await mkdir(join(runDir, dir), { recursive: true });
 
@@ -1735,6 +1843,9 @@ export async function lookDev(
       },
     },
   };
+  // Keep old URIs without re-registering them as this pass's groom or eyes.
+  const generated = new Set(sidecars.map((s) => s.name));
+  sidecars.push(...inherited.filter((s) => !generated.has(s.name)));
   const raw = writeGlb(glb);
   const resources = Object.fromEntries(sidecars.map((side) => [side.name, side.bytes]));
   const written = { ...parseGlb(raw), resources };
@@ -1899,24 +2010,7 @@ export async function lookDev(
       parts.eyes === "absent",
     ),
   );
-  reasons.push(
-    await validatorCheck(raw, Object.fromEntries(sidecars.map((s) => [s.name, s.bytes]))),
-  );
-  const missingClips = (provenance.parameters as Record<string, unknown> | undefined)?.[
-    "missingClips"
-  ];
-  reasons.push(
-    ...(await coreModelChecks({
-      bytes: raw,
-      profile,
-      spec,
-      resources,
-      ...(rig && { rig }),
-      ...(Array.isArray(missingClips) && {
-        missing: missingClips as Array<{ family: string; why?: string }>,
-      }),
-    })),
-  );
+  reasons.push(...(await modelChecks(raw, resources, options, rig)));
 
   // Markings: each identity marking in the lit after renders against the matching turnaround view.
   const markingMeasures: MarkingMeasure[] = [];

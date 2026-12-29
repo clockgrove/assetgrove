@@ -6,6 +6,7 @@ import {
   lookdevPaths,
   lookdevViewCalls,
   planLookdev,
+  prepareLookdevModel,
 } from "../model3d/lookdev/command.ts";
 import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -170,7 +171,19 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
   },
   effect: { readOnly: false, spends: "conditional", writes: "runs" },
   confirm: "spend",
-  plan: async (args, ctx) => (await prepare(args, ctx)).work,
+  async plan(args, ctx) {
+    const { work, model, provenance, spec, profile } = await prepare(args, ctx);
+    if (model && provenance) {
+      await prepareLookdevModel({
+        model,
+        provenance,
+        spec: spec.value,
+        profile: profile.value,
+        profileDir: profile.dir,
+      });
+    }
+    return work;
+  },
   async run(args, ctx) {
     const ledger = spendLedger(ctx, args.workItem);
     const { spec, bible, profile, providers, routes, capUsd, plan, work, model, provenance } =
