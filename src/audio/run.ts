@@ -7,6 +7,7 @@ import { declarer, portablePaths } from "../machine-identity.ts";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { protectInputs } from "../file-identity.ts";
+import { localMarkOf } from "../local-use.ts";
 import { InputError } from "../errors.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -105,6 +106,7 @@ export interface AudioSourceFile {
   mediaType: "audio/wav";
   samples: string;
   decodedBy: { name: string; version: string };
+  use?: "local";
 }
 
 export interface AudioOutputFile {
@@ -191,6 +193,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
       samples: sampleHash(item),
       digitalSourceType,
       decodedBy: { name: AUDIO_ENGINE.name, version: AUDIO_ENGINE.version },
+      ...(localMarkOf(path) && { use: "local" as const }),
     });
   }
 

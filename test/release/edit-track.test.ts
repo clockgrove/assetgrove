@@ -11,6 +11,7 @@ import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 import { person } from "../fixtures/audio-project.ts";
 import { inProject } from "../fixtures/request-change.ts";
 import { toneWav } from "../fixtures/wav.ts";
@@ -163,6 +164,18 @@ test("edit-track stages one edit of a picked track, pick records the parent's ha
     ),
   );
   assert.equal(changed.error?.code, "plan_changed", changed.error?.message);
+  assert.equal((await calls(p)).length, before + 1);
+
+  // A track marked local guides no call and is edited by none.
+  await markLocal(p.target, track);
+  for (const request of [
+    ["stage", "--spec", guided, ...common, "--candidates", "1", ...provider],
+    args,
+  ]) {
+    const refused = await cli(request, p.target);
+    assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+    assert.equal(doc(refused)["error"].localImages.length, 1);
+  }
   assert.equal((await calls(p)).length, before + 1);
 });
 

@@ -24,7 +24,7 @@ import type { StagePlan } from "../loop.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
-import { CLIP_MAP_OPERATION, roleOf, routeOverride } from "../routes.ts";
+import { AUDIO_OPERATION, CLIP_MAP_OPERATION, roleOf, routeOverride } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
@@ -32,6 +32,7 @@ import {
   takesEditStyle,
   sentReferenceHashes,
   subjectReferencePaths,
+  routesFor,
   stillSends,
 } from "../style-references.ts";
 import {
@@ -150,6 +151,19 @@ function imageRoute(ctx: RunContext, base: ProviderSet, operation: string, model
   return { provider: provider.id, model };
 }
 
+/** The track a music request sends: the one it edits, or the one that guides it. */
+function musicSends(spec: { value: AssetSpec; dir: string }, jobs: WorkPlan["jobs"]) {
+  if (spec.value.kind !== "music") return [];
+  const { edit, reference } = spec.value as AssetSpec & {
+    edit?: { parent?: string };
+    reference?: string;
+  };
+  const path = edit?.parent ?? reference;
+  return path === undefined
+    ? []
+    : [{ path, baseDir: spec.dir, ...routesFor(jobs, [AUDIO_OPERATION]) }];
+}
+
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
 async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
@@ -252,9 +266,10 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
         unsupported: styles.flatMap((s) => s.unsupported),
       },
     }),
-    sends: variants.flatMap(({ jobs, choice, operations }) =>
-      stillSends({ spec, bible, jobs, operations, choice }),
-    ),
+    sends: variants.flatMap(({ jobs, choice, operations }) => [
+      ...stillSends({ spec, bible, jobs, operations, choice }),
+      ...musicSends(spec, jobs),
+    ]),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: built?.inputs ?? ["spec", "bible", "profile"],
     // The effective loudness block (the profile's, else the developer settings') sets the master's

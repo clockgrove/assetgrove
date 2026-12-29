@@ -24,6 +24,9 @@ import { markLocal } from "../fixtures/local-mark.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
+import { sampleProfile } from "../../src/testing/index.ts";
+import { syntheticCharacter } from "../fixtures/glb.ts";
+import { toneWav } from "../fixtures/wav.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
@@ -360,4 +363,57 @@ test("a transform of a local image is refused by the command that would send it"
   const out = await cli([...flags, "--dry-run"], { cwd: root });
   assert.equal(out.code, 2, out.stdout + out.stderr);
   assert.equal(JSON.parse(out.stdout).error.localImages.length, 1);
+});
+
+test("a strip rendered from a local model and a sound made from a local sound stay local", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const flags = await importFlags(root, join(root, "rendered.png"));
+  const model = join(root, "box.glb");
+  await writeFile(model, syntheticCharacter({ extents: [2.1, 3, 1], textureSize: 8 }));
+  await writeFile(join(root, "tone.wav"), toneWav({ channels: 1, length: 44100 }));
+  for (const name of ["box.glb", "tone.wav"])
+    await writeFile(
+      join(root, `${name}.provenance.json`),
+      JSON.stringify({ sourceFile: { use: "local" } }),
+    );
+  await writeFile(join(root, "spec.json"), JSON.stringify({ kind: "still", assetId: "box" }));
+  await writeFile(
+    join(root, "camera.json"),
+    JSON.stringify({
+      ...sampleProfile({ frames: { width: 32, height: 40, maxEdge: 256, durationMs: 100 } }),
+      camera: { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 },
+    }),
+  );
+  const rendered = await cli(
+    [
+      ...["render-sprite", "--model", model, "--spec", join(root, "spec.json")],
+      ...["--profile", join(root, "camera.json"), "--runs", join(root, "runs")],
+      ...["--digital-source-type", "digitalCreation", "--json"],
+    ],
+    { cwd: root },
+  );
+  assert.equal(rendered.code, 0, rendered.stdout + rendered.stderr);
+  const still = join(JSON.parse(rendered.stdout).runDir, "c1.png");
+  assert.ok(localMarkOf(still));
+  flags[flags.indexOf(join(root, "rendered.png"))] = still;
+  const sent = await cli([...flags, "--dry-run"], { cwd: root });
+  assert.equal(sent.code, 2, sent.stdout + sent.stderr);
+  assert.equal(JSON.parse(sent.stdout).error.localImages.length, 1);
+
+  const louder = join(root, "louder.wav");
+  const made = await cli(
+    [
+      "op",
+      "gain",
+      join(root, "tone.wav"),
+      "--out",
+      louder,
+      "--params",
+      '{"target":-20,"truePeakCeiling":-1,"encoderHeadroom":0,"measure":"momentary"}',
+      "--json",
+    ],
+    { cwd: root },
+  );
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  assert.ok(localMarkOf(louder));
 });
