@@ -1113,10 +1113,10 @@ test("renamed-motion mirrors each frame's displacement", async () => {
       const width = strip.width / 3;
       const positions = [0, 1, 2].map((i) => {
         const box = opaqueBox(strip, { x: i * width, y: 0, width, height: strip.height }, 128)!;
-        const x = box.x - i * width;
-        return [index ? width - x - box.width : x, box.y];
+        const x = box.x;
+        return [index ? width - x - box.width : x, box.y] as const;
       });
-      return positions.map(([x, y]) => [x! - positions[0]![0]!, y! - positions[0]![1]!]);
+      return positions.map(([x, y]) => [x - positions[0]![0], y - positions[0]![1]]);
     }),
   );
   assert.deepEqual(motion[0], motion[1]);
