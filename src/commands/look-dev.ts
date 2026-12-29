@@ -4,10 +4,13 @@ import { readJson, readModel, loadProfile, loadStyleBible } from "../inputs.ts";
 import {
   lookDev,
   lookdevPaths,
+  lookdevSides,
   lookdevViewCalls,
   planLookdev,
   prepareLookdevModel,
 } from "../model3d/lookdev/command.ts";
+import { parseGlb } from "../model3d/glb.ts";
+import { sha256 } from "../request.ts";
 import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
@@ -77,6 +80,18 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   const look = lookdevSettings(profile.value);
   lookdevPaths(spec.value, look);
   const { seasons, traits } = look;
+  // A forecast still works with a placeholder model. For a real GLB, include
+  // the same external inputs in confirmation, dry runs and reuse decisions.
+  const model = args.dryRun
+    ? await readModel(args.model).catch(() => undefined)
+    : await readModel(args.model);
+  const sides = model
+    ? await lookdevSides(
+        parseGlb(model.bytes, ["EXT_meshopt_compression"]),
+        model.path,
+        sha256(model.bytes),
+      )
+    : [];
   const work = await buildWorkPlan(lookDevCommand, args, {
     // Renders of the model, and the subject's own references, go to the restyling and view calls;
     // the rest of the bible stays.
@@ -89,6 +104,9 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
     ],
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["model", "provenance", "spec", "bible", "profile"],
+    hashes: Object.fromEntries(
+      sides.map(({ name, bytes }) => [`model.images.${name}`, sha256(bytes)]),
+    ),
     reads: {
       ...styleBibleReads("bible", bible),
       ...specReads("spec", spec),
@@ -107,10 +125,8 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
     providers,
     candidates: 1,
   });
-  // Last, the record is the model's own with its source type declared: checked in the plan step so
-  // a refusal comes before the run's first call, the prompt-policy check. A dry run decodes neither.
-  const model = args.dryRun ? undefined : await readModel(args.model);
-  const provenance = model && (await readProvenance(args.provenance, model));
+  const provenance =
+    !args.dryRun && model ? await readProvenance(args.provenance, model) : undefined;
   return { spec, bible, profile, providers, routes, capUsd, plan, work, model, provenance };
 }
 

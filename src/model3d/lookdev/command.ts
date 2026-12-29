@@ -1317,6 +1317,13 @@ async function modelChecks(
   ];
 }
 
+/** The new pass owns the look-dev fields and the separate copy of the albedo. */
+export function lookdevSides(preview: Glb, path: string, sourceSha256: string) {
+  const extras = preview.json.asset.extras as Record<string, unknown> | undefined;
+  if (extras) delete extras["lookdev"];
+  return sidesBeside(preview, dirname(resolve(path)), sourceSha256);
+}
+
 /** Shared by command planning (before prompt policy) and direct lookDev calls. */
 export async function prepareLookdevModel(options: ModelInputs) {
   const { profile, spec } = options;
@@ -1354,13 +1361,15 @@ export async function prepareLookdevModel(options: ModelInputs) {
   const preview = parseGlb(modelBytes);
   const png = encodePng(createRaster(1, 1));
   repaint(preview, textured.image, png);
-  // The new pass owns the look-dev fields and the separate copy of the albedo.
-  const extras = preview.json.asset.extras as Record<string, unknown> | undefined;
-  if (extras) delete extras["lookdev"];
-  const inherited = await sidesBeside(preview, dirname(resolve(options.model.path)), sourceSha256);
+  const inherited = await lookdevSides(preview, options.model.path, sourceSha256);
   paths.checkInherited(inherited);
   const resources = Object.fromEntries(inherited.map((s) => [s.name, s.bytes]));
   resources[baseColorName(spec.assetId)] = png;
+  // A requested season can replace even a missing tint. Only the actual
+  // groom reply determines whether the old file will be needed.
+  for (const { tint } of paths.groom) {
+    if (tint) resources[tint] = png;
+  }
   for (const name of [paths.eyes, ...paths.groom.flatMap((g) => g.maps.map((m) => m.name))]) {
     resources[name] = png;
     addExternalImage(preview.json, name, name);

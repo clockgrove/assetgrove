@@ -195,7 +195,7 @@ test("editing an inherited tint changes the dry and executed run directory", asy
   } = JSON.parse(result.stdout);
   assert.equal(runDir, dry.runDir);
   const tint = candidate.sidecars.find((s: { name: string }) => s.name === name);
-  assert.deepEqual(new Uint8Array(await readFile(join(runDir, tint.file))), bytes);
+  assert.deepEqual(await readFile(join(runDir, tint.file)), Buffer.from(bytes));
 });
 
 test("a requested winter coat can regenerate its missing tint", async () => {
