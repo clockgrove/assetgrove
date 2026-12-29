@@ -4,6 +4,8 @@
 
 Combine the edited source type (undeclared if absent) with generated media. Only a fully model-generated source stays fully generated. Every other result is composite because the model contributed to existing work. Mark the file with the result recorded in provenance. Keep source declarations for attribution and supplier terms. The result type takes precedence when classifying the card and credits.
 
+Model source hashes identify the file a person can verify. Hash the supplied GLB before decoding meshopt geometry for inspection or editing. For a staged LOD input, use the candidate digest after verifying it against the staged file.
+
 ## Finding a picked record
 
 Every hand-off stores the target-relative record path and library root on the current review version, including adoption and repeat picks of identical bytes. Layouts can depend on transient run or spec values. Read the stored file inside the target, falling back only for older versions to the card source and then the adjacent sidecar. In a marked project the resolved record must also stay inside the outermost Git or Assetgrove root below home. A library can have its own marker while the enclosing project holds its manifests. A stored file without a record must stop a send because its source restrictions are unknown.

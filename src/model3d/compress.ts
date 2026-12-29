@@ -18,6 +18,7 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { KTX2_ENCODER, ktx2Texture } from "../image/ktx2.ts";
 import { decodeImage } from "../image/raster.ts";
+import { sha256 } from "../request.ts";
 import { parseGlb, writeGlb } from "./glb.ts";
 import type { GltfDocument } from "./glb.ts";
 import { MemoryIO } from "./gltf-io.ts";
@@ -222,6 +223,12 @@ export async function uncompressedGlb(bytes: Uint8Array): Promise<Uint8Array> {
     },
     [MESHOPT],
   );
+}
+
+/** Provenance identifies the supplied file, even when editing needs decoded geometry. */
+export async function decodeSourceModel(bytes: Uint8Array) {
+  const sourceSha256 = sha256(bytes);
+  return { sourceSha256, bytes: await uncompressedGlb(bytes) };
 }
 
 /**
