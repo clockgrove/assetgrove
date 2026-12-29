@@ -5,14 +5,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
 import { writeToTarget } from "../../src/handoff.ts";
-import { encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { project, syntheticProvenance } from "../fixtures/request-change.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
-import { createRaster } from "../../src/image/raster.ts";
 
 const frame = { width: 16, height: 32 };
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
@@ -42,7 +41,11 @@ async function picked(layout: string) {
   const raster = createRaster(64, 32);
   for (let x = 0; x < 64; x++)
     for (let y = 10; y < 30; y++) if (x % 16 < 8) setPixel(raster, x, y, [100 + x, 120, 140, 255]);
-  const parameters = { postprocess: { frame, frameCount: 4 }, anchor: { x: 5, y: 28 } };
+  const size = { frame, frameCount: 4 };
+  const parameters = {
+    ...(layout === "beside" ? size : { postprocess: size }),
+    anchor: { x: 5, y: 28 },
+  };
   const { dir, card, runs, review } = await project(spec, raster, { profile, parameters });
   const media = join(dir, "assets/fern.png");
   const path =
@@ -54,21 +57,21 @@ async function picked(layout: string) {
   const profilePath = join(dir, "profile.json");
   put(profilePath, profile);
   approveProfile(profile, { targetDir: dir });
-  const base = ["--target", dir, "--profile", profilePath, "--runs", runs];
-  const qa = [
-    "animation-qa",
-    ...base,
-    "--action",
-    "walk",
-    "--subject",
-    "fern",
-    "--out",
-    join(dir, "qa"),
-  ];
-  const write = (runId: string) =>
+  const input = join(dir, "spec.json");
+  put(input, { ...spec, frames: { count: 4 } });
+  const base = ["--target", dir, "--profile", profilePath, "--runs", runs, "--spec", input];
+  const action = ["--action", "walk", "--subject", "fern"];
+  const qa = ["animation-qa", ...base, ...action, "--out", join(dir, "qa")];
+  const write = (runId: string, facing = "east") =>
     writeToTarget({
       profile,
-      spec,
+      spec: {
+        ...spec,
+        assetId: facing === "east" ? "fern" : facing,
+        subject: "fern",
+        facing,
+        animationFamily: "walk-" + facing,
+      },
       bibleVersion: "synthetic-1",
       output: { bytes: encodePng(raster), mediaType: "image/png", extension: "png", fields: {} },
       provenance: { ...syntheticProvenance, parameters },
@@ -84,35 +87,11 @@ async function picked(layout: string) {
 }
 for (const layout of layouts) {
   test(layout + " mirrors four frames", async () => {
-    const { base, dir, card, media } = await picked(layout);
-    for (const facing of ["north", "south"]) {
-      writeFileSync(
-        join(dir, "assets", facing + ".md"),
-        readFileSync(card, "utf8")
-          .replace("facing: east", "facing: " + facing)
-          .replace("resource: fern.png", "resource: " + facing + ".png"),
-      );
-      copyFileSync(media, join(dir, "assets", facing + ".png"));
-    }
-    const spec = join(dir, "spec.json");
-    put(spec, {
-      kind: "sprite-strip",
-      assetId: "fern",
-      action: "walk",
-      template: "none",
-      frames: { count: 4 },
-    });
+    const { base, dir, write } = await picked(layout);
+    for (const facing of ["north", "south"]) await write(facing, facing);
     const bible = await syntheticBibleMd(await syntheticWorld());
-    const r = await run([
-      "fill-facings",
-      ...base,
-      "--spec",
-      spec,
-      "--bible",
-      bible,
-      "--imports",
-      join(dir, "imports"),
-    ]);
+    const imports = join(dir, "imports");
+    const r = await run(["fill-facings", ...base, "--bible", bible, "--imports", imports]);
     const family = read(join(r.imports[0].importDir, "grouping.json")).families[0];
     assert.equal(family.frames.length, 4);
     assert.deepEqual(family.anchor, { x: 10, y: 28 });
@@ -156,7 +135,7 @@ test("latest identical pick and adoption", async () => {
   const { write, path, media, dir, card, qa, raster, review } = await picked("folder");
   await write("r2");
   rmSync(path);
-  assert.equal(read(review).versions.length, 1);
+  assert.equal(read(review)["ag:versions"].length, 1);
   const original = join(dir, "original.png");
   copyFileSync(media, original);
   setPixel(raster, 2, 12, [30, 40, 50, 255]);
@@ -169,7 +148,7 @@ test("latest identical pick and adoption", async () => {
     original: await originalFile(asset, original),
     gate: { settings: loadSettings() },
   });
-  assert.equal(read(review).versions.length, 2);
+  assert.equal(read(review)["ag:versions"].length, 2);
   assert.equal((await run([...qa, "--no-vision"])).directions.directions[0].frameCount, 4);
 });
 test("missing stored record refuses a send", async () => {

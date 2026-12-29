@@ -342,7 +342,7 @@ export interface LibraryPlan {
   /** The provenance file, or the manifest that embeds it, when inside the library root. */
   provenanceSource?: string;
   /** The actual record container, relative to the target. */
-  provenancePath: string;
+  provenancePath?: string;
   /** The cards in the library before this write. */
   cards: FoundCard[];
   /**
@@ -944,6 +944,7 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
   }
   // Identical media can move between a separate record and an embedded one.
   const latest = record.versions.at(-1)!;
+  if (!plan.provenancePath) throw new InputError(`missing provenance location for ${assetId}`);
   latest.provenancePath = plan.provenancePath;
   latest.libraryRoot = config.rootRel;
   if (input.provenanceBytes === undefined) delete latest.provenanceSha256;

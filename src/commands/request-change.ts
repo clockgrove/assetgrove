@@ -64,11 +64,10 @@ import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
 import { pickedRecord } from "../library/picked.ts";
-import { frameLayoutOf } from "../library/extent.ts";
 import { currentProvenance, freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
 import { sha256Hex } from "../library/canonical.ts";
-import { anchorMembers, checkAnchor, versionExtent } from "../library/extent.ts";
+import { anchorMembers, checkAnchor, versionExtent, frameLayoutOf } from "../library/extent.ts";
 import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
@@ -662,6 +661,7 @@ async function recordRequests(
   prepared: {
     asset: LoadedAsset;
     version: Version;
+    stripFrame?: Size;
     regions: Region[];
     bytes: Uint8Array;
     source: RunRecord;
