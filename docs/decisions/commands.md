@@ -6,6 +6,10 @@
 
 A runtime caller provides its own keys, clock, cancellation and price bounds. It reserves a single call against its cap in memory. The CLI keeps its settings, ledger, journal and run policy around the shared call. Only the caller can decide whether to spend again, including on vision. Provider receipts stay distinct from estimates because a timeout can leave a charge unsettled. Prompt and reference provenance stays with the caller. The library strips private metadata before sending pictures and writes a fresh AI source mark so provider XMP cannot carry prompt text into it. Generation conveys no approval.
 
+## A reader's thinking level is the caller's choice
+
+`readPicture` takes `reasoning` as the AI SDK's portable levels, so one setting works for every reader instead of an option per provider. Assetgrove sets no default. Unset leaves the model's own level, because how much thinking a question needs depends on the question, and lowering it unasked could make answers worse. Vercel and OpenRouter get the level through the SDK. Cloudflare gets `reasoning_effort`, with `minimal` sent as `low`, the lowest thinking level Cloudflare lists for its one chat model. Provenance records the level asked for.
+
 ## CLI contract
 
 Every command follows one contract, so scripts and agents drive Assetgrove without parsing prose.
