@@ -200,6 +200,19 @@ test("meta.sprites gives a hyphenated asset id and family back after a later han
   ]);
 });
 
+test("minimum atlas time applies without a WebP preview", async () => {
+  for (const preset of ["atlas-json", "aseprite-json", "atlas-pack"]) {
+    const write = handoff(await dir(), "walk", 10, 16, {});
+    write.profile.handoff = [{ preset }];
+    write.output.fields = { frames: { width: 16, height: 8, count: 4, durationMs: 0.083 } };
+    await assert.rejects(
+      writeToTarget(write),
+      (e) => failureOutcome(e).exitCode === 2 && String(e).includes("1 ms"),
+    );
+    assert.deepEqual(await readdir(write.targetDir), []);
+  }
+});
+
 test("a frame exactly the page limit wide is packed; one pixel wider is refused with exit 2", async () => {
   const ok = await dir();
   await writeToTarget(handoff(ok, "walk", 10, 40, { maxSize: 40 }, 2));

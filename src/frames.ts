@@ -39,6 +39,16 @@ export function frameDurationMs(
   return layoutMs ?? profile.frames?.durationMs ?? 100;
 }
 
+/** Whole-millisecond formats must still represent a positive playback interval. */
+export function roundedFrameMs(durationMs: number, format: string, maximum?: number): number {
+  const ms = Math.round(durationMs);
+  if (!Number.isInteger(ms) || ms < 1 || (maximum !== undefined && ms > maximum)) {
+    const range = maximum === undefined ? "at least 1" : `1..${maximum}`;
+    throw new InputError(`${format} frame duration must round to ${range} ms, got ${durationMs}`);
+  }
+  return ms;
+}
+
 export const PLAYBACK_DIRECTION = z.enum(["forward", "reverse", "pingpong", "pingpong_reverse"]);
 
 /** One cycle in display order, without repeating either turning frame. */

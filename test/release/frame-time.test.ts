@@ -15,21 +15,15 @@ async function sheet(durationMs?: number, second?: number) {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "frame-time-")));
   const target = join(root, "target");
   await mkdir(target);
+  const presets = ["manifest", "atlas-json", "aseprite-json", "atlas-pack"];
   const profile = syntheticProfile({
-    frames: {
-      width: 32,
-      height: 32,
-      maxEdge: 256,
-      ...(durationMs !== undefined && { durationMs }),
-    },
+    frames: { width: 32, height: 32, maxEdge: 256, durationMs },
     style: { alpha: { mode: "soft" }, color: { rule: "full" } },
     manifest: {
       ...(syntheticProfile().manifest as Record<string, unknown>),
       style: "{{profile.style?}}",
     },
-    handoff: ["manifest", "atlas-json", "aseprite-json", "atlas-pack"].map((preset) => ({
-      preset,
-    })),
+    handoff: presets.map((preset) => ({ preset })),
   });
   approveProfile(profile, { targetDir: target });
   const source = join(root, "sheet.png");
@@ -48,22 +42,12 @@ async function sheet(durationMs?: number, second?: number) {
   const grouping = join(root, "grouping.json");
   const rest = [5, 6, 7, 8, 9, 10];
   const idle = { name: "idle", frames: [1, 2, 3, 4], template: "idle", reason: "standing" };
-  await writeFile(
-    grouping,
-    JSON.stringify({
-      status: "confirmed",
-      families:
-        second === undefined
-          ? [idle]
-          : [idle, { name: "walk", frames: rest, durationMs: second, reason: "walking" }],
-      unassigned: second === undefined ? rest : [],
-    }),
-  );
-  const result = await cli([
-    "write-families",
-    ...["--import", dir, "--target", target, "--grouping", grouping],
-    "--json",
-  ]);
+  const walk = { name: "walk", frames: rest, durationMs: second, reason: "walking" };
+  const families = second === undefined ? [idle] : [idle, walk];
+  const unassigned = second === undefined ? rest : [];
+  await writeFile(grouping, JSON.stringify({ status: "confirmed", families, unassigned }));
+  const args = ["--import", dir, "--target", target, "--grouping", grouping];
+  const result = await cli(["write-families", ...args, "--json"]);
   return { dir, target, result, profile: path };
 }
 
@@ -88,10 +72,8 @@ async function atlases(target: string, ms: number, compact = false) {
   const expected = [ms, ms, ms, ms];
   assert.deepEqual(durations(ase.frames), expected);
   assert.deepEqual(durations(pack.textures[0].frames), expected);
-  assert.deepEqual(
-    durations(Object.values(plain.frames)),
-    compact ? expected.map(() => undefined) : expected,
-  );
+  const times = durations(Object.values(plain.frames));
+  assert.deepEqual(times, compact ? expected.map(() => undefined) : expected);
 }
 
 async function qa(dir: string, ms: number, profile?: string) {
@@ -144,13 +126,21 @@ test("whole milliseconds retain the existing playback and compact atlas", async 
     await atlases(target, ms, true);
   }
 });
-test("limit rejects a later family before any write", async () => {
-  const { dir, target, result } = await sheet(100, 16777215.5);
+async function refused({ dir, target, result }: Awaited<ReturnType<typeof sheet>>, limit: string) {
   assert.equal(result.code, 2, result.stdout);
-  assert.ok(result.stdout.includes("16777215"));
+  assert.ok(result.stdout.includes(limit));
   assert.deepEqual(await readdir(target), []);
   assert.equal(existsSync(join(dir, "preview")), false);
   assert.equal((await json(join(dir, "import.json"))).written, undefined);
+}
+test("minimum preview time is one rounded millisecond", async () => {
+  await refused(await sheet(0.083), "1..16777215");
+  const { dir, target } = await sheet(0.5);
+  await webp(join(dir, "preview"), 1);
+  await atlases(target, 1);
+});
+test("limit rejects a later family before any write", async () => {
+  await refused(await sheet(100, 16777215.5), "16777215");
   for (const ms of [16777214, 16777215, 16777215.49]) {
     const valid = await sheet(ms);
     assert.equal(valid.result.code, 0, valid.result.stdout);

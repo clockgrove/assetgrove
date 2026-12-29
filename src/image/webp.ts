@@ -1,17 +1,11 @@
-import { InputError } from "../errors.ts";
+import { roundedFrameMs } from "../frames.ts";
 import type { Raster } from "./raster.ts";
 
 const MAX_FRAME_MS = (1 << 24) - 1;
 
 /** Preflight the same 24-bit ANMF field that the preview will write. */
 export function webpFrameMs(durationMs: number): number {
-  const ms = Math.round(durationMs);
-  if (!Number.isInteger(ms) || ms < 0 || ms > MAX_FRAME_MS) {
-    throw new InputError(
-      `WebP frame duration must round to 0..${MAX_FRAME_MS} ms, got ${durationMs}`,
-    );
-  }
-  return ms;
+  return roundedFrameMs(durationMs, "WebP", MAX_FRAME_MS);
 }
 
 const MAX_DIMENSION = 16384;

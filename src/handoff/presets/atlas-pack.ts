@@ -24,6 +24,7 @@ import {
   PLAYBACK_DIRECTION,
   type FrameLayout,
 } from "../../frames.ts";
+import { atlasFrameMs } from "./atlas-json.ts";
 import { InputError } from "../../errors.ts";
 import { decodeImage, decodePng, createRaster, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
@@ -160,7 +161,10 @@ function spriteOf(ctx: PresetContext): Sprite {
   }
   const layout = frameLayoutOf(output);
   if (layout?.direction) names.direction = layout.direction;
-  const duration = Math.round(frameDurationMs(layout?.durationMs, ctx.profile));
+  const timing = {
+    durationsMs: layout?.durationsMs,
+    durationMs: frameDurationMs(layout?.durationMs, ctx.profile),
+  };
   return {
     id,
     strip: true,
@@ -169,7 +173,7 @@ function spriteOf(ctx: PresetContext): Sprite {
     frames: Array.from({ length: count }, (_, i) => ({
       name: frameName(id, i),
       pixels: crop(image, i * width, 0, width, height),
-      duration: layout?.durationsMs?.[i] ?? duration,
+      duration: atlasFrameMs(timing, i),
     })),
   };
 }

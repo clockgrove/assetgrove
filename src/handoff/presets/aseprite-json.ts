@@ -9,6 +9,7 @@ import {
   animationProblems,
   animationsOf,
   atlasFile,
+  atlasFrameMs,
   atlasOptions,
   buildAtlas,
   checkAtlas,
@@ -71,12 +72,7 @@ export const asepriteJsonPreset: HandoffPreset<{ shape: AtlasShape }> = {
       }
       const frames = doc["frames"];
       const list = Array.isArray(frames) ? frames : Object.values((frames ?? {}) as object);
-      if (
-        list.some(
-          (f, i) =>
-            (f as { duration?: unknown })?.duration !== (g.durationsMs?.[i] ?? g.durationMs),
-        )
-      ) {
+      if (list.some((f, i) => (f as { duration?: unknown })?.duration !== atlasFrameMs(g, i))) {
         problems.push(`${file} a frame has the wrong duration`);
       }
       return problems;

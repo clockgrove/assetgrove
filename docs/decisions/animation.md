@@ -46,4 +46,4 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 
 ## Strip playback time
 
-Use the layout time, then the profile time, then 100 ms so previews and exports agree. Preserve fractional milliseconds for cycle checks, HTML and Godot speed. Round only for whole-millisecond outputs. Check every preview’s rounded WebP duration before writing any family so a later overflow cannot leave a partial import.
+Use the layout time, then the profile time, then 100 ms so previews and exports agree. Preserve fractional milliseconds for cycle checks, HTML and Godot speed. Round only for whole-millisecond outputs and reject results below 1 ms so a positive interval never becomes zero. Check every preview’s rounded WebP duration before writing any family so an invalid time cannot leave a partial import.

@@ -200,7 +200,7 @@ Fully transparent pixels that keep a colour are not a halo; writing a strip clea
 
 ## Onion skin and loop preview
 
-The strip’s frame time takes precedence over the profile’s `frames.durationMs`. Both WebP previews and atlases default to 100 ms. They round to the nearest millisecond (62.5 becomes 63). WebP accepts 0 through 16777215 ms after rounding. QA and Godot use the exact time.
+The strip’s frame time takes precedence over the profile’s `frames.durationMs`. Both WebP previews and atlases default to 100 ms. They round to the nearest millisecond (62.5 becomes 63). Both require at least 1 ms after rounding. WebP also has a maximum of 16777215 ms. QA and Godot use the exact time.
 
 For each family, beside the strip:
 
