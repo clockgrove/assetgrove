@@ -173,6 +173,7 @@ interface MadeFrom {
 interface MediaRecord {
   sheet?: MadeFrom;
   sourceFile?: MadeFrom;
+  editableSource?: MadeFrom;
   sources?: MadeFrom[];
   outputs?: { path?: unknown }[];
   candidates?: { file?: unknown; provenance?: MediaRecord }[];
@@ -186,9 +187,12 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
   const dir = dirname(file);
   const name = basename(file);
   const sources = (record: string, made?: MediaRecord) =>
-    [made?.sheet, made?.sourceFile, ...(Array.isArray(made?.sources) ? made.sources : [])].flatMap(
-      (from) => (from ? [{ record, from }] : []),
-    );
+    [
+      made?.sheet,
+      made?.sourceFile,
+      made?.editableSource,
+      ...(Array.isArray(made?.sources) ? made.sources : []),
+    ].flatMap((from) => (from ? [{ record, from }] : []));
   const read = (record: string, pick: (r: MediaRecord) => MediaRecord | undefined) => {
     try {
       const made = pick(JSON.parse(readFileSync(record, "utf8")));
