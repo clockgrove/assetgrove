@@ -649,35 +649,44 @@ async function coatRequests(seasons?: string[]) {
   };
 }
 
+function coatData(prompt: string) {
+  return prompt.match(/\b(?:default|winter|short red coat|long pale coat)\b/g) ?? [];
+}
+
 test("default groom beside winter uses each coat's traits", async () => {
   const { groom } = await coatRequests(["default", "winter"]);
-  assert.equal(groom.length, 2);
-  assert.ok(groom[0]!.includes("in its default coat: short red coat."));
-  assert.ok(groom[1]!.includes("in its winter coat: long pale coat."));
+  assert.deepEqual(groom.map(coatData), [
+    ["default", "short red coat"],
+    ["winter", "long pale coat"],
+  ]);
 });
 
 test("default marking beside winter names each coat", async () => {
-  const { decisions } = await coatRequests(["default", "winter"]);
-  assert.equal(decisions.length, 6);
-  for (const [i, prompt] of decisions.entries()) {
-    assert.ok(prompt.includes(i % 2 === 0 ? ", default coat." : ", winter coat."));
-  }
+  const { boxes, decisions } = await coatRequests(["default", "winter"]);
+  assert.deepEqual(boxes.map(coatData), Array(3).fill(["default", "winter"]));
+  assert.deepEqual(decisions.map(coatData), [
+    ["default"],
+    ["winter"],
+    ["default"],
+    ["winter"],
+    ["default"],
+    ["winter"],
+  ]);
 });
 
 test("default as the only coat is named in all requests", async () => {
   const { groom, boxes, decisions } = await coatRequests(["default"]);
-  assert.deepEqual([groom.length, boxes.length, decisions.length], [1, 3, 3]);
-  assert.ok(groom[0]!.includes("in its default coat: short red coat."));
-  assert.ok(boxes.every((p) => p.includes("in this order: default,")));
-  assert.ok(decisions.every((p) => p.includes(", default coat.")));
+  assert.deepEqual(groom.map(coatData), [["default", "short red coat"]]);
+  assert.deepEqual(boxes.map(coatData), Array(3).fill(["default"]));
+  assert.deepEqual(decisions.map(coatData), Array(3).fill(["default"]));
 });
 
 test("without declared seasons the maps are keyed by name and there is no tint", async () => {
   const { c, runDir, groom, boxes, decisions } = await coatRequests();
   assert.deepEqual([groom.length, boxes.length, decisions.length], [1, 3, 3]);
-  assert.ok(groom[0]!.includes("Describe its fur groom."));
-  assert.ok(boxes.every((p) => p.includes("view, one lit render,")));
-  assert.ok(decisions.every((p) => p.includes(" view.")));
+  for (const prompt of [...groom, ...boxes, ...decisions]) {
+    assert.deepEqual(coatData(prompt), []);
+  }
   assert.ok(c.sidecars.some((s: Doc) => s["name"] === "kit.groom.length.png"));
   const fields = c.sidecars.map((s: { field: string }) => s.field);
   for (const map of ["length", "direction", "density"]) {
