@@ -9,6 +9,7 @@ import {
   mirrorImport,
   readMirrorSource,
   readSourceStrip,
+  familyReads,
   renderedImport,
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
@@ -335,7 +336,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...choice.reads,
       ...specReads("spec", spec),
       ...(rendering && { model: rendering.path }),
-      ...Object.fromEntries(existing.map((e) => [`existing/${e.facing}/${e.assetId}`, e.strip])),
+      ...familyReads(existing),
       ...lockReads,
       ...sidedReads,
       ...(lock?.recordPath !== undefined && {

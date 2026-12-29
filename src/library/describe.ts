@@ -4,7 +4,7 @@
  * the state is checked when the work is planned and again under the library write lock.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { extname, join } from "node:path";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { evaluateProjectRules, enforceProjectRules, measuredRuleMedia } from "../project-rules.ts";
@@ -54,11 +54,6 @@ export async function describeViews(
   traits?: Parameters<typeof stalenessThumbnail>[1],
 ): Promise<LoadedReference[]> {
   const data = asset.card.data;
-  const sources = (Array.isArray(data["sources"]) ? data["sources"] : []) as {
-    id?: string;
-    resource?: string;
-  }[];
-  const provenance = sources.find((s) => s.id === "provenance")?.resource;
   if (extname(asset.mediaPath).toLowerCase() === ".glb") {
     const views: LoadedReference[] = [];
     for (const frame of rendersOf(asset.mediaPath)) {
@@ -83,9 +78,7 @@ export async function describeViews(
     {
       asset: asset.assetId,
       media: asset.mediaPath,
-      ...(provenance !== undefined && {
-        provenance: resolve(asset.dir, provenance),
-      }),
+
       sha256: String(lock?.sha256 ?? ""),
       from: "",
       tags: [],

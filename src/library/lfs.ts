@@ -12,7 +12,17 @@ import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { withoutVariables } from "../env.ts";
 import { InputError } from "../errors.ts";
-import { isLfsPointer } from "../request.ts";
+/** The first line of a Git LFS pointer file (Git LFS spec v1), which stands in for an unfetched object. */
+const LFS_POINTER_HEADER = "version https://git-lfs.github.com/spec/v1\n";
+/** The Git LFS spec caps pointer files below this size. */
+const LFS_POINTER_MAX_BYTES = 1024;
+
+/** Whether the bytes are a Git LFS pointer file rather than the object it points to. */
+export function isLfsPointer(bytes: Uint8Array): boolean {
+  if (bytes.length >= LFS_POINTER_MAX_BYTES) return false;
+  const head = Buffer.from(bytes.subarray(0, LFS_POINTER_HEADER.length)).toString("latin1");
+  return head === LFS_POINTER_HEADER;
+}
 
 export interface LfsPointer {
   oid: string;

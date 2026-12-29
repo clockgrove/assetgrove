@@ -14,6 +14,9 @@ import { Budget } from "../budget.ts";
 import { ledgerFor } from "../spend.ts";
 import type { SpendLedger } from "../spend.ts";
 import { Caller, concurrentCalls } from "../calls.ts";
+import { pickedRecord, recordLocation } from "../library/picked.ts";
+import { frameLayoutOf } from "../library/extent.ts";
+import { findProvenance } from "../manifest.ts";
 import { protectInputs } from "../file-identity.ts";
 import { InputError } from "../errors.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
@@ -249,8 +252,14 @@ export function stripTarget(options: {
   anchor?: Point;
   gait?: string;
   template?: string;
+  frame?: Size;
 }): StripTarget {
-  const frame = profileFrame(options.profile);
+  const layout = options.frame
+    ? undefined
+    : frameLayoutOf(pickedRecord(options.path).record?.parameters);
+  const frame =
+    options.frame ??
+    (layout ? { width: layout.width, height: layout.height } : profileFrame(options.profile));
   return {
     family: options.family,
     path: options.path,
@@ -614,7 +623,7 @@ export async function runFixFrame(options: {
   const { target } = options;
   const stripPath = resolve(options.outDir, basename(target.path));
   const provenancePath = `${stripPath}.provenance.json`;
-  const sidecar = options.provenancePath ?? `${target.path}.provenance.json`;
+  const sidecar = options.provenancePath ?? recordLocation(target.path).path;
   const readSidecar = options.provenancePath !== undefined || (await exists(sidecar));
   const inputs = [target.path];
   if (readSidecar) inputs.push(sidecar);
@@ -638,6 +647,7 @@ export async function runFixFrame(options: {
     try {
       bytes = await readFile(sidecar);
       value = JSON.parse(bytes.toString("utf8"));
+      if (options.provenancePath === undefined) value = findProvenance(value) ?? value;
     } catch (error) {
       throw new InputError(`cannot read the provenance ${sidecar}: ${(error as Error).message}`, {
         cause: error,

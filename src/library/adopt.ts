@@ -75,7 +75,8 @@ import { loadAsset, locateAsset } from "./actions.ts";
 import type { AssetLocation, LoadedAsset } from "./actions.ts";
 import { sha256Hex } from "./canonical.ts";
 import { parseLfsPointer } from "./lfs.ts";
-import { libraryPath } from "./paths.ts";
+import { frameLayoutOf } from "./extent.ts";
+import { readPickedRecord, recordInTarget, recordLocation } from "./picked.ts";
 import { currentVersion, latestRunVersion, recordHead } from "./review.ts";
 import { AssetIdError, libraryConfig } from "./write.ts";
 
@@ -464,13 +465,7 @@ export function requireMediaType(asset: LoadedAsset, edited: WorkingFile, source
   }
 }
 
-/**
- * The asset's current provenance: the record its card's `provenance` source names (a file of its
- * own, or a manifest in the library that embeds it), else the one where the profile's layout puts
- * it for this asset. Only a direct pick can fall back to the run's candidate. A
- * `human-edit` step made on the current version, left by an adopt that never recorded its version,
- * is dropped with the steps after it.
- */
+/** Only pre-location reviews need the legacy profile lookup outside the library. */
 export async function currentProvenance(
   asset: LoadedAsset,
   source: Pick<
@@ -480,14 +475,9 @@ export async function currentProvenance(
   targetDir?: string,
   registry?: PresetRegistry,
 ): Promise<Provenance> {
-  const sources = (asset.card.data["sources"] ?? []) as { id?: string; resource?: string }[];
-  const named = sources.find((s) => s.id === "provenance");
-  let found: Provenance | undefined;
-  if (typeof named?.resource === "string") {
-    const path = libraryPath(asset.config.root, asset.dir, named.resource, asset.cardPath);
-    found = await provenanceIn(path);
-    if (found === undefined) throw new InputError(`${path} holds no provenance record`);
-  } else {
+  const current = currentVersion(asset.record);
+  let location = recordLocation(asset.mediaPath, asset.assetId);
+  if (location.kind === "beside" && !current?.provenancePath) {
     const target =
       targetDir === undefined
         ? targetFromLibrary(asset.config.root, source.profile)
@@ -510,15 +500,17 @@ export async function currentProvenance(
       },
       relativeRecordPath(target, mediaIn(target, asset.mediaPath)),
     );
-    if (rel !== undefined && existsSync(join(target, rel))) {
-      found = await provenanceIn(join(target, rel));
+    if (rel !== undefined) {
+      const path = recordInTarget(asset.dir, target, rel, asset.cardPath);
+      if (existsSync(path)) location = { path, kind: "stored" };
     }
-    if (currentVersion(asset.record)?.run) found ??= source.provenance;
   }
-  if (found === undefined) {
-    throw new InputError(`no current provenance for ${asset.assetId}`);
-  }
-  return withoutUnrecordedEdit(found, currentVersion(asset.record)?.sha256);
+  const { record } = readPickedRecord(location);
+  if (!record && location.kind === "card")
+    throw new InputError(`${location.path} holds no provenance record`);
+  const found = record ?? (current?.run ? source.provenance : undefined);
+  if (!found) throw new InputError(`no current provenance for ${asset.assetId}`);
+  return withoutUnrecordedEdit(found as Provenance, current?.sha256);
 }
 
 /** A change request knows the library root, even when its runs live outside the target. */
@@ -545,17 +537,6 @@ function mediaIn(target: string, mediaPath: string): string {
   } catch {
     return resolve(mediaPath);
   }
-}
-
-/** The provenance record in a JSON file (its own, or a manifest that embeds it). */
-async function provenanceIn(path: string): Promise<Provenance | undefined> {
-  let value: unknown;
-  try {
-    value = JSON.parse(await readFile(path, "utf8"));
-  } catch (error) {
-    throw new InputError(`${path}: provenance is not readable JSON (${(error as Error).message})`);
-  }
-  return findProvenance(value);
 }
 
 /**
@@ -637,20 +618,12 @@ export async function freeChecks(
       requireTransparentPixel: hasTransparent,
     };
   }
-  const parameters = provenance.parameters ?? {};
-  const frame = parameters["frame"] as { width?: unknown; height?: unknown } | undefined;
-  const frameCount = parameters["frameCount"];
-  const framed =
-    typeof frame?.width === "number" &&
-    typeof frame.height === "number" &&
-    typeof frameCount === "number";
+  const frame = frameLayoutOf(provenance.parameters);
   const palette =
     biblePath === undefined ? undefined : (await loadStyleBible(biblePath)).value.palette;
   const reasons = deterministicChecks(raster, {
-    frame: framed
-      ? { width: frame.width as number, height: frame.height as number }
-      : { width: raster.width, height: raster.height },
-    frameCount: framed ? frameCount : 1,
+    frame: frame ?? { width: raster.width, height: raster.height },
+    frameCount: frame?.count ?? 1,
     palette: palette ?? [],
     ...transparencyRule,
   });

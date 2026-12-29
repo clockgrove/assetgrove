@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { InputError } from "./errors.ts";
+import { pickedRecord } from "./library/picked.ts";
 import { splitImageArg } from "./image/region.ts";
 
 /** The uses an image can be marked with; unset, it may be sent. */
@@ -184,17 +185,20 @@ interface MediaRecord {
 function madeFrom(file: string): { record: string; from: MadeFrom }[] {
   const dir = dirname(file);
   const name = basename(file);
+  const sources = (record: string, made?: MediaRecord) =>
+    [made?.sheet, made?.sourceFile, ...(Array.isArray(made?.sources) ? made.sources : [])].flatMap(
+      (from) => (from ? [{ record, from }] : []),
+    );
   const read = (record: string, pick: (r: MediaRecord) => MediaRecord | undefined) => {
     try {
       const made = pick(JSON.parse(readFileSync(record, "utf8")));
-      return [made?.sheet, made?.sourceFile, ...(made?.sources ?? [])].flatMap((from) =>
-        from ? [{ record, from }] : [],
-      );
+      return sources(record, made);
     } catch {
       // No record, or none that can be read: it names no file.
       return [];
     }
   };
+  const picked = pickedRecord(file);
   const importDir =
     name === "contact.png"
       ? dir
@@ -202,7 +206,7 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
         ? dirname(dir)
         : undefined;
   return [
-    ...read(`${file}.provenance.json`, (r) => r),
+    ...sources(picked.path, picked.record),
     ...read(join(dir, "provenance.json"), (r) =>
       r.outputs?.some((o) => typeof o.path === "string" && basename(o.path) === name)
         ? r

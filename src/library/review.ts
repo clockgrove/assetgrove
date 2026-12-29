@@ -164,6 +164,8 @@ const annotationSchema = z.looseObject({
 const versionSchema = z.looseObject({
   sha256: hex64,
   provenanceSha256: hex64.optional(),
+  provenancePath: z.string().min(1).optional(),
+  libraryRoot: z.string().optional(),
   contentSha256: hex64.optional(),
   run: z.string().optional(),
   candidate: z.string().optional(),

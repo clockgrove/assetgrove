@@ -13,10 +13,9 @@ import { read as readKtx2 } from "ktx-parse";
 import { InputError } from "../errors.ts";
 import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
-import { findProvenance } from "../paths.ts";
+import { pickedRecord } from "./picked.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
-import { libraryPath } from "./paths.ts";
 import { parseTimeFragment } from "./review.ts";
 import type { Version } from "./review.ts";
 
@@ -55,35 +54,29 @@ async function versionBytes(asset: LoadedAsset, sha256: string): Promise<Uint8Ar
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 
-/** The frame size and count a provenance's parameters record, at the top or under `postprocess`. */
-export function frameLayoutOf(
-  parameters: unknown,
-): { width: number; height: number; count: number } | undefined {
-  if (parameters === null || typeof parameters !== "object") return undefined;
-  const top = parameters as Record<string, unknown>;
+/** A generated strip records these under postprocess, an import at the top. */
+export function stripParameters(parameters: unknown) {
+  const top = (parameters && typeof parameters === "object" ? parameters : {}) as Record<
+    string,
+    unknown
+  >;
   const post = (
     top["postprocess"] !== null && typeof top["postprocess"] === "object" ? top["postprocess"] : {}
   ) as Record<string, unknown>;
   const frame = (top["frame"] ?? post["frame"]) as Record<string, unknown> | undefined;
   const count = top["frameCount"] ?? post["frameCount"];
+  const anchor = top["anchor"] ?? post["anchor"] ?? top["groundPoint"] ?? post["groundPoint"];
+  return { frame, count, anchor };
+}
+
+/** A complete layout is required to address a frame in review or a thumbnail. */
+export function frameLayoutOf(parameters: unknown) {
+  const { frame, count } = stripParameters(parameters);
   const width = frame?.["width"];
   const height = frame?.["height"];
   const positive = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
   if (!positive(width) || !positive(height) || !positive(count)) return undefined;
   return { width, height, count };
-}
-
-/** The provenance parameters the card names, which describe the current version. */
-async function currentParameters(asset: LoadedAsset): Promise<unknown> {
-  const sources = (asset.card.data["sources"] ?? []) as { id?: unknown; resource?: unknown }[];
-  const source = sources.find((s) => s.id === "provenance");
-  if (typeof source?.resource !== "string") return undefined;
-  try {
-    const path = libraryPath(asset.config.root, asset.dir, source.resource, asset.cardPath);
-    return findProvenance(JSON.parse(await readFile(path, "utf8")))?.parameters;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Measures `version` of `asset` from its own bytes. */
@@ -98,9 +91,11 @@ export async function versionExtent(asset: LoadedAsset, version: Version): Promi
   const image = sizeOf(bytes);
   if (image !== undefined) {
     extent.image = image;
-    // The card's provenance describes the current version; an older one's layout is not recorded.
+    // The current file can overwrite a previous version’s record at the same path.
     const current = asset.record.versions.at(-1)?.sha256 === version.sha256;
-    const layout = current ? frameLayoutOf(await currentParameters(asset)) : undefined;
+    const layout = current
+      ? frameLayoutOf(pickedRecord(asset.mediaPath, asset.assetId).record?.parameters)
+      : undefined;
     if (layout !== undefined) {
       const columns = Math.floor(image.width / layout.width);
       const rows = Math.floor(image.height / layout.height);
