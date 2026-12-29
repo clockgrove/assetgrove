@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { link, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { encodeWav } from "../../src/audio/engine.ts";
+import { toneWav } from "../fixtures/wav.ts";
 import { InputError } from "../../src/errors.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import { LicenseError } from "../../src/license.ts";
@@ -131,13 +131,7 @@ test("neither writer can replace an alias of the input manifest", async () => {
 test("an explicit WAV binding cannot remove supplier terms from a sidecar", async () => {
   const { rendition } = await picked("manifest");
   const source = join(rendition.recipes, "master.wav");
-  const bytes = encodeWav({
-    name: "sample",
-    sampleRate: 44100,
-    bitDepth: "16",
-    channels: [new Float64Array(64)],
-    meta: {},
-  });
+  const bytes = toneWav({ channels: 2 });
   const sourceSha256 = sha256(bytes);
   const sourceProvenance = join(rendition.recipes, "binding.json");
   const raw = { generator: "transform", outputs: [{ sha256: sourceSha256 }] };
@@ -148,13 +142,8 @@ test("an explicit WAV binding cannot remove supplier terms from a sidecar", asyn
     join(rendition.recipes, "mono.json"),
     JSON.stringify({ format: recipe.format, steps: [{ op: "mono" }] }),
   );
-  const { record } = await buildRendition({
-    ...rendition,
-    source,
-    sourceSha256,
-    sourceProvenance,
-    recipe: "mono",
-  });
+  const options = { ...rendition, source, sourceSha256, sourceProvenance, recipe: "mono" };
+  const { record } = await buildRendition(options);
   assert.deepEqual(record.origin, origin);
   assert.deepEqual(
     record.sources[0]?.provenance?.map((input) => input.path),
@@ -164,8 +153,5 @@ test("an explicit WAV binding cannot remove supplier terms from a sidecar", asyn
     sourceProvenance,
     JSON.stringify({ ...raw, origin: { ...origin, source: "another supplier" } }),
   );
-  await assert.rejects(
-    buildRendition({ ...rendition, source, sourceSha256, sourceProvenance, recipe: "mono" }),
-    InputError,
-  );
+  await assert.rejects(buildRendition(options), InputError);
 });
