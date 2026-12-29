@@ -9,6 +9,12 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 - `pnpm test:budget` gives its working-tree diff temporary Git LFS storage. This keeps clean filters active when validation mounts `.git` read-only.
 - TypeScript 7.0 in core and every pack, moved together; `@types/node` 26 in core and every pack, all four declaring `engines.node` `>=26`, so `tsc` refuses an API Node 26 lacks; Dependabot ignores `@types/node` majors. Tests read syntax trees with `@babel/parser`: TypeScript 7 drops the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
+## Offline test shards
+
+Each runner expands the suite globs and assigns the longest files first to the lightest shard. All machines use the same committed Node file durations in milliseconds (`scripts/test-timings.json`), portable path order and shard number to agree on membership. Unknown files get the upper median of known suite times, or equal weight if none are usable. This keeps discovery independent of the snapshot.
+
+To refresh during a planned run, use `pnpm test:all --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/test-timings.ts --test-reporter-destination=timings.json`. Review the successful file summaries and replace the snapshot together. Adding a test needs no timing edit.
+
 ## Biome formats and lints: a dev-only native binary
 
 `pnpm check` formats and lints with Biome (`@biomejs/biome`, pinned exactly), and type-checks with `tsc --noEmit`. Biome checks the tree in under a second.
