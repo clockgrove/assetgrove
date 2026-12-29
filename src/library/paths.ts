@@ -6,7 +6,13 @@
 import { realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, resolve, win32 } from "node:path";
 import { InputError } from "../errors.ts";
-import { readRecordPath } from "../paths.ts";
+/** A relative path read from a record: `/`-separated only. */
+export function readRecordPath(rel: string, what = "record path"): string {
+  if (rel.includes("\\")) {
+    throw new InputError(`${what} "${rel}" must use "/" separators`);
+  }
+  return rel;
+}
 
 function within(root: string, path: string): boolean {
   const rel = relative(root, path);

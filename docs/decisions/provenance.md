@@ -2,7 +2,9 @@
 
 ## Finding a picked record
 
-Hand-off can omit the separate file wherever a manifest embeds the whole record. Readers therefore search the card’s named file from its root through objects and arrays in depth-first order, without a depth cutoff. Take the first object with a `models` array and string fields `route`, `bibleVersion`, `license` and `finishedAt`. A profile can copy the route and models into a summary before the record, so those two fields alone cannot identify it. Each reader checks the fields it uses.
+Every hand-off stores the target-relative record path and library root on the current review version, including adoption and repeat picks of identical bytes. Layouts can depend on transient run or spec values. Read the stored file inside the target, falling back only for older versions to the card source and then the adjacent sidecar. A stored file without a record must stop a send because its source restrictions are unknown.
+
+Hand-off can omit the separate file wherever a manifest embeds the whole record. Readers therefore search the selected file from its root through objects and arrays in depth-first order, without a depth cutoff. Take the first object with a `models` array and string fields `route`, `bibleVersion`, `license` and `finishedAt`. A profile can copy the route and models into a summary before the record, so those two fields alone cannot identify it. Each reader checks the fields it uses.
 
 ## Provenance is bound to its media
 

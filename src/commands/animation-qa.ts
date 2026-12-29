@@ -1,8 +1,9 @@
+import { recordLocation } from "../library/picked.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { planAcrossDirections, runAcrossDirections } from "../animation/across.ts";
 import type { AcrossReport, DirectionStrip } from "../animation/across.ts";
-import { libraryFamilies, readSourceStrip } from "../animation/fill.ts";
+import { familyReads, libraryFamilies, readSourceStrip } from "../animation/fill.ts";
 import { measureThreshold, splitStrip } from "../animation/strip.ts";
 import { thresholdsFor } from "../animation/templates.ts";
 import { loadBible } from "../bible.ts";
@@ -226,15 +227,11 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
     sends,
-    // Each library strip the run reads, and its provenance sidecar, so a changed set is a new run.
+    ...(args.strip && { reads: { provenance: recordLocation(args.strip).path } }),
+    // Each library strip the run reads, and its provenance file, so a changed set is a new run.
     ...(across && {
       reads: {
-        ...Object.fromEntries(
-          [...across.families, ...across.skipped].flatMap((f) => [
-            [`existing/${f.facing}/${f.assetId}`, f.strip],
-            [`existing/${f.facing}/${f.assetId}/provenance`, `${f.strip}.provenance.json`],
-          ]),
-        ),
+        ...familyReads([...across.families, ...across.skipped]),
         ...(args.bible !== undefined &&
           (await bibleReads("bible", args.bible, [subject as string]))),
       },

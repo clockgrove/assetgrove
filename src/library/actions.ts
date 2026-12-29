@@ -5,14 +5,14 @@
  * from the record, each `index.md` from the library root down and the folder's `log.md`. The
  * library root and game are read from the root `index.md`, so no target profile is needed.
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { readRun } from "../loop.ts";
 import { acquireLibraryLock, waitForLock } from "../runs/lock.ts";
 import { parseCard, refreshFromReview, writeCard } from "./card.ts";
 import type { Card } from "./card.ts";
-import { parseIndex } from "./folder.ts";
+import { cardFor, libraryRootOf } from "./picked.ts";
 import {
   annotationId,
   appendAnnotation,
@@ -62,37 +62,6 @@ export interface LoadedAsset extends AssetLocation {
   card: Card;
   record: ReviewRecord;
   title: string;
-}
-
-/** The library root above `dir`: the nearest `index.md` with the root's OKF front matter. */
-function libraryRootOf(dir: string, address: string): { root: string; game: string } {
-  for (let folder = dir; ; folder = dirname(folder)) {
-    const path = join(folder, "index.md");
-    if (existsSync(path)) {
-      const index = parseIndex(readFileSync(path, "utf8"), path);
-      if (index.root !== undefined && index.root.game !== "") {
-        return { root: folder, game: index.root.game };
-      }
-    }
-    if (dirname(folder) === folder) break;
-  }
-  throw new InputError(
-    `${address} is not in an Assetgrove library: no index.md with the library's front matter (okf_version, type: Asset Library, game) above it`,
-  );
-}
-
-/** The card id beside `dir` whose `resource` is `file`. */
-function cardFor(dir: string, file: string): string | undefined {
-  for (const name of readdirSync(dir)) {
-    if (!name.endsWith(".md") || name === "index.md" || name === "log.md") continue;
-    try {
-      const card = parseCard(readFileSync(join(dir, name), "utf8"), join(dir, name));
-      if (card.data["resource"] === file) return name.slice(0, -".md".length);
-    } catch {
-      // Not a card.
-    }
-  }
-  return undefined;
 }
 
 /**

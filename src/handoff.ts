@@ -751,22 +751,6 @@ function ownProvenanceRel(
       : `${mediaRel}.provenance.json`;
 }
 
-/**
- * Where a hand-off of `write` whose media is at `mediaRel` (relative to the target) keeps the
- * provenance, relative to the target: its own file, else the manifest that embeds it. Rendered as
- * `prepareTargetWrite` renders it; undefined when the layout cannot be rendered from `write`.
- */
-export function provenanceLayout(write: TargetWrite, mediaRel: string): string | undefined {
-  try {
-    const presets = presetsFor(resolveHandoff(write.profile, write.registry), write.spec.kind, {
-      kinds: write.registry?.kinds ?? CORE_REGISTRY.kinds,
-    });
-    return recordLayout(write, mediaRel, embedsRecordInManifest(write.profile, presets));
-  } catch {
-    return undefined;
-  }
-}
-
 function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolean): string {
   const context = layoutContext(write, write.provenance, write.output);
   const layout = layoutFor(write.profile, write.spec);
@@ -777,7 +761,7 @@ function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolea
 }
 
 /**
- * The absolute directory of the record a hand-off of `write` keeps (`provenanceLayout`), rendered
+ * The absolute directory of the record a hand-off of `write` keeps, rendered
  * from the media as given, before it is marked; the target when the layout cannot be rendered,
  * which the hand-off then refuses.
  */

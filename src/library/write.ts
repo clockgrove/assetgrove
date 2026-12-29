@@ -341,6 +341,8 @@ export interface LibraryPlan {
   reviewPath: string;
   /** The provenance file, or the manifest that embeds it, when inside the library root. */
   provenanceSource?: string;
+  /** The actual record container, relative to the target. */
+  provenancePath: string;
   /** The cards in the library before this write. */
   cards: FoundCard[];
   /**
@@ -513,9 +515,7 @@ export async function prepareLibraryWrite(input: {
     ...(input.answers !== undefined && { answers: input.answers }),
   };
   checkVersions(review?.versions ?? [], assetId, expects);
-  const source = [input.provenancePath, input.manifestPath].find(
-    (path) => path !== undefined && within(config.root, resolve(path)),
-  );
+  const source = resolve(input.provenancePath ?? input.manifestPath);
   return {
     config,
     assetId,
@@ -523,7 +523,8 @@ export async function prepareLibraryWrite(input: {
     mediaPath: resolve(input.mediaPath),
     cardPath,
     reviewPath,
-    ...(source !== undefined && { provenanceSource: resolve(source) }),
+    provenancePath: relPosix(input.targetDir, source),
+    ...(within(config.root, source) && { provenanceSource: source }),
     cards,
     ...(lineage.length && { lineage }),
     expects,
@@ -919,9 +920,7 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     record = appendVersion(record, {
       sha256,
       ...(answers.length > 0 && { answers }),
-      ...(input.provenanceBytes !== undefined && {
-        provenanceSha256: sha256Hex(input.provenanceBytes),
-      }),
+
       ...(input.contentSha256 !== undefined && { contentSha256: input.contentSha256 }),
       ...(plan.lineage !== undefined && { lineage: plan.lineage }),
       run: input.run,
@@ -943,10 +942,12 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     // as changed against a version it still matches.
     record = updateVersionLineage(record, sha256, plan.lineage);
   }
-  // The same media can have a new sidecar, for example when a validator's answer changes.
-  if (!appended && input.provenanceBytes !== undefined) {
-    record.versions.at(-1)!.provenanceSha256 = sha256Hex(input.provenanceBytes);
-  }
+  // Identical media can move between a separate record and an embedded one.
+  const latest = record.versions.at(-1)!;
+  latest.provenancePath = plan.provenancePath;
+  latest.libraryRoot = config.rootRel;
+  if (input.provenanceBytes === undefined) delete latest.provenanceSha256;
+  else latest.provenanceSha256 = sha256Hex(input.provenanceBytes);
   // A change in playback alone has the same strip bytes and updates the current version.
   if (input.frames) record.versions.at(-1)!["frameLayout"] = input.frames;
   // 4. The card: machine fields from the records; person fields set once, then kept.

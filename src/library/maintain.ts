@@ -1201,14 +1201,10 @@ export function staleSubjects(state: LibraryState, bibleVersion: string): StaleS
     const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
     const kind = text(data.kind);
     const subject = text(data.subject);
-    const sources = (asset.card.parsed.data["sources"] ?? []) as { id: string; resource: string }[];
-    const provenance = sources.find((s) => s.id === "provenance")?.resource;
     out.push({
       asset: asset.id,
       media: libraryPath(state.config.root, asset.dir, data.resource, asset.cardPath),
-      ...(provenance !== undefined && {
-        provenance: libraryPath(state.config.root, asset.dir, provenance, asset.cardPath),
-      }),
+
       sha256,
       from: String(cardBible),
       ...(kind && { kind }),

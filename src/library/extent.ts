@@ -13,10 +13,10 @@ import { read as readKtx2 } from "ktx-parse";
 import { InputError } from "../errors.ts";
 import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
-import { findProvenance } from "../paths.ts";
+import { pickedRecord } from "./picked.ts";
 import { sha256Hex } from "./canonical.ts";
 import { localLfsObjectPath, readMedia } from "./lfs.ts";
-import { libraryPath } from "./paths.ts";
+
 import { parseTimeFragment } from "./review.ts";
 import type { Version } from "./review.ts";
 
@@ -73,19 +73,6 @@ export function frameLayoutOf(
   return { width, height, count };
 }
 
-/** The provenance parameters the card names, which describe the current version. */
-async function currentParameters(asset: LoadedAsset): Promise<unknown> {
-  const sources = (asset.card.data["sources"] ?? []) as { id?: unknown; resource?: unknown }[];
-  const source = sources.find((s) => s.id === "provenance");
-  if (typeof source?.resource !== "string") return undefined;
-  try {
-    const path = libraryPath(asset.config.root, asset.dir, source.resource, asset.cardPath);
-    return findProvenance(JSON.parse(await readFile(path, "utf8")))?.parameters;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Measures `version` of `asset` from its own bytes. */
 export async function versionExtent(asset: LoadedAsset, version: Version): Promise<VersionExtent> {
   const number = asset.record.versions.findIndex((v) => v.sha256 === version.sha256) + 1;
@@ -100,7 +87,9 @@ export async function versionExtent(asset: LoadedAsset, version: Version): Promi
     extent.image = image;
     // The card's provenance describes the current version; an older one's layout is not recorded.
     const current = asset.record.versions.at(-1)?.sha256 === version.sha256;
-    const layout = current ? frameLayoutOf(await currentParameters(asset)) : undefined;
+    const layout = current
+      ? frameLayoutOf(pickedRecord(asset.mediaPath, asset.assetId).record?.parameters)
+      : undefined;
     if (layout !== undefined) {
       const columns = Math.floor(image.width / layout.width);
       const rows = Math.floor(image.height / layout.height);

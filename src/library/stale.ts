@@ -23,7 +23,7 @@ import type { KindTraits } from "../frames.ts";
 import { STALENESS_OPERATION } from "../routes.ts";
 import { stripShape, thumbnail } from "../tree/thumbs.ts";
 import type { ThumbShape } from "../tree/thumbs.ts";
-import { findProvenance } from "../paths.ts";
+import { pickedRecord } from "./picked.ts";
 import type { LoadedReference } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
 import { readMedia } from "./lfs.ts";
@@ -210,8 +210,6 @@ export interface StaleSubject {
   asset: string;
   /** The media file, absolute. */
   media: string;
-  /** The provenance file the card names, absolute: a strip's frame size is read from it. */
-  provenance?: string;
   /** The card's `lock.sha256`. */
   sha256: string;
   /** The bible version the card names. */
@@ -223,9 +221,9 @@ export interface StaleSubject {
 
 /** How a strip is cut, as the tree's thumbnail cuts it: the frames its provenance records. */
 function stalenessShape(subject: StaleSubject, traits: KindTraits): ThumbShape {
-  if (!isStripKind(subject.kind, traits) || subject.provenance === undefined) return "image";
+  if (!isStripKind(subject.kind, traits)) return "image";
   try {
-    const record = findProvenance(JSON.parse(readFileSync(subject.provenance, "utf8")));
+    const record = pickedRecord(subject.media, subject.asset).record;
     return stripShape(subject.kind, record?.parameters, traits);
   } catch {
     return "image";

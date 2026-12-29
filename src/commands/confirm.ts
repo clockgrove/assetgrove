@@ -124,7 +124,7 @@ async function shownRequest(
           ? await rebuildApproveRequest(body)
           : body["command"] === "card accept"
             ? await rebuildAcceptRequest(body)
-            : await rebuildAdoptRequest(body, ctx.extensions);
+            : await rebuildAdoptRequest(body);
       if (again === undefined) return undefined;
       rebuilt = again;
     } else if (request.kind === "pick" && body["command"] === "pick_batch") {

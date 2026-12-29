@@ -1,3 +1,4 @@
+import { recordLocation } from "../library/picked.ts";
 import { editStyleReferences } from "../style-references.ts";
 import { loadSourceReference } from "../image/region.ts";
 import { runCapParts } from "../budget.ts";
@@ -113,7 +114,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     ],
     ...(keyPoseHash !== undefined && { hashes: { keyPose: keyPoseHash } }),
     // Without --provenance the fix reads the strip's sidecar when it exists.
-    reads: { ...choice.reads, provenance: `${args.strip}.provenance.json` },
+    reads: { ...choice.reads, provenance: args.provenance ?? recordLocation(args.strip).path },
     // The edit prompt names the family and the subject and carries the note.
     promptText: [args.family, args.subject, args.note].filter((t) => t !== undefined),
     jobs,

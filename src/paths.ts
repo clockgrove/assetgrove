@@ -14,7 +14,7 @@ import type { LibraryOrigin } from "./origin.ts";
 import { fillString, lookup } from "./template.ts";
 import { staticPrefix, within } from "./library/write.ts";
 import { libraryPath } from "./library/paths.ts";
-import type { AssetSpec, Provenance, TargetProfile } from "./types.ts";
+import type { AssetSpec, TargetProfile } from "./types.ts";
 
 /** `rel` as records and JSON output carry it: `/`-separated. */
 export function recordPath(rel: string): string {
@@ -26,13 +26,7 @@ export function relativeRecordPath(root: string, path: string): string {
   return recordPath(relative(root, path));
 }
 
-/** A relative path read from a record: `/`-separated only. */
-export function readRecordPath(rel: string, what = "record path"): string {
-  if (rel.includes("\\")) {
-    throw new InputError(`${what} "${rel}" must use "/" separators`);
-  }
-  return rel;
-}
+export { readRecordPath } from "./library/paths.ts";
 
 /**
  * `name` as one file-name segment: lower-case letters, digits and hyphens, every other run of
@@ -133,52 +127,8 @@ export function checkWrites(rels: readonly string[]): void {
   }
 }
 
-/** Search JSON in document order, including arrays, without a call-stack depth limit. */
-function findInManifest<T>(root: unknown, matches: (value: unknown) => value is T): T | undefined {
-  const pending = [root];
-  while (pending.length) {
-    const value = pending.pop();
-    if (matches(value)) return value;
-    if (value !== null && typeof value === "object") {
-      const children = Object.values(value);
-      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
-    }
-  }
-  return undefined;
-}
-
-/** Whether the manifest template embeds the whole provenance record as "{{provenance}}". */
-export function embedsProvenance(template: unknown): boolean {
-  return (
-    findInManifest(
-      template,
-      (value): value is string =>
-        typeof value === "string" && /^\{\{\s*provenance\s*\}\}$/.test(value),
-    ) !== undefined
-  );
-}
-
-/** The first record in a sidecar or manifest. Readers check the fields they consume. */
-export function findProvenance(value: unknown) {
-  return findInManifest(
-    value,
-    (entry): entry is Provenance & Record<string, unknown> =>
-      entry !== null &&
-      typeof entry === "object" &&
-      !Array.isArray(entry) &&
-      "route" in entry &&
-      typeof entry.route === "string" &&
-      "models" in entry &&
-      Array.isArray(entry.models) &&
-      "bibleVersion" in entry &&
-      typeof entry.bibleVersion === "string" &&
-      "license" in entry &&
-      typeof entry.license === "string" &&
-      "finishedAt" in entry &&
-      typeof entry.finishedAt === "string",
-  );
-}
-
+import { embedsProvenance } from "./manifest.ts";
+export { embedsProvenance, findProvenance } from "./manifest.ts";
 /**
  * The shared layout with this kind's media and optional manifest override. A sound has no animation
  * family: given its spec, a layout that names one uses the asset id, so one layout serves every kind.
