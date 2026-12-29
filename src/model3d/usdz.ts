@@ -7,9 +7,15 @@
 import { encodePng } from "../image/raster.ts";
 import { sniffMediaType, subjectOf } from "../request.ts";
 import type { AssetSpec, StyleBible } from "../types.ts";
-import { bufferViewBytes } from "./glb.ts";
 import type { Glb } from "./glb.ts";
-import { boundsOf, fromTrs, posedPrimitives, transformPoint, yawBetween } from "./scene.ts";
+import {
+  boundsOf,
+  fromTrs,
+  imageBytes,
+  posedPrimitives,
+  transformPoint,
+  yawBetween,
+} from "./scene.ts";
 import type { Axis, Bounds, PosedPrimitive } from "./scene.ts";
 
 export const USDZ_MEDIA_TYPE = "model/vnd.usdz+zip";
@@ -94,7 +100,9 @@ export async function usdzOf(
     ...(p.normals && { normals: apply(turn, p.normals, true) }),
   }));
   const bounds = boundsOf(meshes)!;
-  const textures = await textureFiles(glb, options.resources ?? {});
+  const textures = await textureFiles(
+    options.resources ? { ...glb, resources: options.resources } : glb,
+  );
   const layer = usda(glb, meshes, bounds, textures);
   const files: Array<[string, Uint8Array]> = [
     ["model.usda", new TextEncoder().encode(layer)],
@@ -131,15 +139,10 @@ interface TextureFile {
 }
 
 /** Each readable image by index, as the PNG or JPEG file USDZ allows; other types become PNG. */
-async function textureFiles(glb: Glb, resources: Record<string, Uint8Array>) {
+async function textureFiles(glb: Glb) {
   const out = new Map<number, TextureFile>();
-  for (const [index, image] of (glb.json.images ?? []).entries()) {
-    const source =
-      image.bufferView !== undefined
-        ? bufferViewBytes(glb, image.bufferView)
-        : image.uri !== undefined
-          ? resources[decodeURIComponent(image.uri)]
-          : undefined;
+  for (const index of (glb.json.images ?? []).keys()) {
+    const source = imageBytes(glb, index);
     if (source === undefined) continue;
     const type = sniffMediaType(source);
     if (type === "image/png" || type === "image/jpeg") {

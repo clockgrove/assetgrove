@@ -2,9 +2,10 @@
  * The scene of a `.glb` character: node transforms, animation sampling, skinning, the measures the
  * target profile budgets, and the edits Assetgrove makes (normalisation, clip names, loop closing).
  */
+import { BufferUtils } from "@gltf-transform/core";
 import { imageSize } from "../image/size.ts";
 import { InputError } from "../errors.ts";
-import { readAccessor, writeAccessorElement } from "./glb.ts";
+import { bufferViewBytes, readAccessor, writeAccessorElement } from "./glb.ts";
 import type { Glb, GltfAccessor, GltfDocument, GltfNode } from "./glb.ts";
 
 export type Mat4 = Float64Array;
@@ -409,10 +410,42 @@ export function boundsOf(primitives: PosedPrimitive[]): Bounds | undefined {
 
 export { imageSize };
 
+/** Resolve URI escaping once, before comparing a reference with a side file name. */
+export function imageName(uri: string | undefined): string | undefined {
+  if (!uri || uri.startsWith("data:")) return undefined;
+  try {
+    return decodeURIComponent(uri);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Only the caller can supply files. Reading a scene never opens a path or URL. */
+export function imageBytes(glb: Glb, index: number): Uint8Array | undefined {
+  const image = glb.json.images?.[index];
+  if (!image) return undefined;
+  if (image.bufferView !== undefined) {
+    return glb.json.bufferViews?.[image.bufferView] && bufferViewBytes(glb, image.bufferView);
+  }
+  const uri = image.uri;
+  if (!uri) return undefined;
+  if (uri.startsWith("data:")) {
+    try {
+      return BufferUtils.createBufferFromDataURI(uri);
+    } catch {
+      return undefined;
+    }
+  }
+  const name = imageName(uri);
+  return name !== undefined && glb.resources && Object.hasOwn(glb.resources, name)
+    ? glb.resources[name]
+    : undefined;
+}
+
 export interface Measures {
   triangles: number;
   textureMaxPx: number;
-  /** Images whose size could not be read (a `uri`, or a format the header reader does not know). */
+  /** Images whose size could not be read (a missing file, or a format the header reader does not know). */
   unmeasuredImages: number[];
   materials: number;
   bones: number;
@@ -442,17 +475,9 @@ export function measure(glb: Glb): Measures {
   }
   let textureMaxPx = 0;
   const unmeasuredImages: number[] = [];
-  for (const [index, image] of (json.images ?? []).entries()) {
-    const start = image.bufferView === undefined ? undefined : json.bufferViews?.[image.bufferView];
-    if (!start) {
-      unmeasuredImages.push(index);
-      continue;
-    }
-    const bytes = glb.bin.subarray(
-      start.byteOffset ?? 0,
-      (start.byteOffset ?? 0) + start.byteLength,
-    );
-    const size = imageSize(bytes);
+  for (const index of (json.images ?? []).keys()) {
+    const bytes = imageBytes(glb, index);
+    const size = bytes && imageSize(bytes);
     if (size) textureMaxPx = Math.max(textureMaxPx, size.width, size.height);
     else unmeasuredImages.push(index);
   }

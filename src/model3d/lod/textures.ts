@@ -8,9 +8,8 @@ import type { SideFile } from "../side-files.ts";
 import { createRaster, decodeImage, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import type { Glb } from "../glb.ts";
-import { bufferViewBytes } from "../glb.ts";
-import { appendBufferView, compactBin } from "../lookdev/edit.ts";
-import { imageSize } from "../scene.ts";
+import { compactBin, replaceImage } from "../lookdev/edit.ts";
+import { imageBytes, imageName, imageSize } from "../scene.ts";
 
 /** The size that fits within `maxPx` on its longest edge, aspect kept; unchanged when it fits. */
 export function fittedSize(width: number, height: number, maxPx: number) {
@@ -101,16 +100,15 @@ export function fitImage(bytes: Uint8Array, maxPx: number, label = "image"): Uin
   return encodePng(downsample(raster, fitted.width, fitted.height));
 }
 
-/** Fits every image embedded in the `.glb` within `maxPx`; returns how many were resized. */
+/** Fits every embedded or inline image in the `.glb` within `maxPx`; returns how many were resized. */
 export function fitEmbeddedImages(glb: Glb, maxPx: number): number {
   let resized = 0;
   for (const [index, image] of (glb.json.images ?? []).entries()) {
-    if (image.bufferView === undefined) continue;
-    const bytes = bufferViewBytes(glb, image.bufferView);
+    if (image.bufferView === undefined && !image.uri?.startsWith("data:")) continue;
+    const bytes = imageBytes(glb, index) ?? new Uint8Array();
     const fitted = fitImage(bytes, maxPx, `embedded images[${index}]`);
     if (fitted === bytes) continue;
-    image.bufferView = appendBufferView(glb, fitted);
-    image.mimeType = "image/png";
+    replaceImage(glb, index, fitted);
     resized++;
   }
   if (resized > 0) compactBin(glb);
@@ -153,9 +151,7 @@ export function tierSideImages(
   };
   // Side files the `.glb` does not reference (look-dev's copy of the embedded base colour) are
   // not fur: every tier keeps them, fitted.
-  const referenced = new Set(
-    images.flatMap((image) => (image.uri === undefined ? [] : [decodeURIComponent(image.uri)])),
-  );
+  const referenced = new Set(images.map((image) => imageName(image.uri)));
   for (const side of sides) {
     if (!referenced.has(side.name) && side.mediaType.startsWith("image/")) out.push(fit(side));
   }
@@ -177,13 +173,14 @@ export function tierSideImages(
     }
   }
   for (const [i, image] of (json.images ?? []).entries()) {
-    if (image.uri === undefined || image.uri.startsWith("data:")) continue;
-    const side = byName.get(decodeURIComponent(image.uri));
+    const path = imageName(image.uri);
+    const side = path === undefined ? undefined : byName.get(path);
     if (!side) continue;
     const fitted = fit(side);
     const name = fitted.name;
     out.push(fitted);
-    image.uri = encodeURIComponent(name);
+    image.uri = name.split("/").map(encodeURIComponent).join("/");
+    if (image.mimeType) image.mimeType = fitted.mediaType;
     for (const entry of Object.values(lookdev ?? {})) {
       if (entry.image === i && entry.uri !== undefined) entry.uri = name;
     }

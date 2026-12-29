@@ -12,7 +12,7 @@ import { compressGlb, compressionSettings, compresses, uncompressedGlb } from ".
 import type { CompressionRecord, ModelCompression } from "./compress.ts";
 import { appendBufferView } from "./lookdev/edit.ts";
 import { validatorCheck } from "./qa.ts";
-import { boundsOf, clips, measure, posedPrimitives } from "./scene.ts";
+import { boundsOf, clips, imageName, measure, posedPrimitives } from "./scene.ts";
 
 export const SIDE_IMAGE_MODES = ["beside", "embedded"] as const;
 export type SideImageMode = (typeof SIDE_IMAGE_MODES)[number];
@@ -117,7 +117,8 @@ function embedInto(bytes: Uint8Array, byName: Map<string, ModelHandoff["sidecars
   const glb = parseGlb(bytes);
   for (const image of glb.json.images ?? []) {
     if (image.uri === undefined || image.uri.startsWith("data:")) continue;
-    const sidecar = byName.get(decodeURIComponent(image.uri));
+    const name = imageName(image.uri);
+    const sidecar = name === undefined ? undefined : byName.get(name);
     if (!sidecar) {
       throw new InputError(`the model's image "${image.uri}" is not one of its side files`);
     }

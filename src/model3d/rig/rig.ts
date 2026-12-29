@@ -101,7 +101,7 @@ export async function rigCharacter(options: {
       options.keepAssetExtras ?? false,
     ),
   );
-  const glb = parseGlb(bytes);
+  const glb = { ...parseGlb(bytes), resources: options.source.resources };
 
   const reasons: Reason[] = [];
   clips.forEach((clip, index) => {
