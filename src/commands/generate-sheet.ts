@@ -379,7 +379,7 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       return dryRunOutcome(
         work,
         human,
-        ledger.forProfile(profile.value),
+        ledger,
         plan,
         resolveStyle(profile.value.style, bible.value.palette).color,
       );

@@ -660,7 +660,7 @@ strip. --asset must be the spec's assetId.`,
     } = await prepare(args, ctx);
     if (args.dryRun) {
       const human = formatWork("import", work);
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value));
+      return dryRunOutcome(work, human, ledger);
     }
     if (spec !== undefined)
       return importBySpec(

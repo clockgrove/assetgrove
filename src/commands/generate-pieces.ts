@@ -236,7 +236,7 @@ export const generatePiecesCommand = defineCommand<Args>({
     const { work, profile, providers, sheets, grid, estimate } = request;
     if (ctx.run && ctx.run.plan.digest !== work.digest)
       return refusal("plan_changed", "The piece request changed after confirmation.", {}, "");
-    const ledger = spendLedger(ctx, args.workItem).forProfile(profile.value);
+    const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun)
       return dryRunOutcome(
         work,

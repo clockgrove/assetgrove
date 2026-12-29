@@ -1,4 +1,8 @@
 import { approve } from "../fixtures/env.ts";
+import { ledger, promptTarget } from "../fixtures/project-spend.ts";
+import { loadProfile } from "../../src/inputs.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { SpendLedger } from "../../src/spend.ts";
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +13,14 @@ import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticWorld, syntheticBibleMd } from "../fixtures/synthetic.ts";
 
-async function runArt(t: TestContext, side: number, pixel = true, rectangular = false) {
+async function planArt(
+  t: TestContext,
+  side: number,
+  pixel: boolean,
+  rectangular: boolean,
+  paid = false,
+  limit?: number,
+) {
   const w = await syntheticWorld();
   t.after(() => rm(w.dir, { recursive: true, force: true }));
   const path = (name: string) => join(w.dir, name);
@@ -20,6 +31,7 @@ async function runArt(t: TestContext, side: number, pixel = true, rectangular = 
       setPixel(art, x + 4, y + 4, [n % 256, (n * 3) % 256, (n * 7) % 256, 255]);
     }
   await writeFile(path("art.png"), encodePng(art));
+  if (limit) w.profile.spend = { projectLimitUsd: limit };
   if (pixel) w.profile.style = { rendering: "pixel" };
   await writeFile(path("profile.json"), JSON.stringify(w.profile));
   await writeFile(
@@ -32,7 +44,7 @@ async function runArt(t: TestContext, side: number, pixel = true, rectangular = 
     script,
     `
  import {readFileSync} from "node:fs";
- export default {
+ export default {paid:${paid},
  image(){return {images:[{mediaType:"image/png",bytes:readFileSync(${JSON.stringify(path("art.png"))})}],costUsd:0.01}},
  styleVerdict(){return {answer:{type:"boolean",probability:1},costUsd:0.001}},
  holes(){return {answer:{type:"boolean",probability:0}}},
@@ -62,7 +74,12 @@ async function runArt(t: TestContext, side: number, pixel = true, rectangular = 
     plan,
   ]);
   assert.equal(planned.code, 0, planned.stdout);
-  const applied = await cli(["apply", plan, "--out", w.runsDir, ...provider]);
+  return { args: ["apply", plan, "--out", w.runsDir, ...provider], inputs, path };
+}
+
+async function runArt(t: TestContext, side: number, pixel = true, rectangular = false) {
+  const { args, inputs, path } = await planArt(t, side, pixel, rectangular);
+  const applied = await cli(args);
   const { run, runDir } = JSON.parse(applied.stdout) as { run: RunRecord; runDir: string };
   return {
     applied,
@@ -117,4 +134,52 @@ test("passing pixel sizes and non-pixel art keep advisory style failures", async
     );
     assert.equal(reasons.filter((r) => r.check.startsWith("pixel-")).length, side <= 32 ? 2 : 0);
   }
+});
+
+async function apply(t: TestContext, limit?: number) {
+  const { path, args } = await planArt(t, 24, false, false, true, limit);
+  const target = path("profile.json");
+  const account = SpendLedger.fromSettings(loadSettings()).forProfile(
+    (await loadProfile(target)).value,
+  );
+  if (limit) {
+    const prior = 0.208 - account.project(0)!.spentUsd;
+    account.settle(account.reserve(prior, "prior", "scripted:still:m"), prior);
+  }
+  return { target, args };
+}
+test("apply preview", async (t) => {
+  const { args } = await apply(t, 0.32);
+  const result = await cli([...args, "--dry-run"]);
+  const d = JSON.parse(result.stdout);
+  assert.equal(result.code, 3, result.stdout.slice(0, 500));
+  assert.equal(d.error.code, "cap_refused");
+  assert.equal(d.withinLimits, false);
+  assert.equal(d.forecastUsd.toFixed(4), "0.1338");
+  assert.equal(
+    d.spend.limits.find((l: { limit: string }) => l.limit === "project").remainingUsd.toFixed(3),
+    "0.112",
+  );
+});
+test("apply refusal", async (t) => {
+  const { args } = await apply(t, 0.32);
+  const before = ledger();
+  const result = await cli(args);
+  assert.equal(result.code, 3, result.stdout);
+  assert.equal(JSON.parse(result.stdout).error.code, "cap_refused");
+  assert.equal(ledger(), before);
+});
+test("unlimited project", async (t) => {
+  const { args } = await apply(t);
+  const result = await cli([...args, "--dry-run"]);
+  assert.equal(result.code, 0, result.stdout);
+  const d = JSON.parse(result.stdout);
+  assert.equal(d.withinLimits, true);
+  assert.equal(d.spend.project, null);
+});
+test("apply prompt target", async (t) => {
+  const { args, target } = await apply(t);
+  const before = ledger();
+  await cli(args);
+  promptTarget(before, target);
 });

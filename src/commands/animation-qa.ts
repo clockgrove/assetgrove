@@ -227,6 +227,9 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
       : []),
   ];
   const work = await buildWorkPlan(animationQaCommand, args, {
+    // All families of an import share the snapshot read from its one import record.
+    ...(args.import !== undefined &&
+      args.action === undefined && { spendProfile: () => targets[0]!.profile }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
     sends,
@@ -407,10 +410,7 @@ Exits 5 when any check fails; every failed check names its frame.`,
             ]
           : []),
       ].join("\n");
-      const ledger = targets.reduce(
-        (l, t) => l.forProfile(t.profile),
-        spendLedger(ctx, args.workItem),
-      );
+      const ledger = spendLedger(ctx, args.workItem);
       return dryRunOutcome(work, human, ledger, {
         ...plan,
         calls: work.jobs.reduce((n, j) => n + j.count, 0),

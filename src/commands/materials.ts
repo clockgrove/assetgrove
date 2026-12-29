@@ -212,7 +212,7 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
   async run(args, ctx) {
     const { spec, profile, derivation, provider, routes, config, capUsd, perCall, work, declared } =
       await prepare(args, ctx);
-    const ledger = spendLedger(ctx, args.workItem).forProfile(profile.value);
+    const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) {
       const planned = withPolicyCalls(work, perCall);
       const plan = {
@@ -230,7 +230,7 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
     }
     const call = new Caller({
       provider,
-      budget: new Budget(capUsd, ledgerFor(ledger, provider)),
+      budget: new Budget(capUsd, ledgerFor(ledger, provider, profile.value)),
       routes,
     });
     const result = await runMaterials({

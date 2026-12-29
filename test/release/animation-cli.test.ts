@@ -1,4 +1,5 @@
 import "../fixtures/env.ts";
+import { ledger, paidScript, promptTarget } from "../fixtures/project-spend.ts";
 import { approve, approveProfile, declareLimit, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -395,6 +396,10 @@ test("write-families writes the onion skin and loop preview and reports animatio
     doc(qa).families.map((f: { family: string }) => f.family),
     ["idle", "walk"],
   );
+  const before = ledger();
+  const flags = paidScript(join(root, "paid.mjs"), SCRIPT);
+  await cli(["animation-qa", "--import", importDir, "--out", join(root, "paid"), ...flags]);
+  promptTarget(before, join(root, "profile.json"));
 });
 
 test("animation-qa: --no-vision needs no key; an undeclared family's template checks are pending, a declared one is checked", async () => {

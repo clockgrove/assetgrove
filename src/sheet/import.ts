@@ -1,4 +1,5 @@
 import { declarer } from "../machine-identity.ts";
+import { markTarget, targetOf } from "../spend.ts";
 import { frameSize } from "../frames.ts";
 import { parseOrigin } from "../origin.ts";
 /**
@@ -170,6 +171,8 @@ export interface RenderSource {
 }
 
 export interface ImportRecord {
+  /** Real profile path for subsequent paid checks of this import. */
+  target?: string;
   previewTransforms?: FrameChanges;
   origin?: import("../origin.ts").OriginRecord;
   digitalSourceType?: DigitalSourceType;
@@ -843,11 +846,17 @@ async function keepRefusedSheet(
 }
 
 export async function writeImport(importDir: string, record: ImportRecord): Promise<void> {
-  await writeFile(join(importDir, IMPORT_FILE), `${JSON.stringify(record, null, 2)}\n`);
+  const target = targetOf(record.profile) ?? record.target;
+  await writeFile(
+    join(importDir, IMPORT_FILE),
+    `${JSON.stringify({ ...record, target }, null, 2)}\n`,
+  );
 }
 
 export async function readImport(importDir: string): Promise<ImportRecord> {
-  return JSON.parse(await readFile(join(importDir, IMPORT_FILE), "utf8")) as ImportRecord;
+  const record = JSON.parse(await readFile(join(importDir, IMPORT_FILE), "utf8")) as ImportRecord;
+  if (record.target) markTarget(record.profile, record.target);
+  return record;
 }
 
 /**

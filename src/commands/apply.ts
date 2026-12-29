@@ -94,6 +94,7 @@ async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
   });
   const choice = await savedPlanStyleReferences(plan, providers.routes, ctx);
   const work: WorkPlan = await buildWorkPlan(applyCommand, args, {
+    spendProfile: () => forecast.profile,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     ...(Object.keys(choice.reads).length > 0 && { reads: choice.reads }),
     inputs: ["plan"],

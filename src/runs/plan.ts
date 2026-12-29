@@ -270,8 +270,8 @@ export function forecastOf(jobs: readonly PlanJob[]): number {
 
 /** What a command gives `buildWorkPlan` beside its name, schema and arguments. */
 export interface WorkPlanParts {
-  /** Re-read effective limits for commands that inherit a staged target instead of --profile. */
-  spendProfile?: () => Promise<TargetProfile>;
+  /** Overrides the profile input when the project comes from a saved plan, run or import, or a tree. */
+  spendProfile?: () => TargetProfile | Promise<TargetProfile>;
   /** The argument names that are input files; their values are hashed, not listed as options. */
   inputs: readonly string[];
   jobs: readonly PlanJob[];
@@ -376,10 +376,10 @@ export function promptPolicyCutOf(providers: PolicyProviders): PromptPolicyCut {
 }
 
 // Keep the source run and its profile out of serialized plans.
-const inheritedProfiles = new WeakMap<WorkPlan, () => Promise<TargetProfile>>();
+const spendProfiles = new WeakMap<WorkPlan, () => TargetProfile | Promise<TargetProfile>>();
 
-export function inheritedProfileOf(plan: WorkPlan) {
-  return inheritedProfiles.get(plan)?.();
+export function spendProfileOf(plan: WorkPlan) {
+  return spendProfiles.get(plan)?.();
 }
 
 /** The prompt text each plan checked, kept beside the plan (never printed or digested as text). */
@@ -585,7 +585,15 @@ export async function buildWorkPlan(
     digest,
     runDir: runDirOf(resolve(runs), digest),
   };
-  if (parts.spendProfile) inheritedProfiles.set(plan, parts.spendProfile);
+  // A profile input pays for the work. A profile option used only to locate cards does not.
+  const profile = paths["profile"];
+  if (parts.spendProfile) spendProfiles.set(plan, parts.spendProfile);
+  else if (profile !== undefined)
+    spendProfiles.set(plan, async () => {
+      // Loading inputs imports the budget, whose journal depends on this module.
+      const { loadProfile } = await import("../inputs.ts");
+      return (await loadProfile(profile)).value;
+    });
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;

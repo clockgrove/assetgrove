@@ -246,11 +246,11 @@ Review the saved plan before apply; this command never generates images.`,
   },
   async run(args, ctx) {
     if (args.dryRun) {
-      const { profile, work, color, ruleFindings, includeStripStyles } = await prepare(args, ctx);
+      const { work, color, ruleFindings, includeStripStyles } = await prepare(args, ctx);
       const outcome = await dryRunOutcome(
         work,
         formatWork("plan", work),
-        spendLedger(ctx, args.workItem).forProfile(profile.value),
+        spendLedger(ctx, args.workItem),
         undefined,
         color,
       );

@@ -367,7 +367,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       return dryRunOutcome(
         work,
         human,
-        ledger.forProfile(profile.value),
+        ledger,
         plan,
         args.checkPhotos ? undefined : resolveStyle(profile.value.style, bible.value.palette).color,
       );

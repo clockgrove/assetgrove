@@ -412,7 +412,7 @@ export async function runStage(
       multi
         ? formatWork("stage", work)
         : [formatPlan(plan, work), ...formatStyleReferences(work)].join("\n"),
-      ledger.forProfile(profile.value),
+      ledger,
       {
         ...(multi
           ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }

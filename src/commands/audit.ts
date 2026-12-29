@@ -205,6 +205,7 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
   for (const m of loudness) reads[`member/${m.address}`] = m.audio!.path;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(auditCommand, args, {
+    spendProfile: () => project.profile,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: [],
     reads,

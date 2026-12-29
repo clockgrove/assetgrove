@@ -194,7 +194,7 @@ hold a game's private art. See docs/generation-knobs.md.`,
       return dryRunOutcome(
         work,
         formatWork("identity-eval", work),
-        spendLedger(ctx, args.workItem).forProfile(profile),
+        spendLedger(ctx, args.workItem),
       );
     const report = await evaluateIdentity({
       ...(args.bible !== undefined && { biblePath: args.bible }),
