@@ -159,6 +159,13 @@ export function clips(glb: Glb): Clip[] {
   });
 }
 
+/** Consume each name in file order, even when the requested list is partial or reordered. */
+export function clipMatcher(glb: Glb): (name: string) => Clip | undefined {
+  // Reverse once so each pop returns the earliest unused occurrence.
+  const byName = Map.groupBy(clips(glb).reverse(), (clip) => clip.name);
+  return (name) => byName.get(name)?.pop();
+}
+
 interface Track {
   node: number;
   path: "translation" | "rotation" | "scale";

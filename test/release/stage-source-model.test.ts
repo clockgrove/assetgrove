@@ -242,3 +242,63 @@ test("glb6 a biped spec under a quadruped rig names both gaits", async (t) => {
   assert.match(message, /biped/);
   assert.match(message, /quadruped/);
 });
+
+for (const second of ["open", "close"]) {
+  const scenario = second === "open" ? "duplicateLOD" : "uniqueLOD";
+  test(`${scenario} stage-source through lod and pick keeps both lengths`, async (t) => {
+    const glb = parseGlb(
+      syntheticCharacter({
+        triangles: 1200,
+        clips: [
+          { name: "open", durationS: 1.5, loopClosed: false },
+          { name: second, durationS: 2, loopClosed: false },
+        ],
+      }),
+    );
+    const scene = glb.json.scenes![0]!;
+    scene.nodes = [glb.json.nodes!.push({ name: "root", children: scene.nodes }) - 1];
+    const source = writeGlb(glb);
+    const { staged, target } = await setup(
+      t,
+      {
+        budgets: { ...PROFILE_PRESETS["model-3d"]!().model3d!.budgets, lods: 2 },
+        lods: [
+          { level: 0, triangleRatio: 1, minScreenHeight: 0.1 },
+          { level: 1, triangleRatio: 0.5, minScreenHeight: 0 },
+        ],
+      },
+      source,
+    );
+    const { result } = await staged(character);
+    const clips = [
+      { name: "open", durationMs: 1500, loop: false },
+      { name: second, durationMs: 2000, loop: false },
+    ];
+    assert.deepEqual(result.fields.clips, clips);
+    const lod = await cli([
+      "lod",
+      "--run",
+      result.runDir,
+      "--candidate",
+      "c1",
+      "--runs",
+      join(target, "runs"),
+      "--json",
+    ]);
+    assert.equal(lod.code, 0, lod.stdout + lod.stderr);
+    const pick = await cli([
+      "pick",
+      "--run",
+      JSON.parse(lod.stdout).runDir,
+      "--candidate",
+      "c1",
+      "--target",
+      target,
+      "--json",
+    ]);
+    assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+    const manifest = JSON.parse(await readFile(JSON.parse(pick.stdout).manifestPath, "utf8"));
+    assert.equal(manifest.lods, 2);
+    assert.deepEqual(manifest.clips, clips);
+  });
+}
