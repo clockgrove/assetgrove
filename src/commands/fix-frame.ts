@@ -14,7 +14,7 @@ import { formatReport } from "../animation/run.ts";
 import { InputError } from "../errors.ts";
 import { readJson, specForQa, loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { dryRunOutcome, usd } from "./result.ts";
+import { dryRunOutcome, withPolicyCalls, formatCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import {
@@ -240,18 +240,16 @@ limits, and needs no key.`,
       ctx,
     );
     if (args.dryRun) {
+      const perCall = withPolicyCalls(work, plan.perCall);
       const human = [
-        `dry run: fix frame ${index}, ${plan.calls} planned call(s), nothing spent`,
-        ...plan.perCall.map((c) => `  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)}`),
-        `forecast ${usd(plan.estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
-          (plan.withinCap ? "" : " (over the cap)"),
+        `dry run: fix frame ${index}, ${perCall.length} planned call(s), nothing spent`,
+        ...formatCalls(work, perCall),
       ].join("\n");
-      return dryRunOutcome(
-        work,
-        human,
-        spendLedger(ctx, args.workItem).forProfile(profile.value),
-        plan,
-      );
+      return dryRunOutcome(work, human, spendLedger(ctx, args.workItem).forProfile(profile.value), {
+        ...plan,
+        perCall,
+        calls: perCall.length,
+      });
     }
     const bible = args.bible !== undefined ? (await loadStyleBible(args.bible)).value : undefined;
     const result = await runFixFrame({

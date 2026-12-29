@@ -13,7 +13,7 @@ import { resolveMaterialProfile } from "../material/profile.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { ledgerFor } from "../spend.ts";
 import type { AssetSpec } from "../types.ts";
-import { dryRunOutcome, refusal, usd } from "./result.ts";
+import { dryRunOutcome, refusal, withPolicyCalls, formatCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import { gateOf } from "../confirm/index.ts";
@@ -214,18 +214,18 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
       await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem).forProfile(profile.value);
     if (args.dryRun) {
-      const estimateUsd = work.forecastUsd;
+      const planned = withPolicyCalls(work, perCall);
       const plan = {
         kind: "materials",
         channels: config.channels,
         scales: config.scales,
-        calls: perCall.length,
-        perCall,
-        estimateUsd,
-        capUsd,
-        withinCap: estimateUsd <= capUsd + 1e-9,
+        calls: planned.length,
+        perCall: planned,
       };
-      const human = `dry run: materials, ${plan.calls} planned call(s), nothing spent\nforecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap`;
+      const human = [
+        `dry run: materials, ${plan.calls} planned call(s), nothing spent`,
+        ...formatCalls(work, planned),
+      ].join("\n");
       return dryRunOutcome(work, human, ledger, plan);
     }
     const call = new Caller({

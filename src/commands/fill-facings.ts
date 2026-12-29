@@ -95,7 +95,13 @@ import {
   specReads,
   styleBibleReads,
 } from "../runs/plan.ts";
-import { dryRunOutcome, formatStyleReferences, refusal, usd } from "./result.ts";
+import {
+  dryRunOutcome,
+  formatStyleReferences,
+  refusal,
+  withPolicyCalls,
+  formatCalls,
+} from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 
@@ -509,22 +515,18 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       s.how === "generate" && p.rendering ? { facing: s.facing, how: "render" } : s,
     );
     if (args.dryRun) {
-      const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
+      const planned = withPolicyCalls(work, perCall);
       const plan = {
         kind: "fill-facings",
         sheets: p.rendering ? 0 : p.directionSpecs.length,
         ...(p.rendering && { renders: p.directionSpecs.length }),
-        calls: perCall.length,
-        perCall,
-        estimateUsd,
-        capUsd,
-        withinCap: estimateUsd <= capUsd + 1e-9,
+        calls: planned.length,
+        perCall: planned,
       };
       const human = [
         `dry run: ${steps.length} facing(s) to fill, ${p.rendering ? `${p.directionSpecs.length} rendered from the model` : `${p.directionSpecs.length} generated sheet(s)`}, nothing spent`,
         ...shown.map((s) => `  ${describe(s)}`),
-        `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
-          (plan.withinCap ? "" : " (over the cap)"),
+        ...formatCalls(work, planned),
         ...formatStyleReferences(work),
       ].join("\n");
       const outcome = dryRunOutcome(

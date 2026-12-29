@@ -30,7 +30,7 @@ import { pickedPieces, type PickedPieces } from "../sheet/picked-pieces.ts";
 import { drawPieces, gridFor, pieceLine, recognitionPrompt, sheetPrompt } from "../sheet/pieces.ts";
 import type { AssetSpec, Size, StyleBible } from "../types.ts";
 import { ledgerFor } from "../spend.ts";
-import { dryRunOutcome, refusal, usd } from "./result.ts";
+import { dryRunOutcome, refusal, usd, formatWork } from "./result.ts";
 import { defineCommand, type RunContext } from "./types.ts";
 
 const slug = z
@@ -240,7 +240,10 @@ export const generatePiecesCommand = defineCommand<Args>({
     if (args.dryRun)
       return dryRunOutcome(
         work,
-        `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition. Forecast ${usd(work.forecastUsd)} against ${usd(work.capUsd)}.`,
+        formatWork(
+          `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition`,
+          work,
+        ),
         ledger,
         { sheets, grid, repairSheets: sheets },
         resolveStyle(profile.value.style, request.bible.value.palette).color,

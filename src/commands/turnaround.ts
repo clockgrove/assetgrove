@@ -42,7 +42,7 @@ import {
   runTurnaround,
   turnaroundPrompt,
 } from "../turnaround.ts";
-import { dryRunOutcome, refusal, usd } from "./result.ts";
+import { dryRunOutcome, refusal, usd, withPolicyCalls, formatCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import {
@@ -319,7 +319,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
     const frameOptions = { subject: args.subject, description, layout };
     if (args.dryRun) {
       const shots = shotList(layout);
-      const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
+      const planned = withPolicyCalls(work, perCall);
       // The photo check's own forecast, beside the sheets': what running it first would cost.
       const checkCalls = [...planPhotoCheck(photos.length, routes, false), ...frameCalls];
       const photoCheck = {
@@ -342,11 +342,8 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         photos: photoRecords(photos),
         ...(frames.length > 0 && { frames }),
         photoCheck,
-        calls: perCall.length,
-        perCall,
-        estimateUsd,
-        capUsd,
-        withinCap: estimateUsd <= capUsd + 1e-9,
+        calls: planned.length,
+        perCall: planned,
       };
       const from = `${photos.length} photo(s)${videos.length > 0 ? ` and ${videos.length} video(s)` : ""}`;
       const human = [
@@ -360,12 +357,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
             `${choice.video}, ${choice.durationS} s, ${choice.sampled} frames sampled: ${choice.candidates.length} candidates to judge (plan.frames), at ${choice.candidates.map((c) => c.timeS.toFixed(2)).join(", ")} s`,
         ),
         "planned calls:",
-        ...perCall.map(
-          (c) =>
-            `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ~${usd(c.estimatedCostUsd)}`,
-        ),
-        `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
-          (plan.withinCap ? "" : " (over the cap)"),
+        ...formatCalls(work, planned),
         ...(!args.checkPhotos && photoCheck.estimateUsd !== undefined
           ? [
               `${CHECK_PHOTOS_FLAG} first says which of those views the photos cover: ${photoCheck.calls} call(s), ~${usd(photoCheck.estimateUsd)}${photoCheck.paid ? "" : " (free provider)"}`,

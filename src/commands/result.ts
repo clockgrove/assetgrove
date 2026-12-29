@@ -1,3 +1,4 @@
+import type { PlannedCall } from "../generators/generator.ts";
 import type { ResolvedStyle } from "../style.ts";
 import { dirname, join } from "node:path";
 import { BudgetExceededError, capFromClause } from "../budget.ts";
@@ -176,7 +177,14 @@ export function dryRunOutcome(
   const fields = {
     dryRun: true,
     ...(palette?.length && { palette, paletteOnly }),
-    ...(detail && { plan: detail }),
+    ...(detail && {
+      plan: {
+        ...detail,
+        estimateUsd: work.forecastUsd,
+        capUsd: work.capUsd,
+        withinCap: withinCap(work),
+      },
+    }),
     ...work,
     spend,
     withinLimits: over === undefined,
@@ -202,7 +210,7 @@ export function dryRunOutcome(
     `run directory (not created) ${work.runDir}`,
     ...formatSpend(spend, counted),
   ].join("\n");
-  if (work.forecastUsd > work.capUsd + 1e-9)
+  if (!withinCap(work))
     return refusal(
       "cap_refused",
       `forecast ${usd(work.forecastUsd)} exceeds the $${work.capUsd.toFixed(2)} cap${capFrom(work)}`,
@@ -234,10 +242,34 @@ export function formatStyleReferences(work: WorkPlan): string[] {
   ];
 }
 
+function withinCap(work: WorkPlan): boolean {
+  return work.forecastUsd <= work.capUsd + 1e-9;
+}
+
+/** Policy runs once for the request, outside the command's own call planner. */
+export function withPolicyCalls(work: WorkPlan, calls: readonly PlannedCall[]): PlannedCall[] {
+  const all = [...calls];
+  for (const { operation, model, estimatedCostUsd, count } of work.jobs) {
+    if (operation !== PROMPT_POLICY_OPERATION) continue;
+    for (let i = 0; i < count; i++) all.push({ operation, model, estimatedCostUsd });
+  }
+  return all;
+}
+
+export function formatCalls(work: WorkPlan, calls: readonly PlannedCall[]): string[] {
+  return [
+    ...calls.map(
+      (c) =>
+        `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ~${usd(c.estimatedCostUsd)}`,
+    ),
+    formatForecast(work),
+  ];
+}
+
 function formatForecast(work: WorkPlan): string {
   return (
     `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap${capFrom(work)}` +
-    (work.forecastUsd <= work.capUsd + 1e-9 ? "" : " (over the cap)")
+    (withinCap(work) ? "" : " (over the cap)")
   );
 }
 
