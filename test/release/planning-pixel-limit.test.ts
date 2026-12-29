@@ -45,12 +45,13 @@ async function setup(t: TestContext) {
   await writeFile(
     script,
     `
-    import { writeFileSync } from "node:fs";
+    import { readFileSync, writeFileSync } from "node:fs";
     function record(kind) { writeFileSync(${JSON.stringify(called)},kind); }
     export default {
       vision() {
         record("compiler");
-        return {text:JSON.stringify({prompt:"A round icon",negativePrompt:"No text",violations:[],clamps:[],framePrompts:Array(17).fill("A resting pose")})};
+        const spec = JSON.parse(readFileSync(${JSON.stringify(spec)}, "utf8"));
+        return {text:JSON.stringify({prompt:"A round icon",negativePrompt:"No text",violations:[],clamps:[],framePrompts:Array(spec.kind === "still" ? 1 : spec.frames.count).fill("A resting pose")})};
       },
       image() { record("image"); throw new Error("unexpected image call"); }
     };
