@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CallRecord } from "../../src/types.ts";
-import type { StyleReferencePlan } from "../../src/style-references.ts";
+import type { CallRecord as Call } from "../../src/types.ts";
+import type { StyleReferencePlan as Plan } from "../../src/style-references.ts";
 import jpeg from "jpeg-js";
 import { encodePng } from "../../src/image/raster.ts";
 import { encodePngChunk } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { drawSubject, syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
+import { drawSubject, syntheticBibleMd, syntheticWorld, type World } from "./synthetic.ts";
 
 export const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 export async function run(...args: string[]) {
@@ -22,20 +22,13 @@ function tagged(png: Uint8Array) {
   const chunk = encodePngChunk({ type: "tEXt", data: Buffer.from("Software\0Painter") });
   return Buffer.concat([png.subarray(0, -12), chunk, png.subarray(-12)]);
 }
-export async function styles(
-  w: Awaited<ReturnType<typeof syntheticWorld>>,
-  format = "png",
-  copy = false,
-) {
+export async function styles(w: World, format = "png", copy = false) {
   const subject = "refs/fern-sheet.png";
   const art = drawSubject(48);
-  const exifBuffer = Buffer.from(
-    "45786966000049492a0008000000010012010300010000000100000000000000",
-    "hex",
-  );
+  const exif = "45786966000049492a0008000000010012010300010000000100000000000000";
   const jpg = format === "jpeg";
   const clean = jpg ? jpeg.encode(art, 95).data : encodePng(art);
-  const photo = { ...art, exifBuffer };
+  const photo = { ...art, exifBuffer: Buffer.from(exif, "hex") };
   const png = format === "clean" ? clean : tagged(clean);
   const file = jpg ? jpeg.encode(photo, 95).data : png;
   const path = jpg ? "refs/fern-sheet.jpg" : subject;
@@ -57,17 +50,12 @@ export async function styles(
   });
   return { bible, hashes, path };
 }
-export function checkStyles(
-  plan: StyleReferencePlan,
-  calls: CallRecord[],
-  operation: string,
-  expected: string[],
-) {
+export function checkStyles(plan: Plan, calls: Call[], op: string, expected: string[]) {
   const hashes = (refs: { sha256: string }[]) => refs.map((r) => r.sha256);
-  const sent = calls.find((c) => c.operation === operation)!.styleReferences!;
+  const sent = calls.find((c) => c.operation === op)!.styleReferences!;
   assert.deepEqual(hashes(sent), expected);
   assert.deepEqual(hashes(plan.references), expected);
-  assert.equal(plan.calls.find((c) => c.operation === operation)!.sends, sent.length);
+  assert.equal(plan.calls.find((c) => c.operation === op)!.sends, sent.length);
 }
 export async function setup(format: string, slots: number, copy = false) {
   const w = await syntheticWorld();
@@ -89,12 +77,8 @@ export async function setup(format: string, slots: number, copy = false) {
     const args = ["stage", ...base, ...provider, "--runs", w.runsDir, "--candidates", "1"];
     const dry = await run(...args, "--dry-run");
     const { candidates } = await run(...args);
-    checkStyles(
-      dry.styleReferences,
-      candidates[0].provenance.calls,
-      "still",
-      hashes.slice(0, slots),
-    );
+    const { calls } = candidates[0].provenance;
+    checkStyles(dry.styleReferences, calls, "still", hashes.slice(0, slots));
   };
-  return { w, spec, input, bible, base, provider, stage, hashes, path };
+  return { w, spec, bible, base, provider, stage, hashes, path };
 }
