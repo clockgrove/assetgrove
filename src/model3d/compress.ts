@@ -19,7 +19,8 @@ import { InputError } from "../errors.ts";
 import { KTX2_ENCODER, ktx2Texture } from "../image/ktx2.ts";
 import { decodeImage } from "../image/raster.ts";
 import { sha256 } from "../request.ts";
-import { parseGlb, writeGlb } from "./glb.ts";
+import type { SideFile } from "./side-files.ts";
+import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { GltfDocument } from "./glb.ts";
 import { MemoryIO } from "./gltf-io.ts";
 
@@ -223,6 +224,20 @@ export async function uncompressedGlb(bytes: Uint8Array): Promise<Uint8Array> {
     },
     [MESHOPT],
   );
+}
+
+/** Decode verified model files for editing or handoff, leaving side images intact. */
+export async function decodeModelFiles(bytes: Uint8Array, sidecars: SideFile[]) {
+  return {
+    bytes: await uncompressedGlb(bytes),
+    sidecars: await Promise.all(
+      sidecars.map(async (side) =>
+        side.mediaType === GLB_MEDIA_TYPE
+          ? { ...side, bytes: await uncompressedGlb(side.bytes) }
+          : side,
+      ),
+    ),
+  };
 }
 
 /** Provenance identifies the supplied file, even when editing needs decoded geometry. */
