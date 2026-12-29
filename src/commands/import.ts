@@ -42,7 +42,7 @@ import {
 import { decodeImage } from "../image/raster.ts";
 import { checkPixelCount, imageSize } from "../image/size.ts";
 import { plannedBlobDecisions } from "../sheet/blobs.ts";
-import { planGroupingCall } from "../sheet/group.ts";
+import { groupingSends, planGroupingCall } from "../sheet/group.ts";
 import type { Route, Routes } from "../routes.ts";
 import type { ProviderSet } from "../providers/set.ts";
 import {
@@ -355,10 +355,12 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const sends: ImageSend[] = [
     ...(jobs.length > 0 ? [{ path: args.sheet, option: "--sheet" }] : []),
     ...(bible && !args.noPropose && spec === undefined
-      ? bibleInputPaths(
-          { kind: "sprite-sheet", assetId: args.asset, subject },
-          bible.value,
-        ).subject.map((r) => ({ path: resolve(bible.dir, r.path), routes: routesFor(["vision"]) }))
+      ? groupingSends(
+          bibleInputPaths({ kind: "sprite-sheet", assetId: args.asset, subject }, bible.value)
+            .subject,
+          bible.dir,
+          jobs,
+        )
       : []),
     ...Object.values(lockReads).map((path) => ({
       path,
