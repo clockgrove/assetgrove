@@ -204,19 +204,20 @@ test("fill-facings generates each missing direction and imports the west as a mi
   );
 });
 
-test("fill-facings excludes the subject before filling style slots", async () => {
-  const { w, args } = await world(["north", "south"]);
-  const { hashes } = await styles(w, "png", true);
-  const flags = [...args, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
-  const dry = await run(...flags, "--dry-run");
-  const { imports } = await run(...flags);
-  checkStyles(
-    dry.styleReferences,
-    (await json(join(imports[0].importDir, "import.json"))).generation.calls,
-    "sheet",
-    hashes,
-  );
-});
+for (const command of ["fill-facings", "generate-sheet"]) {
+  test(`${command} excludes the subject before filling style slots`, async () => {
+    const { w, args } = await world(["north", "south"]);
+    const { hashes } = await styles(w, "png", true);
+    const sheetArgs = [command, ...args.slice(3, args.indexOf("--runs")), ...args.slice(-2)];
+    const base = command === "generate-sheet" ? sheetArgs : args;
+    const flags = [...base, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
+    const dry = await run(...flags, "--dry-run");
+    const result = await run(...flags);
+    const dir = result.importDir ?? result.imports[0].importDir;
+    const { generation } = await json(join(dir, "import.json"));
+    checkStyles(dry.styleReferences, generation.calls, "sheet", hashes);
+  });
+}
 
 test("fill-facings mirrors a direction it generates in the same request, and sends the existing directions and the style references", async () => {
   const { w, args } = await world(["north", "south"]);

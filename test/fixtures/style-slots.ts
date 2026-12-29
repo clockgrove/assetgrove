@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { CallRecord } from "../../src/types.ts";
+import type { StyleReferencePlan } from "../../src/style-references.ts";
 import jpeg from "jpeg-js";
 import { encodePng } from "../../src/image/raster.ts";
 import { encodePngChunk } from "../../src/metadata.ts";
@@ -33,11 +35,9 @@ export async function styles(
   );
   const jpg = format === "jpeg";
   const clean = jpg ? jpeg.encode(art, 95).data : encodePng(art);
-  const file = jpg
-    ? jpeg.encode({ ...art, exifBuffer }, 95).data
-    : format === "clean"
-      ? clean
-      : tagged(clean);
+  const photo = { ...art, exifBuffer };
+  const png = format === "clean" ? clean : tagged(clean);
+  const file = jpg ? jpeg.encode(photo, 95).data : png;
   const path = jpg ? "refs/fern-sheet.jpg" : subject;
   await writeFile(join(w.bibleDir, path), file);
   const first = copy ? "copy." + format : path;
@@ -57,15 +57,17 @@ export async function styles(
   });
   return { bible, hashes, path };
 }
-export function checkStyles(plan: any, calls: any[], operation: string, expected: string[]) {
+export function checkStyles(
+  plan: StyleReferencePlan,
+  calls: CallRecord[],
+  operation: string,
+  expected: string[],
+) {
   const hashes = (refs: { sha256: string }[]) => refs.map((r) => r.sha256);
-  const sent = calls.find((c) => c.operation === operation).styleReferences;
+  const sent = calls.find((c) => c.operation === operation)!.styleReferences!;
   assert.deepEqual(hashes(sent), expected);
   assert.deepEqual(hashes(plan.references), expected);
-  assert.equal(
-    plan.calls.find((c: { operation: string }) => c.operation === operation).sends,
-    sent.length,
-  );
+  assert.equal(plan.calls.find((c) => c.operation === operation)!.sends, sent.length);
 }
 export async function setup(format: string, slots: number, copy = false) {
   const w = await syntheticWorld();
@@ -78,20 +80,18 @@ export async function setup(format: string, slots: number, copy = false) {
   const script = fileURLToPath(new URL("./script.ts", import.meta.url));
   approve(script);
   approveProfile(w.profile, { targetDir: w.targetDir });
-  const route = {
-    provider: "scripted",
-    model: "openai/gpt-image-2.6-sunburst",
-    styleReferences: slots,
-  };
-  writeSettings({ roles: { still: route, edit: route } });
+  const model = "openai/gpt-image-2.6-sunburst";
+  const route = { provider: "scripted", model, styleReferences: slots };
+  writeSettings({ routes: { still: route, edit: route } });
   const base = ["--spec", input, "--profile", profile, "--bible", bible];
   const provider = ["--provider-script", script];
   const stage = async () => {
     const args = ["stage", ...base, ...provider, "--runs", w.runsDir, "--candidates", "1"];
     const dry = await run(...args, "--dry-run");
+    const { candidates } = await run(...args);
     checkStyles(
       dry.styleReferences,
-      (await run(...args)).candidates[0].provenance.calls,
+      candidates[0].provenance.calls,
       "still",
       hashes.slice(0, slots),
     );
