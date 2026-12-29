@@ -1,6 +1,6 @@
 import "../fixtures/env.ts";
 import { checkStyles, json, run, styles } from "../fixtures/style-slots.ts";
-import { approveProfile } from "../fixtures/env.ts";
+import { approveProfile, declareLimit, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
@@ -8,6 +8,9 @@ import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { flipRaster, handednessVerdict, judgeHandedness } from "../../src/animation/handedness.ts";
 import { createRaster, decodePng, encodePng, opaqueBox, setPixel } from "../../src/image/raster.ts";
+import { promptPolicyPrompt } from "../../src/policy/model.ts";
+import { collectPromptParts } from "../../src/policy/text.ts";
+import { facingLines } from "../../src/sheet/generate.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { Route } from "../../src/routes.ts";
@@ -417,15 +420,14 @@ test("fill-facings lists a direction whose sheet does not slice as failed with i
   assert.equal(typeof made[2]?.spentUsd, "number");
 });
 
-/** `world(facings)` whose lock gives fern a sword on its right, and a script whose `decide` is `decide`. */
-async function sidedWorld(facings: string[], decide: string) {
-  const { w, args } = await world(facings);
+async function swordLock(w: Awaited<ReturnType<typeof syntheticWorld>>) {
   await syntheticBibleMd(w, (b) => {
     b.identities = {
       fern: {
         version: "1",
         approved: true,
         turnaround: "refs/fern-turnaround.png",
+        references: ["refs/den.png"],
         signatureFeatures: ["long ears"],
         proportions: "small body",
         palette: ["#292433"],
@@ -433,6 +435,12 @@ async function sidedWorld(facings: string[], decide: string) {
       },
     };
   });
+}
+
+/** `world(facings)` whose lock gives fern a sword on its right, and a script whose `decide` is `decide`. */
+async function sidedWorld(facings: string[], decide: string) {
+  const { w, args } = await world(facings);
+  await swordLock(w);
   const path = join(w.dir, "script.mjs");
   await writeFile(
     path,
@@ -831,4 +839,116 @@ test("fill-facings refuses to show a generated direction a strip marked local, a
   );
   const mirrored = await cli([...whole.args, "--dry-run", "--json"]);
   assert.equal(mirrored.code, 0, mirrored.stdout + mirrored.stderr);
+});
+
+const exceptWest = ["east", "north", "south"];
+
+async function recordedFill(facings: string[]) {
+  const { w, args, files } = await world(facings);
+  const log = join(w.dir, "events");
+  await writeFile(log, "");
+  const base = await script(w.dir, [png], join(w.dir, "images"));
+  const path = join(w.dir, "record.mjs");
+  await writeFile(
+    path,
+    `import base from ${JSON.stringify(pathToFileURL(base).href)};
+    import { appendFileSync } from "node:fs";
+    const note = value => appendFileSync(${JSON.stringify(log)},JSON.stringify(value)+"\\n");
+    export default {
+      paid:true,
+      promptPolicy: r => (note(r.prompt), {answer:{type:"boolean",probability:0}}),
+      image: r => (note("image"),base.image(r)),
+      vision: r => (note("vision"),base.vision(r)),
+      decide: () => (note("decide"), {answer:{type:"choice",choice:"right"}})
+    };`,
+  );
+  approve(path);
+  return {
+    w,
+    files,
+    args: [...args, "--provider-script", path, "--json"],
+    events: async () =>
+      (await readFile(log, "utf8"))
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line)),
+  };
+}
+
+test("offline-mirror plans no jobs and runs without confirmation", async () => {
+  const { args, events } = await recordedFill(exceptWest);
+  useAttended();
+  const dry = await cli([...args, "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout);
+  const plan = JSON.parse(dry.stdout);
+  assert.deepEqual(plan.jobs, []);
+  assert.equal(plan.forecastUsd, 0);
+  assert.equal(plan.plan.calls, 0);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  assert.equal(JSON.parse(result.stdout).imports[0].how, "mirror");
+  assert.deepEqual(await events(), []);
+});
+
+test("keyless-mirror works with the gateway configured", async () => {
+  const { args } = await world(exceptWest);
+  declareLimit("vercel-ai-gateway", { kind: "prepaid", usd: 5 });
+  const env = { ...process.env };
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
+  const result = await cli([...args, "--json"], { env });
+  assert.equal(result.code, 0, result.stdout);
+});
+
+test("sided-mirror names the swapped feature without a call", async () => {
+  const { w, args, events } = await recordedFill(exceptWest);
+  await swordLock(w);
+  const result = await cli([...args, "--identity-mode", "off"]);
+  assert.equal(result.code, 5, result.stdout);
+  const [west] = JSON.parse(result.stdout).imports;
+  assert.equal(west.facing, "west");
+  assert.ok(west.failed.includes("sword"));
+  assert.deepEqual(await events(), []);
+  const dry = await cli([...args, "--dry-run", "--identity-mode", "off"]);
+  assert.deepEqual(JSON.parse(dry.stdout).jobs, []);
+});
+
+test("mixed-budget fits two handedness decisions beside a free mirror", async () => {
+  const { w, args } = await sidedWorld(["east"], '() => ({answer:{type:"choice",choice:"right"}})');
+  await markLocal(w.targetDir, join(w.bibleDir, "refs/den.png"));
+  const dry = await cli([...args, "--dry-run", "--cap", "0.5025"]);
+  assert.equal(dry.code, 0, dry.stdout);
+  const { jobs, forecastUsd } = JSON.parse(dry.stdout);
+  assert.equal(jobs.find((j: { operation: string }) => j.operation === "handedness").count, 2);
+  assert.equal(forecastUsd.toFixed(4), "0.5023");
+});
+
+test("generated-policy checks the same file and direction text once before generation", async () => {
+  const { args, files, events } = await recordedFill(["east", "west", "south"]);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  const spec = JSON.parse(await readFile(files.spec, "utf8"));
+  const prompt = promptPolicyPrompt([
+    ...(await collectPromptParts(files)),
+    ...["fern", ...facingLines({ ...spec, facing: "north" })].map((text) => ({
+      label: "text" as const,
+      text,
+    })),
+  ]);
+  assert.deepEqual(await events(), [prompt, "image", "vision"]);
+});
+
+test("rendered-policy plans handedness for each render and one prompt check", async () => {
+  const { w, args } = await renderWorld({ generateFacings: ["east", "west"] });
+  await swordLock(w);
+  const dry = await cli([...args, "--identity-mode", "off", "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout);
+  const { jobs, plan } = JSON.parse(dry.stdout);
+  assert.equal(plan.renders, 4);
+  assert.deepEqual(
+    jobs.map((j: { operation: string; count: number }) => [j.operation, j.count]),
+    [
+      ["prompt-policy", 1],
+      ["handedness", 4],
+    ],
+  );
 });
