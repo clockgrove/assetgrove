@@ -3,21 +3,14 @@ import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
 import jpeg from "jpeg-js";
 import { encodePngChunk } from "../../src/metadata.ts";
 import type { SavedPlan } from "../../src/planning.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
-import {
-  drawSubject,
-  shelterSpec,
-  syntheticBibleMd,
-  syntheticWorld,
-} from "../fixtures/synthetic.ts";
+import * as art from "../fixtures/synthetic.ts";
 
-const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 async function run(...args: string[]) {
   const result = await cli([...args, "--json"]);
@@ -25,15 +18,29 @@ async function run(...args: string[]) {
   return JSON.parse(result.stdout);
 }
 
-function tagged(png: Buffer, software = "Painter") {
-  const text = encodePngChunk({ type: "tEXt", data: Buffer.from("Software\0" + software) });
+function tagged(png: Buffer) {
+  const text = encodePngChunk({ type: "tEXt", data: Buffer.from("Software\0Painter") });
   return Buffer.concat([png.subarray(0, -12), text, png.subarray(-12)]);
 }
 
 async function setup(t: TestContext, keyPose = "key-pose.png") {
-  const world = await syntheticWorld();
+  const world = await art.syntheticWorld();
   const { dir, bibleDir, profile, runsDir } = world;
   t.after(() => rm(dir, { recursive: true, force: true }));
+  const script = join(dir, "provider.mjs");
+  const sent = join(dir, "sent.png");
+  await writeFile(
+    script,
+    `import base from "${new URL("../fixtures/script.ts", import.meta.url)}";
+    import {writeFileSync} from "node:fs";
+    export default {...base,
+      vision:()=>({text:JSON.stringify({prompt:"A resting fox",negativePrompt:"No text",violations:[],clamps:[],framePrompts:Array(6).fill("A resting pose")})}),
+      styleVerdict:()=>({answer:{type:"boolean",probability:0}}),
+      image(request){
+        if(request.references?.length)writeFileSync(${JSON.stringify(sent)},request.references[0].bytes);
+        return base.image(request);
+      }};`,
+  );
   approve(script);
   approveProfile(profile, { targetDir: world.targetDir });
   const spec = join(dir, "spec.json");
@@ -43,37 +50,25 @@ async function setup(t: TestContext, keyPose = "key-pose.png") {
   const options = join(dir, "options.json");
   const subject = join(bibleDir, "refs/fern-sheet.png");
   const pose = join(dir, keyPose);
-  await writeFile(spec, JSON.stringify({ ...shelterSpec, keyPose }));
+  await writeFile(spec, JSON.stringify({ ...art.shelterSpec, keyPose }));
   await writeFile(target, JSON.stringify(profile));
   await writeFile(options, JSON.stringify({ candidates: 1 }));
-  await writeFile(
-    template,
-    "Create original art.\n{{constitution}}\n{{spec}}\n{{brief}}\n{{settings}}\n{{family}}\n",
-  );
-  const base = ["--spec", spec, "--bible", await syntheticBibleMd(world), "--profile", target];
+  await writeFile(template, "Create original art.\n{{constitution}}\n{{spec}}\n");
+  const flags = ["--template", template, "--run-options", options, "--out", plan];
+  const base = ["--spec", spec, "--bible", await art.syntheticBibleMd(world), "--profile", target];
   const provider = ["--provider-script", script];
   return {
     dir,
     subject,
     pose,
     base,
+    sent,
     async save(): Promise<SavedPlan> {
-      await run(
-        "plan",
-        ...base,
-        ...provider,
-        "--template",
-        template,
-        "--run-options",
-        options,
-        "--out",
-        plan,
-      );
+      await run("plan", ...base, ...provider, ...flags);
       return json(plan);
     },
     apply: ["apply", plan, ...provider, "--out", runsDir],
-    stage: (path = script) =>
-      run("stage", ...base, "--runs", runsDir, "--candidates", "1", "--provider-script", path),
+    stage: () => run("stage", ...base, "--runs", runsDir, "--candidates", "1", ...provider),
   };
 }
 
@@ -92,7 +87,7 @@ for (const orientation of [1, 6, "HEIC"]) {
       "45786966000049492a0008000000010012010300010000000" + orientation + "00000000000000",
       "hex",
     );
-    const photo = { ...drawSubject(96), exifBuffer };
+    const photo = { ...art.drawSubject(96), exifBuffer };
     await writeFile(
       f.pose,
       heic
@@ -146,14 +141,8 @@ test("sprite generate-sheet records the key pose file", async (t) => {
     vision:()=>({text:JSON.stringify({families:[{name:"shelter",frames:[1,2,3,4,5,6]}]})})};`,
   );
   approve(provider);
-  const { importDir } = await run(
-    "generate-sheet",
-    ...f.base,
-    "--imports",
-    join(f.dir, "imports"),
-    "--provider-script",
-    provider,
-  );
+  const out = ["--imports", join(f.dir, "imports"), "--provider-script", provider];
+  const { importDir } = await run("generate-sheet", ...f.base, ...out);
   const { path, sha256: hash } = (await json(join(importDir, "import.json"))).generation.parameters
     .keyPose;
   assert.equal(hash, sha256(await readFile(join(f.dir, path))));
@@ -163,19 +152,7 @@ test("sent pose is clean and the call hashes those bytes", async (t) => {
   const f = await setup(t);
   const clean = await readFile(f.pose);
   await writeFile(f.pose, tagged(clean));
-  const provider = join(f.dir, "capture.mjs");
-  const sent = join(f.dir, "sent.png");
-  await writeFile(
-    provider,
-    `import base from "${new URL("../fixtures/script.ts", import.meta.url)}";
-    import {writeFileSync} from "node:fs";
-    export default {...base,image(request){
-      writeFileSync(${JSON.stringify(sent)},request.references[0].bytes);
-      return base.image(request);
-    }};`,
-  );
-  approve(provider);
-  const { candidates } = await f.stage(provider);
-  assert.deepEqual(await readFile(sent), clean);
+  const { candidates } = await f.stage();
+  assert.deepEqual(await readFile(f.sent), clean);
   assert.deepEqual(candidates[0].provenance.calls[0].referenceHashes, [sha256(clean)]);
 });
