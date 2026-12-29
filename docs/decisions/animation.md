@@ -42,6 +42,8 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 
 `fill-facings` fills the facings a character lacks: it mirrors by default and generates the rest. A locked character's one-sided features are judged for handedness, and `animation-qa --action` compares the directions ([animation.md](../animation.md#filling-a-direction-set)).
 
+`render-sprite` and `fill-facings` prefer an explicit model declaration to the embedded source type. Only the declaration identifies a declarer, so rendered families carry it through import into provenance for credit. A mirror retains the strip’s type but has no model declaration, even when it shares the render’s import.
+
 **Measured** ([results](../../bench/fill-facings/results.json)): two made-up characters with two one-sided features each, on four and eight directions.
 
 - **The cross-direction checks catch real differences:** `direction-frame-size` named a direction losing figures in 7 of 8 fills, `direction-footprint` off-centre ones.

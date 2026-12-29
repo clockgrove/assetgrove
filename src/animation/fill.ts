@@ -20,7 +20,7 @@ import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
-import { RENDER_ROUTE, renderFrames } from "../sprite/render.ts";
+import { RENDER_ROUTE, renderFrames, type modelSource } from "../sprite/render.ts";
 import type { FrameLayout, KindTraits } from "../frames.ts";
 import type { AssetSpec, Point, Size, TargetProfile } from "../types.ts";
 import { basename } from "node:path";
@@ -338,7 +338,7 @@ export async function renderedImport(options: {
   clip: string;
   modelBytes: Uint8Array;
   modelPath: string;
-  digitalSourceType: DigitalSourceType;
+  source: ReturnType<typeof modelSource>;
   traits: KindTraits;
   action: string;
   subject: string;
@@ -372,11 +372,12 @@ export async function renderedImport(options: {
   const sheet = embedDigitalSourceType(
     encodePng(rendered.strip),
     "image/png",
-    options.digitalSourceType,
+    options.source.digitalSourceType,
   );
   const model = basename(options.modelPath);
   const made = await importSheet({
     sheet,
+    ...(options.source.declaration && { sourceDeclaration: options.source.declaration }),
     sheetPath: `(rendered from ${model})`,
     tool: "assetgrove render",
     render: {

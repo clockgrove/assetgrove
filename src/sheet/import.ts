@@ -310,6 +310,8 @@ export interface ImportIdentity {
 export interface ImportOptions {
   origin?: import("../origin.ts").OriginRecord;
   digitalSourceType?: DigitalSourceType;
+  /** A declaration already made for the model this sheet was rendered from. */
+  sourceDeclaration?: ImportRecord["sourceDeclaration"];
   sheet: Uint8Array;
   /** Recorded as the sheet's path in provenance. */
   sheetPath: string;
@@ -493,9 +495,10 @@ export async function importSheet(
     ? options.sheetRegion.digitalSourceType
     : readDigitalSourceType(options.sheet, sniffMediaType(options.sheet));
   const declaration =
-    options.digitalSourceType === undefined
+    options.sourceDeclaration ??
+    (options.digitalSourceType === undefined
       ? undefined
-      : sourceDeclaration(options.digitalSourceType, declarer());
+      : sourceDeclaration(options.digitalSourceType, declarer()));
   const digitalSourceType = options.generation?.calls.some((c) => c.operation !== "vision")
     ? DIGITAL_SOURCE_TYPES.generated
     : (embedded ??
@@ -1404,7 +1407,9 @@ export async function writeFamilies(
     const provenance: Provenance = {
       ...(record.origin && { origin: parseOrigin(record.origin) }),
       digitalSourceType,
-      ...(record.sourceDeclaration && { sourceDeclaration: record.sourceDeclaration }),
+      // A mirror shares the render's import but was never rendered from the declared model.
+      ...(record.sourceDeclaration &&
+        !(record.render && s.mirrored) && { sourceDeclaration: record.sourceDeclaration }),
       generator: "sheet-import",
       route:
         unique(calls.map((c) => c.route)).join(" + ") ||

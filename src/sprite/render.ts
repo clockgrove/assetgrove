@@ -360,6 +360,16 @@ export async function renderFrames(options: RenderFramesOptions): Promise<Render
   };
 }
 
+/** Only an explicit declaration supplies evidence about who made the model. */
+export function modelSource(bytes: Uint8Array, declared?: DigitalSourceType) {
+  const declaration = declared === undefined ? undefined : sourceDeclaration(declared, declarer());
+  const digitalSourceType =
+    declaration?.value ??
+    readDigitalSourceType(bytes, "model/gltf-binary") ??
+    DIGITAL_SOURCE_TYPES.undeclared;
+  return { digitalSourceType, declaration };
+}
+
 export async function renderSprite(options: RenderSpriteOptions): Promise<RenderedSprite> {
   const now = (options.now ?? (() => new Date()))();
   const spec = await readJson<AssetSpec>(options.spec);
@@ -392,14 +402,7 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
   } = rendered;
   const { width, height } = rendered.frame;
 
-  const declaration =
-    options.digitalSourceType === undefined
-      ? undefined
-      : sourceDeclaration(options.digitalSourceType, declarer());
-  const digitalSourceType =
-    declaration?.value ??
-    readDigitalSourceType(bytes, "model/gltf-binary") ??
-    DIGITAL_SOURCE_TYPES.undeclared;
+  const { digitalSourceType, declaration } = modelSource(bytes, options.digitalSourceType);
   const png = embedDigitalSourceType(encodePng(strip), "image/png", digitalSourceType);
 
   const runId = `r-${createHash("sha256")
