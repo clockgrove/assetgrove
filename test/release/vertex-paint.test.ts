@@ -130,8 +130,7 @@ test("paint1540-6 unpainted rig, phone and fur bytes match the original", async 
 
 test("paint1540-7 look-dev consumes RGB once and preserves vertex opacity", () => {
   const g = painted(5126, 4);
-  delete g.json.materials![0]!.pbrMetallicRoughness!.baseColorTexture;
-  assert.ok(edit.paintCanvas(g, 32));
+
   const image = edit.baseColorImage(g.json)!.image;
   const source = createRaster(32, 32);
   source.data.fill(255);
@@ -140,4 +139,29 @@ test("paint1540-7 look-dev consumes RGB once and preserves vertex opacity", () =
   assert.deepEqual([...source.data.slice(offset, offset + 4)], [255, 0, 0, 255]);
   edit.repaint(g, image, encodePng(source));
   assert.deepEqual([...posedPrimitives(g)[0]!.colors!.slice(0, 4)], [1, 1, 1, 0.5]);
+});
+
+test("look-dev gives painted UVs a canvas without texturing a sibling that shares the material", async () => {
+  const g = painted();
+  delete g.json.materials![0]!.pbrMetallicRoughness!.baseColorTexture;
+  const ps = g.json.meshes![0]!.primitives;
+  const plain = structuredClone(ps[0]!);
+  delete plain.attributes["COLOR_0"];
+  delete plain.attributes["TEXCOORD_0"];
+  ps.push(plain);
+  assert.ok(edit.paintCanvas(g, 32));
+  const { image, material } = edit.baseColorImage(g.json)!;
+  assert.equal(ps[0]!.material, material);
+  assert.equal(
+    g.json.materials![plain.material!]!.pbrMetallicRoughness?.baseColorTexture,
+    undefined,
+  );
+  const red = createRaster(32, 32);
+  red.data.fill(255);
+  const map = bakeTexels(g, 32, image, red);
+  assert.ok(map.covered.includes(1));
+  edit.repaint(g, image, encodePng(red));
+  assert.equal(ps[0]!.attributes["COLOR_0"], undefined);
+  const files = unzipSync((await usdzOf(g, { forward: "+z" })).bytes);
+  assert.equal(sha256(files[`textures/image_${image}.png`]!), sha256(encodePng(red)));
 });

@@ -74,11 +74,12 @@ export function baseColorImage(
 /** Give painted UVs a neutral canvas when there is no albedo image to replace. */
 export function paintCanvas(glb: Glb, size: number): boolean {
   const { json } = glb;
-  const painted = (json.meshes ?? [])
-    .flatMap((mesh) => mesh.primitives)
-    .filter(
-      (p) => p.attributes["COLOR_0"] !== undefined && p.attributes["TEXCOORD_0"] !== undefined,
-    );
+  const primitives = (json.meshes ?? []).flatMap((mesh) => mesh.primitives);
+  const mapped = (p: (typeof primitives)[number]) =>
+    [4, 5, 6].includes(p.mode ?? 4) &&
+    p.attributes["COLOR_0"] !== undefined &&
+    p.attributes["TEXCOORD_0"] !== undefined;
+  const painted = primitives.filter(mapped);
   if (!painted.length) return false;
   const white = createRaster(size, size);
   white.data.fill(255);
@@ -89,11 +90,24 @@ export function paintCanvas(glb: Glb, size: number): boolean {
     }) - 1;
   const index = (json.textures ??= []).push({ source }) - 1;
   const materials = (json.materials ??= []);
-  let fallback: number | undefined;
+  // A material shared with unpainted or UV-less geometry must stay untextured there.
+  const untouched = new Set(primitives.filter((p) => !mapped(p)).map((p) => p.material));
+  const canvases = new Map<number | undefined, number>();
   for (const p of painted) {
-    p.material ??= fallback ??= materials.push({}) - 1;
-    const pbr = (materials[p.material]!.pbrMetallicRoughness ??= {});
-    pbr.baseColorTexture = { index };
+    const original = p.material;
+    let material = canvases.get(original);
+    if (material === undefined) {
+      material =
+        original === undefined
+          ? materials.push({}) - 1
+          : untouched.has(original)
+            ? materials.push(structuredClone(materials[original]!)) - 1
+            : original;
+      const pbr = (materials[material]!.pbrMetallicRoughness ??= {});
+      pbr.baseColorTexture = { index };
+      canvases.set(original, material);
+    }
+    p.material = material;
   }
   return true;
 }
@@ -107,6 +121,7 @@ export function repaint(glb: Glb, image: number, png: Uint8Array): void {
     for (const p of mesh.primitives) {
       const color = p.attributes["COLOR_0"];
       if (
+        ![4, 5, 6].includes(p.mode ?? 4) ||
         color === undefined ||
         p.material === undefined ||
         p.attributes["TEXCOORD_0"] === undefined
