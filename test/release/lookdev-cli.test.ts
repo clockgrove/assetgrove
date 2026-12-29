@@ -785,6 +785,64 @@ test("a character with no nose: the locate call says so, and the groom check ask
   });
 });
 
+test("split eyes preserve an artist's eyes material and share the body's highlight under a unique name", async () => {
+  const w = await world();
+  const input = await riggedModel(w);
+  const source = parseGlb(await readFile(input.model));
+  const original = {
+    name: "eyes",
+    pbrMetallicRoughness: { baseColorFactor: [0.5, 0.25, 0.75, 1] },
+    emissiveTexture: { index: 0 },
+    emissiveFactor: [0.1, 0.2, 0.3],
+  };
+  const old = source.json.materials!.length;
+  source.json.materials!.push(original, { name: "eyes-2" });
+  await writeFile(input.model, writeGlb(source));
+  await writeFile(
+    input.provenance,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.generated }),
+  );
+  const run = await successful(lookDevArgs(w, input));
+  const c = run["candidates"][0];
+  const { json } = parseGlb(await readFile(join(run["runDir"], c.file)));
+  const materials = json.materials!;
+  const split = json.meshes!.flatMap((m) => m.primitives).find((p) => p.material! >= old + 2)!;
+  assert.ok(json.accessors![split.indices!]!.count > 0);
+  const eye = materials[split.material!]!;
+  const highlight = json.textures!.findIndex((t) => t["name"] === "eyes.catchLight");
+  assert.ok(highlight >= 0);
+  assert.deepEqual(eye["emissiveTexture"], { index: highlight });
+  assert.deepEqual(materials[0]!["emissiveTexture"], { index: highlight });
+  assert.deepEqual(materials[old], original);
+  assert.equal(checksOf(c)["eyes-catch-light"]!.passed, true);
+  assert.equal(eye.name, "eyes-3");
+  assert.equal(materials.filter((m) => m.name === eye.name).length, 1);
+  assert.equal((json.asset["extras"] as Doc)["lookdev"].eyes.material, eye.name);
+  await successful(["pick", "--run", run["runDir"], "--candidate", "c1", "--target", w.target]);
+  const manifest = JSON.parse(
+    await readFile(join(w.target, "characters/kit/manifest.json"), "utf8"),
+  );
+  assert.equal(manifest.eyes.material, eye.name);
+});
+
+test("missing split highlight fails eyes-catch-light even when painted texels are visible", async () => {
+  const w = await world();
+  const run = await successful(lookDevArgs(w, await riggedModel(w)));
+  const glb = parseGlb(await readFile(join(run["runDir"], run["candidates"][0].file)));
+  const { eyesCatchLightCheck } = await import("../../src/model3d/lookdev/command.ts");
+  const index = glb.json.materials!.findIndex((m) => m.name === "eyes");
+  const eye = glb.json.materials![index]!;
+  const highlight = glb.json.textures!.findIndex((t) => t["name"] === "eyes.catchLight");
+  const light = { found: true, eyes: 1, perEye: [{ painted: 1, visible: 1 }] };
+  const check = () =>
+    eyesCatchLightCheck(glb, 0, { index, name: "eyes", triangles: 4 }, highlight, light, false);
+  assert.equal(check().passed, true);
+  delete eye["emissiveTexture"];
+  assert.equal(check().passed, false);
+  eye["emissiveTexture"] = { index: 0 };
+  assert.equal(check().passed, false);
+});
+
 test("an eye smaller than one triangle still gets its catch-light, and the exact check passes it", async () => {
   const w = await world();
   const input = await riggedModel(w);
@@ -798,6 +856,11 @@ test("an eye smaller than one triangle still gets its catch-light, and the exact
     }),
   });
   const run = doc(r);
+  const candidate = run["candidates"]?.[0] ?? run["rejections"]?.[0];
+  const { json } = parseGlb(await readFile(join(run["runDir"], candidate.file)));
+  const highlight = json.textures!.findIndex((t) => t["name"] === "eyes.catchLight");
+  assert.ok(highlight >= 0);
+  assert.deepEqual(json.materials![0]!["emissiveTexture"], { index: highlight });
   const all: Array<{ check: string; passed: boolean; reason: string }> = [
     ...(run["candidates"] ?? []).flatMap((c: { reasons: [] }) => c.reasons),
     ...(run["rejections"] ?? []).flatMap((c: { reasons: [] }) => c.reasons),

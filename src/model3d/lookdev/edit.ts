@@ -9,7 +9,7 @@ import { posedPrimitives, worldMatrices } from "../scene.ts";
 import type { SurfaceMarker } from "./groom.ts";
 
 /** The material name the eyes get; the target shades it. */
-export const EYE_MATERIAL = "eyes";
+const EYE_MATERIAL = "eyes";
 /** The eye material's roughness: wet enough to catch light. */
 export const EYE_ROUGHNESS = 0.05;
 
@@ -78,27 +78,16 @@ export function replaceImage(glb: Glb, image: number, png: Uint8Array): void {
   entry.mimeType = "image/png";
 }
 
-/**
- * Embeds `png` as the emissive texture of the material named `materialName` (emissive factor 1),
- * so the glow lives in that material alone. Returns the texture index, or -1 when no material has
- * that name.
- */
-export function setEmissive(glb: Glb, materialName: string, png: Uint8Array, name: string): number {
-  const index = glb.json.materials?.findIndex((m) => m.name === materialName) ?? -1;
-  return index < 0 ? -1 : setEmissiveAt(glb, index, png, name);
-}
-
-/** `setEmissive` on the material at `materialIndex`; -1 when there is none. */
+/** Embed one emissive texture for the textured material and any split eyes. */
 export function setEmissiveAt(
   glb: Glb,
   materialIndex: number,
   png: Uint8Array,
   name: string,
+  eyeIndex?: number,
 ): number {
   const json = glb.json;
-  const material = json.materials?.[materialIndex] as
-    | (Record<string, unknown> & { name?: string })
-    | undefined;
+  const material = json.materials?.[materialIndex];
   if (!material) return -1;
   json.images ??= [];
   json.images.push({ bufferView: appendBufferView(glb, png), mimeType: "image/png", name } as {
@@ -108,22 +97,36 @@ export function setEmissiveAt(
   json.textures ??= [];
   json.textures.push({ source: json.images.length - 1, name });
   const index = json.textures.length - 1;
-  material["emissiveTexture"] = { index };
-  material["emissiveFactor"] = [1, 1, 1];
+  for (const target of [
+    material,
+    eyeIndex === undefined ? undefined : json.materials?.[eyeIndex],
+  ]) {
+    if (!target) continue;
+    target["emissiveTexture"] = { index };
+    target["emissiveFactor"] = [1, 1, 1];
+  }
   return index;
 }
 
 /**
  * Moves every triangle of the textured material's primitives whose three corners lie inside an
  * eye marker into a new primitive with the eye material: the same textures, low roughness, no
- * metal. Returns the triangles moved.
+ * metal. The index identifies the split material, the name lets a game find it.
  */
-export function splitEyes(glb: Glb, material: number, eyes: SurfaceMarker[]): number {
+export function splitEyes(
+  glb: Glb,
+  material: number,
+  eyes: SurfaceMarker[],
+): { triangles: number; index: number | undefined; name: string } {
   const json = glb.json;
-  if (eyes.length === 0) return 0;
+  const unsplit = { triangles: 0, index: undefined, name: EYE_MATERIAL };
+  if (eyes.length === 0) return unsplit;
   const source = json.materials![material]!;
   const eyeMaterial = structuredClone(source) as Record<string, unknown> & typeof source;
-  eyeMaterial.name = EYE_MATERIAL;
+  const names = new Set(json.materials!.map((m) => m.name));
+  let name = EYE_MATERIAL;
+  for (let n = 2; names.has(name); n++) name = `${EYE_MATERIAL}-${n}`;
+  eyeMaterial.name = name;
   const pbr = { ...(eyeMaterial.pbrMetallicRoughness ?? {}) } as Record<string, unknown>;
   delete pbr["metallicRoughnessTexture"];
   pbr["roughnessFactor"] = EYE_ROUGHNESS;
@@ -184,7 +187,7 @@ export function splitEyes(glb: Glb, material: number, eyes: SurfaceMarker[]): nu
     }
     mesh.primitives.push(...additions);
   }
-  return moved;
+  return moved ? { triangles: moved, index: eyeIndex, name } : unsplit;
 }
 
 /** Adds an external image (a file beside the `.glb`) and returns its index. */
