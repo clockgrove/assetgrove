@@ -29,7 +29,6 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { choiceLoops, defaultAnchor, profileFrame } from "../animation/run.ts";
-import { qaStyle } from "../animation/commands.ts";
 import { fixFrame, planFix } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
@@ -52,7 +51,7 @@ import { fitEditedStill, stillFitNeedsPalette, stillGenerator } from "../generat
 import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/raster.ts";
 import { fullFrameOf } from "../full-frame.ts";
-import { alphaThreshold } from "../style.ts";
+import { alphaThreshold, resolveStyle, type ResolvedStyle } from "../style.ts";
 import { compositeMasked, sameShape } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
@@ -323,6 +322,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   let jobs: PlanJob[];
   /** Whether a frame fix sends its region as a mask: its edit route's model takes one. */
   let frameMasks = false;
+  let frameStyle: ResolvedStyle | undefined;
   // Text a prompt carries besides the region notes: a frame fix names the family and the subject
   // (the asset id when the spec has no subject) in its template decision and fix prompt, and a 3D
   // round names the subject on its prompt's Subject: line, so the plan step checks them, free,
@@ -479,14 +479,19 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
         }
       }
       fit = stillFrameOf(source.spec, source.profile, bytes);
-      if (fit !== undefined && bible === undefined && stillFitNeedsPalette(source.profile)) {
-        // A fit maps an unstyled still onto the bible's palette, as `stage` does: the bible is read
-        // when there is one. With none, only an edit that comes back at another size fails.
-        const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
-        biblePath = args.bible ?? (existsSync(projectBible) ? projectBible : undefined);
-        if (biblePath !== undefined) bible = await loadStyleBible(biblePath);
-      }
     }
+    const color = source.profile.style?.color;
+    const needsPalette =
+      kind === "frame"
+        ? color?.rule === "palette" && color.palette === undefined
+        : fit !== undefined && stillFitNeedsPalette(source.profile);
+    if (needsPalette && bible === undefined) {
+      const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
+      biblePath = args.bible ?? (existsSync(projectBible) ? projectBible : undefined);
+      if (biblePath !== undefined) bible = await loadStyleBible(biblePath);
+    }
+    // Every frame repair applies the style. A still only needs it if the reply changes size.
+    if (kind === "frame") frameStyle = resolveStyle(source.profile.style, bible?.value.palette);
   }
   const reads: Record<string, string> = {};
   if (picked) reads["provenance"] = picked.path;
@@ -607,6 +612,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     changeQa,
     fit,
     frameMasks,
+    frameStyle,
     generators,
     work,
   };
@@ -868,7 +874,7 @@ version is appended with answers naming the requests. The run that made the asse
       bible: {
         type: "string",
         description:
-          "the style bible for 3D view regions or still-edit checks (still checks default to the project's BIBLE.md)",
+          "the style bible for 3D view regions, frame palettes or still-edit checks (frames and stills default to the project's BIBLE.md)",
         placeholder: "<BIBLE.md>",
       },
       cap: {
@@ -1113,7 +1119,7 @@ version is appended with answers naming the requests. The run that made the asse
                     subject,
                     index: f,
                     from: { neighbour: f > 1 ? f - 1 : Math.min(2, count) },
-                    style: qaStyle(source.profile),
+                    style: prepared.frameStyle!,
                     call: caller,
                     // The decision chose the pin of every candidate's fix, so each candidate's
                     // provenance records it once, with its first fixed frame.
