@@ -3,7 +3,6 @@
  * character look on its own UVs, fur groom maps per season, and eyes that catch light, checks
  * them, and stages the result as a one-candidate run that `pick` hands off (docs/look-dev.md). The mesh, UVs and rig are never regenerated. Assetgrove never approves it.
  */
-import { referenceRecord } from "../../image/region.ts";
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join, posix, resolve } from "node:path";
@@ -67,6 +66,7 @@ import type {
   StyleBible,
   TargetProfile,
 } from "../../types.ts";
+import { identityRecordOf } from "../generator.ts";
 import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
 import { phonePreview, phonePreviewName } from "../usdz.ts";
@@ -119,6 +119,7 @@ import { depthMap, dilate, fillUnseen, projectViews, seamError } from "./project
 import type { PlannedCall } from "../../generators/generator.ts";
 import {
   ReferenceViewCache,
+  frontFirst,
   loadReferenceViews,
   planReferenceViews,
   requireFront,
@@ -1427,10 +1428,7 @@ export async function lookDev(
     locatePrompt(subjectName, bible.subjects?.[subjectName]?.description),
     [
       { ...png(encodeModelPng(locateRender)), role: "close-up front render" },
-      ...[
-        ...references.filter((r) => r.view === "front"),
-        ...references.filter((r) => r.view !== "front"),
-      ].slice(0, 3),
+      ...frontFirst(references).slice(0, 3),
     ],
   );
   const locateReplyPath = join(runDir, paths.reply);
@@ -2088,24 +2086,9 @@ export async function lookDev(
   if (identityMode.mode !== "off") {
     const views = afterBySeason[firstSeason]!;
     const composite = encodeReferencePng(sideBySide([views[0]!, views[1]!], turntablePx));
-    const subject = subjectOf(spec);
     identity = await scoreIdentity({
       caller,
-      record: {
-        subject,
-        version: bible.version,
-        sha256: sha256(
-          Buffer.from(
-            JSON.stringify({ subject, description: bible.subjects?.[subject]?.description }),
-          ),
-        ),
-        fingerprint: {
-          signatureFeatures: [bible.subjects?.[subject]?.description ?? subject],
-          proportions: bible.subjects?.[subject]?.description ?? subject,
-          palette: bible.palette,
-        },
-        references: references.map(referenceRecord),
-      },
+      record: identityRecordOf(spec, bible, references),
       references,
       candidate: {
         role: "candidate turntable",

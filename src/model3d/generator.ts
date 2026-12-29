@@ -32,7 +32,7 @@ import {
   REFERENCE_VIEW_OPERATION,
 } from "../routes.ts";
 import { meshRoute, type Routes } from "../routes.ts";
-import type { AssetSpec, LoadedReference, Reason, StyleBible, TargetProfile } from "../types.ts";
+import type { AssetSpec, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { ClipMapCache, familiesToMap, clipPlan, resolveClipPlan } from "./clip-map.ts";
 import { facingArtifact, judgeFacing } from "./facing.ts";
 import { dequantize } from "./dequantize.ts";
@@ -40,6 +40,7 @@ import { GLB_MEDIA_TYPE, parseGlb, UnsupportedGlbExtension, writeGlb } from "./g
 import type { Glb } from "./glb.ts";
 import {
   ReferenceViewCache,
+  frontFirst,
   loadReferenceViews,
   planReferenceViews,
   requireFront,
@@ -93,7 +94,7 @@ async function subjectReferences(
   const refs = requireSubjectReferences(spec, bible);
   const viewed = await loadReferenceViews(call, refs, bibleDir, cache);
   requireFront(viewed);
-  return [...viewed.filter((r) => r.view === "front"), ...viewed.filter((r) => r.view !== "front")];
+  return frontFirst(viewed);
 }
 
 /**
@@ -103,7 +104,7 @@ async function subjectReferences(
 export function identityRecordOf(
   spec: AssetSpec,
   bible: StyleBible,
-  references: LoadedReference[],
+  references: ViewedReference[],
 ): IdentityRecord {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description ?? subject;
@@ -112,7 +113,7 @@ export function identityRecordOf(
     proportions: description,
     palette: bible.palette,
   };
-  const refs = references.map(referenceRecord);
+  const refs = frontFirst(references).map(referenceRecord);
   return {
     subject,
     version: bible.version,

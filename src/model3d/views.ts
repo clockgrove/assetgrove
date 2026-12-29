@@ -325,6 +325,14 @@ export function requireFront(references: ReferenceViewNote[]): void {
   );
 }
 
+/** Keep bible order within each group without changing the caller's scoring inputs. */
+export function frontFirst(references: ViewedReference[]): ViewedReference[] {
+  return [
+    ...references.filter((r) => r.view === "front"),
+    ...references.filter((r) => r.view !== "front"),
+  ];
+}
+
 /** The views as recorded in provenance, one per reference. */
 export function viewRecord(references: ViewedReference[]) {
   return references.map((r) => ({

@@ -49,6 +49,10 @@ The on-model step names no species or cast. Posture is not drift; hue, marking a
 - **Deviations:** a repainted region; a marking missing, added or moved; a see-through hole; a wrong count of marks fully in view; a signature feature changed.
 - **Stretch:** a pose bends the body but never rescales it, so a body or rigid part longer or shorter than the references is a stretch.
 
+## 3D identity scores share a lock hash
+
+`stage` and `look-dev` use `identityRecordOf` to hash the fingerprint (including the palette) and each selected reference's role, path and content hash. The lock puts front views first and keeps bible order within each group. For scoring, `stage` sends front views first and `look-dev` keeps bible order. Scores against the same inputs can then be compared, and edits are visible even without a version bump.
+
 ## 3D identity results are provisional
 
 `identity-eval` reports 3D cases apart and marks them provisional: no threshold or bar rests on them. Identity never filters a 3D character (`stage` of a `character-3d` spec, `look-dev`), because no question separates lit renders of the right character from their drift. With `enforce`, a 3D character is scored in shadow mode, its reason says why, and no record check runs.
