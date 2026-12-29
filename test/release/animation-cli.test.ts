@@ -184,6 +184,8 @@ test("frame-total includes policy in the forecast line and verdict", async () =>
     "3",
     "--from",
     "2",
+    "--out",
+    join(root, "fixed"),
     "--dry-run",
     "--cap",
     "0.132",
