@@ -1,3 +1,4 @@
+import { ELEVEN_SOUND, fitsDuration, LYRIA_4 } from "../audio/duration.ts";
 import { mp3Signature } from "../audio/mp3.ts";
 import { ProviderError } from "../errors.ts";
 import { imageForecastUsd, languageImageSettings } from "../image-model.ts";
@@ -75,9 +76,9 @@ export const MEDIA_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
   ),
   [AUDIO_OPERATION]: {
     model: SOUND,
-    estimatedCostUsd: 30 * SOUND_SECOND,
+    estimatedCostUsd: ELEVEN_SOUND.maxDurationS * SOUND_SECOND,
     supportsSeed: false,
-    audioModel: { kinds: ["sfx", "ambience"], minDurationS: 0.5, maxDurationS: 30 },
+    audioModel: { kinds: ["sfx", "ambience"], ...ELEVEN_SOUND },
     outputGrant: {
       license: "LicenseRef-elevenlabs-cloudflare",
       plan: "unified",
@@ -132,16 +133,20 @@ function audioEstimate(request: AudioRequest): number {
   if (request.model === SOUND) {
     if (request.inputAudio?.length)
       throw new ProviderError("Cloudflare sound effects take no input audio");
-    if (seconds !== undefined && !(seconds >= 0.5 && seconds <= 30))
-      throw new ProviderError("Cloudflare sound effects take 0.5 to 30 seconds");
-    return (seconds ?? 30) * SOUND_SECOND;
+    if (seconds !== undefined && !fitsDuration(seconds, ELEVEN_SOUND))
+      throw new ProviderError(
+        `Cloudflare sound effects take ${ELEVEN_SOUND.minDurationS} to ${ELEVEN_SOUND.maxDurationS} seconds`,
+      );
+    return (seconds ?? ELEVEN_SOUND.maxDurationS) * SOUND_SECOND;
   }
   if (request.model !== LYRIA)
     throw new ProviderError(`Cloudflare: unsupported audio model ${request.model}`);
   if (request.promptInfluence !== undefined)
     throw new ProviderError("Cloudflare Lyria takes no prompt influence");
-  if (seconds !== undefined && !(seconds >= 45 && seconds <= 307))
-    throw new ProviderError("Cloudflare Lyria takes 45 to 307 seconds");
+  if (seconds !== undefined && !fitsDuration(seconds, LYRIA_4))
+    throw new ProviderError(
+      `Cloudflare Lyria takes ${LYRIA_4.minDurationS} to ${LYRIA_4.maxDurationS} seconds`,
+    );
   if (
     (request.inputAudio?.length ?? 0) > 1 ||
     (request.inputAudio?.[0] && dataUri(request.inputAudio[0]).length > 19_000_000)
@@ -283,7 +288,7 @@ export async function generateAudio(
     request.model === SOUND
       ? {
           text: request.prompt,
-          duration_seconds: request.durationS ?? 30,
+          duration_seconds: request.durationS ?? ELEVEN_SOUND.maxDurationS,
           output_format: "mp3_44100_128",
           ...(request.promptInfluence !== undefined && {
             prompt_influence: request.promptInfluence,

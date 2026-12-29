@@ -1,3 +1,4 @@
+import { fitsDuration, LYRIA_4, SEED_AUDIO } from "../audio/duration.ts";
 import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 import { decodeAudio, encodeWav } from "../audio/engine.ts";
@@ -43,11 +44,16 @@ export const OPENROUTER_AUDIO_MODELS: Readonly<
 > = {
   "bytedance-seed/seed-audio-1-0": {
     endpoint: "speech",
-    minS: 0,
-    maxS: 120,
+    minS: SEED_AUDIO.minDurationS,
+    maxS: SEED_AUDIO.maxDurationS,
     usdPerSecond: 0.0025,
   },
-  "google/lyria-4": { endpoint: "chat-stream", minS: 45, maxS: 307, usdPerSong: 0.1 },
+  "google/lyria-4": {
+    endpoint: "chat-stream",
+    minS: LYRIA_4.minDurationS,
+    maxS: LYRIA_4.maxDurationS,
+    usdPerSong: 0.1,
+  },
 };
 
 /**
@@ -335,9 +341,7 @@ export class OpenRouterProvider implements GenerationProvider {
         `openrouter: unknown audio model "${request.model}"; use ${Object.keys(OPENROUTER_AUDIO_MODELS).join(" or ")}`,
       );
     const d = request.durationS;
-    const fits = (n: number) =>
-      Number.isFinite(n) && n <= model.maxS && (model.minS > 0 ? n >= model.minS : n > 0);
-    if (d !== undefined && !fits(d))
+    if (d !== undefined && !fitsDuration(d, { minDurationS: model.minS, maxDurationS: model.maxS }))
       throw new ProviderError(
         model.minS > 0
           ? `openrouter: ${request.model} makes ${model.minS} to ${model.maxS} seconds, not ${String(d)}`
