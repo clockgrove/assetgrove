@@ -12,7 +12,6 @@ import type { BibleDocument } from "../bible.ts";
 import { bibleReferences, loadBible } from "../bible.ts";
 import type { CapSource } from "../budget.ts";
 import { refuseKeySend } from "../env.ts";
-import { loadProfile } from "../inputs.ts";
 import { InputError } from "../errors.ts";
 import { localSends, refuseLocal } from "../local-use.ts";
 import type { ImageSend } from "../local-use.ts";
@@ -590,7 +589,11 @@ export async function buildWorkPlan(
   const profile = paths["profile"];
   if (parts.spendProfile) spendProfiles.set(plan, parts.spendProfile);
   else if (profile !== undefined)
-    spendProfiles.set(plan, async () => (await loadProfile(profile)).value);
+    spendProfiles.set(plan, async () => {
+      // Loading inputs imports the budget, whose journal depends on this module.
+      const { loadProfile } = await import("../inputs.ts");
+      return (await loadProfile(profile)).value;
+    });
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;
