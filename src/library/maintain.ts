@@ -11,7 +11,8 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
-import { layoutFor } from "../paths.ts";
+import { layoutFor, layoutValues } from "../paths.ts";
+import { renderPartial } from "../template.ts";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
@@ -468,21 +469,22 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
 }
 
 /** Match the same template fields across folders, even when a record omits the extension. */
-function layoutPattern(template: string) {
+function layoutPattern(template: string, context: ReturnType<typeof layoutValues>) {
   const fields: string[] = [];
-  const parts = template
-    .replaceAll("\\", "/")
-    .replace(/^\.\//, "")
-    .split(/\{\{\s*([\w.-]+)\s*\}\}/);
-  const pattern = parts
-    .map((part, i) => {
-      if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const prior = fields.indexOf(part);
+  const pattern = renderPartial(
+    template.replaceAll("\\", "/").replace(/^\.\//, ""),
+    context,
+    (field) => {
+      const prior = fields.indexOf(field);
       if (prior !== -1) return `(?:\\${prior + 1})`;
-      fields.push(part);
-      return part === "output.extension" ? "([^./]+)" : "([^/]+)";
-    })
-    .join("");
+      fields.push(field);
+      if (field === "output.extension") return "([^./]+)";
+      // A spec folder can span directories. Keep the asset id in its own path component.
+      if (field.startsWith("spec.") && field !== "spec.assetId") return "(.+)";
+      return "([^/]+)";
+    },
+    (text) => text.replaceAll("\\", "/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
   const matcher = new RegExp(`^${pattern}$`);
   return {
     fields,
@@ -584,12 +586,13 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
   ];
   const auxiliary = new Set<string>();
   const hashes = new Map<string, string>();
+  const context = layoutValues(profile);
   for (const layout of layouts) {
-    const media = layoutPattern(layout.media);
+    const media = layoutPattern(layout.media, context);
     const records = [
-      { pattern: layoutPattern(layout.manifest), code: "manifest_without_media" },
+      { pattern: layoutPattern(layout.manifest, context), code: "manifest_without_media" },
       {
-        pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`),
+        pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`, context),
         code: "provenance_without_media",
       },
     ];
