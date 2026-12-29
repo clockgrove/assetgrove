@@ -1092,8 +1092,8 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     assert.equal(run.changeRequest.answers[0], f.requests[0].id);
     assert.ok(existsSync(join(f.runDir, "compare.png")));
     assert.equal(typeof f.candidates[0].outsideChange, "number");
-    const region = "0,0,40,40 view 1 : lighten the nose";
     for (const prefix of ["", "lod0-", "after-summer-"]) {
+      const region = `0,0,40,40 view 1 : lighten the nose ${prefix || "original"}`;
       if (prefix) {
         // Derived runs stage their cameras under prefixed names.
         const source = JSON.parse(kept);

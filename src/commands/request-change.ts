@@ -57,7 +57,7 @@ import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
 import { imageSize } from "../model3d/scene.ts";
-import { turntableFiles } from "../model3d/render.ts";
+import { TURNTABLE_VIEWS, turntableFiles } from "../model3d/render.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
@@ -706,6 +706,22 @@ async function recordRequests(
 }
 
 /** Where a region lies, in words for the prompt. */
+// Derived runs include several sets and comparison sheets. Match the new round's
+// camera to the full-detail model or the first staged season.
+function versionView(files: readonly string[], n: number): string | undefined {
+  const camera = TURNTABLE_VIEWS[n - 1]?.name;
+  if (camera === undefined) return undefined;
+  const image = `${camera}.png`;
+  return (
+    files.find((file) => basename(file) === image) ??
+    files.find((file) => basename(file) === `lod0-${image}`) ??
+    files.find(
+      (file) => basename(file).startsWith("after-") && basename(file).endsWith(`-${image}`),
+    ) ??
+    turntableFiles(files)[n - 1]
+  );
+}
+
 function whereOf(region: Region): string {
   if (region.shape.kind === "mask") return "in the area the mask marks";
   if (region.shape.kind === "time") return `from ${region.shape.start} s to ${region.shape.end} s`;
@@ -927,9 +943,9 @@ version is appended with answers naming the requests. The run that made the asse
         const n = regions[0]!.view!;
         const viewRegions = regions.filter((r) => r.view === n);
         // The version's view: its turntable render in the library, else the one its run staged.
-        const sourceRender = turntableFiles(sourceCandidate?.artifacts ?? [])[n - 1];
+        const sourceRender = versionView(sourceCandidate?.artifacts ?? [], n);
         const beforeView =
-          turntableViews(asset.mediaPath)[n - 1] ??
+          versionView(turntableViews(asset.mediaPath), n) ??
           (sourceRender !== undefined
             ? join(resolve(args.runs ?? DEFAULT_RUNS), source.runId, sourceRender)
             : undefined);

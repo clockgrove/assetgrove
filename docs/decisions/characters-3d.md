@@ -8,7 +8,7 @@ The CPU renderer reads sparse overrides through the same synchronous accessor re
 
 ## Turntable view numbers
 
-Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. Sets without camera names use filename order. Clip frames, side strips and reference comparisons never count as views.
+Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. For sets without plain camera names, compare uses filename order and keeps prefixed side views. Change requests match the new camera to the full-detail render or the first staged season so both sides show the same angle.
 
 ## A supplied model keeps its original bytes
 

@@ -85,7 +85,6 @@ export function turntableFiles(files: readonly string[]): string[] {
         name.endsWith(".png") &&
         !name.startsWith("clip-") &&
         !name.endsWith("-frames.png") &&
-        !name.endsWith("-side.png") &&
         !name.endsWith("-vs-reference.png")
       );
     })
