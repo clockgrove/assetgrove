@@ -4,7 +4,13 @@
 
 A GLB can omit fallback geometry or images when an extension is required. Only paths that handle meshopt compression, `KHR_mesh_quantization` or KTX2 can accept the corresponding required extension. Sprite renders use the deterministic CPU rasterizer and the existing PNG and JPEG decoders. An unreadable texture stops the render because a white substitute can look like a valid asset. Unsupported optional effects leave [failed reasons on the sprite](../rendered-sprites.md#what-the-renderer-draws) so a reviewer can inspect the result.
 
-The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
+Lit sprites, model reviews and USDZ previews share the glTF emission rule. The factor supplies the glow on its own, even without UVs. An emissive texture multiplies that colour. The CPU renderer adds glow before tone mapping and omits it from unlit views so look-dev can repaint the base colour.
+
+The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
+
+## Detail levels count every draw
+
+Measure and budget triangles over the active scene. Simplify each triangle list once, charging its share and its small-part allowance for every node that draws it. Divide the excess by the largest part’s draw count and round up because each removed triangle saves one per draw. Keep up to 16 triangles per part and let QA reject a level that cannot fit. Strips and fans count in QA but are copied intact. Meshes referenced only outside the scene keep their own ratio targets so they still shrink without affecting the scene’s budget.
 
 ## Turntable view numbers
 
@@ -89,6 +95,20 @@ Diffusion weights each edge by the nonnegative cotangents of its opposite angles
 
 A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle (`STANCE_MARGIN`) at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit has no frame left and fails with "sample the clip more densely", which more samples cannot fix. So a motion's foot needs two planted keys (`MIN_STANCE_SAMPLES`) each time it is down, and a reason with too few frames says which case applies.
 
+## Look-dev eye materials
+
+glTF material names can repeat. Bind and check the painted texture by index on the textured material and the material created for split triangles. Give that split material a unique name so the mask record and GLB extras identify the same surfaces to a game.
+
+## Look-dev coat names
+
+Only an omitted `seasons` gives an unnamed groom. Use the declared seasons for prompts, traits, map names and checks because the internal key `default` for a single unnamed groom is also a valid coat name.
+
 ## Look-dev files through rig and LOD
 
 Rig and LOD recover external images from plain relative URIs inside the model folder and use look-dev’s image indices for manifest fields. Repeated look-dev passes can append references to the same path. Stage that file once using the index named by the current look-dev metadata. The external eye mask also identifies the original asset name for a separate copy of the embedded base colour. This preserves the hand-off names even when the target renames the model, while a fully embedded model stays self-contained. Look-dev, rig and LOD stage these files with the same hashes and field metadata. A staged run already records those files, so LOD verifies and uses that record directly.
+
+## Texture storage and budgets
+
+Measure and draw each image from its buffer view, its data URI (decoded by glTF-Transform), or a supplied file keyed by the decoded relative name. The reader never opens files. Missing or unreadable images stay unmeasured so a texture budget fails closed. Measure each tier file against its own fitted resources so the reported size and review render describe what ships. Resized inline images become embedded PNGs through the same writer as other embedded textures.
+
+A tier takes bytes and format together from the resize step so the validator and file readers agree. External conversions use a PNG declaration and suffix. Source and tier files share a staging folder. Reserve both sets of names without regard to case and number collisions before the suffix so a converted JPEG cannot replace a PNG. Keep fitting textures in their source format and infer missing side file types from the bytes.

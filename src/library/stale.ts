@@ -23,7 +23,7 @@ import type { KindTraits } from "../frames.ts";
 import { STALENESS_OPERATION } from "../routes.ts";
 import { stripShape, thumbnail } from "../tree/thumbs.ts";
 import type { ThumbShape } from "../tree/thumbs.ts";
-import { findProvenance } from "./adopt.ts";
+import { findProvenance } from "../paths.ts";
 import type { LoadedReference } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
 import { readMedia } from "./lfs.ts";

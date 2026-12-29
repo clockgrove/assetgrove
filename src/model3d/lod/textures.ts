@@ -1,16 +1,17 @@
-import type { SideFile } from "../side-files.ts";
 /**
  * Texture renditions for a quality tier: every image larger than the tier's
  * `textureMaxPx` is area-averaged down to fit, aspect kept, so UVs still land on the same texels.
  * Look-dev's external side maps (groom, tint, eye mask) go the same way, or are dropped from a tier
  * that draws no fur.
  */
+import { posix } from "node:path";
+import type { SideFile } from "../side-files.ts";
+import { sniffMediaType } from "../../request.ts";
 import { createRaster, decodeImage, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import type { Glb } from "../glb.ts";
-import { bufferViewBytes } from "../glb.ts";
-import { appendBufferView, compactBin } from "../lookdev/edit.ts";
-import { imageSize } from "../scene.ts";
+import { compactBin, replaceImage } from "../lookdev/edit.ts";
+import { imageBytes, imageName, imageSize } from "../scene.ts";
 
 /** The size that fits within `maxPx` on its longest edge, aspect kept; unchanged when it fits. */
 export function fittedSize(width: number, height: number, maxPx: number) {
@@ -83,13 +84,15 @@ export function imageType(bytes: Uint8Array): string {
   return "unrecognised type";
 }
 
+type FittedImage = { bytes: Uint8Array; mediaType: string; extension?: ".png" };
+
 /**
  * PNG or JPEG bytes within `maxPx`: the same bytes when they fit, else a downsampled PNG. Bytes
  * over `maxPx` (or unmeasurable) that cannot be decoded throw a `TextureFitError` naming `label`.
  */
-export function fitImage(bytes: Uint8Array, maxPx: number, label = "image"): Uint8Array {
+function fitImage(bytes: Uint8Array, mediaType: string, maxPx: number, label: string): FittedImage {
   const size = imageSize(bytes);
-  if (size && Math.max(size.width, size.height) <= maxPx) return bytes;
+  if (size && Math.max(size.width, size.height) <= maxPx) return { bytes, mediaType };
   let raster: Raster;
   try {
     raster = decodeImage(bytes);
@@ -97,20 +100,28 @@ export function fitImage(bytes: Uint8Array, maxPx: number, label = "image"): Uin
     throw new TextureFitError(label, imageType(bytes), error);
   }
   const fitted = fittedSize(raster.width, raster.height, maxPx);
-  if (fitted.width === raster.width && fitted.height === raster.height) return bytes;
-  return encodePng(downsample(raster, fitted.width, fitted.height));
+  if (fitted.width === raster.width && fitted.height === raster.height) return { bytes, mediaType };
+  return {
+    bytes: encodePng(downsample(raster, fitted.width, fitted.height)),
+    mediaType: "image/png",
+    extension: ".png",
+  };
 }
 
-/** Fits every image embedded in the `.glb` within `maxPx`; returns how many were resized. */
+/** Fits every embedded or inline image in the `.glb` within `maxPx`; returns how many were resized. */
 export function fitEmbeddedImages(glb: Glb, maxPx: number): number {
   let resized = 0;
   for (const [index, image] of (glb.json.images ?? []).entries()) {
-    if (image.bufferView === undefined) continue;
-    const bytes = bufferViewBytes(glb, image.bufferView);
-    const fitted = fitImage(bytes, maxPx, `embedded images[${index}]`);
-    if (fitted === bytes) continue;
-    image.bufferView = appendBufferView(glb, fitted);
-    image.mimeType = "image/png";
+    if (image.bufferView === undefined && !image.uri?.startsWith("data:")) continue;
+    const bytes = imageBytes(glb, index) ?? new Uint8Array();
+    const fitted = fitImage(
+      bytes,
+      image.mimeType ?? sniffMediaType(bytes),
+      maxPx,
+      `embedded images[${index}]`,
+    );
+    if (!fitted.extension) continue;
+    replaceImage(glb, index, fitted);
     resized++;
   }
   if (resized > 0) compactBin(glb);
@@ -140,24 +151,42 @@ export function tierSideImages(
   const byName = new Map(sides.map((s) => [s.name, s]));
   const sampled = new Set((json.textures ?? []).map((t) => t.source));
   const lookdev = lookdevImages(glb);
-  const out: SideFile[] = [];
-  const fit = (side: SideFile): SideFile => {
-    const bytes =
-      options.maxPx === undefined ? side.bytes : fitImage(side.bytes, options.maxPx, side.name);
-    return {
-      ...side,
-      name: options.rename(side.name),
-      bytes,
-      mediaType: bytes === side.bytes ? side.mediaType : "image/png",
-    };
+  // Source and tier files share a folder. Match checkWrites even on case-sensitive hosts.
+  const key = (name: string) => posix.normalize(name).toLowerCase();
+  const reserved = new Set(sides.map((side) => key(side.name)));
+  const tierNames = new Map(sides.map((side) => [key(options.rename(side.name)), side]));
+  const out = new Map<string, { file: SideFile; resized: boolean }>();
+  const fit = (side: SideFile) => {
+    const previous = out.get(side.name);
+    if (previous) return previous;
+    const fitted: FittedImage =
+      options.maxPx === undefined
+        ? side
+        : fitImage(side.bytes, side.mediaType, options.maxPx, side.name);
+    let name = options.rename(side.name);
+    if (fitted.extension && !name.endsWith(fitted.extension)) {
+      const stem = name.slice(0, name.length - posix.extname(side.name).length);
+      name = stem + fitted.extension;
+      for (let n = 2; ; n++) {
+        const path = key(name);
+        const owner = tierNames.get(path);
+        if (!reserved.has(path) && (!owner || owner === side)) {
+          reserved.add(path);
+          break;
+        }
+        name = `${stem}.${n}${fitted.extension}`;
+      }
+    }
+    const file = { ...side, name, bytes: fitted.bytes, mediaType: fitted.mediaType };
+    const result = { file, resized: fitted.extension !== undefined };
+    out.set(side.name, result);
+    return result;
   };
   // Side files the `.glb` does not reference (look-dev's copy of the embedded base colour) are
   // not fur: every tier keeps them, fitted.
-  const referenced = new Set(
-    images.flatMap((image) => (image.uri === undefined ? [] : [decodeURIComponent(image.uri)])),
-  );
+  const referenced = new Set(images.map((image) => imageName(image.uri)));
   for (const side of sides) {
-    if (!referenced.has(side.name) && side.mediaType.startsWith("image/")) out.push(fit(side));
+    if (!referenced.has(side.name) && side.mediaType.startsWith("image/")) fit(side);
   }
   if (!options.fur) {
     const keep: number[] = [];
@@ -177,16 +206,16 @@ export function tierSideImages(
     }
   }
   for (const [i, image] of (json.images ?? []).entries()) {
-    if (image.uri === undefined || image.uri.startsWith("data:")) continue;
-    const side = byName.get(decodeURIComponent(image.uri));
+    const path = imageName(image.uri);
+    const side = path === undefined ? undefined : byName.get(path);
     if (!side) continue;
-    const fitted = fit(side);
-    const name = fitted.name;
-    out.push(fitted);
-    image.uri = encodeURIComponent(name);
+    const { file, resized } = fit(side);
+    const name = file.name;
+    image.uri = name.split("/").map(encodeURIComponent).join("/");
+    if (image.mimeType || resized) image.mimeType = file.mediaType;
     for (const entry of Object.values(lookdev ?? {})) {
       if (entry.image === i && entry.uri !== undefined) entry.uri = name;
     }
   }
-  return out;
+  return [...out.values()].map(({ file }) => file);
 }

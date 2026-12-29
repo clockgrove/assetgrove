@@ -7,9 +7,16 @@
 import { encodePng } from "../image/raster.ts";
 import { sniffMediaType, subjectOf } from "../request.ts";
 import type { AssetSpec, StyleBible } from "../types.ts";
-import { bufferViewBytes } from "./glb.ts";
-import type { Glb } from "./glb.ts";
-import { boundsOf, fromTrs, posedPrimitives, transformPoint, yawBetween } from "./scene.ts";
+import { materialEmission } from "./glb.ts";
+import type { EmissiveMaterial, Glb } from "./glb.ts";
+import {
+  boundsOf,
+  fromTrs,
+  imageBytes,
+  posedPrimitives,
+  transformPoint,
+  yawBetween,
+} from "./scene.ts";
 import type { Axis, Bounds, PosedPrimitive } from "./scene.ts";
 
 export const USDZ_MEDIA_TYPE = "model/vnd.usdz+zip";
@@ -28,6 +35,10 @@ export function realSize(spec: AssetSpec, bible?: StyleBible): RealSize | undefi
   if (spec.bounds !== undefined) return { box: spec.bounds };
   const look = bible?.subjects?.[subjectOf(spec)]?.bounds;
   return look === undefined ? undefined : { box: look };
+}
+
+export function phonePreviewName(spec: AssetSpec, candidate: string): string {
+  return `${subjectOf(spec)}-${candidate}.usdz`;
 }
 
 /**
@@ -50,7 +61,7 @@ export async function phonePreview(
     ...(size !== undefined && { size }),
     ...(options.resources !== undefined && { resources: options.resources }),
   });
-  return { name: `${subjectOf(options.spec)}-${options.candidate}.usdz`, bytes: usdz.bytes };
+  return { name: phonePreviewName(options.spec, options.candidate), bytes: usdz.bytes };
 }
 
 export interface Usdz {
@@ -94,7 +105,9 @@ export async function usdzOf(
     ...(p.normals && { normals: apply(turn, p.normals, true) }),
   }));
   const bounds = boundsOf(meshes)!;
-  const textures = await textureFiles(glb, options.resources ?? {});
+  const textures = await textureFiles(
+    options.resources ? { ...glb, resources: options.resources } : glb,
+  );
   const layer = usda(glb, meshes, bounds, textures);
   const files: Array<[string, Uint8Array]> = [
     ["model.usda", new TextEncoder().encode(layer)],
@@ -131,15 +144,10 @@ interface TextureFile {
 }
 
 /** Each readable image by index, as the PNG or JPEG file USDZ allows; other types become PNG. */
-async function textureFiles(glb: Glb, resources: Record<string, Uint8Array>) {
+async function textureFiles(glb: Glb) {
   const out = new Map<number, TextureFile>();
-  for (const [index, image] of (glb.json.images ?? []).entries()) {
-    const source =
-      image.bufferView !== undefined
-        ? bufferViewBytes(glb, image.bufferView)
-        : image.uri !== undefined
-          ? resources[decodeURIComponent(image.uri)]
-          : undefined;
+  for (const index of (glb.json.images ?? []).keys()) {
+    const source = imageBytes(glb, index);
     if (source === undefined) continue;
     const type = sniffMediaType(source);
     if (type === "image/png" || type === "image/jpeg") {
@@ -191,7 +199,7 @@ interface TextureInfo {
   scale?: number;
   texCoord?: number;
 }
-interface Material {
+interface Material extends EmissiveMaterial {
   pbrMetallicRoughness?: {
     baseColorFactor?: number[];
     baseColorTexture?: TextureInfo;
@@ -201,8 +209,6 @@ interface Material {
   };
   normalTexture?: TextureInfo;
   occlusionTexture?: TextureInfo;
-  emissiveTexture?: TextureInfo;
-  emissiveFactor?: number[];
   alphaMode?: string;
   alphaCutoff?: number;
   doubleSided?: boolean;
@@ -367,13 +373,13 @@ function material(
   if (normal) inputs.push(`        normal3f inputs:normal.connect = <${normal}.outputs:rgb>`);
   const occlusion = texture("Occlusion", m.occlusionTexture, "raw", [1, 1, 1, 1]);
   if (occlusion) inputs.push(`        float inputs:occlusion.connect = <${occlusion}.outputs:r>`);
-  const emissive = m.emissiveFactor ?? [0, 0, 0];
-  if (emissive.some((v) => v > 0)) {
-    const glow = texture("Emissive", m.emissiveTexture, "sRGB", [...emissive, 1]);
+  const emission = materialEmission(m);
+  if (emission) {
+    const glow = texture("Emissive", emission.texture, "sRGB", [...emission.factor, 1]);
     inputs.push(
       glow
         ? `        color3f inputs:emissiveColor.connect = <${glow}.outputs:rgb>`
-        : `        color3f inputs:emissiveColor = ${tuple(emissive, 0, 3)}`,
+        : `        color3f inputs:emissiveColor = ${tuple(emission.factor, 0, 3)}`,
     );
   }
   inputs.push("        int inputs:useSpecularWorkflow = 0", "        token outputs:surface");

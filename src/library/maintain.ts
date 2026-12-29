@@ -11,8 +11,9 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
-import { layoutFor } from "../paths.ts";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { findProvenance, layoutFor, layoutValues } from "../paths.ts";
+import { fillString, lookup } from "../template.ts";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
@@ -201,47 +202,35 @@ async function currentProvenance(
   }
   let fields: ProvenanceFields | undefined;
   try {
-    fields = bytes && findProvenance(JSON.parse(bytes.toString("utf8")), 0);
+    fields = bytes && provenanceFields(JSON.parse(bytes.toString("utf8")));
   } catch {
     fields = undefined;
   }
   return { ...(resource !== undefined && { resource }), ...(fields && { fields }) };
 }
 
-function findProvenance(value: unknown, depth: number): ProvenanceFields | undefined {
-  if (value === null || typeof value !== "object" || depth > 4) return undefined;
-  const o = value as Record<string, unknown>;
+function provenanceFields(value: unknown): ProvenanceFields | undefined {
+  const o = findProvenance(value);
+  if (!o) return undefined;
   const { route, bibleVersion, license, finishedAt } = o;
-  if (
-    typeof route === "string" &&
-    typeof bibleVersion === "string" &&
-    typeof license === "string" &&
-    typeof finishedAt === "string"
-  ) {
-    const origin = originSchema.safeParse(o["origin"]);
-    const digitalSourceType = originSourceType(o["digitalSourceType"]);
-    const declaration = o["sourceDeclaration"] as Record<string, unknown> | undefined;
-    const declarationType = originSourceType(declaration?.["value"]);
-    return {
-      route,
-      bibleVersion,
-      license,
-      finishedAt,
-      ...(origin.success && { origin: origin.data }),
-      ...(digitalSourceType !== undefined && { digitalSourceType }),
-      ...(declarationType !== undefined &&
-        declarationType !== "undeclared" &&
-        typeof declaration?.["declaredBy"] === "string" && {
-          sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
-        }),
-      ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
-    };
-  }
-  for (const child of Object.values(o)) {
-    const found = findProvenance(child, depth + 1);
-    if (found) return found;
-  }
-  return undefined;
+  const origin = originSchema.safeParse(o["origin"]);
+  const digitalSourceType = originSourceType(o["digitalSourceType"]);
+  const declaration = o["sourceDeclaration"] as Record<string, unknown> | undefined;
+  const declarationType = originSourceType(declaration?.["value"]);
+  return {
+    route,
+    bibleVersion,
+    license,
+    finishedAt,
+    ...(origin.success && { origin: origin.data }),
+    ...(digitalSourceType !== undefined && { digitalSourceType }),
+    ...(declarationType !== undefined &&
+      declarationType !== "undeclared" &&
+      typeof declaration?.["declaredBy"] === "string" && {
+        sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
+      }),
+    ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
+  };
 }
 
 /** The machine fields the records say this asset's card has; undefined when they cannot say. */
@@ -467,8 +456,11 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
   return problems;
 }
 
-/** Match the same template fields across folders, even when a record omits the extension. */
-function layoutPattern(template: string) {
+/**
+ * Match the same template fields across folders, even when a record omits the extension. A field is one path part;
+ * `folders` lets it span several, to read what a path known to be the asset's was written with.
+ */
+function layoutPattern(template: string, folders = false) {
   const fields: string[] = [];
   const parts = template
     .replaceAll("\\", "/")
@@ -480,7 +472,8 @@ function layoutPattern(template: string) {
       const prior = fields.indexOf(part);
       if (prior !== -1) return `(?:\\${prior + 1})`;
       fields.push(part);
-      return part === "output.extension" ? "([^./]+)" : "([^/]+)";
+      if (part === "output.extension") return "([^./]+)";
+      return folders && part.startsWith("spec.") ? "(.+)" : "([^/]+)";
     })
     .join("");
   const matcher = new RegExp(`^${pattern}$`);
@@ -546,6 +539,65 @@ async function recordReferences(path: string, template: unknown, auxiliary: Set<
   return fields;
 }
 
+/**
+ * Each layout, with a value that holds several folders written into its paths: the profile's own, and a spec's as read
+ * from the media path of an asset that has a card. A layout without such a value is returned as it is. A card's picture
+ * is read by its kind's layout, and by the others only when that one does not explain it (it was picked under another),
+ * so one kind's picture never adds a folder to another kind's layout.
+ */
+function nestedLayouts(profile: TargetProfile, known: Map<string, Asset>, target: string) {
+  const values = layoutValues(profile);
+  const fill = (layout: TargetProfile["layout"], value: (field: string) => unknown) => {
+    const expand = (template: string) => {
+      const path = fillString(template, value);
+      // Writing the path collapses separators at folder boundaries (e.g. "icons/").
+      return path === template ? template : posix.normalize(path);
+    };
+    return {
+      ...layout,
+      media: expand(layout.media),
+      manifest: expand(layout.manifest),
+      ...(layout.provenance !== undefined && { provenance: expand(layout.provenance) }),
+    };
+  };
+  const nested = (value: unknown) =>
+    typeof value === "string" && value.includes("/") ? value : undefined;
+  const own = (layout: TargetProfile["layout"]) =>
+    fill(layout, (field) => nested(lookup(values, field)));
+  const shared = own(profile.layout);
+  const kinds = new Map(
+    Object.keys(profile.kinds ?? {})
+      .filter((kind) => profile.kinds?.[kind]?.layout)
+      .map((kind) => [kind, own(layoutFor(profile, kind))]),
+  );
+  const layouts = [shared, ...kinds.values()];
+  const found = new Map<string, TargetProfile["layout"]>();
+  for (const [path, asset] of known) {
+    const name = relative(target, path).split(sep).join("/");
+    const data = asset.card?.parsed.data;
+    const family = data?.["animationFamily"];
+    // Undo assetIdOf only when the card confirms the suffix. An ID can itself contain hyphens.
+    const suffix = typeof family === "string" && family ? `-${family}` : undefined;
+    const assetId =
+      suffix && asset.id.endsWith(suffix) ? asset.id.slice(0, -suffix.length) : asset.id;
+    const read = (layout: TargetProfile["layout"]) => {
+      const media = fillString(layout.media, (field) => {
+        if (field === "spec.assetId") return assetId;
+        if (field === "spec.animationFamily" && typeof family === "string") return family;
+        return undefined;
+      });
+      const fields = layoutPattern(media, true).match(name);
+      return fields && fill(layout, (field) => nested(fields.get(field)));
+    };
+    const first = kinds.get(String(data?.["kind"])) ?? shared;
+    const match = read(first);
+    for (const layout of match ? [match] : layouts.map(read))
+      if (layout) found.set(JSON.stringify(layout), layout);
+  }
+  const plain = new Set(layouts.map((layout) => JSON.stringify(layout)));
+  return [...layouts, ...[...found].filter(([key]) => !plain.has(key)).map(([, layout]) => layout)];
+}
+
 /** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
 export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
   const files = new Map<string, string>();
@@ -562,26 +614,21 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       files.set(relative(target, path).split(sep).join("/"), path);
     }
   }
-  const known = new Set<string>();
+  const known = new Map<string, Asset>();
   for (const asset of state.assets) {
     const resource = asset.card?.parsed.data["resource"];
-    if (typeof resource === "string") known.add(join(asset.dir, resource));
+    if (typeof resource === "string") known.set(join(asset.dir, resource), asset);
     for (const annotation of asset.review?.record.annotations ?? []) {
       if (
         (annotation["ag:action"] === "pick" || annotation["ag:action"] === "replace") &&
         typeof annotation.target !== "string"
       )
-        known.add(join(asset.dir, annotation.target.source));
+        known.set(join(asset.dir, annotation.target.source), asset);
     }
   }
   const missing = new Map<string, string>();
   const paired = new Set<string>();
-  const layouts = [
-    profile.layout,
-    ...Object.keys(profile.kinds ?? {})
-      .filter((kind) => profile.kinds?.[kind]?.layout)
-      .map((kind) => layoutFor(profile, kind)),
-  ];
+  const layouts = nestedLayouts(profile, known, target);
   const auxiliary = new Set<string>();
   const hashes = new Map<string, string>();
   for (const layout of layouts) {

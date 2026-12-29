@@ -98,7 +98,7 @@ async function write(
   const asset = gltfAsset(ctx);
   const project = relativePath(options.project, "options.project");
   const at = inProject(project, asset.media, "the scene");
-  const content = ctx.mediaBytes ?? (await read(asset.media));
+  const content = ctx.mediaBytes ?? (await read(asset.media, "media"));
   if (content === undefined) throw new GodotInputError(`the scene ${asset.media} cannot be read`);
   const files: Record<string, Uint8Array | string> = { ...projectFiles(), [at]: content };
   // An existing .import keeps its UID and options; it reaches scratch as data only.

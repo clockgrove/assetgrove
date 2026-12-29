@@ -6,6 +6,8 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { readTimes, splitFiles } from "../scripts/test-shards.ts";
+import { suiteOf, testFiles } from "../scripts/suites.ts";
 import { BYTE_GUARD, linkTemp, testInvocation } from "../scripts/test.ts";
 
 test("a failed comparison of two files keeps its message short", () => {
@@ -63,13 +65,21 @@ test("pnpm test turns on the compile cache and bounds test concurrency", () => {
     "--test-concurrency=4",
     "test/a.test.ts",
   ]);
-  // An option is passed to Node and still runs the change suite: CI's shard runs through this script.
-  const shard = testInvocation(["--test-shard=1/2"], {}, 8, temp).args.join(" ");
-  assert.equal(shard, `${BYTE_GUARD} --test --test-concurrency=4 --test-shard=1/2 test/*.test.ts`);
-
-  // --release runs the release files, --all both suites; Node flags pass through before the files.
-  const all = testInvocation(["--all", "--test-shard=2/3"], {}, 8, temp).args.slice(3).join(" ");
-  assert.equal(all, "--test-shard=2/3 test/*.test.ts test/release/*.test.ts");
+  // Node still handles flags on explicit files. Suite shards pass only their selected files.
+  const named = ["--test-shard=1/2", "test/a.test.ts"];
+  assert.deepEqual(testInvocation(named, {}, 8, temp).args.slice(3), named);
+  const paths = testFiles(process.cwd());
+  const change = paths.filter((file) => suiteOf(file) === "change");
+  const shard = testInvocation(["--test-shard=1/2"], {}, 8, temp);
+  assert.deepEqual(shard.args, [
+    BYTE_GUARD,
+    "--test",
+    "--test-concurrency=4",
+    ...splitFiles(change, 2, readTimes())[0]!,
+  ]);
+  const all = testInvocation(["--all", "--test-shard=2/3", "--test-only"], {}, 8, temp);
+  assert.deepEqual(all.args.slice(3), ["--test-only", ...splitFiles(paths, 3, readTimes())[1]!]);
+  assert.equal(testInvocation(["--test-shard=99999/99999"], {}).emptyShard, true);
   const release = testInvocation(["--release"], {}, 8, temp).args.slice(3).join(" ");
   assert.equal(release, "test/release/*.test.ts");
 

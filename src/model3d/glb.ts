@@ -12,6 +12,14 @@ const BIN_CHUNK = 0x004e4942; // "BIN\0"
 
 export const GLB_MEDIA_TYPE = "model/gltf-binary";
 
+export type EmissiveMaterial = Pick<GLTF.IMaterial, "emissiveFactor" | "emissiveTexture">;
+
+export function materialEmission(material: EmissiveMaterial | undefined) {
+  const factor = material?.emissiveFactor;
+  if (!Array.isArray(factor) || !factor.some((v) => v > 0)) return null;
+  return { factor, texture: material?.emissiveTexture };
+}
+
 /** The glTF 2.0 document, loosely typed: only the fields Assetgrove reads are named. */
 export interface GltfDocument {
   asset: { version: string; generator?: string; [key: string]: unknown };
@@ -29,14 +37,16 @@ export interface GltfDocument {
     byteStride?: number;
   }>;
   buffers?: Array<{ byteLength: number; uri?: string }>;
-  materials?: Array<{
-    name?: string;
-    pbrMetallicRoughness?: {
-      baseColorFactor?: number[];
-      baseColorTexture?: { index: number; texCoord?: number };
-    };
-    [key: string]: unknown;
-  }>;
+  materials?: Array<
+    EmissiveMaterial & {
+      name?: string;
+      pbrMetallicRoughness?: {
+        baseColorFactor?: number[];
+        baseColorTexture?: { index: number; texCoord?: number };
+      };
+      [key: string]: unknown;
+    }
+  >;
   textures?: Array<{ source?: number; [key: string]: unknown }>;
   images?: Array<{ name?: string; bufferView?: number; mimeType?: string; uri?: string }>;
   extensionsUsed?: string[];
@@ -89,6 +99,8 @@ export interface GltfAccessor {
 }
 
 export interface Glb {
+  /** Side images keyed by decoded relative name. Never serialized into the GLB. */
+  readonly resources?: Readonly<Record<string, Uint8Array>>;
   json: GltfDocument;
   /** The binary chunk; empty when the file has none. */
   bin: Uint8Array;
@@ -267,20 +279,13 @@ function sparseView(glb: Glb, part: { bufferView: number; byteOffset?: number },
   return new DataView(bytes.buffer, bytes.byteOffset + offset, length);
 }
 
-/** An accessor's elements as one flat array of numbers (`count × components`). */
-export function readAccessor(glb: Glb, index: number): Float64Array {
+/** Locate effective elements once per accessor, even when kept vertices arrive out of order. */
+export function accessorElements(glb: Glb, index: number) {
   const { accessor, components, size, view } = layout(glb, index);
-  const out = new Float64Array(accessor.count * components);
-  const normalized = accessor.normalized === true;
-  if (view) {
-    const read = componentReader(new DataView(glb.bin.buffer), accessor.componentType, normalized);
-    for (let i = 0; i < accessor.count; i++) {
-      for (let c = 0; c < components; c++) {
-        out[i * components + c] = read(view.start + i * view.stride + c * size);
-      }
-    }
-  }
+  const element = components * size;
+  let overrides: Map<number, number> | undefined;
   if (accessor.sparse) {
+    overrides = new Map();
     const { count, indices, values } = accessor.sparse;
     const type = indices.componentType;
     if (
@@ -292,21 +297,47 @@ export function readAccessor(glb: Glb, index: number): Float64Array {
       throw new InputError(`invalid sparse accessor ${index}`);
     }
     const width = SIZES[type]!;
-    const element = componentReader(sparseView(glb, indices, count * width), type, false);
-    const read = componentReader(
-      sparseView(glb, values, count * components * size),
-      accessor.componentType,
-      normalized,
-    );
+    const readIndex = componentReader(sparseView(glb, indices, count * width), type, false);
+    const start = sparseView(glb, values, count * element).byteOffset;
     let previous = -1;
     for (let i = 0; i < count; i++) {
-      const at = element(i * width);
+      const at = readIndex(i * width);
       if (at <= previous || at >= accessor.count)
         throw new InputError(`invalid sparse index ${at} in accessor ${index}`);
       previous = at;
-      for (let c = 0; c < components; c++) {
-        out[at * components + c] = read((i * components + c) * size);
-      }
+      overrides.set(at, start + i * element);
+    }
+  }
+  const offset = (i: number) =>
+    overrides?.get(i) ?? (view ? view.start + i * view.stride : undefined);
+  const { bin } = glb;
+  const zero = new Uint8Array(element);
+  const bytes = (i: number) => {
+    const at = offset(i);
+    if (at === undefined) return zero;
+    // The binary chunk may be a slice of a larger backing buffer.
+    if (at < bin.byteOffset || at + element > bin.byteOffset + bin.byteLength) {
+      throw new InputError(`accessor ${index} element ${i} outside the binary chunk`);
+    }
+    return new Uint8Array(bin.buffer, at, element);
+  };
+  return { accessor, components, size, element, offset, bytes };
+}
+
+/** An accessor's elements as one flat array of numbers (`count × components`). */
+export function readAccessor(glb: Glb, index: number): Float64Array {
+  const { accessor, components, size, offset } = accessorElements(glb, index);
+  const out = new Float64Array(accessor.count * components);
+  const read = componentReader(
+    new DataView(glb.bin.buffer),
+    accessor.componentType,
+    accessor.normalized === true,
+  );
+  for (let i = 0; i < accessor.count; i++) {
+    const at = offset(i);
+    if (at === undefined) continue;
+    for (let c = 0; c < components; c++) {
+      out[i * components + c] = read(at + c * size);
     }
   }
   return out;

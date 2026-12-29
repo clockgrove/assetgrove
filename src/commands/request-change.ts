@@ -57,6 +57,7 @@ import { compositeMasked, sameShape } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
+import { gaitReferenceReads } from "../model3d/rig/references.ts";
 import { declaresRig, rigReads } from "../model3d/rig/template.ts";
 import { imageSize } from "../model3d/scene.ts";
 import { TURNTABLE_VIEWS, turntableFiles } from "../model3d/render.ts";
@@ -492,11 +493,14 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   if (bible !== undefined) Object.assign(reads, styleBibleReads("bible", bible));
   if (biblePath !== undefined && args.bible === undefined) reads["bible"] = biblePath;
   Object.assign(reads, palettes);
-  if (kind === "3d" && declaresRig(source.profile))
+  if (kind === "3d" && declaresRig(source.profile)) {
+    const dir = source.profileDir ?? process.cwd();
     Object.assign(
       reads,
-      rigReads("profile", { value: source.profile, dir: source.profileDir ?? process.cwd() }),
+      rigReads("profile", { value: source.profile, dir }),
+      await gaitReferenceReads(source.spec, source.profile, dir),
     );
+  }
   // An audio round sends its spec's edit parent or reference again: their bytes are in
   // the digest, so a master replaced after confirmation is another request.
   if (kind === "audio")

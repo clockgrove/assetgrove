@@ -44,12 +44,21 @@ export function lookup(context: unknown, path: string): unknown {
   return value;
 }
 
+/** `template` with each inline `{{a.b}}` replaced by `value("a.b")`; a field `value` leaves undefined stays as it is. */
+export function fillString(template: string, value: (path: string) => unknown): string {
+  return template.replace(INLINE, (field, path: string) => {
+    const filled = value(path);
+    if (filled === undefined) return field;
+    return typeof filled === "string" ? filled : JSON.stringify(filled);
+  });
+}
+
 /** Renders `template` as text; `name` (for example `layout.media`) names it in an error. */
 export function renderString(template: string, context: unknown, name = "profile"): string {
-  return template.replace(INLINE, (_, path: string) => {
+  return fillString(template, (path) => {
     const value = lookup(context, path);
     if (value === undefined) throw new TemplateValueError(name, path, false);
-    return typeof value === "string" ? value : JSON.stringify(value);
+    return value;
   });
 }
 

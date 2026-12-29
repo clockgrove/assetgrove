@@ -17,7 +17,7 @@ import { libraryProfile } from "./library.ts";
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 const OVERLAP = new URL("./overlap.ts", import.meta.url).href;
 
-const made: Provenance = {
+export const syntheticProvenance: Provenance = {
   digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
   generator: "still",
   route: "scripted",
@@ -62,7 +62,7 @@ export async function project(
 ) {
   const dir = gitTarget(await mkdtemp(join(tmpdir(), "assetgrove-request-change-")));
   const profile: TargetProfile = options.profile ?? libraryProfile();
-  const provenance = { ...made, parameters: options.parameters ?? {} };
+  const provenance = { ...syntheticProvenance, parameters: options.parameters ?? {} };
   await writeToTarget({
     profile,
     spec,

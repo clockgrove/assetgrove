@@ -10,9 +10,9 @@ import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
 import { compressGlb, compressionSettings, compresses, uncompressedGlb } from "./compress.ts";
 import type { CompressionRecord, ModelCompression } from "./compress.ts";
-import { appendBufferView } from "./lookdev/edit.ts";
+import { replaceImage } from "./lookdev/edit.ts";
 import { validatorCheck } from "./qa.ts";
-import { boundsOf, clips, measure, posedPrimitives } from "./scene.ts";
+import { boundsOf, clips, imageName, measure, posedPrimitives } from "./scene.ts";
 
 export const SIDE_IMAGE_MODES = ["beside", "embedded"] as const;
 export type SideImageMode = (typeof SIDE_IMAGE_MODES)[number];
@@ -115,15 +115,14 @@ function shapeClips(clipList: unknown, fields: Record<string, string>): unknown 
 /** Embeds every side image `bytes` references by `uri`, from `byName`; returns the new bytes. */
 function embedInto(bytes: Uint8Array, byName: Map<string, ModelHandoff["sidecars"][number]>) {
   const glb = parseGlb(bytes);
-  for (const image of glb.json.images ?? []) {
+  for (const [index, image] of (glb.json.images ?? []).entries()) {
     if (image.uri === undefined || image.uri.startsWith("data:")) continue;
-    const sidecar = byName.get(decodeURIComponent(image.uri));
+    const name = imageName(image.uri);
+    const sidecar = name === undefined ? undefined : byName.get(name);
     if (!sidecar) {
       throw new InputError(`the model's image "${image.uri}" is not one of its side files`);
     }
-    image.bufferView = appendBufferView(glb, sidecar.bytes);
-    image.mimeType = sidecar.mediaType;
-    delete image.uri;
+    replaceImage(glb, index, sidecar);
   }
   const extras = glb.json.asset.extras as
     | { lookdev?: { images?: Record<string, Record<string, unknown>> } }
@@ -245,8 +244,8 @@ async function compressChecked(
   if (!validator.passed) {
     throw new InputError(`refused: ${name} compressed fails the validator: ${validator.reason}`);
   }
-  const before = measure(parseGlb(bytes));
-  const after = measure(parseGlb(await uncompressedGlb(made.bytes)));
+  const before = measure({ ...parseGlb(bytes), resources: beside });
+  const after = measure({ ...parseGlb(await uncompressedGlb(made.bytes)), resources: beside });
   const differ = (Object.keys(before) as Array<keyof typeof before>).filter(
     (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
   );

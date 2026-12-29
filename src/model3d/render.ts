@@ -3,9 +3,9 @@
  * perspective camera and light, a z-buffer, two-sided Lambert shading and base-colour textures.
  */
 import { basename } from "node:path";
-import { bufferViewBytes } from "./glb.ts";
+import { materialEmission } from "./glb.ts";
 import type { Glb } from "./glb.ts";
-import { boundsOf, clips, posedPrimitives, samplePose } from "./scene.ts";
+import { boundsOf, clips, imageBytes, posedPrimitives, samplePose } from "./scene.ts";
 import type { Bounds, Pose, PosedPrimitive } from "./scene.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -113,15 +113,6 @@ function baseColorTexture(glb: Glb, material: number | undefined): Raster | null
   return textureRaster(glb, pbr?.baseColorTexture?.index);
 }
 
-/** The material's emissive texture, decoded, or null when it has none. */
-function emissiveTexture(glb: Glb, material: number | undefined): Raster | null {
-  const entry =
-    material === undefined
-      ? undefined
-      : (glb.json.materials?.[material] as { emissiveTexture?: { index?: number } } | undefined);
-  return textureRaster(glb, entry?.emissiveTexture?.index);
-}
-
 function textureRaster(glb: Glb, textureIndex: number | undefined): Raster | null {
   if (textureIndex === undefined) return null;
   const source = glb.json.textures?.[textureIndex]?.source;
@@ -133,10 +124,10 @@ export function imageRaster(glb: Glb, source: number): Raster | null {
   if (!perGlb) textureCache.set(glb, (perGlb = new Map()));
   if (perGlb.has(source)) return perGlb.get(source) ?? null;
   let decoded: Raster | null = null;
-  const view = glb.json.images?.[source]?.bufferView;
-  if (view !== undefined) {
+  const bytes = imageBytes(glb, source);
+  if (bytes) {
     try {
-      decoded = decodeImage(bufferViewBytes(glb, view));
+      decoded = decodeImage(bytes);
     } catch {
       decoded = null;
     }
@@ -575,10 +566,10 @@ export function renderViewWithDepth(
           (material?.pbrMetallicRoughness as { roughnessFactor?: number } | undefined)
             ?.roughnessFactor,
         );
-    const emissive = unlit || !prim.uvs ? null : emissiveTexture(glb, prim.material);
-    const emissiveFactor = (material as { emissiveFactor?: number[] } | undefined)
-      ?.emissiveFactor ?? [0, 0, 0];
+    const emission = unlit ? null : materialEmission(material);
     const emissiveUvs = prim.uvs;
+    const emissive = emissiveUvs ? textureRaster(glb, emission?.texture?.index) : null;
+    const emissiveFactor = emission && (!emission.texture || emissive) ? emission.factor : null;
     const normals = prim.normals;
 
     for (let t = 0; t + 2 < prim.indices.length; t += 3) {
@@ -717,15 +708,19 @@ export function renderViewWithDepth(
             g += spec;
             b += spec;
           }
-          if (emissive && emissiveUvs) {
-            sampleTexture(
-              emissive,
-              b0 * emissiveUvs[i0 * 2]! + b1 * emissiveUvs[i1 * 2]! + b2 * emissiveUvs[i2 * 2]!,
-              b0 * emissiveUvs[i0 * 2 + 1]! +
-                b1 * emissiveUvs[i1 * 2 + 1]! +
-                b2 * emissiveUvs[i2 * 2 + 1]!,
-              texel,
-            );
+          if (emissiveFactor) {
+            if (emissive && emissiveUvs) {
+              sampleTexture(
+                emissive,
+                b0 * emissiveUvs[i0 * 2]! + b1 * emissiveUvs[i1 * 2]! + b2 * emissiveUvs[i2 * 2]!,
+                b0 * emissiveUvs[i0 * 2 + 1]! +
+                  b1 * emissiveUvs[i1 * 2 + 1]! +
+                  b2 * emissiveUvs[i2 * 2 + 1]!,
+                texel,
+              );
+            } else {
+              texel[0] = texel[1] = texel[2] = 1;
+            }
             r += texel[0] * (emissiveFactor[0] ?? 0);
             g += texel[1] * (emissiveFactor[1] ?? 0);
             b += texel[2] * (emissiveFactor[2] ?? 0);

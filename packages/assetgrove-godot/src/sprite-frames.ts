@@ -118,7 +118,7 @@ async function write(
     named.set(animation, family.name);
     const media = relativePath(family.media, `the media of ${family.name}`);
     const at = inProject(project, media, `the media of ${family.name}`);
-    const content = family.content ?? (await read(media));
+    const content = family.content ?? (await read(media, "media"));
     if (content === undefined)
       throw new GodotInputError(`the media of ${family.name} (${media}) cannot be read`);
     files[at] = content;
@@ -128,7 +128,7 @@ async function write(
     else files[`${at}.import`] = imported;
     // The strip the target holds now is the one the preset last wrote: its frame count is what a
     // resource from before the record is compared with, so removed frames are a conflict.
-    const previous = family.content === undefined ? undefined : await read(media);
+    const previous = family.content === undefined ? undefined : await read(media, "media");
     const width = previous === undefined ? undefined : pngWidth(previous);
     const layout = family.frames;
     const previousFrames =

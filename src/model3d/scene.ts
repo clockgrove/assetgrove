@@ -2,11 +2,12 @@
  * The scene of a `.glb` character: node transforms, animation sampling, skinning, the measures the
  * target profile budgets, and the edits Assetgrove makes (normalisation, clip names, loop closing).
  */
+import { BufferUtils } from "@gltf-transform/core";
 import { imageSize } from "../image/size.ts";
 import { InputError } from "../errors.ts";
 import type { Provenance } from "../types.ts";
-import { readAccessor, writeAccessorElement } from "./glb.ts";
-import type { Glb, GltfAccessor, GltfDocument, GltfNode } from "./glb.ts";
+import { bufferViewBytes, readAccessor, writeAccessorElement } from "./glb.ts";
+import type { Glb, GltfAccessor, GltfDocument, GltfNode, GltfPrimitive } from "./glb.ts";
 
 export type Mat4 = Float64Array;
 export type Vec3 = [number, number, number];
@@ -437,10 +438,42 @@ export function boundsOf(primitives: PosedPrimitive[]): Bounds | undefined {
 
 export { imageSize };
 
+/** Resolve URI escaping once, before comparing a reference with a side file name. */
+export function imageName(uri: string | undefined): string | undefined {
+  if (!uri || uri.startsWith("data:")) return undefined;
+  try {
+    return decodeURIComponent(uri);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Only the caller can supply files. Reading a scene never opens a path or URL. */
+export function imageBytes(glb: Glb, index: number): Uint8Array | undefined {
+  const image = glb.json.images?.[index];
+  if (!image) return undefined;
+  if (image.bufferView !== undefined) {
+    return glb.json.bufferViews?.[image.bufferView] && bufferViewBytes(glb, image.bufferView);
+  }
+  const uri = image.uri;
+  if (!uri) return undefined;
+  if (uri.startsWith("data:")) {
+    try {
+      return BufferUtils.createBufferFromDataURI(uri);
+    } catch {
+      return undefined;
+    }
+  }
+  const name = imageName(uri);
+  return name !== undefined && glb.resources && Object.hasOwn(glb.resources, name)
+    ? glb.resources[name]
+    : undefined;
+}
+
 export interface Measures {
   triangles: number;
   textureMaxPx: number;
-  /** Images whose size could not be read (a `uri`, or a format the header reader does not know). */
+  /** Images whose size could not be read (a missing file, or a format the header reader does not know). */
   unmeasuredImages: number[];
   materials: number;
   bones: number;
@@ -451,36 +484,38 @@ export interface Measures {
   bounds?: Bounds;
 }
 
+/** Number of reachable nodes drawing each mesh in the active scene. */
+export function meshDrawCounts(json: GltfDocument): Map<number, number> {
+  const draws = new Map<number, number>();
+  for (const index of worldMatrices(json).keys()) {
+    const mesh = json.nodes?.[index]?.mesh;
+    if (mesh !== undefined && json.meshes?.[mesh]) draws.set(mesh, (draws.get(mesh) ?? 0) + 1);
+  }
+  return draws;
+}
+
+export function primitiveTriangles(json: GltfDocument, primitive: GltfPrimitive): number {
+  const accessor = primitive.indices ?? primitive.attributes["POSITION"];
+  const count = json.accessors?.[accessor ?? -1]?.count ?? 0;
+  const mode = primitive.mode ?? 4;
+  if (mode === 4) return Math.floor(count / 3);
+  return mode === 5 || mode === 6 ? Math.max(0, count - 2) : 0;
+}
+
 /** Counts what the target profile budgets. */
 export function measure(glb: Glb): Measures {
   const { json } = glb;
   let triangles = 0;
-  for (const index of worldMatrices(json).keys()) {
-    const node = json.nodes?.[index];
-    const mesh = node?.mesh === undefined ? undefined : json.meshes?.[node.mesh];
-    for (const primitive of mesh?.primitives ?? []) {
-      const mode = primitive.mode ?? 4;
-      const count =
-        primitive.indices !== undefined
-          ? (json.accessors?.[primitive.indices]?.count ?? 0)
-          : (json.accessors?.[primitive.attributes["POSITION"] ?? -1]?.count ?? 0);
-      if (mode === 4) triangles += Math.floor(count / 3);
-      else if (mode === 5 || mode === 6) triangles += Math.max(0, count - 2);
+  for (const [mesh, draws] of meshDrawCounts(json)) {
+    for (const primitive of json.meshes![mesh]!.primitives) {
+      triangles += draws * primitiveTriangles(json, primitive);
     }
   }
   let textureMaxPx = 0;
   const unmeasuredImages: number[] = [];
-  for (const [index, image] of (json.images ?? []).entries()) {
-    const start = image.bufferView === undefined ? undefined : json.bufferViews?.[image.bufferView];
-    if (!start) {
-      unmeasuredImages.push(index);
-      continue;
-    }
-    const bytes = glb.bin.subarray(
-      start.byteOffset ?? 0,
-      (start.byteOffset ?? 0) + start.byteLength,
-    );
-    const size = imageSize(bytes);
+  for (const index of (json.images ?? []).keys()) {
+    const bytes = imageBytes(glb, index);
+    const size = bytes && imageSize(bytes);
     if (size) textureMaxPx = Math.max(textureMaxPx, size.width, size.height);
     else unmeasuredImages.push(index);
   }

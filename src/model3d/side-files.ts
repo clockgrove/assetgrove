@@ -3,8 +3,9 @@ import { dirname, join, posix, win32 } from "node:path";
 import { InputError } from "../errors.ts";
 import type { StagedCandidate } from "../loop.ts";
 import { isInside } from "../real-path.ts";
-import { sha256 } from "../request.ts";
+import { sha256, sniffMediaType } from "../request.ts";
 import { bufferViewBytes, type Glb } from "./glb.ts";
+import { imageName } from "./scene.ts";
 import { baseColorImage } from "./lookdev/edit.ts";
 
 export interface SideFile {
@@ -17,9 +18,13 @@ export interface SideFile {
 
 export const EYE_MASK_SUFFIX = ".eyes.mask.png";
 
+export function baseColorName(asset: string): string {
+  return `${asset}.baseColor.png`;
+}
+
 export function baseColorSide(asset: string, bytes: Uint8Array): SideFile {
   return {
-    name: `${asset}.baseColor.png`,
+    name: baseColorName(asset),
     field: "textures.baseColor",
     mediaType: "image/png",
     bytes,
@@ -49,9 +54,9 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
     const uri = image.uri;
     if (uri === undefined || /^[a-z][a-z0-9+.-]*:/i.test(uri)) continue;
     let bytes: Uint8Array;
-    let path: string;
+    const path = imageName(uri);
+    if (!path) continue;
     try {
-      path = decodeURIComponent(uri);
       if (win32.isAbsolute(path) || path.includes(":") || path.split(/[\\/]/).includes(".."))
         continue;
       // Another look-dev pass appends images. Only the current indices carry fields.
@@ -75,10 +80,11 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
         ? Object.values(extras?.lookdev?.groom?.maxLengthM ?? {})[0]
         : season && extras?.lookdev?.groom?.maxLengthM?.[season];
     const material = field === "eyes" ? extras?.lookdev?.eyes?.material : undefined;
+    const type = sniffMediaType(bytes);
     files.set(path, {
       name: path,
       bytes,
-      mediaType: image.mimeType ?? "image/png",
+      mediaType: image.mimeType ?? (type.startsWith("image/") ? type : "image/png"),
       field,
       ...(typeof maxLengthM === "number" && { extra: { maxLengthM } }),
       ...(material && { extra: { material } }),
@@ -99,13 +105,17 @@ export async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
   return out;
 }
 
+export function sideFilePath(folder: string, name: string): string {
+  if (win32.isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
+    throw new InputError(`invalid side file path "${name}"`);
+  }
+  return posix.join(folder, name);
+}
+
 export async function stageSideFiles(runDir: string, folder: string, sides: SideFile[]) {
   const sidecars: NonNullable<StagedCandidate["sidecars"]> = [];
   for (const { name, bytes, ...fields } of sides) {
-    if (win32.isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
-      throw new InputError(`invalid side file path "${name}"`);
-    }
-    const file = posix.join(folder, name);
+    const file = sideFilePath(folder, name);
     await mkdir(dirname(join(runDir, file)), { recursive: true });
     await writeFile(join(runDir, file), bytes);
     sidecars.push({ file, name, ...fields, sha256: sha256(bytes) });

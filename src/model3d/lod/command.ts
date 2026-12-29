@@ -9,7 +9,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import { InputError } from "../../errors.ts";
 import { readRun, writeRun } from "../../loop.ts";
-import { checkWrites } from "../../paths.ts";
+import { artifactPaths, checkWrites } from "../../paths.ts";
 import type { RunRecord } from "../../loop.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
@@ -21,7 +21,7 @@ import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
 import { profileSha256 } from "../rig/candidate.ts";
-import { boundsOf, clipFields, imageSize, measure, posedPrimitives, yawBetween } from "../scene.ts";
+import { boundsOf, clipFields, measure, posedPrimitives, yawBetween } from "../scene.ts";
 import { buildChain, dropUnusedMeshes } from "./chain.ts";
 import { lodSettings } from "./settings.ts";
 import { type SideFile, sidesBeside, stageSideFiles } from "../side-files.ts";
@@ -227,18 +227,8 @@ export async function lodChain(
 
   // The main file is checked as every 3D candidate is, with its side images resolved.
   const main = parseGlb(chain.bytes);
-  const measures = measure(main);
   const resources = Object.fromEntries(source.sides.map((s) => [s.name, s.bytes]));
-  measures.unmeasuredImages = measures.unmeasuredImages.filter((index) => {
-    const uri = main.json.images?.[index]?.uri;
-    const size =
-      uri === undefined
-        ? undefined
-        : imageSize(resources[decodeURIComponent(uri)] ?? new Uint8Array());
-    if (!size) return true;
-    measures.textureMaxPx = Math.max(measures.textureMaxPx, size.width, size.height);
-    return false;
-  });
+  const measures = measure({ ...main, resources });
   const reasons = [
     await validatorCheck(chain.bytes, resources),
     hierarchyCheck(main, measures),
@@ -280,18 +270,16 @@ export async function lodChain(
   const runDir = resolve(options.runsDir, runId);
   const id = "c1";
   const folder = `${id}-lod`;
-  // The candidate's whole write set is checked before the first write.
+  const { artifacts, artifactNames } = artifactPaths(folder, chain.artifacts);
+  const previews = { artifacts, ...(artifactNames.length && { artifactNames }) };
   checkWrites([
-    ...chain.artifacts.map((artifact) => posix.join(folder, artifact.name)),
+    ...artifacts,
     `${id}.glb`,
     ...chain.sidecars.map((side) => posix.join(folder, "files", side.name)),
   ]);
   await mkdir(join(runDir, folder), { recursive: true });
-  const artifacts: string[] = [];
-  for (const artifact of chain.artifacts) {
-    const name = posix.join(folder, artifact.name);
-    await writeFile(join(runDir, name), artifact.bytes);
-    artifacts.push(name);
+  for (const [i, artifact] of chain.artifacts.entries()) {
+    await writeFile(join(runDir, artifacts[i]!), artifact.bytes);
   }
 
   const bounds = boundsOf(posedPrimitives(main));
@@ -367,11 +355,11 @@ export async function lodChain(
       reasons,
       fields,
       provenance: record,
-      artifacts,
+      ...previews,
       ...(sidecars.length > 0 && { sidecars }),
     });
   } else {
-    run.rejections = [{ candidate: 1, reasons, costUsd: 0, artifacts }];
+    run.rejections = [{ candidate: 1, reasons, costUsd: 0, ...previews }];
   }
   await writeRun(runDir, run);
   return { run, runDir, passed };

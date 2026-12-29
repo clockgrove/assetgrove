@@ -170,8 +170,10 @@ export async function buildChain(options: {
   sizePx: number;
   forwardYawDeg: number;
 }): Promise<Chain> {
-  const { source, settings, assetId: asset } = options;
-  const fullTriangles = measure(source).triangles;
+  const { settings, assetId: asset } = options;
+  const resources = Object.fromEntries(options.sides.map((s) => [s.name, s.bytes]));
+  const source = { ...options.source, resources };
+  const { triangles: fullTriangles, textureMaxPx: sourceTexture } = measure(source);
   const framing = boundsOf(posedPrimitives(source))!;
   const reasons: Reason[] = [];
   const artifacts: Chain["artifacts"] = [];
@@ -196,7 +198,7 @@ export async function buildChain(options: {
       continue;
     }
     const made = await levelGlb(source, declared.triangleRatio, declared.level);
-    const level = parseGlb(writeGlb(made.glb));
+    const level = { ...parseGlb(writeGlb(made.glb)), resources };
     const differences = views.map((view, i) => {
       const pose = viewPose(source, view);
       const mask = silhouette(level, view, {
@@ -293,7 +295,6 @@ export async function buildChain(options: {
 
   // 3. Each declared tier: its levels, its textures, its side maps.
   const tiers: Chain["tiers"] = [];
-  const sourceTexture = measureTextures(source, options.sides);
   for (const tier of settings.tiers) {
     const result = tierRendition(tier, passing, {
       source,
@@ -335,18 +336,6 @@ export async function buildChain(options: {
     })),
     tiers,
   };
-}
-
-/** The largest image edge, embedded or beside the model. */
-function measureTextures(glb: Glb, sides: SideFile[]): number {
-  let max = measure(glb).textureMaxPx;
-  const referenced = new Set((glb.json.images ?? []).map((i) => i.uri).filter(Boolean));
-  for (const side of sides) {
-    if (!referenced.has(side.name) && !referenced.has(encodeURIComponent(side.name))) continue;
-    const size = sizeOf(side.bytes);
-    if (size) max = Math.max(max, size);
-  }
-  return max;
 }
 
 function sizeOf(bytes: Uint8Array): number | undefined {
@@ -476,6 +465,7 @@ function tierRendition(
       };
     }
     for (const side of own) sides.set(side.name, side);
+    entry.glb = { ...entry.glb, resources: Object.fromEntries(own.map((s) => [s.name, s.bytes])) };
     const measures = measure(entry.glb);
     textureMaxPx = Math.max(textureMaxPx, measures.textureMaxPx);
     for (const key of ["materials", "bones"] as const) {
@@ -525,7 +515,7 @@ function tierRendition(
       sidecars,
       levels: levels.map((l) => l.level),
       textureMaxPx,
-      firstFile: parseGlb(sidecars[0]!.bytes),
+      firstFile: glbs[0]!.glb,
     },
   };
 }
