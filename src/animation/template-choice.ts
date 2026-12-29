@@ -6,6 +6,8 @@
  * chooses a template or `none`. On `none`, or with no caller to ask, the checks that need a
  * template's contact, footprint and loop rules say "not applicable" (src/animation/qa.ts).
  */
+import type { ImportRecord } from "../sheet/import.ts";
+import type { Grouping } from "../sheet/types.ts";
 import type { Caller } from "../calls.ts";
 import type { CallRecord } from "../types.ts";
 import { InputError } from "../errors.ts";
@@ -61,18 +63,56 @@ export function knownTemplate(
 }
 
 /**
- * The template a family has without a new call: the declared or named one, else the answer an
- * earlier motion-template decision recorded (`generate-sheet` keeps it in the import), which is
- * still `judged`. Undefined when only a decision can say.
+ * A family's own entry in a record's map, never an inherited one: a family named `constructor`
+ * or `toString` has no entry unless the record wrote one.
  */
+function ownValue(map: Record<string, string> | undefined, family: string): string | undefined {
+  return map !== undefined && Object.hasOwn(map, family) ? map[family] : undefined;
+}
+
+// Generated sheets without target fields or a facing have no record.spec.
+function requestedFamily(record: ImportRecord): string | undefined {
+  const name = record.spec?.animationFamily ?? record.generation?.parameters.animationFamily;
+  return typeof name === "string" ? name : undefined;
+}
+
+/** Only a sole source can stand in for a missing spec name. */
+export function renamedSpecFamily(record: ImportRecord, grouping: Grouping): string | undefined {
+  const requested = requestedFamily(record);
+  if (requested === undefined || grouping.families.some((f) => f.name === requested))
+    return undefined;
+  const own = grouping.families.filter((f) => f.mirrorOf === undefined);
+  return own.length === 1 ? own[0]?.name : undefined;
+}
+
+/** Keep a recorded decision distinct from a declaration, including an explicit none. */
+export function importTemplate(
+  record: ImportRecord,
+  family: string,
+  declared?: string,
+  renamedFamily?: string,
+): { template?: string; judgedTemplate?: string } {
+  if (declared !== undefined) return { template: declared };
+  const original = family === renamedFamily ? requestedFamily(record) : undefined;
+  for (const name of [family, original]) {
+    if (name === undefined) continue;
+    const template = ownValue(record.templates, name);
+    if (template !== undefined) return { template };
+    const judgedTemplate = ownValue(record.judgedTemplates, name);
+    if (judgedTemplate !== undefined) return { judgedTemplate };
+  }
+  return {};
+}
+
+/** A recorded decision precedes a name match because grouping may have renamed the family. */
 export function recordedTemplate(
   family: string,
   templates: readonly MotionTemplate[],
   declared?: string,
   judged?: string,
 ): TemplateChoice | undefined {
-  const known = knownTemplate(family, templates, declared);
-  if (known || judged === undefined) return known;
+  if (declared !== undefined || judged === undefined)
+    return knownTemplate(family, templates, declared);
   if (judged === NO_TEMPLATE) return { source: "judged" };
   const template = templateFor(judged, templates);
   if (!template) {

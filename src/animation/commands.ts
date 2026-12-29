@@ -50,7 +50,7 @@ import { planHoles } from "./holes.ts";
 import type { HoleSource } from "./holes.ts";
 import { measureThreshold, splitStrip } from "./strip.ts";
 import { NO_TEMPLATE, registrationPin, templatesFor, thresholdsFor } from "./templates.ts";
-import { planTemplateDecisions, TemplateChooser } from "./template-choice.ts";
+import { importTemplate, planTemplateDecisions, TemplateChooser } from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
 import {
   choiceLoops,
@@ -211,41 +211,27 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
     const backgrounds = framesOf(family).map((id) => matteBackground(byId.get(id)?.transforms));
     return backgrounds.some((x) => x !== undefined) ? backgrounds : undefined;
   };
-  // A template the grouping declared for a family in the last write that wrote it, else the
-  // spec's for its own family, as writeFamilies took it. An earlier write's declaration that the
-  // last one no longer makes does not count.
-  const declared = new Map<string, string>();
-  for (const family of families) {
-    const last = (record.written ?? []).findLast((w) => w.families.includes(family));
-    const template =
-      last?.templates !== undefined && Object.hasOwn(last.templates, family)
-        ? last.templates[family]
-        : record.templates !== undefined && Object.hasOwn(record.templates, family)
-          ? record.templates[family]
-          : undefined;
-    if (template !== undefined) declared.set(family, template);
-  }
-  return families.map((family) => ({
-    family,
-    ...(declared.has(family) && { template: declared.get(family) as string }),
-    // Own keys only: a family named like an Object.prototype member has no recorded answer.
-    ...(record.judgedTemplates !== undefined &&
-      Object.hasOwn(record.judgedTemplates, family) && {
-        judgedTemplate: record.judgedTemplates[family],
-      }),
-    path: join(importDir, "preview", `${family}.png`),
-    ...((l) => ({
-      frame: l.frame,
-      anchor: l.anchor,
-      ...(l.durationMs !== undefined && { durationMs: l.durationMs }),
-    }))(familyLayout(record, family)),
-    style: record.style,
-    profile: record.profile,
-    subject: record.subject ?? record.assetId,
-    ...(record.gait !== undefined && { gait: record.gait }),
-    holeSources: sourcesOf(family),
-    ...((b) => (b !== undefined ? { backgrounds: b } : {}))(backgroundsOf(family)),
-  }));
+  return families.map((family) => {
+    const last = record.written?.findLast((w) => w.families.includes(family));
+    const declared =
+      last?.templates && Object.hasOwn(last.templates, family) ? last.templates[family] : undefined;
+    return {
+      family,
+      ...importTemplate(record, family, declared, last?.renamedFamily ?? record.spec?.writtenAs),
+      path: join(importDir, "preview", `${family}.png`),
+      ...((l) => ({
+        frame: l.frame,
+        anchor: l.anchor,
+        ...(l.durationMs !== undefined && { durationMs: l.durationMs }),
+      }))(familyLayout(record, family)),
+      style: record.style,
+      profile: record.profile,
+      subject: record.subject ?? record.assetId,
+      ...(record.gait !== undefined && { gait: record.gait }),
+      holeSources: sourcesOf(family),
+      ...((b) => (b !== undefined ? { backgrounds: b } : {}))(backgroundsOf(family)),
+    };
+  });
 }
 
 /** One strip given on the command line. */

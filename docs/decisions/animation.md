@@ -18,6 +18,10 @@ Both `request-change` and `fix-frame` resolve the profile style before any call 
 
 Sheet and video prompts assume a cycle unless the chosen template sets `loop: false`. A one-shot action plays once and ends in its final pose. Both sheet layouts follow that rule throughout, including beat and held-pose guidance, so the model never gets conflicting instructions about returning to the first frame. Sheet guidance and QA share `beatFrameIndex` so they agree on landing frames. A loop has one interval per frame including the return to the start. A one-shot has one fewer interval because its last frame ends the action.
 
+## Motion after grouping
+
+Writing, import QA and generated mirrors use the grouping declaration first, then the choice recorded for the family. If the requested name is missing, only the sole family with its own frames inherits the spec’s choice. A decision stays judged even under a built-in name so renaming cannot change registration or trigger a second call. Each renamed write keeps the association for later QA.
+
 ## Grouping references
 
 Import, generated sheets (including video cycles) and generated facings declare the subject references sent to vision during grouping. Planning checks these pictures before reserving spend because grouping runs after the sheet or clip has been paid for.
