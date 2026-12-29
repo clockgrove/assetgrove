@@ -2,9 +2,10 @@
  * The texel map of a character's base-colour texture: for every texel the triangle of the mesh that
  * covers it in UV space, with the surface point, normal and skin joint there.
  */
+import type { Raster } from "../../image/raster.ts";
 import { readAccessor } from "../glb.ts";
 import type { Glb } from "../glb.ts";
-import { posedPrimitives, worldMatrices } from "../scene.ts";
+import { paintAt, posedPrimitives, worldMatrices } from "../scene.ts";
 import type { PosedPrimitive } from "../scene.ts";
 
 export interface TexelMap {
@@ -93,7 +94,7 @@ export function texturedPrimitives(glb: Glb, image?: number): TexturedPrimitive[
  * (u*size, v*size), v not flipped. A texel whose centre lies within half a texel of a triangle is
  * covered, so islands have no cracks; a texel inside a triangle is never taken by a near miss.
  */
-export function bakeTexels(glb: Glb, sizePx: number, image?: number): TexelMap {
+export function bakeTexels(glb: Glb, sizePx: number, image?: number, source?: Raster): TexelMap {
   const size = sizePx;
   const covered = new Uint8Array(size * size);
   const exact = new Uint8Array(size * size);
@@ -101,9 +102,20 @@ export function bakeTexels(glb: Glb, sizePx: number, image?: number): TexelMap {
   const normal = new Float32Array(size * size * 3);
   const joint = new Int16Array(size * size).fill(-1);
 
-  for (const prim of texturedPrimitives(glb, image)) {
+  // Unseen texels fall back to the original painted surface. Read pristine bytes
+  // even when an exact hit replaces a triangle near miss.
+  const primitives = texturedPrimitives(glb, image);
+  // Repaint clears the tint on each painted material, including on UV islands
+  // that share that material but have no vertex colours of their own.
+  const painted = new Set(primitives.filter((p) => p.colors).map((p) => p.material));
+  const original = painted.size ? source?.data.slice() : undefined;
+  for (const prim of primitives) {
     const { positions, normals, uvs, indices, dominantJoint } = prim;
     if (!uvs) continue;
+    const factor =
+      prim.material !== undefined && painted.has(prim.material)
+        ? glb.json.materials?.[prim.material]?.pbrMetallicRoughness?.baseColorFactor
+        : undefined;
     const count = positions.length / 3;
     for (let t = 0; t + 2 < indices.length; t += 3) {
       const a = indices[t]!;
@@ -174,6 +186,12 @@ export function bakeTexels(glb: Glb, sizePx: number, image?: number): TexelMap {
           covered[at] = 1;
           exact[at] = inside ? 1 : 0;
           for (let k = 0; k < 3; k++) {
+            if (original && source) {
+              const offset = at * 4 + k;
+              source.data[offset] = Math.round(
+                original[offset]! * (factor?.[k] ?? 1) * paintAt(prim, a, b, c, w0, w1, w2, k),
+              );
+            }
             position[at * 3 + k] = w0 * p[a * 3 + k]! + w1 * p[b * 3 + k]! + w2 * p[c * 3 + k]!;
           }
           if (normals) {

@@ -270,7 +270,13 @@ export async function lodChain(
   });
   // The phone preview of the main file, beside the level renders.
   chain.artifacts.push(
-    await phonePreview(main, { candidate: "c1", spec, forward: settings.forward, resources }),
+    await phonePreview(main, {
+      reasons,
+      candidate: "c1",
+      spec,
+      forward: settings.forward,
+      resources,
+    }),
   );
 
   const now = options.now ?? (() => new Date());

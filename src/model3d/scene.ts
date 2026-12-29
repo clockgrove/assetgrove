@@ -257,6 +257,28 @@ export interface PosedPrimitive {
   material?: number;
 }
 
+/** Linear vertex paint at a surface sample. RGB implies opaque alpha. */
+export function paintAt(
+  prim: PosedPrimitive,
+  a: number,
+  b: number,
+  c: number,
+  wa: number,
+  wb: number,
+  wc: number,
+  channel: number,
+): number {
+  const colors = prim.colors;
+  if (!colors) return 1;
+  const width = colors.length / (prim.positions.length / 3);
+  if (channel >= width) return 1;
+  return (
+    wa * colors[a * width + channel]! +
+    wb * colors[b * width + channel]! +
+    wc * colors[c * width + channel]!
+  );
+}
+
 function triangleIndices(glb: Glb, primitive: { indices?: number; mode?: number }, count: number) {
   const mode = primitive.mode ?? 4;
   const raw =

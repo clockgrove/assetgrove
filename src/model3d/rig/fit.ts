@@ -6,7 +6,7 @@
 import { InputError } from "../../errors.ts";
 import { largest, smallest } from "../../extremes.ts";
 import type { Glb } from "../glb.ts";
-import { posedPrimitives } from "../scene.ts";
+import { type PosedPrimitive, posedPrimitives } from "../scene.ts";
 import { interiorFit } from "./interior.ts";
 import { add, cross, dot, length, normalize, rotY, rotate, scale, sub } from "./math.ts";
 import type { V3 } from "./math.ts";
@@ -14,16 +14,12 @@ import type { SkeletonTemplate, TemplateFoot } from "./template.ts";
 
 /** The mesh at rest: world-space primitives and every vertex in the facing frame. */
 export interface BakedMesh {
-  primitives: Array<{
-    /** World positions and normals at rest (the file's frame, in metres). */
-    positions: Float64Array;
-    normals?: Float64Array;
-    uvs?: Float64Array;
-    indices: Uint32Array;
-    material?: number;
-    /** Index of this primitive's first vertex in `facing`. */
-    first: number;
-  }>;
+  primitives: Array<
+    PosedPrimitive & {
+      /** Index of this primitive's first vertex in `facing`. */
+      first: number;
+    }
+  >;
   /** Every vertex in the facing frame (+z forward, +y up, +x left), flat xyz. */
   facing: Float64Array;
   count: number;
@@ -49,14 +45,7 @@ export function bakeMesh(glb: Glb, yaw: number): BakedMesh {
       ]);
       facing.set(f, (first + v) * 3);
     }
-    primitives.push({
-      positions: p.positions,
-      ...(p.normals && { normals: p.normals }),
-      ...(p.uvs && { uvs: p.uvs }),
-      indices: p.indices,
-      ...(p.material !== undefined && { material: p.material }),
-      first,
-    });
+    primitives.push({ ...p, first });
     first += n;
   }
   return { primitives, facing, count, yaw };
