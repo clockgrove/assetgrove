@@ -1,3 +1,11 @@
+import {
+  type AudioDuration,
+  ELEVEN_SOUND,
+  LYRIA_4,
+  SEED_AUDIO,
+  STABLE_AUDIO_25,
+  STABLE_AUDIO_30,
+} from "./audio/duration.ts";
 import { TRIPO_GAME, TRIPO_STANDARD, TRIPO_GAME_LIMIT, TRIPO_RIG } from "./gateway/tripo-models.ts";
 import type { ModelDeclarations } from "./model-declarations.ts";
 /**
@@ -204,6 +212,8 @@ export interface Route {
   imageModel?: ImageModel;
   /** Exact-duration audio covered by the ChatGPT plan. */
   codexSound?: true;
+  /** Output bounds alone, independent of kinds, seed support and mastering. */
+  audioDuration?: AudioDuration;
   /**
    * An audio model's limits, set on an adapter's model route only: the kinds it makes and
    * the durations it takes, in seconds, inclusive. A kind outside them is refused at plan (exit 2
@@ -211,10 +221,8 @@ export interface Route {
    * both before any reservation. The model takes no seed, so a route setting `supportsSeed` is
    * refused. Kept by an override of the same provider and model, dropped by one that changes either.
    */
-  audioModel?: {
+  audioModel?: AudioDuration & {
     kinds: readonly AudioKind[];
-    minDurationS: number;
-    maxDurationS: number;
     /** Set where the model takes input audio: the length of file it accepts, in seconds. */
     inputAudio?: { minDurationS: number; maxDurationS: number };
   };
@@ -449,6 +457,7 @@ const stableAudio25Route: Route = {
 export const STABILITY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
   "stable-audio-3.0": {
     model: "stable-audio-3.0",
+    audioDuration: STABLE_AUDIO_30,
     estimatedCostUsd: STABLE_AUDIO_USD,
     supportsSeed: true,
     outputGrant: stabilityAudioGrant,
@@ -555,7 +564,7 @@ const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
 
 /** The Stability adapter's default routes: audio on Stable Audio 2.5. */
 export const STABILITY_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
-  audio: stableAudio25Route,
+  audio: { ...stableAudio25Route, audioDuration: STABLE_AUDIO_25 },
 };
 
 /**
@@ -567,6 +576,7 @@ export const STABILITY_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
 export const ELEVENLABS_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
   audio: {
     model: "eleven_text_to_sound_v3",
+    audioDuration: ELEVEN_SOUND,
     estimatedCostUsd: 0.06,
     providerOptions: { elevenlabs: { sampleRate: 44100 } },
     outputGrant: {
@@ -2021,6 +2031,7 @@ export const OPENROUTER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
   ),
   [AUDIO_OPERATION]: {
     model: "bytedance-seed/seed-audio-1-0",
+    audioDuration: SEED_AUDIO,
     estimatedCostUsd: 0.3,
     supportsSeed: false,
     outputGrant: {
@@ -2049,8 +2060,7 @@ export const OPENROUTER_MODEL_ROUTES: Readonly<Record<string, Route>> = {
     supportsSeed: false,
     audioModel: {
       kinds: ["music"],
-      minDurationS: 45,
-      maxDurationS: 307,
+      ...LYRIA_4,
       inputAudio: { minDurationS: 3, maxDurationS: 307 },
     },
     outputGrant: {

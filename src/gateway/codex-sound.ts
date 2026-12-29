@@ -1,3 +1,4 @@
+import { SOUND_MAX_S } from "../audio/duration.ts";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -264,7 +265,7 @@ async function generate(cwd: string, request: AudioRequest | SpeechRequest) {
       !AUDIO_GUIDANCE.safeParse(request.audioGuidance).success) ||
     !seconds ||
     seconds < 0.1 ||
-    seconds > ("voice" in request ? MAX_SPEECH_SECONDS : 180) ||
+    seconds > ("voice" in request ? MAX_SPEECH_SECONDS : SOUND_MAX_S) ||
     !Number.isInteger(seconds * 10) ||
     ("inputAudio" in request && request.inputAudio?.length)
   )

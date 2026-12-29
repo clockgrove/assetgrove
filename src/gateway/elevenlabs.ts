@@ -1,3 +1,4 @@
+import { ELEVEN_SOUND, fitsDuration } from "../audio/duration.ts";
 import { randomUUID } from "node:crypto";
 import type { ElevenLabs, ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { BudgetExceededError } from "../budget.ts";
@@ -21,8 +22,8 @@ export const ELEVENLABS_BASE_URL = "https://api.elevenlabs.io";
 /** The published price of generated sound effects, in USD a minute. */
 export const ELEVENLABS_USD_PER_MINUTE = 0.12;
 /** The API's longest clip, in seconds; the cost of a call that asks for no duration. */
-export const ELEVENLABS_MAX_DURATION_S = 30;
-export const ELEVENLABS_MIN_DURATION_S = 0.5;
+export const ELEVENLABS_MAX_DURATION_S = ELEVEN_SOUND.maxDurationS;
+export const ELEVENLABS_MIN_DURATION_S = ELEVEN_SOUND.minDurationS;
 export const ELEVENLABS_SAMPLE_RATES = [8000, 16000, 22050, 24000, 32000, 44100, 48000] as const;
 export const ELEVENLABS_DEFAULT_SAMPLE_RATE = 44100;
 
@@ -109,10 +110,7 @@ export class ElevenLabsProvider implements GenerationProvider {
   estimate(request: AudioRequest, kind: CallKind): number {
     if (kind !== "audio") throw new ProviderError("elevenlabs's adapter serves audio only");
     const duration = request.durationS;
-    if (
-      duration !== undefined &&
-      !(duration >= ELEVENLABS_MIN_DURATION_S && duration <= ELEVENLABS_MAX_DURATION_S)
-    ) {
+    if (duration !== undefined && !fitsDuration(duration, ELEVEN_SOUND)) {
       throw new ProviderError(
         `elevenlabs: durationS ${duration} is outside ${ELEVENLABS_MIN_DURATION_S} to ${ELEVENLABS_MAX_DURATION_S} seconds`,
       );

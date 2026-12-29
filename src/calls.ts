@@ -1,3 +1,4 @@
+import { checkAudioDuration } from "./audio/duration.ts";
 import { retryDelay } from "./picture-check.ts";
 import { speechPrice } from "./audio/speech-price.ts";
 import { voiceSchema, direction } from "./speech.ts";
@@ -1131,7 +1132,7 @@ export class Caller {
   /**
    * One audio generation (docs/extensions.md): the closed AudioParameters set, any other key refused by name; `seed` sent only on a route that has one,
    * and each other parameter only to an adapter that maps it, refused before any spend otherwise.
-   * The prompt policy covers the prompt. A route with an audio model's limits (`Route.audioModel`)
+   * The prompt policy covers the prompt. A route with an audio model's limits
    * refuses a duration outside them before any reservation. The result must be a WAV or an MP3,
    * each checked by its own bytes: anything else is refused at intake, after the call settles (the
    * vendor has charged it).
@@ -1170,15 +1171,12 @@ export class Caller {
           `route unavailable: the ${operation} call passes ${name}, which provider "${served.id}" (${adapter} adapter) does not map; route ${operation} to a provider whose adapter declares it`,
         );
     const bounds = route.audioModel;
-    const d = given.durationS;
-    if (
-      bounds !== undefined &&
-      d !== undefined &&
-      !(d >= bounds.minDurationS && d <= bounds.maxDurationS)
-    )
-      throw new InputError(
-        `the ${operation} call asks for ${d} s, but route ${served.id}:${operation}:${route.model} makes ${bounds.minDurationS} s to ${bounds.maxDurationS} s`,
-      );
+    checkAudioDuration(
+      route,
+      given.durationS,
+      `the ${operation} call`,
+      `${served.id}:${operation}:${route.model}`,
+    );
     const inputs = options.inputs ?? [];
     if (inputs.length > 0) {
       if (bounds?.inputAudio === undefined)

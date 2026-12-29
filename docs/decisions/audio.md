@@ -84,6 +84,10 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 - **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) has a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
 - **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here (`src/gateway/openrouter.ts`): `@ai-sdk/openai-compatible` reads no `delta.audio`.
 
+## Check the requested length before spend
+
+Planning counts loop overlap and the overhang margin. Both planning and direct calls check the route's output range before reserving, so an impossible request costs no policy or generation call. Adapters check the same ranges for callers outside core. A duration limit alone says nothing about accepted kinds, seeds, input audio or trimming, so routes can declare it independently of `audioModel`. Codex Sound also requires tenths of a second.
+
 ## Audio adapters: ElevenLabs through its SDK, Stability over REST
 
 - **ElevenLabs** uses its official SDK, `@elevenlabs/elevenlabs-js` 2.81.0, with core's guarded `fetch` and retries off: it never repeats a paid call.
