@@ -71,7 +71,11 @@ function pngWidth(bytes: Uint8Array | string): number | undefined {
 type FrameDurationMs = ExtensionContext["raster"]["frameDurationMs"];
 
 /** Godot plays cells in list order. At 1000 fps each unit of relative duration is one ms. */
-function playback(layout: FrameLayout, profile: FamiliesContext["profile"], frameDurationMs: FrameDurationMs) {
+function playback(
+  layout: FrameLayout,
+  profile: FamiliesContext["profile"],
+  frameDurationMs: FrameDurationMs,
+) {
   const { direction } = layout;
   const times = layout.durationsMs?.map((_, i) => frameDurationMs(layout, profile, i));
   const variable = times?.some((ms) => ms !== times[0]);

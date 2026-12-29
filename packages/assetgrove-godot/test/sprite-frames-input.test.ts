@@ -354,8 +354,15 @@ test("SpriteFrames takes both its default speed and individual holds from core",
   const base = context(scripted(seen, { ok: true, errors: [] }));
   const frames = { count: 2, width: 16, height: 16, durationsMs: [50, 150] };
   const families = [{ ...base.families[0]!, frames }];
-  await (timed.write as typeof write)({ ...base, families }, options, targetReader({ "game/characters/fern-idle.png.import": "[remap]\n" }));
+  await (timed.write as typeof write)(
+    { ...base, families },
+    options,
+    targetReader({ "game/characters/fern-idle.png.import": "[remap]\n" }),
+  );
   const input = JSON.parse(String(seen[0]!.files![INPUT_PATH])) as BuildInput;
   assert.equal(input.speed, 8);
-  assert.deepEqual(input.animations[0]!.playback, [[0, 60], [1, 160]]);
+  assert.deepEqual(input.animations[0]!.playback, [
+    [0, 60],
+    [1, 160],
+  ]);
 });
