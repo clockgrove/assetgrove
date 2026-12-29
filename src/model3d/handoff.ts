@@ -246,8 +246,8 @@ async function compressChecked(
   if (!validator.passed) {
     throw new InputError(`refused: ${name} compressed fails the validator: ${validator.reason}`);
   }
-  const before = measure(parseGlb(bytes));
-  const after = measure(parseGlb(await uncompressedGlb(made.bytes)));
+  const before = measure({ ...parseGlb(bytes), resources: beside });
+  const after = measure({ ...parseGlb(await uncompressedGlb(made.bytes)), resources: beside });
   const differ = (Object.keys(before) as Array<keyof typeof before>).filter(
     (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
   );
