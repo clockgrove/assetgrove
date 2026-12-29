@@ -132,6 +132,29 @@ export const AUDIO_OPERATION = "audio";
 /** Image-to-video for animation cycles: the operation that holds the video default route. */
 export const VIDEO_OPERATION = "video";
 
+/** Stored verbatim in journals, approvals and grants. */
+export function routeName(provider: string | undefined, operation: string, model: string): string {
+  return `${provider}:${operation}:${model}`;
+}
+
+/** Each field can contain colons. Only a recorded call tells us where its provider ends. */
+export function readCallRoute(call: unknown) {
+  const { route, operation, model } = (call ?? {}) as {
+    route?: unknown;
+    operation?: unknown;
+    model?: unknown;
+  };
+  if (typeof route !== "string") return undefined;
+  if (typeof operation === "string" && typeof model === "string") {
+    const suffix = routeName("", operation, model);
+    if (route.length > suffix.length && route.endsWith(suffix))
+      return { provider: route.slice(0, -suffix.length), model };
+  }
+  // Older cards and incomplete calls have only the route text.
+  const [provider, , ...rest] = route.split(":");
+  return { provider, model: rest.length ? rest.join(":") : undefined };
+}
+
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
   /** A stock generation route can choose another model for smaller meshes. */
@@ -1736,7 +1759,7 @@ export function resolveRoute(
       );
   }
   if (route.imageModel !== undefined) {
-    const name = `${provider.id}:${operation}:${route.model}`;
+    const name = routeName(provider.id, operation, route.model);
     const refuse = (reason: string) =>
       new RouteUnavailableError(
         operation,
@@ -1764,7 +1787,7 @@ export function resolveRoute(
   if (route.audioModel !== undefined && route.supportsSeed === true)
     throw new RouteUnavailableError(
       operation,
-      `route unavailable: route ${provider.id}:${operation}:${route.model} (${what}) sets supportsSeed, but the model takes no seed; remove supportsSeed from the route in the developer settings`,
+      `route unavailable: route ${routeName(provider.id, operation, route.model)} (${what}) sets supportsSeed, but the model takes no seed; remove supportsSeed from the route in the developer settings`,
     );
   if (route.imagePricing !== undefined)
     // The plan's estimate is the worst case at the route's own size and quality.

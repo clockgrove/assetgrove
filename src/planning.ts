@@ -60,6 +60,7 @@ import { thresholdsFor } from "./animation/templates.ts";
 import { pixelRendering, resolveStyle, type ResolvedStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
+  routeName,
   IDENTITY_CAST_OPERATION,
   IDENTITY_CHECK_OPERATION,
   BRIEF_CLAMP_OPERATION,
@@ -558,7 +559,7 @@ async function prepare(
   });
   if (runOptions.seed !== undefined && !generationRoute.supportsSeed)
     throw new InputError(
-      `generation route ${generationRoute.provider ?? "provider"}:${generationOperation}:${generationRoute.model} does not support the requested seed: ${generationRoute.imageModel?.noSeed ?? "the route does not set supportsSeed"}`,
+      `generation route ${routeName(generationRoute.provider ?? "provider", generationOperation, generationRoute.model)} does not support the requested seed: ${generationRoute.imageModel?.noSeed ?? "the route does not set supportsSeed"}`,
     );
   const { brief, clamps, questions } = prepareBrief(originalBrief, doc.data, choices?.clamps);
   const briefText = briefTextOf(brief);

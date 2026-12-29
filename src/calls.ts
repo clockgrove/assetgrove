@@ -64,7 +64,13 @@ import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
-import { meshRoute, OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
+import {
+  routeName,
+  meshRoute,
+  OPERATION_SENDS,
+  RouteUnavailableError,
+  visionForecastUsd,
+} from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 import { opaqueRoute } from "./full-frame.ts";
@@ -228,7 +234,7 @@ export class Caller {
     )
       this.provider.checkPrompt(prompt, operation);
     const served = this.serve(route, operation);
-    const name = `${served.id}:${operation}:${route.model}`;
+    const name = routeName(served.id, operation, route.model);
     // The backstop for an image no plan step declared: refused before it is reserved.
     const local = new Map(
       [...references, ...(styleSent ?? [])].flatMap((r) => {
@@ -969,7 +975,7 @@ export class Caller {
     let languageImage: LanguageImageSettings | undefined;
     let forecastUsd: number | undefined;
     if (route.imageModel !== undefined) {
-      const name = `${this.serve(route, operation).id}:${operation}:${route.model}`;
+      const name = routeName(this.serve(route, operation).id, operation, route.model);
       const sent = languageImageSettings(
         route.model,
         route.imageModel,
@@ -1171,18 +1177,14 @@ export class Caller {
           `route unavailable: the ${operation} call passes ${name}, which provider "${served.id}" (${adapter} adapter) does not map; route ${operation} to a provider whose adapter declares it`,
         );
     const bounds = route.audioModel;
-    checkAudioDuration(
-      route,
-      given.durationS,
-      `the ${operation} call`,
-      `${served.id}:${operation}:${route.model}`,
-    );
+    const name = routeName(served.id, operation, route.model);
+    checkAudioDuration(route, given.durationS, `the ${operation} call`, name);
     const inputs = options.inputs ?? [];
     if (inputs.length > 0) {
       if (bounds?.inputAudio === undefined)
         throw new RouteUnavailableError(
           operation,
-          `route unavailable: the ${operation} call passes input audio, which route ${served.id}:${operation}:${route.model} does not take; route ${operation} to a model that does`,
+          `route unavailable: the ${operation} call passes input audio, which route ${name} does not take; route ${operation} to a model that does`,
         );
       for (const input of inputs)
         if (!isWav(input) && !isMp3(input))
@@ -1237,7 +1239,7 @@ export class Caller {
     if (audio === undefined) throw new ProviderError(`the ${operation} call returned no audio`);
     if (!isWav(audio) && !isMp3(audio))
       throw new ProviderError(
-        `refused at intake: the ${operation} call's route ${served.id}:${operation}:${route.model} returned ${audio.mediaType || "an unnamed media type"}, not a WAV or an MP3; nothing is decoded from another format`,
+        `refused at intake: the ${operation} call's route ${name} returned ${audio.mediaType || "an unnamed media type"}, not a WAV or an MP3; nothing is decoded from another format`,
       );
     return audio;
   }

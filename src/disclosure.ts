@@ -10,6 +10,7 @@ import { join, relative, resolve } from "node:path";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
 import { mediaOf } from "./media.ts";
 import type { KindMedia } from "./media.ts";
+import { readCallRoute } from "./routes.ts";
 import { upstreamOf } from "./dataflows.ts";
 import { canCarryCredentials, readCredentials } from "./credentials.ts";
 import { markableMediaType } from "./handoff/mark-check.ts";
@@ -122,7 +123,7 @@ function soundOf(
   let optOut: DisclosureSound["trainingOptOut"];
   for (const call of calls) {
     if (typeof call?.model === "string" && models.size === 0) models.add(call.model);
-    const provider = typeof call?.route === "string" ? call.route.split(":")[0] : undefined;
+    const provider = readCallRoute(call)?.provider;
     if (provider) providers.add(provider);
     if (typeof call?.outputGrant?.plan === "string") plans.add(call.outputGrant.plan);
     if (call?.outputGrant?.exclusive === false) exclusive = false;
@@ -304,14 +305,12 @@ export async function disclose(
     const named = new Set<string>();
     const vendorNames = new Set<string>();
     for (const call of calls) {
-      const fields = call as { route?: unknown; model?: unknown } | null;
-      const route = typeof fields?.route === "string" ? fields.route.split(":") : [];
-      const providerId = route[0];
-      if (route.length < 3 || !providerId) continue;
+      const route = readCallRoute(call);
+      if (!route?.provider || route.model === undefined) continue;
+      const { provider: providerId, model } = route;
       named.add(providerId);
       const entry = options.settings?.providers[providerId] ?? {};
       const adapter = options.settings === undefined ? undefined : adapterOf(providerId, entry);
-      const model = route.slice(2).join(":");
       const vendor = adapter === undefined ? null : upstreamOf(adapter, model);
       if (vendor !== null) vendorNames.add(vendor);
     }
