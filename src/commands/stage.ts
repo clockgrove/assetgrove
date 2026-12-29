@@ -39,6 +39,7 @@ import {
   dryRunOutcome,
   formatWork,
   formatPlan,
+  withPolicyCalls,
   formatRun,
   formatStyleReferences,
   refusal,
@@ -409,9 +410,13 @@ export async function runStage(
         ? formatWork("stage", work)
         : [formatPlan(plan, work), ...formatStyleReferences(work)].join("\n"),
       ledger.forProfile(profile.value),
-      multi
-        ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }
-        : (plan as unknown as Record<string, unknown>),
+      {
+        ...(multi
+          ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }
+          : plan),
+        calls: work.jobs.reduce((n, j) => n + j.count, 0),
+        perRequest: withPolicyCalls(work, multi ? [] : plan.perRequest),
+      },
       generator?.deliveryColor?.(profile.value, bible.value.palette) ??
         (Object.values(generator?.operations ?? {}).includes("image")
           ? resolveStyle(profile.value.style, bible.value.palette).color

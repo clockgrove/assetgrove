@@ -26,7 +26,7 @@ import { InputError } from "../errors.ts";
 import { specForQa, loadProfile } from "../inputs.ts";
 import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { dryRunOutcome, refusal, usd } from "./result.ts";
+import { dryRunOutcome, refusal, formatWork, withPolicyCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
@@ -393,7 +393,7 @@ Exits 5 when any check fails; every failed check names its frame.`,
     const acrossUsd = acrossPlan?.estimatedCostUsd ?? 0;
     if (args.dryRun) {
       const human = [
-        `dry run: ${targets.length} strip(s), ${plan.calls + (acrossPlan ? acrossPlan.flickerCalls + acrossPlan.identityCalls : 0)} planned call(s), nothing spent`,
+        formatWork(`${targets.length} strip(s)`, work),
         ...plan.perFamily.map(
           (f) =>
             `  ${f.family}: ${f.flickerCalls} flicker call(s)  ${plan.model}; ${f.holeCalls} holes call(s)  ${plan.holesModel}` +
@@ -406,8 +406,6 @@ Exits 5 when any check fails; every failed check names its frame.`,
               `  across directions: ${acrossPlan.flickerCalls} flicker call(s); ${acrossPlan.identityCalls} identity call(s)`,
             ]
           : []),
-        `forecast ${usd(plan.estimateUsd + acrossUsd)} against a $${capUsd.toFixed(2)} cap` +
-          (plan.estimateUsd + acrossUsd <= capUsd + 1e-9 ? "" : " (over the cap)"),
       ].join("\n");
       const ledger = targets.reduce(
         (l, t) => l.forProfile(t.profile),
@@ -415,6 +413,8 @@ Exits 5 when any check fails; every failed check names its frame.`,
       );
       return dryRunOutcome(work, human, ledger, {
         ...plan,
+        calls: work.jobs.reduce((n, j) => n + j.count, 0),
+        perRequest: withPolicyCalls(work, []),
         ...(acrossPlan && { across: acrossPlan }),
       } as unknown as Record<string, unknown>);
     }

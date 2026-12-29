@@ -154,10 +154,10 @@ test("animation-qa: --dry-run forecasts the flicker calls and refuses over the c
   const plan = doc(ok).plan;
   assert.equal(plan.perFamily[0].flickerCalls, 8);
   assert.ok(plan.perFamily[0].holeCalls > 0, "the crossing legs enclose see-through areas");
-  assert.equal(plan.calls, 8 + plan.perFamily[0].holeCalls);
+  assert.equal(plan.calls, 8 + plan.perFamily[0].holeCalls + 1);
   assert.equal(
     plan.estimateUsd.toFixed(3),
-    (0.001 * 8 + 0.001 * plan.perFamily[0].holeCalls).toFixed(3),
+    (0.001 + 0.001 * 8 + 0.001 * plan.perFamily[0].holeCalls).toFixed(3),
   );
   const over = await cli([...args, "--cap", "0.001"]);
   assert.equal(over.code, 3);
@@ -168,6 +168,45 @@ test("animation-qa: --dry-run forecasts the flicker calls and refuses over the c
   // A missing key fails only at the call, so the cap refuses first.
   assert.equal(refused.code, 3, refused.stderr);
   assert.equal(doc(refused).error.code, "cap_refused");
+});
+
+test("frame-total includes policy in the forecast line and verdict", async () => {
+  const { root } = await setup(undefined, { count: 8, style: "painterly", motion: "walk" });
+  const args = [
+    "fix-frame",
+    "--strip",
+    join(root, "walk.png"),
+    "--family",
+    "walk",
+    "--profile",
+    join(root, "profile.json"),
+    "--frame",
+    "3",
+    "--from",
+    "2",
+    "--out",
+    join(root, "fixed"),
+    "--dry-run",
+    "--cap",
+    "0.132",
+  ];
+  const r = await cli([...args, "--json"]);
+  assert.equal(r.code, 3, r.stdout + r.stderr);
+  const d = doc(r);
+  assert.equal(d.plan.estimateUsd, d.forecastUsd);
+  assert.equal(d.plan.withinCap, false);
+  assert.equal(d.error.code, "cap_refused");
+  assert.equal(d.capSource, "flag");
+  assert.equal(d.capUsd, 0.132);
+  assert.equal(d.forecastUsd.toFixed(6), "0.132848");
+  const text = await cli(args);
+  const line = text.stdout.split(/\r?\n/).find((line) => line.includes("--cap"));
+  assert.deepEqual(
+    line?.match(/\$[\d.]+/g),
+    [`$${d.forecastUsd.toFixed(4)}`, `$${d.capUsd.toFixed(2)}`],
+    text.stdout,
+  );
+  assert.ok(text.stdout.includes("prompt-policy"));
 });
 
 test("fix-frame: regenerates only that frame and records it in provenance", async () => {
@@ -204,7 +243,7 @@ test("fix-frame: regenerates only that frame and records it in provenance", asyn
   ];
   const dry = await cli([...base, "--dry-run", "--json"]);
   assert.equal(dry.code, 0, dry.stderr);
-  assert.equal(doc(dry).plan.calls, 2);
+  assert.equal(doc(dry).plan.calls, 3);
   assert.equal((await cli([...base, "--dry-run", "--cap", "0.01", "--json"])).code, 3);
   declareLimit("vercel-ai-gateway", { kind: "prepaid", usd: 5 });
   assert.equal((await cli([...base, "--json"])).code, 4, "no key and no script: provider error");

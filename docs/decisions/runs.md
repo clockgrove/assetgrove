@@ -6,6 +6,7 @@ Confirmation, the run journal, estimates and the gate need a request's work and 
 
 - It returns a WorkPlan (`src/runs/plan.ts`): the jobs covering every call the request can make, `forecastUsd`, the cap, `paid`, each input file's sha256, every other option with schema defaults, the digest and the run directory.
 - It runs the prompt policy's blocklist on the request's prompt text. A request with prompt text plans one `prompt-policy` job, so the forecast counts the model check.
+- Dry-run plan totals, call counts and cap lines use the whole WorkPlan so they agree with refusal. Command estimates cover only their own steps. Policy belongs to the request, even when it spans multiple models. Ledger limits are separate from the run cap.
 - The digest is the sha256 of the canonical JSON of `{command, round, inputs, options, jobs, forecastUsd, capUsd, policyTextSha256}`. `canonicalJson` is hand-written: it must be byte-for-byte deterministic, and for plain JSON, sorted keys and ECMAScript number form are what RFC 8785 prescribes.
 - The run directory is `<runs>/r-<first 16 hex>/` (`--runs`, default `.assetgrove/runs`; `apply`'s is `--out`), and its `request.json` holds the WorkPlan. The same request run again uses the same directory.
 - `--dry-run` and `estimate {command, args}` return the WorkPlan.

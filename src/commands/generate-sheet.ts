@@ -29,7 +29,13 @@ import { loadIdentity } from "../identity.ts";
 import { loadSourceReference } from "../image/region.ts";
 import { bibleInputPaths, sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import { formatImport } from "./import.ts";
-import { dryRunOutcome, formatStyleReferences, refusal, usd } from "./result.ts";
+import {
+  dryRunOutcome,
+  formatStyleReferences,
+  refusal,
+  withPolicyCalls,
+  formatCalls,
+} from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import {
@@ -359,20 +365,15 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       choice,
     } = await prepare(args, ctx);
     if (args.dryRun) {
-      const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
+      const planned = withPolicyCalls(work, perCall);
       const plan = {
         kind: video ? "video" : "sheet",
-        calls: perCall.length,
-        perCall,
-        estimateUsd,
-        capUsd,
-        withinCap: estimateUsd <= capUsd + 1e-9,
+        calls: planned.length,
+        perCall: planned,
       };
       const human = [
-        `dry run: one generated ${video ? "video cycle" : "sheet"}, ${perCall.length} planned call(s), nothing spent`,
-        ...perCall.map((c) => `  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)}`),
-        `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
-          (plan.withinCap ? "" : " (over the cap)"),
+        `dry run: one generated ${video ? "video cycle" : "sheet"}, ${plan.calls} planned call(s), nothing spent`,
+        ...formatCalls(work, planned),
         ...formatStyleReferences(work),
       ].join("\n");
       return dryRunOutcome(

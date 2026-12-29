@@ -16,6 +16,7 @@ import { loadSourceReference } from "../../src/image/region.ts";
 import { loadPhotos } from "../../src/turnaround.ts";
 import { run } from "../../src/cli/main.ts";
 import { loadExtensions } from "../../src/extensions/registry.ts";
+import { DEFAULT_ROUND, requestDigest } from "../../src/runs/plan.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import {
   GROUPING_MAX_OUTPUT_TOKENS,
@@ -387,7 +388,70 @@ test("pick reports a validator rejection as validator_rejected with the result",
   assert.equal(d["validator"].accepted, false);
 });
 
-test("generate-sheet --dry-run forecasts the sheet and grouping calls without a key", async () => {
+async function cappedSheet() {
+  const { base } = await files();
+  return ["generate-sheet", ...base.slice(0, 6), "--dry-run", "--cap", "0.25"];
+}
+
+test("sheet-boundary includes policy in the cap verdict and displayed forecast", async () => {
+  const args = await cappedSheet();
+  const result = await kitCli([...args, "--json"]);
+  const d = doc(result);
+  assert.equal(result.code, 3);
+  assert.equal(d.plan.withinCap, false);
+  assert.equal(d.plan.estimateUsd, d.forecastUsd);
+  assert.equal(d.error.code, "cap_refused");
+  assert.equal(d.capSource, "flag");
+  assert.equal(d.capUsd, 0.25);
+  assert.equal(d.forecastUsd.toFixed(6), "0.250664");
+  const text = await kitCli(args);
+  const line = text.stdout.split(/\r?\n/).find((line) => line.includes("--cap"));
+  assert.deepEqual(
+    line?.match(/\$[\d.]+/g),
+    [`$${d.forecastUsd.toFixed(4)}`, `$${d.capUsd.toFixed(2)}`],
+    text.stdout,
+  );
+});
+
+test("sheet-identity preserves the forecast, digest and refusal", async () => {
+  const result = await kitCli([...(await cappedSheet()), "--json"]);
+  const d = doc(result);
+  assert.equal(result.code, 3);
+  assert.equal(d.error.code, "cap_refused");
+  assert.equal(d.forecastUsd.toFixed(6), "0.250664");
+  assert.equal(
+    d.digest,
+    requestDigest({
+      command: "generate-sheet",
+      round: DEFAULT_ROUND,
+      inputs: d.inputs,
+      options: d.options,
+      jobs: d.jobs,
+      forecastUsd: d.forecastUsd,
+      capUsd: 0.25,
+      policyTextSha256: d.policyTextSha256,
+    }),
+  );
+});
+
+test("stage-total refuses when only the policy cost exceeds the cap", async () => {
+  const { base } = await files();
+  const args = ["stage", ...base, "--dry-run", "--json"];
+  const total = doc(await kitCli(args)).forecastUsd;
+  for (const [cap, ok] of [
+    [total - 0.0005, false],
+    [total, true],
+  ] as const) {
+    const result = await kitCli([...args, "--cap", String(cap)]);
+    const d = doc(result);
+    assert.equal(result.code, ok ? 0 : 3);
+    assert.equal(d.plan.withinCap, ok);
+    assert.equal(d.plan.estimateUsd, total);
+    assert.equal(d.plan.perRequest.at(-1).operation, "prompt-policy");
+  }
+});
+
+test("sheet-policy: generate-sheet --dry-run forecasts the sheet and grouping calls without a key", async () => {
   const { world, base } = await files();
   const r = await cli(["generate-sheet", ...base.slice(0, 6), "--dry-run", "--json"], noKey());
   assert.equal(r.code, 0, r.stderr);
@@ -397,7 +461,7 @@ test("generate-sheet --dry-run forecasts the sheet and grouping calls without a 
   assert.deepEqual(
     d.plan.perCall.map((c: { operation: string }) => c.operation),
     // Up to 24 sheet-blob decisions on blobs slicing cannot tell by area: an upper bound.
-    ["sheet", ...Array<string>(24).fill("sheet-blob"), "vision"],
+    ["sheet", ...Array<string>(24).fill("sheet-blob"), "vision", "prompt-policy"],
   );
   // The grouping proposal is forecast at the most a capped call within the plan's allowance can
   // cost, not at the vision route's flat estimate.
@@ -407,7 +471,13 @@ test("generate-sheet --dry-run forecasts the sheet and grouping calls without a 
       prices.inputUsdPerMillion +
       GROUPING_MAX_OUTPUT_TOKENS * prices.outputUsdPerMillion) /
     1e6;
-  const vision = d.plan.perCall.at(-1) as { estimatedCostUsd: number };
+  assert.equal(d.plan.calls, d.plan.perCall.length);
+  const sum = d.plan.perCall.reduce(
+    (n: number, c: { estimatedCostUsd: number }) => n + c.estimatedCostUsd,
+    0,
+  );
+  assert.ok(Math.abs(sum - d.forecastUsd) < 1e-9);
+  const vision = d.plan.perCall.at(-2) as { estimatedCostUsd: number };
   assert.ok(Math.abs(vision.estimatedCostUsd - grouping) < 1e-9, String(vision.estimatedCostUsd));
   assert.equal((await readdir(world.dir)).includes("imports"), false);
   const over = await cli([

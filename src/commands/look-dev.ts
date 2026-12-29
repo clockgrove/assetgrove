@@ -12,7 +12,7 @@ import { checkLikeness, subjectOf } from "../request.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import { readProvenance } from "../model3d/rig/command.ts";
 import { checkSpecValues } from "../paths.ts";
-import { dryRunOutcome, formatRun, refusal, usd } from "./result.ts";
+import { dryRunOutcome, formatRun, refusal, withPolicyCalls, formatCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import {
@@ -168,20 +168,13 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
     const { spec, bible, profile, providers, routes, capUsd, plan, work, model, provenance } =
       await prepare(args, ctx);
     if (args.dryRun) {
+      const calls = withPolicyCalls(work, plan.calls);
       const human = [
-        `look-dev: ${plan.calls.length} call(s), forecast ${usd(plan.estimateUsd)} against the $${plan.capUsd.toFixed(2)} cap`,
-        ...plan.calls.map(
-          (c) =>
-            `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ${usd(c.estimatedCostUsd)}`,
-        ),
+        `look-dev: ${calls.length} call(s)`,
+        ...formatCalls(work, calls),
         `  seasons: ${plan.seasons.join(", ")}`,
       ].join("\n");
-      return dryRunOutcome(
-        work,
-        human,
-        ledger.forProfile(profile.value),
-        plan as unknown as Record<string, unknown>,
-      );
+      return dryRunOutcome(work, human, ledger.forProfile(profile.value), { ...plan, calls });
     }
     // The runner opened the request's run directory `<runs>/r-<16 hex>/`; look-dev runs in it.
     const dir = ctx.run?.dir ?? work.runDir;
