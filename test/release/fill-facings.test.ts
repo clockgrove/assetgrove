@@ -1,4 +1,5 @@
 import "../fixtures/env.ts";
+import { checkStyles, json, run, styles } from "../fixtures/style-slots.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
@@ -200,6 +201,20 @@ test("fill-facings generates each missing direction and imports the west as a mi
       f.template,
     ]),
     [["west", "walk-west", "none"]],
+  );
+});
+
+test("fill-facings excludes the subject before filling style slots", async () => {
+  const { w, args } = await world(["north", "south"]);
+  const { hashes } = await styles(w, "png", true);
+  const flags = [...args, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
+  const dry = await run(...flags, "--dry-run");
+  const { imports } = await run(...flags);
+  checkStyles(
+    dry.styleReferences,
+    (await json(join(imports[0].importDir, "import.json"))).generation.calls,
+    "sheet",
+    hashes,
   );
 });
 
