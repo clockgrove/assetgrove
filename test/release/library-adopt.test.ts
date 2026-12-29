@@ -74,10 +74,15 @@ const PNG_STRIP = (): HandedOffMedia => ({
   extension: "png",
 });
 
-async function handedOff(provenanceLayout?: string, made: HandedOffMedia = PNG_STRIP()) {
+async function handedOff(
+  provenanceLayout?: string,
+  made: HandedOffMedia = PNG_STRIP(),
+  style?: StyleProfile,
+) {
   const targetDir = await mkdtemp(join(tmpdir(), "assetgrove-adopt-"));
   const png = made.mediaType === "image/png";
   const profile = syntheticProfile({
+    ...(style && { style }),
     handoff: [
       { preset: "manifest" },
       ...(png ? [{ preset: "atlas-json", options: { shape: "array" } }] : []),
@@ -246,9 +251,13 @@ test("a provenance file of another name keeps its card source and gets the adopt
 
 async function adoptPixel(style: StyleProfile | undefined, alpha = 100) {
   useAttended();
-  const { targetDir, media, original, profile, reviewPath } = await handedOff();
+  const { targetDir, media, original, profile, reviewPath } = await handedOff(
+    undefined,
+    PNG_STRIP(),
+    style,
+  );
   const profilePath = join(targetDir, "profile.json");
-  await writeFile(profilePath, JSON.stringify({ ...profile, style }));
+  await writeFile(profilePath, JSON.stringify(profile));
   const raster = createRaster(64, 8);
   raster.data[3] = alpha;
   await writeFile(media, encodePng(raster));
@@ -271,9 +280,13 @@ for (const [name, style] of [
 ] as const) {
   test(`pixel alpha rejects ${name} binary before adoption`, async () => {
     const { outcome, count } = await adoptPixel(style);
-    assert.equal(outcome.error?.code, "qa_found_nothing", outcome.error?.message);
+    assert.equal(outcome.error?.code, "qa_found_nothing");
     assert.equal(outcome.exitCode, 5);
-    assert.ok(outcome.error.message.includes("transparency: 1 of 512 pixels have partial alpha"));
+    const qa = outcome.fields["qa"] as { check: string; passed: boolean; reason: string }[];
+    const transparency = qa.find((r) => r.check === "transparency");
+    assert.equal(transparency?.passed, false);
+    assert.equal(transparency.reason.split(" ")[0], "1");
+    assert.ok(outcome.error.message.includes(transparency.reason));
     assert.equal(count, 1);
   });
 }

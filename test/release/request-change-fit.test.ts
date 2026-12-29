@@ -105,7 +105,7 @@ test("pixel alpha change rejects one partial pixel in an unframed picture", asyn
       context(),
     ),
   );
-  assert.equal(outcome.error?.code, "qa_found_nothing", outcome.error?.message);
+  assert.equal(outcome.error?.code, "qa_found_nothing");
   const run = await readRun(outcome.fields["runDir"] as string);
   const check = run.rejections?.[0]?.reasons.find((r) => r.check === "transparency");
   assert.equal(check?.passed, false);
