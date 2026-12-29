@@ -1,4 +1,3 @@
-import { missingAnswer } from "../picture-check.ts";
 import { InputError } from "../errors.ts";
 import { readFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
@@ -32,7 +31,7 @@ import {
   buildWorkPlan,
   paidBy,
 } from "../runs/plan.ts";
-import { dryRunOutcome, formatRun, formatWork, refusal } from "./result.ts";
+import { dryRunOutcome, formatRun, formatWork, runOutcome } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext, WorkPlan } from "./types.ts";
 
@@ -236,11 +235,6 @@ confirmation authorizes this generation spend; resulting assets remain pending r
       sharedTexts(bible.data),
     );
     const human = formatRun(result.run, result.runDir);
-    if (result.run.candidates.length === 0) {
-      const missing = missingAnswer(result.run);
-      if (missing !== undefined) return refusal("provider_error", missing, fields, human);
-      return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
-    }
-    return { exitCode: 0, fields, human };
+    return runOutcome(result.run, fields, human);
   },
 });

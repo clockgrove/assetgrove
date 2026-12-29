@@ -5,9 +5,9 @@
  * version 2 with `answers`, and a box region or a span past the duration is refused (exit 2).
  */
 import "../fixtures/env.ts";
-import { useAttended } from "../fixtures/env.ts";
+import { approve, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { parseReview } from "../../src/library/review.ts";
@@ -124,4 +124,59 @@ test("parseRegion reads a time region and refuses a malformed one", () => {
     "t=0,1",
   ])
     assert.throws(() => parseRegion(bad), /malformed region/, bad);
+});
+
+async function musicRound(mode: "short" | "mixed" | "failure") {
+  const p = await pickedSting();
+  const args = change(p, "t=0.2,0.6 : softer attack");
+  const script = join(p.dir, "music-round.mjs");
+  const provider = new URL("../fixtures/audio-script.ts", import.meta.url).href;
+  await writeFile(
+    script,
+    `
+    import base from ${JSON.stringify(provider)};
+    export default { ...base, audio(request, index) {
+      if ("${mode}" === "failure") throw new Error("music unavailable");
+      const durationS = "${mode}" === "mixed" && index > 0 ? 1 : 0.3;
+      return base.audio({ ...request, durationS }, index);
+    }};
+  `,
+  );
+  approve(script);
+  args[args.indexOf(AUDIO_SCRIPT)] = script;
+  args[args.indexOf("--candidates") + 1] = "2";
+  const asked = await cli(args, p.target);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  await confirm(doc(asked)["error"].confirmation.id);
+  const done = await cli(args, p.target);
+  return { code: done.code, result: doc(done) };
+}
+
+test("short music round names the duration check and lists both rejections", async () => {
+  const { code, result } = await musicRound("short");
+  assert.equal(code, 5, JSON.stringify(result["error"]));
+  assert.equal(result["error"].code, "qa_found_nothing");
+  assert.ok(result["error"].message.includes("audio:duration"));
+  const run = JSON.parse(await readFile(join(result["runDir"], "run.json"), "utf8"));
+  assert.deepEqual(result["rejections"], run.rejections);
+  assert.equal(result["rejections"].length, 2);
+  for (const rejection of result["rejections"])
+    assert.ok(
+      rejection.reasons.some(
+        (r: { check: string; passed: boolean }) => r.check === "audio:duration" && !r.passed,
+      ),
+    );
+});
+
+test("music provider failure retains the provider message", async () => {
+  const { code, result } = await musicRound("failure");
+  assert.equal(code, 4, JSON.stringify(result["error"]));
+  assert.equal(result["error"].code, "provider_error");
+  assert.ok(result["error"].message.includes("music unavailable"));
+});
+
+test("mixed music round keeps its passing candidate", async () => {
+  const { code, result } = await musicRound("mixed");
+  assert.equal(code, 0, JSON.stringify(result["error"]));
+  assert.equal(result["candidates"].length, 1);
 });

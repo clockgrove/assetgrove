@@ -3,7 +3,6 @@ import { editedFields } from "../image/edited-fields.ts";
 import {
   isCandidateCrash,
   crashMessage,
-  crashRefusal,
   recordCrash,
   type CandidateCrash,
 } from "../candidate-error.ts";
@@ -72,7 +71,7 @@ import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, latestRunVersion, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
 import { AssetIdError, writeAtomic } from "../library/write.ts";
-import { missingAnswer, missingCheck, pictureCheck } from "../picture-check.ts";
+import { missingCheck, pictureCheck } from "../picture-check.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
@@ -82,7 +81,7 @@ import { applyStability, kindQaRegistry, mergeFiltering } from "../qa/stability.
 import { parseRegions } from "../regions.ts";
 import type { Region } from "../regions.ts";
 import { sentImage } from "../image/sent.ts";
-import { sha256, sniffMediaType } from "../request.ts";
+import { sha256, sharedTexts, sniffMediaType, withSharedText } from "../request.ts";
 import {
   DEFAULT_RUNS,
   DRY_RUN_PROPERTY,
@@ -115,7 +114,14 @@ import type {
   Size,
   TargetProfile,
 } from "../types.ts";
-import { creditLine, dryRunOutcome, formatRejections, formatWork, refusal } from "./result.ts";
+import {
+  creditLine,
+  dryRunOutcome,
+  formatRejections,
+  formatWork,
+  refusal,
+  runOutcome,
+} from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import { noteRead } from "../local-use.ts";
@@ -947,7 +953,6 @@ version is appended with answers naming the requests. The run that made the asse
     const recorded = await recordRequests(args, ctx, prepared, runId);
     const answers = recorded.annotations.map((a) => a.id);
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(source)));
-    const errors: string[] = [];
     const crashes: CandidateCrash[] = [];
     const staged: StagedCandidate[] = [];
     const rows: CompareRow[] = [];
@@ -988,8 +993,7 @@ version is appended with answers naming the requests. The run that made the asse
         ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
       });
       run = staging.run;
-      if (job === "audio-round") errors.push(...run.errors);
-      else {
+      if (job === "3d-round") {
         const n = regions[0]!.view!;
         const viewRegions = regions.filter((r) => r.view === n);
         // The version's view: its turntable render in the library, else the one its run staged.
@@ -1010,9 +1014,10 @@ version is appended with answers naming the requests. The run that made the asse
           rows.push({ number: i + 1, comparison });
           outside.push({ id: c.id, ...comparisonFields(comparison) });
         }
-        errors.push(...run.errors);
       }
     } else {
+      const errors: string[] = [];
+      let stopped: string | undefined;
       const qaRegistry = changeQa && kindQaRegistry(changeQa.generator, CORE_REGISTRY.kinds);
       const editBibleVersion =
         changeQa && prepared.bible ? prepared.bible.value.version : source.bibleVersion;
@@ -1210,6 +1215,7 @@ version is appended with answers naming the requests. The run that made the asse
         spentUsd: budget.spentUsd,
         requested: candidates,
         candidates: staged,
+        ...(stopped && { stopped }),
         filtered: errors.length + rejections.length,
         ...(crashes.length && { crashes }),
         errors,
@@ -1455,9 +1461,8 @@ version is appended with answers naming the requests. The run that made the asse
           }
           if (!(error instanceof ProviderError) && !(error instanceof BudgetExceededError))
             throw error;
-          errors.push(
-            `candidate ${index + 1}: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          if (error instanceof BudgetExceededError) stopped ??= error.message;
+          errors.push(`candidate ${index + 1}: ${error.message}`);
         }
       }
       if (fatal) throw fatal.error;
@@ -1491,9 +1496,9 @@ version is appended with answers naming the requests. The run that made the asse
         ...outside.find((o) => o["id"] === c.id),
         ...(changeQa && { reasons: c.reasons }),
       })),
-      errors,
-      ...(changeQa && run.rejections && { rejections: run.rejections }),
-      ...(changeQa && run.filtering && { filtering: run.filtering }),
+      errors: run.errors,
+      ...(run.rejections && { rejections: run.rejections }),
+      ...(run.filtering && { filtering: run.filtering }),
       files: recorded.files,
       ...(run.contactSheet && { contactSheet: run.contactSheet }),
       ...(compareSheet && { compareSheet: "compare.png" }),
@@ -1506,21 +1511,15 @@ version is appended with answers naming the requests. The run that made the asse
         (c) =>
           `  ${c.file}${"outsideChange" in c ? `  outsideChange ${String(c.outsideChange)}` : ""}`,
       ),
-      ...errors,
-      ...(changeQa ? formatRejections(run, dir) : []),
-      ...(run.candidates.length > 0 || !changeQa || run.rejections === undefined
+      ...run.errors,
+      ...formatRejections(run, dir),
+      ...(run.candidates.length > 0
         ? [`pick one with: assetgrove pick --run ${dir} --candidate <id> --target <project>`]
         : []),
     ].join("\n");
-    if (run.candidates.length === 0) {
-      if (run.crashes?.length === run.requested && run.crashes[0])
-        return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
-      const missing = missingAnswer(run);
-      if (missing !== undefined) return refusal("provider_error", missing, fields, human);
-      if (changeQa && run.rejections?.length)
-        return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
-      return refusal("provider_error", errors[0] ?? "no candidate was made", fields, human);
-    }
-    return { exitCode: 0, fields, human };
+    const result = prepared.bible
+      ? withSharedText(fields, sharedTexts(prepared.bible.value))
+      : fields;
+    return runOutcome(run, result, human);
   },
 });
