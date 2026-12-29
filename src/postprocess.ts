@@ -10,6 +10,7 @@ import {
   setPixel,
   stripBounds,
   toHex,
+  usedPalette,
 } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { smallest } from "./extremes.ts";
@@ -257,7 +258,6 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   const scale = Math.min(availW / maxW, availH / maxH);
 
   const strip = createRaster(frame.width * frameCount, frame.height);
-  const used = new Set<number>();
 
   keyed.forEach((src, i) => {
     const box = boxes[i] as Box;
@@ -272,7 +272,6 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
         const px = getPixel(scaled, x, y);
         if (px[3] === 0) continue;
         const bestIdx = nearestColour(px, palette);
-        used.add(bestIdx);
         setPixel(strip, i * frame.width + ox + x, oy + y, [...(palette[bestIdx] as Rgb), 255]);
       }
     }
@@ -284,10 +283,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
     strip,
     // Every pixel here is 0 or 255 (toTrueAlpha), and an unstyled profile's threshold is 1.
     bounds: stripBounds(strip, frame, frameCount, 1) as Box,
-    palette: options.palette
-      .map((_hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
-      .filter((p) => used.has(p.idx))
-      .map((p) => p.hex),
+    palette: usedPalette(strip, options.palette),
     backgrounds: matted.map((m) => (m.background ? toHex(m.background) : null)),
     matted: keyed,
     unmatted: frames,

@@ -52,7 +52,7 @@ import {
   subjectOf,
   withNote,
 } from "./request.ts";
-import { decodeImage, encodePng, encodeReferencePng } from "./image/raster.ts";
+import { decodeImage, encodePng, encodeReferencePng, usedPalette } from "./image/raster.ts";
 import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
@@ -1972,7 +1972,7 @@ export async function applyPlan(
             x: Math.floor(prepared.postprocess.frame.width / 2),
             y: prepared.postprocess.frame.height - 1,
           },
-          palette: prepared.postprocess.palette,
+          palette: style.color.rule === "palette" ? usedPalette(strip, style.color.palette) : [],
           bounds: styled.bounds,
         },
         provenance,

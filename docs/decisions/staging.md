@@ -1,5 +1,9 @@
 # Staging and decoding images
 
+## Manifest palettes describe the delivered pixels
+
+Games build colour tables from `output.palette`. Filter the allowed palette in order to colours present in pixels with nonzero alpha, using lowercase hex across stage, apply and sheet imports. Keep the whole allowed palette for model inputs, checks and plan digests.
+
 ## Staging a list checks every file before publishing runs
 
 A person can review images, strips, sounds and models together. `stage-source` checks every entry and reports all failures before staging any candidate. Even for one file, unknown origin or missing digital source type exits 2 so every candidate has provenance. AI source types and a human declaration establish origin. Other files need an explicit origin.
