@@ -70,6 +70,7 @@ import type { LoadedReference } from "../types.ts";
 import { browseRelationships, relationshipGraph } from "../library/relations.ts";
 import type { FileReference, VersionReference } from "../library/relations.ts";
 import { gateOf } from "../confirm/index.ts";
+import { rendersOf } from "../compare.ts";
 
 interface LibraryArgs {
   target?: string;
@@ -401,8 +402,10 @@ async function prepareJudge(args: JudgeStaleArgs, ctx: RunContext) {
   ];
   const work = await buildWorkPlan(libraryJudgeStaleCommand, args, {
     inputs: [],
-    // Each thumbnail is the asset's media or its renders: a media file marked local is refused.
-    sends: pending.map(({ subject }) => ({ path: subject.media })),
+    // Each thumbnail is the asset's media or its renders: either is refused when it is marked local.
+    sends: pending
+      .flatMap(({ subject: s }) => [s.media, ...rendersOf(s.media)])
+      .map((path) => ({ path })),
     hashes: {
       bible: sha256Hex(readFileSync(biblePath)),
       pending: sha256Hex(

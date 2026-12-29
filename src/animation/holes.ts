@@ -13,11 +13,12 @@ import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
 import { createRaster, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
-import { sha256 } from "../request.ts";
+import { sha256, partReference } from "../request.ts";
 import type { Routes } from "../routes.ts";
 import { forDecision } from "../identity.ts";
 import type { LoadedReference } from "../types.ts";
 import type { AnimationReason, HoleDecision } from "./types.ts";
+import type { LocalImage } from "../local-use.ts";
 
 /** The backdrop the frame is shown over, and the colour that marks each enclosed area. */
 const BACKDROP = [46, 120, 52] as const;
@@ -239,9 +240,14 @@ export function planHoles(
  * is still enlarged (crisp edges) until its shorter side reaches `MIN_DECISION_EDGE`, as the
  * identity call does: some decision models reject small images.
  */
-export function viewReference(view: Raster, role: string, path: string): LoadedReference {
+export function viewReference(
+  view: Raster,
+  role: string,
+  path: string,
+  local?: LocalImage,
+): LoadedReference {
   const bytes = encodeModelPng(view);
-  return forDecision({ role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) }, "crisp");
+  return forDecision(partReference({ role, path, bytes }, { local }), "crisp");
 }
 
 export async function checkHoles(options: {
@@ -254,6 +260,8 @@ export async function checkHoles(options: {
   call: Caller;
   /** Per strip frame, its image before background removal, where one exists. */
   sources?: ReadonlyArray<HoleSource | undefined>;
+  /** The strip's mark, when it is `use: local`: its frames are then refused. */
+  local?: LocalImage;
   now?: () => Date;
 }): Promise<{ reasons: AnimationReason[]; decisions: HoleDecision[] }> {
   const now = options.now ?? (() => new Date());
@@ -274,11 +282,13 @@ export async function checkHoles(options: {
                 holeView(c.source.before, new Uint8Array(0)),
                 `frame ${c.frame} before background removal`,
                 `holes-frame-${c.frame}-before.png`,
+                options.local,
               ),
               viewReference(
                 holeView(c.source.after, new Uint8Array(0), MARK),
                 `frame ${c.frame} after background removal, over magenta`,
                 `holes-frame-${c.frame}-after.png`,
+                options.local,
               ),
             ],
             question: BEFORE_AFTER_QUESTION,
@@ -295,6 +305,7 @@ export async function checkHoles(options: {
                 holeView(options.frames[c.frame - 1] as Raster, c.marked),
                 `frame ${c.frame}, enclosed see-through areas in magenta`,
                 `holes-frame-${c.frame}.png`,
+                options.local,
               ),
             ],
             question: ENCLOSED_QUESTION,

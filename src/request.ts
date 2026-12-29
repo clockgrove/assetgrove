@@ -20,6 +20,7 @@ import type {
   StyleBible,
   TargetProfile,
 } from "./types.ts";
+import type { LocalImage } from "./local-use.ts";
 
 /**
  * The request line that replaces the still's subject-on-a-plain-background line. It lives
@@ -138,6 +139,23 @@ export async function loadReference(
   if (problem) throw new InputError(`${name} ${problem}`);
   const local = noteRead(full, path, file);
   return { role, path, ...sent, sha256: sha256(sent.bytes), ...(local && { local }) };
+}
+
+/**
+ * A reference that shows part of a picture, or the picture encoded again: a frame, a crop, a
+ * thumbnail. It keeps the picture's `use: local`, so the picture's pixels are refused in any form
+ * (`Caller.record`). `from` is the picture: a reference, or what `noteRead` gave for its file.
+ */
+export function partReference(
+  part: { role: string; path: string; bytes: Uint8Array; mediaType?: string },
+  from: { local?: LocalImage | undefined },
+): LoadedReference {
+  return {
+    mediaType: "image/png",
+    ...part,
+    sha256: sha256(part.bytes),
+    ...(from.local && { local: from.local }),
+  };
 }
 
 /** A swatch image of the palette: one 16 px square per colour, in bible order. */

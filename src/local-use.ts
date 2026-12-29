@@ -9,7 +9,8 @@
  * held in that scope; outside a command, one process-wide scope is used. The readers (`loadReference`, `readSourceImage`, `loadSourceReference`) tag a local image
  * and note the read, so provenance can record it. A request that would send one is refused, exit 2
  * `invalid_input`: by its plan step before anything is reserved (src/runs/plan.ts), and by
- * `Caller.record` for any image a plan step did not declare (src/calls.ts).
+ * `Caller.record` for any image a plan step did not declare (src/calls.ts). A frame, crop or
+ * thumbnail made from an image keeps its mark (`partReference`, src/request.ts).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
@@ -200,6 +201,12 @@ export function noteRead(
   };
   current().reads.set(`${image.sha256}\0${image.path}`, image);
   return image;
+}
+
+/** The local image at `file`, when a loaded bible marks it, for pixels taken from it earlier. */
+export function localImageAt(file: string): LocalImage | undefined {
+  const mark = localMarkOf(file);
+  return mark && { path: mark.path, sha256: fileSha256(file), use: "local", from: mark.from };
 }
 
 /** Notes a local image read elsewhere (a library asset's file). */

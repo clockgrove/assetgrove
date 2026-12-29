@@ -152,14 +152,15 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     lock && lockBible !== undefined
       ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
       : {};
-  const startReads =
-    startLock && !lock && lockBible !== undefined
-      ? await bibleReads("lockBible", lockBible, [subject])
-      : {};
+  // The subject's own references: the reads of a cast's lock start with the bible's anchors.
+  const startFrom =
+    startLock && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
+  const startReads = lock ? {} : startFrom;
   const baseDir = spec.dir;
   const toVideo = routesFor(jobs, [VIDEO_OPERATION]);
+  // Paths on the command line are the caller's, not the spec folder's.
   const frame = (path: string | undefined, option: string) =>
-    path === undefined ? [] : [{ path, baseDir, option, ...toVideo }];
+    path === undefined ? [] : [{ path: resolve(path), option, ...toVideo }];
   const identityOperations = [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION];
   const sends: ImageSend[] = [
     ...(video
@@ -169,7 +170,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
             : frame(args.firstFrame, "--first-frame")),
           ...frame(args.lastFrame, "--last-frame"),
           // With neither a key pose nor a first frame, the clip starts from the lock's first reference.
-          ...Object.values(startLock ? (lock ? lockReads : startReads) : {})
+          ...Object.values(startFrom)
             .slice(0, 1)
             .map((path) => ({ path, ...toVideo })),
         ]

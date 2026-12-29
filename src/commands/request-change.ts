@@ -115,6 +115,7 @@ import type {
 import { creditLine, dryRunOutcome, formatRejections, formatWork, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
+import { noteRead } from "../local-use.ts";
 
 export const DEFAULT_CHANGE_CANDIDATES = 2;
 
@@ -964,6 +965,9 @@ version is appended with answers naming the requests. The run that made the asse
         mediaType,
         bytes: prepared.bytes,
         sha256: version.sha256,
+        ...((local) => local && { local })(
+          noteRead(asset.mediaPath, asset.resource, prepared.bytes),
+        ),
       };
       const refs: LoadedReference[] = [];
       for (const [i, r] of regions.entries())

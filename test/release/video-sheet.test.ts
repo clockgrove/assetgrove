@@ -36,6 +36,7 @@ import type { AssetSpec } from "../../src/types.ts";
 import { cli } from "../../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 
 const executable = ffmpegExecutable;
 
@@ -452,4 +453,27 @@ test("an undecodable paid clip is kept with its record and spend", {
     record.generation.calls.map((c: { operation: string }) => c.operation),
     ["video"],
   );
+});
+
+test("a --first-frame or --last-frame marked local is refused by its path in the working folder", async () => {
+  const { keyPose: _, ...withoutKeyPose } = shelterSpec;
+  const { world, base } = await files(withoutKeyPose);
+  // The spec lies in another folder than the one the command runs in.
+  const work = join(world.dir, "work");
+  await mkdir(work, { recursive: true });
+  await writeFile(join(work, "pose.png"), encodePng(createRaster(64, 64)));
+  await markLocal(work, join(work, "pose.png"));
+  for (const option of ["--first-frame", "--last-frame"]) {
+    const r = await cli(
+      [
+        ...["generate-sheet", ...base, "--technique", "video"],
+        ...[option, "pose.png", "--dry-run", "--json"],
+      ],
+      { cwd: work },
+    );
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    const { localImages } = JSON.parse(r.stdout).error;
+    assert.equal(localImages.length, 1);
+    assert.match(localImages[0].route, /:video:/);
+  }
 });

@@ -55,6 +55,8 @@ import {
 } from "./run.ts";
 import type { StripQaResult } from "./run.ts";
 import { matteBackground } from "./halo.ts";
+import type { LocalImage } from "../local-use.ts";
+import { localImageAt, noteRead } from "../local-use.ts";
 
 /**
  * Per frame of a fixed strip, the background its matte removed: from the frames' own transforms (a
@@ -87,6 +89,8 @@ export function fixedBackgrounds(
 export interface StripTarget {
   family: string;
   path: string;
+  /** The sheet its frames were cut from (an import's): its `use: local` is the strip's too. */
+  sheet?: string;
   frame: Size;
   anchor: Point;
   durationMs?: number;
@@ -124,7 +128,9 @@ export function parseAnchor(text: string | undefined): Point | undefined {
   return { x: Number(m[1]), y: Number(m[2]) };
 }
 
-async function readStrip(path: string): Promise<{ raster: Raster; origin?: DigitalSourceType }> {
+async function readStrip(
+  path: string,
+): Promise<{ raster: Raster; origin?: DigitalSourceType; local?: LocalImage }> {
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await readFile(path));
@@ -142,7 +148,8 @@ async function readStrip(path: string): Promise<{ raster: Raster; origin?: Digit
     });
   }
   const origin = readDigitalSourceType(bytes, sniffMediaType(bytes));
-  return { raster, ...(origin !== undefined && { origin }) };
+  const local = noteRead(path, path, bytes);
+  return { raster, ...(origin !== undefined && { origin }), ...(local && { local }) };
 }
 
 /**
@@ -221,6 +228,7 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
         judgedTemplate: record.judgedTemplates[family],
       }),
     path: join(importDir, "preview", `${family}.png`),
+    sheet: record.sheet.path,
     ...((l) => ({
       frame: l.frame,
       anchor: l.anchor,
@@ -445,7 +453,8 @@ export async function runAnimationQa(options: {
   };
   const judging = concurrentCalls(
     options.targets.map((t, i) => async () => {
-      const { raster, origin } = await readStrip(t.path);
+      const { raster, origin, ...strip } = await readStrip(t.path);
+      const local = strip.local ?? (t.sheet === undefined ? undefined : localImageAt(t.sheet));
       const holeSources =
         call && vision
           ? await readHoleSources(t, Math.floor(raster.width / t.frame.width))
@@ -484,6 +493,7 @@ export async function runAnimationQa(options: {
               call,
               routes: options.routes,
               subject: t.subject,
+              ...(local && { local }),
               ...(options.now !== undefined && { now: options.now }),
             },
           }),

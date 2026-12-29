@@ -4,12 +4,13 @@ import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
 import { encodeModelPng, type Raster } from "../image/raster.ts";
-import { sha256 } from "../request.ts";
+import { sha256, partReference } from "../request.ts";
 import type { Routes } from "../routes.ts";
 import { forDecision } from "../identity.ts";
 import type { LoadedReference } from "../types.ts";
 import { flattenFrame } from "./preview.ts";
 import type { AnimationReason, FlickerDecision } from "./types.ts";
+import type { LocalImage } from "../local-use.ts";
 
 /** Consecutive 1-based frame pairs, plus the seam (last, first) for a loop of more than two frames. */
 export function flickerPairs(count: number, loop: boolean): Array<[number, number]> {
@@ -68,16 +69,10 @@ export function planFlicker(
  * enlarged with crisp edges first, as the identity call does: some decision models reject small
  * images.
  */
-export function frameReference(raster: Raster, n: number): LoadedReference {
+export function frameReference(raster: Raster, n: number, local?: LocalImage): LoadedReference {
   const bytes = encodeModelPng(flattenFrame(raster));
   return forDecision(
-    {
-      role: `frame ${n}`,
-      path: `frame-${n}.png`,
-      mediaType: "image/png",
-      bytes,
-      sha256: sha256(bytes),
-    },
+    partReference({ role: `frame ${n}`, path: `frame-${n}.png`, bytes }, { local }),
     "crisp",
   );
 }
@@ -90,6 +85,8 @@ export async function checkFlicker(options: {
   loop: boolean;
   cutoff: number;
   call: Caller;
+  /** The strip's mark, when it is `use: local`: its frames are then refused. */
+  local?: LocalImage;
   now?: () => Date;
 }): Promise<{ reasons: AnimationReason[]; decisions: FlickerDecision[] }> {
   const now = options.now ?? (() => new Date());
@@ -111,7 +108,7 @@ export async function checkFlicker(options: {
     const { result, record } = await options.call.decide(
       "flicker",
       prompt,
-      [frameReference(first, a), frameReference(second, b)],
+      [frameReference(first, a, options.local), frameReference(second, b, options.local)],
       flickerQuestion(pair),
     );
     if (result.answer.type !== "boolean") {

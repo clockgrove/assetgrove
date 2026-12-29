@@ -20,6 +20,7 @@ import type { Facing } from "./facing.ts";
 import { frameReference } from "./flicker.ts";
 import { measureStrip } from "./qa.ts";
 import type { AnimationThresholds } from "./types.ts";
+import type { LocalImage } from "../local-use.ts";
 
 export interface DirectionStrip {
   facing: Facing;
@@ -28,6 +29,8 @@ export interface DirectionStrip {
   frames: Raster[];
   frame: Size;
   anchor: Point;
+  /** The strip's mark, when it is `use: local`: its frames are then refused. */
+  local?: LocalImage;
 }
 
 /** Fixed cross-direction tolerances as a fraction of the set's median figure height (plan assumption 19). */
@@ -260,7 +263,7 @@ function directionQuestion(a: Facing, b: Facing): DecisionQuestion {
 }
 
 function firstFrame(d: DirectionStrip): LoadedReference {
-  const ref = frameReference(d.frames[0] as Raster, 1);
+  const ref = frameReference(d.frames[0] as Raster, 1, d.local);
   return { ...ref, role: `${d.facing} frame 1`, path: `${d.facing}-frame-1.png` };
 }
 

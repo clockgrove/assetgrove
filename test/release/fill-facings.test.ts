@@ -16,6 +16,7 @@ import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlap, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -750,4 +751,35 @@ test("fill-facings lists a direction the model does not fit as failed and render
     .map((i) => i.facing);
   assert.deepEqual(failed, ["north", "south"]);
   assert.equal((await readdir(imports)).length, 2);
+});
+
+test("fill-facings refuses to show a generated direction a strip marked local, and still mirrors one", async () => {
+  const { w, args } = await world();
+  const root = libraryConfig(
+    { ...w.profile, animation: { facings: { set: "four" } } },
+    w.targetDir,
+  ).root;
+  const bible = await markLocal(w.targetDir, join(root, "fern-walk-east.png"));
+  const refused = await cli([...args, "--dry-run", "--json"]);
+  assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+  const { error } = JSON.parse(refused.stdout);
+  assert.equal(error.code, "invalid_input");
+  assert.equal(error.localImages.length, 1);
+  assert.deepEqual(error.localImages[0].from, { bible, entry: "anchors.positive[0]" });
+  assert.match(error.localImages[0].route, /:sheet:/);
+
+  // Only the west is missing: a mirror is made here and sends nothing.
+  const whole = await world(["north", "east", "south"]);
+  await markLocal(
+    whole.w.targetDir,
+    join(
+      libraryConfig(
+        { ...whole.w.profile, animation: { facings: { set: "four" } } },
+        whole.w.targetDir,
+      ).root,
+      "fern-walk-east.png",
+    ),
+  );
+  const mirrored = await cli([...whole.args, "--dry-run", "--json"]);
+  assert.equal(mirrored.code, 0, mirrored.stdout + mirrored.stderr);
 });

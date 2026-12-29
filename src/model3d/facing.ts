@@ -129,6 +129,7 @@ export async function judgePropFacing(
     mediaType: front.mediaType,
     bytes: front.bytes,
     sha256: front.sha256,
+    ...(front.local && { local: front.local }),
   };
   const { result, record } = await call.decide(
     MODEL3D_FACING_OPERATION,

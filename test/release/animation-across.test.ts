@@ -20,6 +20,7 @@ import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -257,4 +258,21 @@ test("animation-qa --action --bible scores each direction against the lock, in s
     report.filtering.find((f: { check: string }) => f.check === "direction-identity"),
     { check: "direction-identity", state: "advisory", cause: "no-entry" },
   );
+});
+
+test("animation-qa --action refuses a set that holds a strip marked local, and measures it with --no-vision", async () => {
+  const { w, args } = await actionWorld(0);
+  const profile = { ...w.profile, animation: { facings: { set: "four" } } };
+  await markLocal(
+    w.targetDir,
+    join(libraryConfig(profile, w.targetDir).root, "fern-walk-east.png"),
+  );
+  const refused = await cli([...args, "--dry-run", "--json"]);
+  assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+  const { localImages } = JSON.parse(refused.stdout).error;
+  assert.equal(localImages.length, 1);
+  assert.match(localImages[0].route, /:flicker:/);
+  const measured = await cli([...args, "--no-vision", "--json"]);
+  assert.equal(measured.code, 0, measured.stdout + measured.stderr);
+  assert.equal(JSON.parse(measured.stdout).localImages.length, 1);
 });

@@ -63,6 +63,7 @@ import {
   frameGrid,
   subjectOf,
   withSharedText,
+  partReference,
 } from "../request.ts";
 import {
   HANDEDNESS_OPERATION,
@@ -280,13 +281,26 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   // Every handedness call sends the lock's turnaround, whatever the identity mode.
   const sidedReads =
     sided && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
+  const judged = routesFor(jobs, [
+    IDENTITY_CAST_OPERATION,
+    "identity",
+    IDENTITY_CHECK_OPERATION,
+    HANDEDNESS_OPERATION,
+  ]);
   const sends: ImageSend[] = [
     ...(inputs
       ? [
           ...stillSends({ spec, bible, jobs, operations: ["sheet"], choice }),
           ...groupingSends(inputs.subject, bible.dir, jobs),
+          // Each generated sheet is shown the first frame of the directions there are.
+          ...existingDirections(existing).map((e) => ({
+            path: e.strip,
+            ...routesFor(jobs, ["sheet"]),
+          })),
         ]
       : []),
+    // A rendered direction is a picture of the model: the calls that judge it send its pixels.
+    ...(rendering && judged.routes?.length ? [{ path: rendering.path, ...judged }] : []),
     ...Object.values(lockReads).map((path) => ({
       path,
       ...routesFor(jobs, [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION]),
@@ -348,6 +362,11 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   };
 }
 
+/** The strips whose first frame a generated direction is shown: one per facing. */
+function existingDirections<T extends { facing: string }>(existing: readonly T[]): T[] {
+  return existing.filter((e, i) => existing.findIndex((x) => x.facing === e.facing) === i);
+}
+
 /** The first frame of a library strip, at the strip's own frame size, as an existing direction's reference. */
 async function firstFrame(
   source: { assetId: string; strip: string; facing: string },
@@ -360,13 +379,7 @@ async function firstFrame(
   for (let y = 0; y < full.height; y++)
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, getPixel(full, x, y));
   const bytes = encodeModelPng(frame);
-  return {
-    role: `existing direction ${facing}`,
-    path: strip,
-    mediaType: "image/png",
-    bytes,
-    sha256: sha256(bytes),
-  };
+  return partReference({ role: `existing direction ${facing}`, path: strip, bytes }, read);
 }
 
 /** The family a direction's own frames are in: the grouping's non-mirror one for `facing`. */
@@ -519,9 +532,8 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
     const importsDir = resolve(args.imports ?? ".assetgrove/imports");
     const { grid } = p;
     const directions: LoadedReference[] = [];
-    for (const e of p.existing)
-      if (!directions.some((d) => d.role.endsWith(` ${e.facing}`)))
-        directions.push(await firstFrame(e, grid.frame));
+    for (const e of existingDirections(p.existing))
+      directions.push(await firstFrame(e, grid.frame));
     const result: Record<
       string,
       { importDir?: string; grouping?: Grouping; record?: ImportRecord }

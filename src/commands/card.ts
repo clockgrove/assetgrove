@@ -63,6 +63,7 @@ import type { AnnotationInput } from "../library/review.ts";
 import type { SharedText } from "../request.ts";
 import { annotationFields } from "./review.ts";
 import { defineCommand } from "./types.ts";
+import { rendersOf } from "../compare.ts";
 
 interface CardEditArgs {
   address: string;
@@ -264,8 +265,10 @@ async function prepareDescribe(args: CardDescribeArgs, ctx: RunContext) {
   const jobs = [jobOf("vision", provider.routes["vision"] as Route, pending.length)];
   const work = await buildWorkPlan(cardDescribeCommand, args, {
     inputs: [],
-    // Each view is the asset's media or a render of it: a media file marked local is refused.
-    sends: pending.map((p) => ({ path: p.location.mediaPath })),
+    // Each view is the asset's media or a render of it: either is refused when it is marked local.
+    sends: pending
+      .flatMap((p) => [p.location.mediaPath, ...rendersOf(p.location.mediaPath)])
+      .map((path) => ({ path })),
     hashes: {
       pending: sha256Hex(
         canonicalJson(

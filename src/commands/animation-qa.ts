@@ -112,6 +112,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
       frames: splitStrip(decodeImage(read.bytes), read.frame),
       frame: read.frame,
       anchor: t.anchor,
+      ...(read.local && { local: read.local }),
     });
   }
   return { targets, directions, profile, families, skipped };
@@ -201,7 +202,21 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   // Only the identity calls send the lock's references; with no call, nothing is sent.
   const identityRoutes = routesOf(jobs.filter((j) => j.operation === "identity"));
   const sends: ImageSend[] = [
-    ...(jobs.length > 0 && args.strip !== undefined ? [{ path: args.strip }] : []),
+    // Each strip whose frames a call shows, to the routes that would get them.
+    ...targets.flatMap((t, i) => {
+      const { flickerCalls, holeCalls } = plan.perFamily[i]!;
+      const routes = routesOf(
+        jobs.filter(
+          (j) =>
+            (j.operation === "flicker" && flickerCalls + (acrossPlan?.flickerCalls ?? 0) > 0) ||
+            (j.operation === "holes" && holeCalls > 0) ||
+            (j.operation === "identity" && across !== undefined),
+        ),
+      );
+      return routes.length === 0
+        ? []
+        : [t.path, ...(t.sheet === undefined ? [] : [t.sheet])].map((path) => ({ path, routes }));
+    }),
     ...(identityRoutes.length > 0 && args.bible !== undefined
       ? Object.values(await bibleReads("bible", args.bible, [subject as string])).map((path) => ({
           path,

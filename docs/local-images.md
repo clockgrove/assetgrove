@@ -42,10 +42,12 @@ A command that would send a local image's pixels to a provider, as a reference, 
 
 `from` is the bible and its entry, or `{ "suffix": "#use=local", "option": "--sheet" }`. `route` is `provider:operation:model`; when the plan cannot tell which of its calls would carry the image, it lists each.
 
+A frame, crop or thumbnail of a local image is local too: a library strip whose frames `fill-facings` or `animation-qa` would show a model, the sheet an import was cut from, the turntable renders `card describe` and `library judge-stale` look at. A direction `fill-facings` mirrors sends nothing, so a local strip can be mirrored.
+
 A local image that the request would not send does not stop it: a still of another subject goes ahead.
 
 `plan` and `apply` do not refuse. They leave local images out of every request they build and list each in the plan's `leftOut`, with the same fields. A local identity lock, or a lock with any local reference, is left out with its identity check; an identity-cast check leaves out every other lock with a local image.
 
 Commands that only read an image keep working on it: `bible describe`, `bible swatch`, `look segment` and the other local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
 
-As a last guard, the call layer refuses any local image a plan step did not declare, before that call is reserved.
+As a last guard, the call layer refuses any local image a plan step did not declare, or a picture made from one, before that call is reserved.

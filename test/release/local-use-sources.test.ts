@@ -2,7 +2,7 @@
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -12,7 +12,15 @@ import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import type { ArtBible } from "../../src/bible.ts";
 import { BIBLE_PATH } from "../../src/init.ts";
 import { markProjectBible } from "../../src/local-marks.ts";
-import { localMarkOf } from "../../src/local-use.ts";
+import { localMarkOf, noteRead } from "../../src/local-use.ts";
+import { Budget } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { rendersOf } from "../../src/compare.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { partReference } from "../../src/request.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { sentFrame } from "../../src/sheet/video.ts";
+import { markLocal } from "../fixtures/local-mark.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -157,4 +165,70 @@ test("a project's BIBLE.md that is a link marks the images beside the link and b
   assert.ok(localMarkOf(join(own, "fern-turnaround.png")), "beside the link");
   assert.ok(localMarkOf(join(shared, "fern-turnaround.png")), "beside the target");
   assert.equal(localMarkOf(join(own, "bram-turnaround.png")), undefined);
+});
+
+test("card describe refuses a render marked local beside a model", async () => {
+  const lib = fixtureLibrary();
+  const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
+  approve(script);
+  // A boat with no description yet, whose renders lie beside it.
+  writeFileSync(
+    join(lib.root, "boat.md"),
+    readFileSync(join(lib.root, "rock.md"), "utf8").replaceAll("rock.png", "boat.glb"),
+  );
+  // A reference beside the renders is none, nor is a render of a model with a longer name.
+  for (const [folder, name] of [
+    ["boat-refs", "print.png"],
+    ["boat-house-views", "view-1.png"],
+  ] as const) {
+    mkdirSync(join(lib.root, folder));
+    writeFileSync(join(lib.root, folder, name), syntheticSheet().png);
+  }
+  writeFileSync(join(lib.root, "boat-house.glb"), "glb");
+  const renders = rendersOf(join(lib.root, "boat.glb"));
+  assert.deepEqual(
+    renders.map((f) => f.slice(lib.root.length + 1)),
+    ["boat-views/view-1.png", "boat-views/view-2.png", "boat-views/view-3.png"],
+  );
+  const [view] = renders;
+  await markLocal(lib.dir, view!);
+  const out = await cli([
+    ...["card", "describe", join(lib.root, "boat.md"), "--target", lib.dir],
+    ...["--provider-script", script, "--json", "--dry-run"],
+  ]);
+  assert.equal(out.code, 2, out.stdout + out.stderr);
+  assert.equal(JSON.parse(out.stdout).error.localImages.length, 1);
+});
+
+test("the Caller refuses a frame, crop or thumbnail of a local picture, marked or named by its file", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "local-sources-")));
+  const file = join(root, "strip.png");
+  const bytes = syntheticSheet().png;
+  await writeFile(file, bytes);
+  await markLocal(root, file);
+  await markProjectBible(root);
+  const local = noteRead(file, file, bytes);
+  const crop = encodePng(createRaster(32, 32));
+  const marked = partReference({ role: "frame 1", path: "frame-1.png", bytes: crop }, { local });
+  const call = new Caller({
+    provider: new ScriptedProvider({
+      image: () => ({ images: [] }),
+      vision: () => ({ text: "" }),
+      decide: () => ({ answer: { type: "boolean", probability: 0.1 } }),
+    }),
+    budget: new Budget(1),
+    routes: defaultRoutes,
+  });
+  for (const reference of [marked, { ...marked, path: file, local: undefined as never }])
+    await assert.rejects(
+      call.decide("flicker", "same?", [reference], {
+        type: "boolean",
+        instructions: "Same?",
+        whenTrue: "yes",
+        whenFalse: "no",
+      }),
+      /strip\.png .* marked use: local/,
+    );
+  // A video's frame is encoded again, and keeps the mark.
+  assert.equal(sentFrame({ ...marked, bytes }, "first frame", 10_000_000).local, local);
 });
