@@ -405,9 +405,59 @@ test("the settings_change input schema names no adapter, route, pack-settings or
   assert.equal(tool._meta?.["anthropic/requiresUserInteraction"], true);
 });
 
+const monthlyBudget = { kind: "key-budget", usd: 20, period: "monthly" };
+const unlimitedKey = { provider: "openrouter", kind: "unlimited" };
+const unlimitedArgs = ["--limit", "provider=openrouter,kind=unlimited"];
+
+test("skipped unlimited reports the monthly key budget still in force", async () => {
+  writeSettings({ providers: { openrouter: { limit: monthlyBudget } } });
+  useAttended();
+  const before = read();
+  const { client } = await connect(acceptUnchanged);
+  const doc = await call(client, "settings_change", { limits: [unlimitedKey] });
+  assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
+  assert.equal(read(), before);
+  assert.deepEqual(doc["written"], []);
+  const [skip] = doc["notWritten"];
+  assert.equal(skip.field, "providers.openrouter.limit");
+  for (const detail of ["$20", monthlyBudget.kind, monthlyBudget.period, "still applies"])
+    assert.ok(skip.reason.includes(detail), skip.reason);
+});
+
+test("skipped unlimited human output includes the JSON reason on both confirmation paths", async () => {
+  writeSettings({ providers: { openrouter: { limit: monthlyBudget } } });
+  useAttended();
+  const direct = await inProcess(["settings", "change", ...unlimitedArgs], {
+    ...port(true),
+    method: "elicitation",
+    edit: async () => ({ limit1AcceptUnlimited: false }),
+  });
+  const pending = await proposed(unlimitedArgs);
+  const confirmed = await inProcess(["confirm", pending["id"]], port(true));
+  for (const result of [direct, confirmed]) {
+    assert.equal(result.exitCode, 0, JSON.stringify(result.error));
+    const [skip] = result.fields["notWritten"] as Doc[];
+    assert.ok(result.human.includes(skip!["reason"]), result.human);
+    assert.ok(result.human.includes("$20"), result.human);
+  }
+});
+
+test("skipped unlimited preserves the settings file with or without a prior limit", async () => {
+  for (const provider of [{}, { limit: monthlyBudget }]) {
+    writeSettings({ providers: { openrouter: provider } });
+    useAttended();
+    const before = read();
+    const pending = await proposed(unlimitedArgs);
+    const confirmed = await inProcess(["confirm", pending["id"]], port(true));
+    assert.equal(confirmed.exitCode, 0, JSON.stringify(confirmed.error));
+    assert.equal(read(), before);
+  }
+});
+
 test("unlimited without acceptUnlimited is not written and a paid call still exits 3 provider_limit_undeclared", async () => {
   writeSettings({ providers: { scripted: {} } });
   useAttended();
+  const before = read();
   const { client, forms } = await connect(acceptUnchanged);
   const doc = await call(client, "settings_change", {
     limits: [{ provider: "scripted", kind: "unlimited", acceptUnlimited: false }],
@@ -416,6 +466,8 @@ test("unlimited without acceptUnlimited is not written and a paid call still exi
   assert.equal(forms.length, 1);
   assert.equal(properties(forms[0]!)["limit1AcceptUnlimited"]!["default"], false);
   assert.equal(doc["notWritten"].length, 1);
+  assert.ok(doc["notWritten"][0].reason.includes("stays undeclared"));
+  assert.equal(read(), before);
   assert.equal("limit" in readDoc()["providers"].scripted, false);
 
   useHeadless();

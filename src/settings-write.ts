@@ -117,6 +117,10 @@ export interface ChangeResult {
   unchanged: string[];
 }
 
+export function notWrittenLines(result: ChangeResult): string[] {
+  return result.notWritten.map(({ field, reason }) => `  not written: ${field}: ${reason}`);
+}
+
 /**
  * An amount a change may carry: a number of USD, 0 or more, that prints as plain digits. One
  * that prints with an exponent (1e21 and over, or under 0.000001) is refused: a person could read
@@ -1090,9 +1094,13 @@ export async function applySettingsChange(
   for (const { provider, limit } of change.limits ?? []) {
     const field = limitField(provider);
     if (unaccepted(limit)) {
+      const existing = now.providers[provider]?.limit;
+      const status = existing
+        ? `the current limit still applies (${limitWords(existing)})`
+        : "the provider stays undeclared";
       notWritten.push({
         field,
-        reason: 'kind "unlimited" needs acceptUnlimited: true; the provider stays undeclared',
+        reason: `kind "unlimited" needs acceptUnlimited: true; ${status}`,
       });
       continue;
     }
