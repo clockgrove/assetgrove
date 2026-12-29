@@ -1180,8 +1180,9 @@ function resolveLighting(
   return { ...lighting, exposure: lit > 0 ? unlit / lit : 1 };
 }
 
-/** Reserve even optional tint files before reference analysis can spend anything. */
-function lookdevPaths(spec: AssetSpec, look: LookdevSettings, seasons: string[]) {
+/** Reserve even optional tint files before the runner checks prompt policy. */
+export function lookdevPaths(spec: AssetSpec, look: LookdevSettings) {
+  const seasons = seasonsOf(look);
   const id = "c1";
   const dir = `${id}-${CHARACTER_3D_KIND}`;
   const file = `${id}.glb`;
@@ -1302,7 +1303,7 @@ export async function lookDev(
     options.runId ??
     `${now().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
   const runDir = resolve(options.runsDir, runId);
-  const paths = lookdevPaths(spec, look, plan.seasons);
+  const paths = lookdevPaths(spec, look);
   const { id, dir, file, previews } = paths;
   await mkdir(join(runDir, dir), { recursive: true });
 
