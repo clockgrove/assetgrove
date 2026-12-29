@@ -1,6 +1,11 @@
 import { basename, dirname } from "node:path";
 import { readJson, readModel, loadProfile, loadStyleBible } from "../inputs.ts";
-import { lookDev, lookdevViewCalls, planLookdev } from "../model3d/lookdev/command.ts";
+import {
+  lookDev,
+  lookdevPaths,
+  lookdevViewCalls,
+  planLookdev,
+} from "../model3d/lookdev/command.ts";
 import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
@@ -67,7 +72,9 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   );
   const jobs = jobsOf(plan.calls, routes);
   // The groom prompts name each season the profile declares and carry its traits.
-  const { seasons, traits } = lookdevSettings(profile.value);
+  const look = lookdevSettings(profile.value);
+  lookdevPaths(spec.value, look);
+  const { seasons, traits } = look;
   const work = await buildWorkPlan(lookDevCommand, args, {
     // Renders of the model, and the subject's own references, go to the restyling and view calls;
     // the rest of the bible stays.

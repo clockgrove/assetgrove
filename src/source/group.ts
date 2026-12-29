@@ -7,7 +7,7 @@ import { InputError } from "../errors.ts";
 import { sameFilePath } from "../handoff.ts";
 import { readBytes } from "../inputs.ts";
 import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
-import { findProvenance } from "../library/adopt.ts";
+import { findProvenance } from "../paths.ts";
 import { canonicalJson } from "../library/canonical.ts";
 import { libraryPath } from "../library/paths.ts";
 import { requireLicensable } from "../license.ts";

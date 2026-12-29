@@ -11,7 +11,7 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
-import { layoutFor, layoutValues } from "../paths.ts";
+import { findProvenance, layoutFor, layoutValues } from "../paths.ts";
 import { fillString, lookup } from "../template.ts";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -202,47 +202,35 @@ async function currentProvenance(
   }
   let fields: ProvenanceFields | undefined;
   try {
-    fields = bytes && findProvenance(JSON.parse(bytes.toString("utf8")), 0);
+    fields = bytes && provenanceFields(JSON.parse(bytes.toString("utf8")));
   } catch {
     fields = undefined;
   }
   return { ...(resource !== undefined && { resource }), ...(fields && { fields }) };
 }
 
-function findProvenance(value: unknown, depth: number): ProvenanceFields | undefined {
-  if (value === null || typeof value !== "object" || depth > 4) return undefined;
-  const o = value as Record<string, unknown>;
+function provenanceFields(value: unknown): ProvenanceFields | undefined {
+  const o = findProvenance(value);
+  if (!o) return undefined;
   const { route, bibleVersion, license, finishedAt } = o;
-  if (
-    typeof route === "string" &&
-    typeof bibleVersion === "string" &&
-    typeof license === "string" &&
-    typeof finishedAt === "string"
-  ) {
-    const origin = originSchema.safeParse(o["origin"]);
-    const digitalSourceType = originSourceType(o["digitalSourceType"]);
-    const declaration = o["sourceDeclaration"] as Record<string, unknown> | undefined;
-    const declarationType = originSourceType(declaration?.["value"]);
-    return {
-      route,
-      bibleVersion,
-      license,
-      finishedAt,
-      ...(origin.success && { origin: origin.data }),
-      ...(digitalSourceType !== undefined && { digitalSourceType }),
-      ...(declarationType !== undefined &&
-        declarationType !== "undeclared" &&
-        typeof declaration?.["declaredBy"] === "string" && {
-          sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
-        }),
-      ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
-    };
-  }
-  for (const child of Object.values(o)) {
-    const found = findProvenance(child, depth + 1);
-    if (found) return found;
-  }
-  return undefined;
+  const origin = originSchema.safeParse(o["origin"]);
+  const digitalSourceType = originSourceType(o["digitalSourceType"]);
+  const declaration = o["sourceDeclaration"] as Record<string, unknown> | undefined;
+  const declarationType = originSourceType(declaration?.["value"]);
+  return {
+    route,
+    bibleVersion,
+    license,
+    finishedAt,
+    ...(origin.success && { origin: origin.data }),
+    ...(digitalSourceType !== undefined && { digitalSourceType }),
+    ...(declarationType !== undefined &&
+      declarationType !== "undeclared" &&
+      typeof declaration?.["declaredBy"] === "string" && {
+        sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
+      }),
+    ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
+  };
 }
 
 /** The machine fields the records say this asset's card has; undefined when they cannot say. */
