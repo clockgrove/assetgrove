@@ -13,7 +13,7 @@ import { artifactPaths, checkWrites } from "../../paths.ts";
 import type { RunRecord } from "../../loop.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
-import { uncompressedGlb } from "../compress.ts";
+import { decodeSourceModel } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { PROP_3D_KIND, model3dSettings, profileBudgets, tierClassOf } from "../profile.ts";
@@ -49,6 +49,7 @@ export interface LodOptions {
 }
 
 interface Source {
+  sourceSha256: string;
   bytes: Uint8Array;
   sides: SideFile[];
   fields: Record<string, unknown>;
@@ -92,6 +93,7 @@ async function stagedSource(options: LodOptions): Promise<Source> {
   }
   return {
     bytes: await read(candidate.file, candidate.sha256),
+    sourceSha256: candidate.sha256,
     sides,
     fields: candidate.fields,
     provenance: candidate.provenance,
@@ -131,11 +133,10 @@ async function givenSource(options: LodOptions): Promise<Source> {
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
   }
-  // A handed-off model may be meshopt-compressed: the chain is made from its decoded geometry.
-  const bytes = await uncompressedGlb(model.bytes);
-  const glb = parseGlb(bytes, []);
+  const source = await decodeSourceModel(model.bytes);
+  const glb = parseGlb(source.bytes, []);
   return {
-    bytes,
+    ...source,
     sides: await sidesBeside(glb, dirname(resolve(model.path))),
     fields: fieldsOf(glb, provenance, spec),
     provenance,
@@ -192,7 +193,7 @@ export async function lodChain(
   options: LodOptions,
 ): Promise<{ run: RunRecord; runDir: string; passed: boolean }> {
   const source = options.run ? await stagedSource(options) : await givenSource(options);
-  const { spec, profile } = source;
+  const { spec, profile, sourceSha256 } = source;
   const settings = model3dSettings(profile);
   const tierClass = tierClassOf(spec);
   if (tierClass !== undefined && typeof tierClass !== "string") {
@@ -213,7 +214,6 @@ export async function lodChain(
   if (typeof spec.assetId !== "string" || spec.assetId === "") {
     throw new InputError("the spec needs an assetId: the chain's files are named after it");
   }
-  const sourceSha256 = sha256(source.bytes);
   const glb = withoutChain(parseGlb(source.bytes, []));
   const chain = await buildChain({
     source: glb,

@@ -62,7 +62,7 @@ import type {
   TargetProfile,
 } from "../../types.ts";
 import { identityRecordOf } from "../generator.ts";
-import { uncompressedGlb } from "../compress.ts";
+import { decodeSourceModel } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
 import { phonePreview, phonePreviewName } from "../usdz.ts";
 import type { Glb } from "../glb.ts";
@@ -1292,9 +1292,8 @@ export async function lookDev(
   const log = options.log ?? (() => {});
   const rig = declaresRig(profile) ? await loadRig(profile, options.profileDir) : undefined;
 
-  const sourceSha256 = sha256(options.model.bytes);
-  // A handed-off model may be meshopt-compressed: look-dev reads its decoded geometry.
-  let modelBytes = await uncompressedGlb(options.model.bytes);
+  const { sourceSha256, bytes } = await decodeSourceModel(options.model.bytes);
+  let modelBytes = bytes;
   const glb = parseGlb(modelBytes, []);
   if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
     throw new InputError(

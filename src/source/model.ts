@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { InputError } from "../errors.ts";
-import { uncompressedGlb } from "../model3d/compress.ts";
+import { decodeSourceModel } from "../model3d/compress.ts";
 import { boxAxes, coreModelChecks } from "../model3d/core-checks.ts";
 import { assertGlbPath, GLB_MEDIA_TYPE, parseGlb } from "../model3d/glb.ts";
 import { characterSpec, model3dSettings, PROP_3D_KIND } from "../model3d/profile.ts";
@@ -9,7 +9,6 @@ import { validatorCheck } from "../model3d/qa.ts";
 import { renderTurntable } from "../model3d/render.ts";
 import { declaresRig, loadRig, rigProfileOf } from "../model3d/rig/template.ts";
 import { clipFields, measure, yawBetween } from "../model3d/scene.ts";
-import { sha256 } from "../request.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
 
 export async function stageModel(
@@ -42,7 +41,8 @@ export async function stageModel(
   if (containerFailure) throw new InputError(`${name}: ${containerFailure.reason}`);
 
   // Decoding is for inspection only. The candidate always carries the original file.
-  const glb = parseGlb(await uncompressedGlb(bytes));
+  const source = await decodeSourceModel(bytes);
+  const glb = parseGlb(source.bytes);
   const { bounds, triangles, materials, bones, textureMaxPx, lods } = measure(glb);
   if (!bounds || !triangles) throw new InputError(`${name} has no triangle geometry`);
   const failures = reasons.filter((r) => !r.passed && !r.shadow);
@@ -98,7 +98,7 @@ export async function stageModel(
       parameters: {},
       sourceFile: {
         name,
-        sha256: sha256(bytes),
+        sha256: source.sourceSha256,
         mediaType: GLB_MEDIA_TYPE,
         ...(input.local && { use: "local" as const }),
       },
