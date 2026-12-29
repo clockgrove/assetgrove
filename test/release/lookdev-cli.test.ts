@@ -37,6 +37,8 @@ import {
   walkGait,
 } from "../fixtures/quadruped.ts";
 
+import { bipedTemplate, syntheticBiped } from "../fixtures/biped.ts";
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-quadruped-script.ts", import.meta.url));
 const LOOKDEV_SCRIPT = fileURLToPath(new URL("../fixtures/lookdev-script.ts", import.meta.url));
@@ -620,6 +622,60 @@ test("look-dev gives a rigged model its look, maps and eyes; pick hands it all o
   assert.ok(manifest.eyes.sha256);
 });
 
+test("suppliedBiped keeps gait through rig, look-dev and pick", async () => {
+  const w = await world({ groom: null });
+  const { spec, profile } = w.files;
+  const source = join(w.dir, "biped.glb");
+  await writeFile(source, syntheticBiped({ atlasUvs: true, offset: [0, 0, 0] }));
+  await writeFile(
+    spec,
+    JSON.stringify({ kind: "character-3d", assetId: "kit", subject: "kit", gait: "biped" }),
+  );
+  const target = JSON.parse(await readFile(profile, "utf8"));
+  delete target.model3d.rig;
+  delete target.model3d.gaits;
+  delete target.manifest.groom;
+  delete target.manifest.eyes;
+  target.manifest.gait = "{{output.gait}}";
+  await writeFile(profile, JSON.stringify(target));
+  const args = ["--spec", spec, "--profile", profile, "--runs", w.runs];
+  const stage = await successful([
+    "stage-source",
+    "--source",
+    source,
+    "--digital-source-type",
+    "digitalCreation",
+    ...args,
+  ]);
+  async function input(runDir: string) {
+    const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+    const c = run.candidates[0];
+    assert.equal(c.fields.gait, "biped");
+    const provenance = join(w.dir, run.runId + ".json");
+    await writeFile(provenance, JSON.stringify(c.provenance));
+    return { model: join(runDir, c.file), provenance };
+  }
+  const staged = await input(stage["runDir"]);
+  await writeFile(join(w.dir, "rig/biped.json"), JSON.stringify(bipedTemplate()));
+  target.model3d.rig = { template: "rig/biped.json", kind: "biped" };
+  await writeFile(profile, JSON.stringify(target));
+  const rig = await successful([
+    "rig",
+    "--model",
+    staged.model,
+    "--provenance",
+    staged.provenance,
+    ...args,
+  ]);
+  const look = await successful(lookDevArgs(w, await input(rig["runDir"])));
+  assert.equal(look["candidates"][0].fields.gait, "biped");
+  await successful(["pick", "--run", look["runDir"], "--candidate", "c1", "--target", w.target]);
+  const manifest = JSON.parse(
+    await readFile(join(w.target, "characters/kit/manifest.json"), "utf8"),
+  );
+  assert.equal(manifest.gait, "biped");
+});
+
 async function clipModel() {
   const w = await world({ motions: true });
   const input = await riggedModel(w);
@@ -640,13 +696,17 @@ test("clipLod clipIdle file and run keep the baked walk and stationary motions",
     input.clips.map((c: Doc) => c["speedMps"]),
     [0.60704, 0, 0],
   );
-  for (const run of [staged, file])
+  assert.equal(input.rigged["candidates"][0].fields.gait, "quadruped");
+  for (const run of [staged, file]) {
+    assert.equal(run["candidates"][0].fields.gait, "quadruped");
     assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
+  }
 });
 
 test("clipLook changing the profile leaves existing clip speeds alone", async () => {
   const { w, input } = await clipModel();
   const run = await successful(lookDevArgs(w, input));
+  assert.equal(run["candidates"][0].fields.gait, "quadruped");
   assert.equal(input.clips[0].speedMps, 0.60704);
   assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
 });

@@ -19,10 +19,11 @@ export async function stageModel(
   assertGlbPath(path);
   const settings = model3dSettings(profile);
   let rig;
+  let gait;
   if (spec.kind === PROP_3D_KIND) {
     propSpec(spec);
   } else {
-    const { gait } = characterSpec(spec);
+    gait = characterSpec(spec).gait;
     if (declaresRig(profile)) {
       const { kind } = rigProfileOf(profile);
       if (kind !== gait)
@@ -88,7 +89,7 @@ export async function stageModel(
       textureMaxPx,
       bones,
       lods,
-      ...(spec.gait !== undefined && { gait: spec.gait }),
+      ...(gait !== undefined && { gait }),
       clips: clipFields(glb, "file"),
     },
     provenance: {

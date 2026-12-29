@@ -1271,7 +1271,7 @@ export async function lookDev(
   if (spec.kind !== CHARACTER_3D_KIND) {
     throw new InputError(`look-dev needs a ${CHARACTER_3D_KIND} spec, not "${spec.kind}"`);
   }
-  characterSpec(spec);
+  const { gait } = characterSpec(spec);
   const settings = model3dSettings(profile);
   coreModelSettings(profile, spec);
   const look = lookdevSettings(profile);
@@ -2256,7 +2256,7 @@ export async function lookDev(
     ...(p["missingClips"] !== undefined && { missingClips: p["missingClips"] }),
     bounds: { min: framing.min.map((v) => round(v)), max: framing.max.map((v) => round(v)) },
     ...(assetExtras?.["rig"] !== undefined && { rig: assetExtras["rig"] }),
-    ...(p["gait"] !== undefined && { gait: p["gait"] }),
+    gait,
     ...(identity && { identity }),
   };
 

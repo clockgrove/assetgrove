@@ -265,6 +265,7 @@ test("staticPick supplies an empty list for a required clips field", async (t) =
   profile.manifest.clips = "{{output.clips}}";
   await writeFile(path, JSON.stringify(profile));
   const { pick, c } = await staged(prop);
+  assert.equal("gait" in c.fields, false);
   assert.deepEqual(c.fields.clips, []);
   const r = await pick();
   assert.equal(r.code, 0, r.stdout + r.stderr);

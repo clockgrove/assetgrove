@@ -30,6 +30,8 @@ Contact sheets, comparisons and change requests count the available cameras from
 
 Characters are rigged real-time 3D models with an animation clip per family. Zoom, lighting and camera come from the game's renderer, and a new animation is a clip on the same rig rather than new art. The 2D path serves props, terrain, effects, UI and targets that use sprites.
 
+A character’s `output.gait` comes from its spec, including after rigging or repainting. A supplied model can lack generation parameters, so reading gait from provenance would leave its manifest incomplete. Props omit gait.
+
 ## A clip carries its baked speed
 
 Rigging writes ground speed in metres per second to each animation’s extras alongside `generated` and `loop`, including zero for a stationary motion. The scene reader uses the baked value for shared rigs because editing a profile cannot change existing keys. For older generated animations without a stored speed, it multiplies the recorded gait rate by the recorded body length or returns zero for a recorded motion. Supplied and provider clips have no generated speed. Supplied static props keep an empty clip list so manifest templates can require it.
