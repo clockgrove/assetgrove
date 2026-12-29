@@ -267,20 +267,12 @@ function sparseView(glb: Glb, part: { bufferView: number; byteOffset?: number },
   return new DataView(bytes.buffer, bytes.byteOffset + offset, length);
 }
 
-/** An accessor's elements as one flat array of numbers (`count × components`). */
-export function readAccessor(glb: Glb, index: number): Float64Array {
+/** Locate effective elements once per accessor, even when kept vertices arrive out of order. */
+export function accessorElements(glb: Glb, index: number) {
   const { accessor, components, size, view } = layout(glb, index);
-  const out = new Float64Array(accessor.count * components);
-  const normalized = accessor.normalized === true;
-  if (view) {
-    const read = componentReader(new DataView(glb.bin.buffer), accessor.componentType, normalized);
-    for (let i = 0; i < accessor.count; i++) {
-      for (let c = 0; c < components; c++) {
-        out[i * components + c] = read(view.start + i * view.stride + c * size);
-      }
-    }
-  }
-  if (accessor.sparse) {
+  const element = components * size;
+  const overrides = accessor.sparse ? new Map<number, number>() : undefined;
+  if (accessor.sparse && overrides) {
     const { count, indices, values } = accessor.sparse;
     const type = indices.componentType;
     if (
@@ -292,21 +284,41 @@ export function readAccessor(glb: Glb, index: number): Float64Array {
       throw new InputError(`invalid sparse accessor ${index}`);
     }
     const width = SIZES[type]!;
-    const element = componentReader(sparseView(glb, indices, count * width), type, false);
-    const read = componentReader(
-      sparseView(glb, values, count * components * size),
-      accessor.componentType,
-      normalized,
-    );
+    const readIndex = componentReader(sparseView(glb, indices, count * width), type, false);
+    const start = sparseView(glb, values, count * element).byteOffset;
     let previous = -1;
     for (let i = 0; i < count; i++) {
-      const at = element(i * width);
+      const at = readIndex(i * width);
       if (at <= previous || at >= accessor.count)
         throw new InputError(`invalid sparse index ${at} in accessor ${index}`);
       previous = at;
-      for (let c = 0; c < components; c++) {
-        out[at * components + c] = read((i * components + c) * size);
-      }
+      overrides.set(at, start + i * element);
+    }
+  }
+  const offset = (i: number) =>
+    overrides?.get(i) ?? (view ? view.start + i * view.stride : undefined);
+  const zero = new Uint8Array(element);
+  const bytes = (i: number) => {
+    const at = offset(i);
+    return at === undefined ? zero : new Uint8Array(glb.bin.buffer, at, element);
+  };
+  return { accessor, components, size, element, offset, bytes };
+}
+
+/** An accessor's elements as one flat array of numbers (`count × components`). */
+export function readAccessor(glb: Glb, index: number): Float64Array {
+  const { accessor, components, size, offset } = accessorElements(glb, index);
+  const out = new Float64Array(accessor.count * components);
+  const read = componentReader(
+    new DataView(glb.bin.buffer),
+    accessor.componentType,
+    accessor.normalized === true,
+  );
+  for (let i = 0; i < accessor.count; i++) {
+    const at = offset(i);
+    if (at === undefined) continue;
+    for (let c = 0; c < components; c++) {
+      out[i * components + c] = read(at + c * size);
     }
   }
   return out;
