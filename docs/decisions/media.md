@@ -10,7 +10,7 @@ Operations are declared once, by name and parameter schema, in `src/transform/op
 
 ## Raster size and compression
 
-- Before decoding, reject images declaring more than 67,108,864 pixels. Even a tiny compressed file can require hundreds of megabytes as RGBA. Planning applies the same cap to the entire output, including all frames in a strip, before any provider call.
+- Before decoding, reject images declaring more than 67,108,864 pixels. Even a tiny compressed file can require hundreds of megabytes as RGBA. Before any provider call, `stage`, `plan` and `apply` check the entire strip against the same cap. Rechecking saved plans prevents paying for frames that cannot be assembled.
 - For shipped PNGs, `pngjs` chooses a filter per row to compress repeated patterns while preserving every RGBA byte. If the result exceeds 1.25 times the size with `pngjs` defaults, use the default encoding. Model inputs keep their own encoding because the call journal hashes the bytes.
 
 ## The image XMP writer stays hand-written

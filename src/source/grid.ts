@@ -4,6 +4,7 @@ import { InputError } from "../errors.ts";
 import { decodeAs } from "../image/decode.ts";
 import { encodePng, stripBounds } from "../image/raster.ts";
 import { crop } from "../image/region.ts";
+import { MAX_IMAGE_PIXELS } from "../image/size.ts";
 import { embedDigitalSourceType, metadataStep, pngChunks } from "../metadata.ts";
 import { sha256 } from "../request.ts";
 import { alphaThreshold } from "../style.ts";
@@ -13,7 +14,6 @@ import type { SourceInput, StagedMedia } from "./stage.ts";
 
 // Repeated cells can expand a small image. Bound both the frame array and the 256 MiB RGBA strip.
 const MAX_FRAMES = 65_536;
-const MAX_PIXELS = 64 * 1024 * 1024;
 
 function positive(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
@@ -65,9 +65,9 @@ export async function stageGrid(input: SourceInput, mediaType: string): Promise<
       cells.some((i) => !Number.isInteger(i) || i < 0 || i >= total))
   )
     throw new InputError(`${name}: frames.cells needs ${count} indices from 0 to ${total - 1}`);
-  if (count > MAX_FRAMES || width * height * count > MAX_PIXELS)
+  if (count > MAX_FRAMES || width * height * count > MAX_IMAGE_PIXELS)
     throw new InputError(
-      `${name}: a strip can have at most ${MAX_FRAMES} frames and ${MAX_PIXELS} pixels`,
+      `${name}: a strip can have at most ${MAX_FRAMES} frames and ${MAX_IMAGE_PIXELS} pixels`,
     );
   const sourceFrames = cells ?? Array.from({ length: count }, (_, i) => i);
   const strip = joinStrip(
