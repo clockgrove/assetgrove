@@ -1123,8 +1123,12 @@ async function successful(args: string[]) {
   return doc(result);
 }
 
-async function identityRun() {
-  const w = await world({ groom: null, identity: { mode: "enforce" } });
+async function identityRun(references?: Record<string, string>) {
+  const w = await world({
+    groom: null,
+    identity: { mode: "enforce" },
+    ...(references && { references }),
+  });
   const input = await riggedModel(w);
   const run = async () => {
     const candidate = (await successful(lookDevArgs(w, input)))["candidates"][0];
@@ -1136,7 +1140,16 @@ async function identityRun() {
 }
 
 test("look-dev identity matches the stage lock for the same references", async () => {
-  const { hash, staged } = await identityRun();
+  const { hash, staged, first } = await identityRun({
+    "turnaround-side": "left",
+    "turnaround-front": "front",
+    "turnaround-back": "back",
+  });
+  const [stage, look] = first.provenance.calls.filter(
+    (c: { operation: string }) => c.operation === "identity",
+  );
+  const [, front, side, back] = stage.referenceHashes;
+  assert.deepEqual(look.referenceHashes.slice(1), [side, front, back]);
   assert.match(hash, /^[0-9a-f]{64}$/);
   assert.equal(hash, staged.lockSha256);
 });
