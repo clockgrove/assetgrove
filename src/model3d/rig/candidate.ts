@@ -13,7 +13,7 @@ import { clipChecks, hierarchyCheck, skeletonCheck, validatorCheck } from "../qa
 import { endsCheck } from "./qa.ts";
 import { renderTurntable } from "../render.ts";
 import type { TurntableFrame } from "../render.ts";
-import { boundsOf, measure, normalize, posedPrimitives, yawBetween } from "../scene.ts";
+import { boundsOf, clipFields, measure, normalize, posedPrimitives, yawBetween } from "../scene.ts";
 import type { Axis, Bounds, Measures } from "../scene.ts";
 import { rigCharacter } from "./rig.ts";
 import { canonicalJson } from "./template.ts";
@@ -139,13 +139,7 @@ export async function riggedCandidate(options: {
     renders,
     artifacts: [...renders.map((r) => ({ name: r.name, bytes: r.png })), ...rigged.artifacts],
     fields: {
-      clips: rigged.clips.map((c) => ({
-        name: c.family,
-        durationMs: Math.round(c.durationS * 1000),
-        loop: c.loop,
-        generated: true,
-        speedMps: round(c.speedMps),
-      })),
+      clips: clipFields(written, "rig"),
       rig: { template: rig.templatePath, sha256: rig.templateSha256 },
       missingClips: rigged.missing,
       bounds: { min: bounds.min.map(round), max: bounds.max.map(round) },

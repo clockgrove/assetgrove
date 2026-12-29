@@ -266,7 +266,11 @@ export function buildRiggedGlb(
         name: clip.family,
         channels,
         samplers,
-        extras: { loop: clip.loop, generated: true },
+        extras: {
+          loop: clip.loop,
+          generated: true,
+          speedMps: Math.round(clip.speedMps * 1e6) / 1e6,
+        },
       };
     });
   }

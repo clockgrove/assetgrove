@@ -21,7 +21,7 @@ import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
 import { profileSha256 } from "../rig/candidate.ts";
-import { boundsOf, clips, measure, posedPrimitives, yawBetween } from "../scene.ts";
+import { boundsOf, clipFields, measure, posedPrimitives, yawBetween } from "../scene.ts";
 import { buildChain, dropUnusedMeshes } from "./chain.ts";
 import { lodSettings } from "./settings.ts";
 import { type SideFile, sidesBeside, stageSideFiles } from "../side-files.ts";
@@ -108,22 +108,13 @@ async function stagedSource(options: LodOptions): Promise<Source> {
 
 /** The clip and rig fields of a given model, read from the file (`extras.loop`, `asset.extras.rig`). */
 function fieldsOf(glb: Glb, provenance: Provenance, spec: AssetSpec): Record<string, unknown> {
+  const clips = clipFields(glb, provenance);
+  if (spec.kind === PROP_3D_KIND)
+    return clips.length || provenance.generator === "file" ? { clips } : {};
   const rig = (glb.json.asset.extras as { rig?: unknown } | undefined)?.rig;
-  const missing = (provenance.parameters as Record<string, unknown> | undefined)?.["missingClips"];
-  // A static prop has no clips, rig or gait to carry (docs/props-3d.md).
-  if (spec.kind === PROP_3D_KIND) return {};
+  const missing = provenance.parameters?.["missingClips"];
   return {
-    clips: clips(glb).map((clip) => {
-      const extras = glb.json.animations?.[clip.index]?.["extras"] as
-        | { loop?: boolean; generated?: boolean }
-        | undefined;
-      return {
-        name: clip.name,
-        durationMs: Math.round(clip.durationS * 1000),
-        loop: extras?.loop === true,
-        ...(extras?.generated === true && { generated: true }),
-      };
-    }),
+    clips,
     ...(rig !== undefined && { rig }),
     ...(Array.isArray(missing) && { missingClips: missing }),
     ...(spec.gait !== undefined && { gait: spec.gait }),

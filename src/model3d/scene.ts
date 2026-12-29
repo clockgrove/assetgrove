@@ -5,6 +5,7 @@
 import { BufferUtils } from "@gltf-transform/core";
 import { imageSize } from "../image/size.ts";
 import { InputError } from "../errors.ts";
+import type { Provenance } from "../types.ts";
 import { bufferViewBytes, readAccessor, writeAccessorElement } from "./glb.ts";
 import type { Glb, GltfAccessor, GltfDocument, GltfNode, GltfPrimitive } from "./glb.ts";
 
@@ -156,6 +157,53 @@ export function clips(glb: Glb): Clip[] {
       for (const t of times) duration = Math.max(duration, t);
     }
     return { index, name: animation.name ?? `animation ${index}`, durationS: duration };
+  });
+}
+
+/** Before speeds were stored in extras, the rig record captured the bake inputs. */
+function recordedSpeed(record: Provenance, name: string): number | undefined {
+  const rig = record.parameters?.["rig"] as
+    | {
+        motions?: Record<string, unknown>;
+        gaits?: Record<string, { profile?: { speedBodyLengthsPerSecond?: unknown } }>;
+        fit?: { bodyLengthM?: unknown };
+      }
+    | undefined;
+  if (rig?.motions && Object.hasOwn(rig.motions, name)) return 0;
+  const rate = rig?.gaits?.[name]?.profile?.speedBodyLengthsPerSecond;
+  const length = rig?.fit?.bodyLengthM;
+  if (typeof rate === "number" && typeof length === "number") {
+    return Math.round(rate * length * 1e6) / 1e6;
+  }
+  return undefined;
+}
+
+/** A supplied file or provider can have its own extras. Only a shared rig bakes speeds. */
+export function clipFields(glb: Glb, source: "rig" | "provider" | "file" | Provenance) {
+  const origin =
+    typeof source === "string"
+      ? source
+      : source.parameters?.["rig"]
+        ? "rig"
+        : source.generator === "file"
+          ? "file"
+          : "provider";
+  return clips(glb).map(({ index, name, durationS }) => {
+    const extras = glb.json.animations?.[index]?.["extras"] as
+      | { loop?: unknown; generated?: unknown; speedMps?: unknown }
+      | undefined;
+    const generated = origin === "rig" && extras?.generated === true;
+    const speed =
+      extras?.speedMps ??
+      (generated && typeof source !== "string" ? recordedSpeed(source, name) : undefined);
+    const ms = durationS * 1000;
+    return {
+      name,
+      durationMs: origin === "file" ? ms : Math.round(ms),
+      loop: extras?.loop === true,
+      ...(generated && { generated: true }),
+      ...(generated && typeof speed === "number" && Number.isFinite(speed) && { speedMps: speed }),
+    };
   });
 }
 

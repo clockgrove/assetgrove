@@ -361,7 +361,11 @@ test("stage generates a target's declared motions beside the walk, with hashes a
     clipsOf(glb).map((x) => x.name),
     ["walk", "idle", "paw"],
   );
-  assert.deepEqual(glb.json.animations?.[2]?.["extras"], { loop: false, generated: true });
+  assert.deepEqual(glb.json.animations?.[2]?.["extras"], {
+    loop: false,
+    generated: true,
+    speedMps: 0,
+  });
   // stage writes the rig's record alone: a provider's own asset extras never ship.
   assert.deepEqual(glb.json.asset["extras"], { rig: c.fields.rig });
 });
@@ -469,7 +473,11 @@ test("stage fits the shared rig, generates the walk, checks every clip, and pick
   // extras, and compares them with the manifest's fields.
   const c1 = run["candidates"][0];
   assert.deepEqual(a!.json.asset["extras"], { rig: c1.fields.rig });
-  assert.deepEqual(a!.json.animations?.[0]?.["extras"], { loop: true, generated: true });
+  assert.deepEqual(a!.json.animations?.[0]?.["extras"], {
+    loop: true,
+    generated: true,
+    speedMps: 0.60704,
+  });
   const renders = await readdir(join(w.runs, run["runId"], "c1-character-3d"));
   for (const name of ["front.png", "side.png", "clip-walk-0.png", "walk-side.png"]) {
     assert.ok(renders.includes(name), name);

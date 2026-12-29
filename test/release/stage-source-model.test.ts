@@ -36,7 +36,7 @@ function model(isProp: boolean, durations = [1.5]) {
     const attrs = json.meshes![0]!.primitives[0]!.attributes;
     delete attrs["JOINTS_0"];
     delete attrs["WEIGHTS_0"];
-    for (const clip of json.animations!) clip.channels[0]!.target.node = 0;
+    for (const clip of json.animations ?? []) clip.channels[0]!.target.node = 0;
   }
   nodes.push({
     name: "attachment",
@@ -215,6 +215,61 @@ test("glb4 measured dimensions and counts accompany clips and guide size correct
       assert.match(message, /depthM[" :=]+3/);
     }
   }
+});
+
+async function propLod(t: TestContext, durations: number[]) {
+  const { staged, target } = await setup(
+    t,
+    {
+      lods: [{ level: 0, triangleRatio: 1, minScreenHeight: 0 }],
+    },
+    model(true, durations),
+  );
+  const { result, c } = await staged(prop);
+  const path = (name: string) => join(target, name);
+  await writeFile(path("record.json"), JSON.stringify(c.provenance));
+  const lod = async (...args: string[]) => {
+    const r = await cli(["lod", ...args, "--runs", path("runs"), "--json"]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    return JSON.parse(r.stdout).candidates[0].fields;
+  };
+  return [
+    await lod("--run", result.runDir, "--candidate", "c1"),
+    await lod(
+      "--model",
+      path("source.glb"),
+      "--provenance",
+      path("record.json"),
+      "--spec",
+      path("spec.json"),
+      "--profile",
+      path("profile.json"),
+    ),
+  ];
+}
+
+test("clipDoor both LOD paths list the supplied door animation without speed", async (t) => {
+  for (const fields of await propLod(t, [1.5])) {
+    assert.deepEqual(fields.clips, [{ name: "open", durationMs: 1500, loop: false }]);
+  }
+});
+
+test("clipStatic both LOD paths keep the supplied empty clip list", async (t) => {
+  for (const fields of await propLod(t, [])) assert.deepEqual(fields.clips, []);
+});
+
+test("staticPick supplies an empty list for a required clips field", async (t) => {
+  const { staged, target } = await setup(t, {}, model(true, []));
+  const path = join(target, "profile.json");
+  const profile = JSON.parse(await readFile(path, "utf8"));
+  profile.manifest.clips = "{{output.clips}}";
+  await writeFile(path, JSON.stringify(profile));
+  const { pick, c } = await staged(prop);
+  assert.deepEqual(c.fields.clips, []);
+  const r = await pick();
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const manifest = JSON.parse(await readFile(JSON.parse(r.stdout).manifestPath, "utf8"));
+  assert.deepEqual(manifest.clips, []);
 });
 
 test("glb5 unskinned prop node animation reaches the manifest", async (t) => {

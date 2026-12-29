@@ -196,8 +196,8 @@ test("a biped idles and waves on the shared rig: every check passes, jump is mis
   );
 
   assert.deepEqual(animations(first), {
-    idle: { loop: true, generated: true },
-    wave: { loop: false, generated: true },
+    idle: { loop: true, generated: true, speedMps: 0 },
+    wave: { loop: false, generated: true, speedMps: 0 },
   });
   const clips = first.fields["clips"] as Array<Record<string, unknown>>;
   assert.deepEqual(
@@ -243,9 +243,9 @@ test("a quadruped walks, idles and gestures in one file", async () => {
     assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
   }
   assert.deepEqual(animations(c), {
-    walk: { loop: true, generated: true },
-    idle: { loop: true, generated: true },
-    paw: { loop: false, generated: true },
+    walk: { loop: true, generated: true, speedMps: 0.6 },
+    idle: { loop: true, generated: true, speedMps: 0 },
+    paw: { loop: false, generated: true, speedMps: 0 },
   });
   const clips = c.fields["clips"] as Array<{ name: string; speedMps: number }>;
   assert.deepEqual(

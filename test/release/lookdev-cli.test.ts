@@ -23,6 +23,7 @@ import type { AssetSpec } from "../../src/types.ts";
 import script from "../fixtures/lookdev-script.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
+import { bindProvenance } from "../../src/provenance-binding.ts";
 import { sha256 } from "../../src/request.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { assertPhoneSized } from "../fixtures/previews.ts";
@@ -236,6 +237,8 @@ async function riggedModel(w: Awaited<ReturnType<typeof world>>, env: Record<str
     stagedIdentity: c.fields.identity,
     rigged: run,
     model,
+    runDir: run["runDir"],
+    clips: run["candidates"][0].fields.clips,
     provenance: riggedProvenance,
     source: run["candidates"][0].provenance,
   };
@@ -615,6 +618,70 @@ test("look-dev gives a rigged model its look, maps and eyes; pick hands it all o
   assert.equal(manifest.textures.tint.summer, undefined);
   assert.ok(manifest.textures.baseColor.sha256);
   assert.ok(manifest.eyes.sha256);
+});
+
+async function clipModel() {
+  const w = await world({ motions: true });
+  const input = await riggedModel(w);
+  const profile = JSON.parse(await readFile(w.files.profile, "utf8"));
+  profile.model3d.gaits.walk.speedBodyLengthsPerSecond *= 2;
+  profile.model3d.lods = [{ level: 0, triangleRatio: 1, minScreenHeight: 0 }];
+  await writeFile(w.files.profile, JSON.stringify(profile));
+  const args = ["--model", input.model, "--provenance", input.provenance, "--spec", w.files.spec];
+  const output = ["--profile", w.files.profile, "--runs", w.runs];
+  return { w, input, args, output };
+}
+
+test("clipLod clipIdle file and run keep the baked walk and stationary motions", async () => {
+  const { input, args, output } = await clipModel();
+  const staged = await successful(["lod", "--run", input.runDir, "--candidate", "c1", ...output]);
+  const file = await successful(["lod", ...args, ...output]);
+  assert.deepEqual(
+    input.clips.map((c: Doc) => c["speedMps"]),
+    [0.60704, 0, 0],
+  );
+  for (const run of [staged, file])
+    assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
+});
+
+test("clipLook changing the profile leaves existing clip speeds alone", async () => {
+  const { w, input } = await clipModel();
+  const run = await successful(lookDevArgs(w, input));
+  assert.equal(input.clips[0].speedMps, 0.60704);
+  assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
+});
+
+async function legacyClipModel() {
+  const model = await clipModel();
+  const glb = parseGlb(await readFile(model.input.model));
+  for (const animation of glb.json.animations!) {
+    delete (animation["extras"] as Doc)["speedMps"];
+  }
+  const bytes = writeGlb(glb);
+  await writeFile(model.input.model, bytes);
+  await writeFile(
+    model.input.provenance,
+    JSON.stringify(bindProvenance(model.input.source, bytes)),
+  );
+  return model;
+}
+
+test("legacyLod recovers walk and stationary speeds from the rig record", async () => {
+  const { input, args, output } = await legacyClipModel();
+  const file = await successful(["lod", ...args, ...output]);
+  assert.deepEqual(file["candidates"][0].fields.clips, input.clips);
+});
+
+test("legacyLook keeps walk and stationary speeds after a profile change", async () => {
+  const { w, input } = await legacyClipModel();
+  const run = await successful(lookDevArgs(w, input));
+  assert.deepEqual(run["candidates"][0].fields.clips, input.clips);
+});
+
+test("clipRerig doubling the gait bakes a faster walk", async () => {
+  const { args, output } = await clipModel();
+  const run = await successful(["rig", ...args, ...output]);
+  assert.equal(run["candidates"][0].fields.clips[0].speedMps, 1.214081);
 });
 
 test("look-dev reports a declared motion's clip as rig and stage do, staying put", async () => {

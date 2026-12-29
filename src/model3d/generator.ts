@@ -65,7 +65,7 @@ import { profileSha256, riggedCandidate } from "./rig/candidate.ts";
 import { declaresRig, loadRig, rigProfileOf } from "./rig/template.ts";
 import { PHONE_PAINT_CHECK, phonePreview } from "./usdz.ts";
 import {
-  clips,
+  clipFields,
   appendAnimation,
   closeLoop,
   keepClips,
@@ -453,7 +453,6 @@ export const character3dGenerator: Generator = {
         measures,
         bounds,
         plan,
-        delivered,
         missing,
         unmatched,
         closed,
@@ -531,13 +530,7 @@ export const character3dGenerator: Generator = {
         artifacts: [...rigged.artifacts, phone],
       };
     }
-    const { written, measures, bounds, plan, delivered, missing, unmatched, closed, rigType } =
-      built!;
-    const clipFields = clips(written).map((c) => ({
-      name: c.name,
-      durationMs: Math.round(c.durationS * 1000),
-      loop: delivered.find((p) => p.family === c.name)?.loop ?? false,
-    }));
+    const { written, measures, bounds, plan, missing, unmatched, closed, rigType } = built!;
     // The provider's clips, each as a loop a person plays before the pick.
     const loopPreviews = await clipPreviews(written, {
       sizePx: settings.turntablePx,
@@ -555,7 +548,7 @@ export const character3dGenerator: Generator = {
           materials: measures.materials,
           bones: measures.bones,
           lods: measures.lods,
-          clips: clipFields,
+          clips: clipFields(written, "provider"),
           bounds: { min: bounds.min.map(round), max: bounds.max.map(round) },
           gait: character.gait,
           facing: facingParameters,
