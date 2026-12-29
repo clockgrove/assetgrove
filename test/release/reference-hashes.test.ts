@@ -34,7 +34,9 @@ async function setup(t: TestContext, keyPose = "key-pose.png") {
     `import base from "${new URL("../fixtures/script.ts", import.meta.url)}";
     import {writeFileSync} from "node:fs";
     export default {...base,
-      vision:()=>({text:JSON.stringify({prompt:"A resting fox",negativePrompt:"No text",violations:[],clamps:[],framePrompts:Array(6).fill("A resting pose")})}),
+      vision:({prompt})=>prompt.includes('"violations":[]') ? {text:JSON.stringify({
+        prompt:"A resting fox",negativePrompt:"No text",violations:[],clamps:[],framePrompts:Array(6).fill("A resting pose")
+      })} : base.vision(),
       styleVerdict:()=>({answer:{type:"boolean",probability:0}}),
       image(request){
         if(request.references?.length)writeFileSync(${JSON.stringify(sent)},request.references[0].bytes);
@@ -47,13 +49,13 @@ async function setup(t: TestContext, keyPose = "key-pose.png") {
   const target = join(dir, "profile.json");
   const plan = join(dir, "plan.json");
   const template = join(dir, "template.md");
-  const options = join(dir, "options.json");
   const subject = join(bibleDir, "refs/fern-sheet.png");
   const pose = join(dir, keyPose);
   await writeFile(spec, JSON.stringify({ ...art.shelterSpec, keyPose }));
   await writeFile(target, JSON.stringify(profile));
-  await writeFile(options, JSON.stringify({ candidates: 1 }));
   await writeFile(template, "Create original art.\n{{constitution}}\n{{spec}}\n");
+  const options = join(dir, "options.json");
+  await writeFile(options, JSON.stringify({ candidates: 1 }));
   const flags = ["--template", template, "--run-options", options, "--out", plan];
   const base = ["--spec", spec, "--bible", await art.syntheticBibleMd(world), "--profile", target];
   const provider = ["--provider-script", script];
@@ -84,16 +86,13 @@ for (const orientation of [1, 6, "HEIC"]) {
     const heic = orientation === "HEIC";
     const f = await setup(t, heic ? "pose.heic" : "pose.jpg");
     const exifBuffer = Buffer.from(
-      "45786966000049492a0008000000010012010300010000000" + orientation + "00000000000000",
+      "45786966000049492a0008000000010012010300010000000600000000000000",
       "hex",
     );
+    if (typeof orientation === "number") exifBuffer[24] = orientation;
     const photo = { ...art.drawSubject(96), exifBuffer };
-    await writeFile(
-      f.pose,
-      heic
-        ? await readFile(new URL("../fixtures/heic/rotated.heic", import.meta.url))
-        : jpeg.encode(photo, 95).data,
-    );
+    const fixture = new URL("../fixtures/heic/rotated.heic", import.meta.url);
+    await writeFile(f.pose, heic ? await readFile(fixture) : jpeg.encode(photo, 95).data);
     await f.save();
     await run(...f.apply);
   });
@@ -130,9 +129,8 @@ test("sprite stage records the key pose file", async (t) => {
 test("sprite generate-sheet records the key pose file", async (t) => {
   const f = await setup(t);
   await writeFile(f.pose, tagged(await readFile(f.pose)));
-  const png = syntheticSheet({
-    families: [{ name: "shelter", count: 6, facing: 1, walk: false }],
-  }).png;
+  const families = [{ name: "shelter", count: 6, facing: 1, walk: false }];
+  const png = syntheticSheet({ families }).png;
   const provider = join(f.dir, "sheet.mjs");
   await writeFile(
     provider,
@@ -143,8 +141,8 @@ test("sprite generate-sheet records the key pose file", async (t) => {
   approve(provider);
   const out = ["--imports", join(f.dir, "imports"), "--provider-script", provider];
   const { importDir } = await run("generate-sheet", ...f.base, ...out);
-  const { path, sha256: hash } = (await json(join(importDir, "import.json"))).generation.parameters
-    .keyPose;
+  const { generation } = await json(join(importDir, "import.json"));
+  const { path, sha256: hash } = generation.parameters.keyPose;
   assert.equal(hash, sha256(await readFile(join(f.dir, path))));
 });
 
