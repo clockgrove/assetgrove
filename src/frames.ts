@@ -33,13 +33,23 @@ export interface FrameLayout {
 
 export type FrameTiming = Pick<FrameLayout, "durationMs" | "durationsMs">;
 
-/** Keep the exact time for measurements and formats with fractional playback. */
+/** Without a profile, report only recorded timing. Round only at the output boundary. */
+export function frameDurationMs(layout: FrameTiming | undefined): number | undefined;
 export function frameDurationMs(
   layout: FrameTiming | undefined,
   profile: Pick<TargetProfile, "frames">,
+  index?: number,
+): number;
+export function frameDurationMs(
+  layout: FrameTiming | undefined,
+  profile?: Pick<TargetProfile, "frames">,
   index = 0,
-): number {
-  return layout?.durationsMs?.[index] ?? layout?.durationMs ?? profile.frames?.durationMs ?? 100;
+): number | undefined {
+  return (
+    layout?.durationsMs?.[index] ??
+    layout?.durationMs ??
+    (profile && (profile.frames?.durationMs ?? 100))
+  );
 }
 
 /** Whole-millisecond formats must still represent a positive playback interval. */

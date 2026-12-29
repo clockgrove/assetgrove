@@ -4,6 +4,7 @@
  * and looping preview the person picking looks at.
  */
 import { webpFrameMs } from "../image/webp.ts";
+import type { FrameTiming } from "../frames.ts";
 import { frameDurationMs, frameSize } from "../frames.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -112,7 +113,7 @@ export function renderPreviews(
   };
 }
 
-export interface StripQaOptions {
+export interface StripQaOptions extends FrameTiming {
   strip: Raster;
   family: string;
   profile: TargetProfile;
@@ -121,9 +122,6 @@ export interface StripQaOptions {
   frame?: Size;
   /** Defaults to the bottom centre of the frame. */
   anchor?: Point;
-  /** Defaults to the profile's frame duration, else 100 ms. */
-  durationMs?: number;
-  durationsMs?: number[];
   /** The subject's gait from its asset spec; defaults to the profile's `animation.gait`. */
   gait?: string;
   /** The template the spec declares for the family (`none`: no template applies). */

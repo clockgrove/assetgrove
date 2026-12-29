@@ -58,8 +58,10 @@ for (const [name, times] of [
         template: "walk",
       }),
     );
+    const walk = BUILTIN_TEMPLATES.find((t) => t.name === "walk")!;
     const template = {
-      ...BUILTIN_TEMPLATES.find((t) => t.name === "walk")!,
+      ...walk,
+      beats: walk.beats.map((beat) => ({ ...beat, contact: beat.at === 0.25 })),
       contact: "beats",
       cycleMs: { min: 400, max: 400 },
     };
@@ -114,7 +116,7 @@ for (const [name, times] of [
       assert.equal(reason("timing")?.passed, true);
       const uneven = times[0] === 50;
       assert.deepEqual(reason("beats")?.frames, uneven ? [1, 3, 4, 1] : [1, 2, 3, 4]);
-      assert.deepEqual(reason("ground-contact")?.frames, [3]);
+      assert.deepEqual(reason("ground-contact")?.frames, uneven ? [3] : undefined);
       assert.deepEqual(reason("footprint-drift")?.frames, uneven ? [4] : undefined);
     }
   });

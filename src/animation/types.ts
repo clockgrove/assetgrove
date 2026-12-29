@@ -3,6 +3,7 @@
  * measures, check results, flicker decisions and per-frame fixes. Templates and thresholds are
  * data: a target adds or overrides them in its target profile's `animation` field.
  */
+import type { FrameTiming } from "../frames.ts";
 import type { Point, Reason, Size } from "../types.ts";
 
 /** A named moment of the motion. */
@@ -150,15 +151,12 @@ export interface AnimationFrameMeasure {
 }
 
 /** A strip as animation QA sees it. */
-export interface StripInput {
+export interface StripInput extends FrameTiming {
   /** RGBA strip, frames side by side. */
   frames: import("../image/raster.ts").Raster[];
   frame: Size;
   anchor: Point;
   family: string;
-  /** Per-cell times take precedence over a single frame duration. */
-  durationsMs?: number[];
-  durationMs?: number;
   /** The subject's gait, from the asset spec; the profile's `animation.gait` when unset. */
   gait?: string;
   /**

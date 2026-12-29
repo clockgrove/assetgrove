@@ -4,6 +4,7 @@
  * between frames, the loop seam and a colour halo at the figure's edge. Every check adds a reason whether it passes or not, and each
  * failing reason names the frame(s) in 1-based numbers.
  */
+import { frameDurationMs } from "../frames.ts";
 import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { Point, TargetProfile } from "../types.ts";
@@ -224,10 +225,12 @@ export function checkAnimation(
   const silhouette = template?.silhouette ?? DEFAULT_SILHOUETTE;
 
   const times = input.durationsMs;
-  const uniform = times?.[0] ?? input.durationMs;
+  const uniform = frameDurationMs(input);
   // Keep the exact uniform calculation, including fractional milliseconds.
   const starts = times?.some((ms) => ms !== uniform) ? [0] : undefined;
-  if (starts && times) for (const ms of times) starts.push(starts.at(-1)! + ms);
+  if (starts && times) {
+    for (const ms of times) starts.push(starts.at(-1)! + ms);
+  }
   const cycle = starts?.[count] ?? (uniform === undefined ? undefined : count * uniform);
   const beatFrames = template
     ? template.beats.map((beat) => ({
@@ -374,11 +377,11 @@ export function checkAnimation(
     let basis: string;
     if (strides >= 2 && stride >= 1) {
       const strideMs = starts && starts[count]! / strides;
+      const span = strideMs ?? stride;
       basis = `its phase one stride (${strideMs ? fix(strideMs) + " ms" : fix(stride) + " frames"}) earlier`;
       let compared = 0;
       for (const m of planted) {
         const start = starts?.[m.frame - 1] ?? m.frame - 1;
-        const span = strideMs ?? stride;
         const s = Math.floor(start / span);
         if (s === 0) continue;
         const ref = byFrame.get(
