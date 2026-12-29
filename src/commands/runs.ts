@@ -26,7 +26,7 @@ import { readText } from "../library/write.ts";
 import { readRun, type StagedCandidate } from "../loop.ts";
 import { recordSha256 } from "../provenance-binding.ts";
 import type { Provenance } from "../types.ts";
-import { roleOf, routeOverride } from "../routes.ts";
+import { routeName, roleOf, routeOverride } from "../routes.ts";
 import { LOCK_FILE, runLockLive, waitForLock } from "../runs/lock.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
 import { runningOutcome, taskResult, taskStatus } from "../runs/tasks.ts";
@@ -257,7 +257,7 @@ missing grants in run.json and staged provenance files. It leaves the call journ
           if (
             override?.outputGrant === undefined ||
             override.model !== model ||
-            `${override.provider}:${operation}:${model}` !== call.route
+            routeName(override.provider, operation, model) !== call.route
           )
             throw new LicenseError(
               `set ${field ?? `routes.${operation}`}.outputGrant for the recorded route ${call.route} in developer settings`,

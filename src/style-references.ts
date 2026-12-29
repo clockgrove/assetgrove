@@ -28,6 +28,7 @@ import { CHARACTER_3D_KIND, PROP_3D_KIND } from "./model3d/profile.ts";
 import { subjectBibleReferences } from "./model3d/views.ts";
 import type { PlanJob } from "./runs/plan.ts";
 
+import { routeName } from "./routes.ts";
 import type { Route } from "./routes.ts";
 import { loadAssets, mediaPath, openProject, projectDir } from "./tree/project.ts";
 import type { Project } from "./tree/project.ts";
@@ -257,8 +258,8 @@ export async function chooseStyleReferences(input: {
         : [],
   };
   const taking = input.operations.filter((op) => (input.routes[op]?.styleReferences ?? 0) > 0);
-  const routeNames = taking.map(
-    (op) => `${input.routes[op]?.provider ?? ""}:${op}:${input.routes[op]?.model ?? ""}`,
+  const routeNames = taking.map((op) =>
+    routeName(input.routes[op]?.provider ?? "", op, input.routes[op]?.model ?? ""),
   );
   // A library asset's mark is by id, not by file, so it is refused here, before any reservation.
   const local = chosen.filter((r) => r.loaded.local !== undefined && r.planned.source === "asset");

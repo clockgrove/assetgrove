@@ -4,6 +4,7 @@ import { Budget, resolveRunCap } from "../budget.ts";
 import { checkEnvironment, envUses } from "../env.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
 import { createProvider, holdsKey } from "../providers/adapter.ts";
+import { routeName } from "../routes.ts";
 import type { Settings } from "../settings.ts";
 import { assertNoOpenHold, ledgerFor, SpendLedger } from "../spend.ts";
 import { InputError } from "../errors.ts";
@@ -79,7 +80,7 @@ export function paidSpeechRun(
 export async function paidTranscript(pcm: Float64Array, gateway: VercelGateway, budget: Budget) {
   const ceilingUsd = speechCeiling(pcm.length);
   const provider = gateway.billing.providerId;
-  const route = provider + ":transcribe:" + speechModel;
+  const route = routeName(provider, "transcribe", speechModel);
   const ceiling = { provider, route, ceilingUsd };
   const reservation = budget.reserve(ceilingUsd, "speech check", route, { provider, ceilingUsd });
   let result;

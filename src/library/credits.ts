@@ -12,6 +12,7 @@ import { join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { libraryOriginSchema, TERMS } from "../origin.ts";
 import type { TermsAnswer } from "../origin.ts";
+import { readCallRoute } from "../routes.ts";
 import { readStorageField } from "../storage.ts";
 import type { StorageLevel } from "../storage.ts";
 import { parseCard, SUGGESTION_BY } from "./card.ts";
@@ -184,7 +185,11 @@ export function creditsAsset(
     ? (provenance["models"] as unknown[]).filter((m): m is string => typeof m === "string")
     : [];
   const unknown = !generated && kind !== "human-made" && kind !== "third-party";
-  const provider = (generated || unknown ? route?.split(":")[0] : text(origin?.source)) ?? null;
+  // A composite route lists its calls in order. Credits name the first provider.
+  const provider =
+    (generated || unknown
+      ? (readCallRoute(calls[0])?.provider ?? readCallRoute({ route })?.provider)
+      : text(origin?.source)) ?? null;
   const storage = readStorageField(data["storage"])?.level ?? "public";
   const lock = data["lock"] as { sha256?: unknown } | undefined;
   const state = data["state"];

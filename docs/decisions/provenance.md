@@ -8,6 +8,10 @@ A file-only lookup can recover the asset from the current review annotation when
 
 Hand-off can omit the separate file wherever a manifest embeds the whole record. Readers therefore search the selected file from its root through objects and arrays in depth-first order, without a depth cutoff. Take the first object with a `models` array and string fields `route`, `bibleVersion`, `license` and `finishedAt`. A profile can copy the route and models into a summary before the record, so those two fields alone cannot identify it. Each reader checks the fields it uses.
 
+## Call routes
+
+Journals, approvals and grants compare `provider:operation:model` verbatim. Any field can contain colons, so reports remove the exact `:operation:model` suffix using the recorded call and take the gateway vendor from its model. Credits name the first call’s provider. Incomplete records retain the previous best-effort reading of the route text.
+
 ## Provenance is bound to its media
 
 `lod`, `rig` and `look-dev` (`--model` with `--provenance`) and `fix-frame` read the record whose calls carry the licence grant hand-off checks. So it must be the record of the media it is named with (`src/provenance-binding.ts`). The file cannot vouch for itself, so the check reads evidence outside it first:

@@ -26,7 +26,7 @@ import {
 import type { PromptPart, PromptPolicyRecord } from "../policy/text.ts";
 import { PROMPT_POLICY_BAR_RATES, promptPolicyCut } from "../policy/cuts.ts";
 import type { PromptPolicyCut } from "../policy/cuts.ts";
-import { PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
+import { routeName, PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Route, RouteOptions } from "../routes.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import type { StyleReferencePlan } from "../style-references.ts";
@@ -457,7 +457,7 @@ export async function bibleReads(
 
 /** Each job's route, `provider:operation:model`. */
 export function routesOf(jobs: readonly PlanJob[]): string[] {
-  return [...new Set(jobs.map((j) => `${j.provider}:${j.operation}:${j.model}`))];
+  return [...new Set(jobs.map((j) => routeName(j.provider, j.operation, j.model)))];
 }
 
 /** What a request sends when it does not say: its input files, as their options give them, and its reads. */

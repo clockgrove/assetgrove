@@ -1,6 +1,7 @@
 import { EstimateAboveCeilingError } from "../budget.ts";
 import { InputError } from "../errors.ts";
 import type { Voice } from "../make.ts";
+import { routeName } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { speechForecastUsd, unsupported, voiceMessage } from "../speech.ts";
 
@@ -36,7 +37,7 @@ export function speechPrice(
     );
   if (price > route.estimatedCostUsd + 1e-9)
     throw new EstimateAboveCeilingError(
-      `${route.provider}:speech:${route.model}`,
+      routeName(route.provider, "speech", route.model),
       "speech",
       price,
       route.estimatedCostUsd,

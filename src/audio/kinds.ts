@@ -16,7 +16,7 @@ import type { Generator, GeneratorContext, PlannedCall } from "../generators/gen
 import { voiceGroupSchema } from "./group.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
 import { sha256, withNote } from "../request.ts";
-import { AUDIO_OPERATION, RouteUnavailableError } from "../routes.ts";
+import { routeName, AUDIO_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { RecipeStep, TransformStep } from "../transform/types.ts";
 import type { AssetSpec, MediaOutput, TargetProfile } from "../types.ts";
@@ -445,7 +445,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       )
         throw new InputError("Choose a route that supports the requested audio controls");
       const model = route.audioModel;
-      const name = `${route.provider ?? "?"}:${AUDIO_OPERATION}:${route.model}`;
+      const name = routeName(route.provider ?? "?", AUDIO_OPERATION, route.model);
       if (model !== undefined && !model.kinds.includes(kind))
         throw new RouteUnavailableError(
           AUDIO_OPERATION,

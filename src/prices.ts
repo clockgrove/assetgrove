@@ -8,6 +8,7 @@ import { languageImageSettings } from "./image-model.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import {
+  routeName,
   AUDIO_OPERATION,
   imageCallEstimateUsd,
   tierForecast,
@@ -107,7 +108,9 @@ export function routePrice(operation: string, provider: string, route: Route): R
   const size = route.size ?? null;
   const listedOn = PRICES_LISTED_ON[route.model];
   if (listedOn === undefined)
-    throw new Error(`no price date for the default route ${provider}:${operation}:${route.model}`);
+    throw new Error(
+      `no price date for the default route ${routeName(provider, operation, route.model)}`,
+    );
   const pricing = route.imagePricing;
   const planned =
     pricing === undefined && !tierForecast(route) ? undefined : PLANNED_IMAGES[operation];
