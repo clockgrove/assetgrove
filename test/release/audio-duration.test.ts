@@ -11,7 +11,7 @@ import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import tone from "../fixtures/audio-script.ts";
-import { resolveRoute, STABILITY_DEFAULT_ROUTES } from "../../src/routes.ts";
+import { defaultRoutes, resolveRoute, STABILITY_DEFAULT_ROUTES } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
 import { useSigning } from "../fixtures/signing.ts";
@@ -159,7 +159,11 @@ for (const [provider, model, spec, estimate] of [
 
 test("a direct Stability call refuses a short clip before generation", async () => {
   const provider = new ScriptedProvider(tone);
-  const caller = new Caller({ provider, budget: new Budget(1), routes: STABILITY_DEFAULT_ROUTES });
+  const caller = new Caller({
+    provider,
+    budget: new Budget(1),
+    routes: { ...defaultRoutes, ...STABILITY_DEFAULT_ROUTES },
+  });
   await assert.rejects(
     caller.audio("audio", "wind", { parameters: { durationS: 0.5 } }),
     InputError,
