@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { link, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { encodeWav } from "../../src/audio/engine.ts";
 import { InputError } from "../../src/errors.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import { LicenseError } from "../../src/license.ts";
@@ -78,7 +79,14 @@ for (const layout of ["beside", "manifest", "layout.provenance"]) {
       const input = { path, sha256: sha256(text) };
       assert.deepEqual(built.record.sourceProvenance, {
         ...input,
-        record: layout === "manifest" ? JSON.parse(text).nested[0] : JSON.parse(text),
+        record: {
+          ...(layout === "manifest" ? JSON.parse(text).nested[0] : JSON.parse(text)),
+          madeOutsideAssetgrove: true,
+          modelMadeOutsideAssetgrove: {
+            digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+            licenceGrantChecked: false,
+          },
+        },
       });
       for (const result of [made, built]) {
         assert.deepEqual(result.record.sources[0]?.provenance, [input]);
@@ -118,4 +126,46 @@ test("neither writer can replace an alias of the input manifest", async () => {
   await link(path, preview.provenancePath);
   await assert.rejects(buildRendition(rendition), InputError);
   assert.equal(await readFile(path, "utf8"), text);
+});
+
+test("an explicit WAV binding cannot remove supplier terms from a sidecar", async () => {
+  const { rendition } = await picked("manifest");
+  const source = join(rendition.recipes, "master.wav");
+  const bytes = encodeWav({
+    name: "sample",
+    sampleRate: 44100,
+    bitDepth: "16",
+    channels: [new Float64Array(64)],
+    meta: {},
+  });
+  const sourceSha256 = sha256(bytes);
+  const sourceProvenance = join(rendition.recipes, "binding.json");
+  const raw = { generator: "transform", outputs: [{ sha256: sourceSha256 }] };
+  await writeFile(source, bytes);
+  await writeFile(source + ".provenance.json", JSON.stringify({ origin }));
+  await writeFile(sourceProvenance, JSON.stringify(raw));
+  await writeFile(
+    join(rendition.recipes, "mono.json"),
+    JSON.stringify({ format: recipe.format, steps: [{ op: "mono" }] }),
+  );
+  const { record } = await buildRendition({
+    ...rendition,
+    source,
+    sourceSha256,
+    sourceProvenance,
+    recipe: "mono",
+  });
+  assert.deepEqual(record.origin, origin);
+  assert.deepEqual(
+    record.sources[0]?.provenance?.map((input) => input.path),
+    [source + ".provenance.json", sourceProvenance],
+  );
+  await writeFile(
+    sourceProvenance,
+    JSON.stringify({ ...raw, origin: { ...origin, source: "another supplier" } }),
+  );
+  await assert.rejects(
+    buildRendition({ ...rendition, source, sourceSha256, sourceProvenance, recipe: "mono" }),
+    InputError,
+  );
 });
