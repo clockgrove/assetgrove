@@ -22,7 +22,7 @@ import { createRaster, decodeImage, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { resampleTo } from "./image/resample.ts";
 import { blit } from "./sheet/import.ts";
-import { TURNTABLE_VIEWS } from "./model3d/render.ts";
+import { TURNTABLE_VIEWS, turntableFiles } from "./model3d/render.ts";
 import { resolveStyle } from "./style.ts";
 import type { AssetSpec, TargetProfile } from "./types.ts";
 
@@ -427,13 +427,7 @@ async function candidateImages(
     }
   }
   if (media === "model") {
-    // Turntable frames are the view renders; the clip frames are not part of the turntable.
-    const views = (candidate.artifacts ?? []).filter(
-      (a) =>
-        a.endsWith(".png") &&
-        !basename(a).startsWith("clip-") &&
-        !basename(a).endsWith("-frames.png"),
-    );
+    const views = turntableFiles(candidate.artifacts ?? []);
     const images = await Promise.all(
       views.map(async (a) => tryDecode(new Uint8Array(await readFile(join(runDir, a))))),
     );

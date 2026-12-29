@@ -159,9 +159,10 @@ test("a sprite-strip sheet has one key-frame row per candidate; a character-3d s
   for (const id of ["c1", "c2"]) {
     await mkdir(join(dir, `${id}-character-3d`));
     const names = ["front", "three-quarter", "side", "back"].map((n) => `${n}.png`);
-    names.push("clip-idle-0.png");
-    for (const n of names)
-      await writeFile(join(dir, `${id}-character-3d`, n), encodePng(drawSubject(64, 1)));
+    names.reverse();
+    names.push("clip-idle-0.png", "idle-frames.png", "idle-side.png");
+    for (const [i, n] of names.entries())
+      await writeFile(join(dir, `${id}-character-3d`, n), encodePng(drawSubject(64, i * 3)));
     candidates.push({
       id,
       file: `${id}.glb`,
@@ -189,7 +190,7 @@ test("a sprite-strip sheet has one key-frame row per candidate; a character-3d s
     ),
     [],
   );
-  assert.deepEqual(Array.from(three.data), Array.from(expected.raster.data));
+  assert.deepEqual(three.data, expected.raster.data);
 });
 
 test("a strip's key frames always include the frames QA flagged, the rest spread evenly", async () => {
