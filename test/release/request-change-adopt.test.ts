@@ -70,7 +70,7 @@ async function change(dir: string, address: string, frame = "", expected = 0) {
     { address, runs, candidates: 1, region, providerScript },
     attended(),
   );
-  assert.equal(result.exitCode, expected, result.error?.message);
+  assert.equal(result.exitCode, expected, result.error?.message ?? "unexpected change exit");
   if (expected === 2) assert.deepEqual(await calls(), []);
   return (result.fields as { runDir: string }).runDir;
 }

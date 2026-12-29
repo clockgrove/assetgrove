@@ -289,19 +289,25 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   }
   const sourceCandidate = source.candidates.find((candidate) => candidate.id === made.candidate);
   // Only an adopted version has a newer record than the one in the run.
-  const adopted =
-    made !== version && sourceCandidate !== undefined
-      ? await currentProvenance(asset, {
-          profile: source.profile,
-          spec: source.spec,
-          bibleVersion: source.bibleVersion,
-          mediaType: sourceCandidate.mediaType,
-          extension: sourceCandidate.extension,
-          fields: sourceCandidate.fields,
-          provenance: sourceCandidate.provenance,
-        })
-      : undefined;
-  const sourceProvenance = adopted ?? sourceCandidate?.provenance;
+  let sourceProvenance = sourceCandidate?.provenance;
+  if (made !== version) {
+    if (!sourceCandidate)
+      throw new InputError(`the run ${made.run} has no candidate for ${asset.assetId}`);
+    sourceProvenance = await currentProvenance(
+      asset,
+      {
+        profile: source.profile,
+        spec: source.spec,
+        bibleVersion: source.bibleVersion,
+        mediaType: sourceCandidate.mediaType,
+        extension: sourceCandidate.extension,
+        fields: sourceCandidate.fields,
+        provenance: sourceCandidate.provenance,
+      },
+      undefined,
+      registry,
+    );
+  }
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
