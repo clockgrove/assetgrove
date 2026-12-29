@@ -590,7 +590,7 @@ export function rasterOf(bytes: Uint8Array): Raster | undefined {
  * The free QA checks of an edited raster (src/qa.ts): transparency, the frame count of the
  * provenance's `frame` and `frameCount` (else one frame of the whole image) and, with a bible, its
  * palette. Media that is not a raster gets no checks. With `asset`, the transparency check follows
- * the asset: partial alpha fails only when its style's alpha mode is binary (default soft), and a
+ * the asset: partial alpha fails only when its style's alpha mode is binary (the pixel default), and a
  * transparent pixel is required only when `original` (the version replaced) has one.
  */
 export async function freeChecks(
@@ -613,8 +613,10 @@ export async function freeChecks(
         }
       }
     }
+    // Only resolve transparency here. A palette rule can depend on an unavailable bible.
+    const { rendering, alpha } = asset.style ?? {};
     transparencyRule = {
-      alpha: resolveStyle({ ...(asset.style?.alpha && { alpha: asset.style.alpha }) }).alpha.mode,
+      alpha: resolveStyle({ ...(rendering && { rendering }), ...(alpha && { alpha }) }).alpha.mode,
       requireTransparentPixel: hasTransparent,
     };
   }

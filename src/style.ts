@@ -8,14 +8,17 @@ export interface ResolvedStyle {
   edges: "antialiased" | "crisp";
 }
 
+function alphaMode(style: StyleProfile | undefined): ResolvedStyle["alpha"]["mode"] {
+  return style?.alpha?.mode ?? (style?.rendering === "pixel" ? "binary" : "soft");
+}
+
 /**
  * The alpha at or above which a pixel is visible under a style profile: its `alpha.threshold`, else
  * 128 for binary alpha (the default under pixel rendering) and 1 (any non-zero alpha) for soft.
  * Bounds measure at it.
  */
 export function alphaThreshold(style: StyleProfile | undefined): number {
-  const mode = style?.alpha?.mode ?? (style?.rendering === "pixel" ? "binary" : "soft");
-  return style?.alpha?.threshold ?? (mode === "binary" ? 128 : 1);
+  return style?.alpha?.threshold ?? (alphaMode(style) === "binary" ? 128 : 1);
 }
 
 const RENDERINGS = ["painterly", "naturalistic", "flat-cartoon", "pixel", "stylised-3d"];
@@ -42,7 +45,7 @@ export function resolveStyle(
   biblePalette?: string[],
 ): ResolvedStyle {
   const pixel = pixelRendering(style);
-  const mode = style?.alpha?.mode ?? (pixel ? "binary" : "soft");
+  const mode = alphaMode(style);
   if (mode !== "soft" && mode !== "binary")
     throw new InputError(`unknown style alpha mode "${mode}"`);
   const threshold = alphaThreshold(style);

@@ -37,6 +37,8 @@ A tile sheet can be the artist's own work. So `import --spec` requires a declare
 
 The target profile's optional `style` (alpha mode, colour rule, edges) decides post-processing, so Assetgrove is not tied to one visual style. Without a style, the sheet import uses soft alpha and full colour, and `stage` uses binary alpha and the bible palette.
 
+Picture checks for hand edits and change requests use the same alpha default as style processing and bounds. Pixel rendering implies binary alpha unless explicitly overridden. Other edits default to soft alpha. Resolve only rendering and alpha for this check because the palette may live in a bible that adoption does not have.
+
 ## A cut-out needs a ground distinct from the subject
 
 On routes without native alpha, stills and sheets ask for a flat hex ground outside the subject palette. Choose the muted candidate in `src/image/ground.ts` whose nearest colour in OKLab is farthest away, taking the first on a tie. Count the bible palette and every non-transparent subject reference pixel, including key poses and existing directions. The sent prompt records the choice. The matte still measures the returned ground because the model can ignore the request.
