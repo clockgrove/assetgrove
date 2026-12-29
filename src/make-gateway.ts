@@ -181,6 +181,7 @@ export async function gatewayCall(
         ...common,
         images: references,
         maxOutputTokens,
+        reasoning: call.reasoning,
       });
       await checkEstimate(request, operation);
       if (call.kind === "transcribe") {

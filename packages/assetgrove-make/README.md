@@ -125,6 +125,8 @@ if (result.ok) {
 }
 ```
 
+Set `reasoning` to `"minimal"`, `"low"`, `"medium"` or `"high"` to choose how long the reader thinks. Unset leaves the model's own level, which differs between gateways for the same model. Thinking counts toward `maxOutputTokens` and is billed. Reading `google/gemini-3-flash` at `"low"` is usually faster and cheaper than its default on `vercel`. At `"minimal"` it doesn't think at all and can return broken JSON.
+
 The reader must differ from the painter. JSON null means nothing was found. Invalid JSON or a decoder exception gives an output error. The caller owns comparison, storage and review. No result counts as human approval.
 
 ## Privacy and compatibility

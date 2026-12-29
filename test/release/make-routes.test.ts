@@ -133,6 +133,43 @@ test("known forecasts refuse low bounds before submission", async (t) => {
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test("a reader is asked for the caller's thinking level on every gateway", async () => {
+  const chat = { choices: [{ message: { role: "assistant", content: "1" } }] };
+  const seen: unknown[] = [];
+  for (const [gateway, model, reply] of [
+    ["vercel", "google/gemini-3-flash", undefined],
+    ["openrouter", "google/gemini-3-flash-preview", chat],
+    ["cloudflare", "openai/gpt-6-luna", { result: chat, success: true }],
+  ] as const)
+    for (const reasoning of [undefined, "minimal", "high"] as const) {
+      const result = await readPicture(
+        { ...read, reasoning, route: { gateway, model, maxCostUsd: 1 } },
+        {
+          ...ctx,
+          fetch: async (_, init) => {
+            const body = JSON.parse(String(init?.body));
+            seen.push(body.reasoning ?? body.reasoning_effort ?? body.input?.reasoning_effort);
+            return Response.json(
+              reply ?? {
+                content: [{ type: "text", text: "1" }],
+                warnings: [],
+                finishReason: { unified: "stop", raw: "stop" },
+                usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+              },
+            );
+          },
+        },
+      );
+      assert.ok(result.ok, `${gateway} ${reasoning}`);
+      assert.equal(result.provenance.reasoning, reasoning);
+    }
+  assert.deepEqual(seen, [
+    ...[undefined, "minimal", "high"],
+    ...[undefined, "minimal", "high"],
+    ...[undefined, "low", "high"],
+  ]);
+});
+
 test("empty image responses retain gateway receipts", async () => {
   for (const gateway of ["vercel", "openrouter"] as const) {
     const route = { gateway, model: nano, maxCostUsd: 1 };
