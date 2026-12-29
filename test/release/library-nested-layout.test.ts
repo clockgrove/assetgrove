@@ -25,7 +25,7 @@ async function picked(t: TestContext, field: string, folder = "ui/icons", hash =
     await stageArgs(world, {
       kind: "still",
       assetId: "lamp",
-      subject: "lamp",
+      subject: "fern",
       fields: { area: folder },
     }),
   );
