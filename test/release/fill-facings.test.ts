@@ -33,7 +33,7 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
       facings: { set: "four" },
       ...(oneShot && {
         templates: [
-          { ...BUILTIN_TEMPLATES.find((t) => t.name === "idle"), name: "settle", loop: false },
+          { ...BUILTIN_TEMPLATES.find((t) => t.name === "idle")!, name: "settle", loop: false },
         ],
       }),
     },
