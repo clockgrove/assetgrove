@@ -40,7 +40,7 @@ env:
   PENDULUM_SETUP: corepack enable
   PENDULUM_INSTALL: auto # auto (from the lockfile), none, or your own command
   PENDULUM_VALIDATION: pnpm check, pnpm test:touched
-  PENDULUM_LOCAL_VALIDATION: pnpm check # local serve: the required ci check runs the touched tests, so they run once
+  PENDULUM_LOCAL_VALIDATION: pnpm check, pnpm test:touched --release # local serve: the ci check runs every other test, so each runs once
   PENDULUM_BUDGET_COMMAND: pnpm test:budget
   PENDULUM_REGENERATE: "" # writes the paths .gitattributes marks pendulum-generated, in place (docs/INSTALL.md, Generated files); empty: none
   PENDULUM_PROTECTED_PATHS: ""

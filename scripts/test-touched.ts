@@ -1,4 +1,5 @@
 // Local validation: `pnpm test:touched` runs only the core test files this branch changed;
+// `pnpm test:touched --release` only the changed release files, which a change's CI leaves out;
 // `pnpm test:touched <file>...` runs the files named, so a reviewer reply settles a finding by
 // naming one. A named pack test (`packages/<dir>/test/...`) runs in its pack's directory, as the
 // pack's own `pnpm test` runs it, since its imports resolve only there. The whole suite runs in CI on Linux, never here (per-change
@@ -33,14 +34,14 @@ export function validationNode(
   return exists(node) ? node : process.execPath;
 }
 
-/** The core test files among changed paths, either suite: `.test.ts` files under test/ that still exist. */
+/** The core test files among changed paths that still exist: either suite's, or the release suite's alone. */
 export function touchedTests(
   paths: readonly string[],
   exists: (path: string) => boolean,
+  releaseOnly = false,
 ): string[] {
-  return [...new Set(paths)]
-    .filter((path) => /^test\/.+\.test\.ts$/u.test(path) && exists(path))
-    .sort();
+  const wanted = releaseOnly ? /^test\/release\/[^/]+\.test\.ts$/u : /^test\/.+\.test\.ts$/u;
+  return [...new Set(paths)].filter((path) => wanted.test(path) && exists(path)).sort();
 }
 
 /** One test run: core's files through `scripts/test.ts` at the root, or one pack's files in its directory. */
@@ -84,10 +85,13 @@ function changedPaths(): string[] {
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const named = process.argv.slice(2);
-  const files = named.length > 0 ? named : touchedTests(changedPaths(), existsSync);
+  const releaseOnly = process.argv.includes("--release");
+  const named = process.argv.slice(2).filter((arg) => arg !== "--release");
+  const files = named.length > 0 ? named : touchedTests(changedPaths(), existsSync, releaseOnly);
   if (files.length === 0) {
-    console.log("test:touched: no test files changed on this branch; CI runs the suite");
+    console.log(
+      `test:touched: no ${releaseOnly ? "release " : ""}test files changed on this branch; CI runs the suite`,
+    );
     process.exit(0);
   }
   console.log(`test:touched: ${files.join(" ")}`);

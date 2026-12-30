@@ -21,6 +21,10 @@ test("test:touched picks the changed core test files that still exist, once each
     (path) => present.has(path),
   );
   assert.deepEqual(picked, ["test/a.test.ts", "test/b.test.ts", "test/release/r.test.ts"]);
+  assert.deepEqual(
+    touchedTests(["test/a.test.ts", "test/release/r.test.ts"], (path) => present.has(path), true),
+    ["test/release/r.test.ts"],
+  );
 });
 
 test("named files run as core's run at the root and one run per pack in its directory", () => {
