@@ -58,7 +58,7 @@ import { loadStyleBible } from "../inputs.ts";
 import { gaitReferenceReads } from "../model3d/rig/references.ts";
 import { declaresRig, rigReads } from "../model3d/rig/template.ts";
 import { imageSize } from "../model3d/scene.ts";
-import { TURNTABLE_VIEWS, turntableFiles } from "../model3d/render.ts";
+import { turntableFiles } from "../model3d/render.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
@@ -761,22 +761,6 @@ async function recordRequests(
   });
 }
 
-// Derived runs include several sets and comparison sheets. Match the new round's
-// camera to the full-detail model or the first staged season.
-function versionView(files: readonly string[], n: number): string | undefined {
-  const camera = TURNTABLE_VIEWS[n - 1]?.name;
-  if (camera === undefined) return undefined;
-  const image = `${camera}.png`;
-  return (
-    files.find((file) => basename(file) === image) ??
-    files.find((file) => basename(file) === `lod0-${image}`) ??
-    files.find(
-      (file) => basename(file).startsWith("after-") && basename(file).endsWith(`-${image}`),
-    ) ??
-    turntableFiles(files)[n - 1]
-  );
-}
-
 /** Where a region lies, in words for the prompt. */
 function whereOf(region: Region): string {
   if (region.shape.kind === "mask") return "in the area the mask marks";
@@ -835,7 +819,7 @@ pixel, alpha included, is the version's own; otherwise an edit of the whole imag
 (--keep-rest asks to keep the rest); frame regions take fix-frame's path, one edit per frame plus
 one fix-scale decision per frame when its candidate scales differ, both in the confirmed spend (on
 a mask route the frame's regions go as a mask and the frame is fixed in place, with no scale
-decision); view regions on a 3D asset run another
+decision); view regions on a 3D asset (1 front, 2 three-quarter, 3 side, 4 back) run another
 round of the 3D kind with the note (--bible names the style bible); on an audio asset every region is
 "t=<start>,<end> : <note>", seconds within the version's duration, and the job is another round of
 the audio kind regenerated from its brief with the notes (--bible, else the project's BIBLE.md; no
@@ -1000,14 +984,14 @@ version is appended with answers naming the requests. The run that made the asse
         const n = regions[0]!.view!;
         const viewRegions = regions.filter((r) => r.view === n);
         // The version's view: its turntable render in the library, else the one its run staged.
-        const sourceRender = versionView(sourceCandidate?.artifacts ?? [], n);
+        const sourceRender = turntableFiles(sourceCandidate?.artifacts ?? [])[n - 1]?.file;
         const beforeView =
-          versionView(turntableViews(asset.mediaPath), n) ??
+          turntableViews(asset.mediaPath)[n - 1] ??
           (sourceRender !== undefined
             ? join(resolve(args.runs ?? DEFAULT_RUNS), source.runId, sourceRender)
             : undefined);
         for (const [i, c] of run.candidates.entries()) {
-          const after = turntableFiles(c.artifacts ?? [])[n - 1];
+          const after = turntableFiles(c.artifacts ?? [])[n - 1]?.file;
           if (beforeView === undefined || after === undefined) continue;
           const comparison = await compareRasters(
             decodeImage(new Uint8Array(await readFile(beforeView))),
