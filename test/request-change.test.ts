@@ -1107,6 +1107,13 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
       await mkdir(join(root, folder), { recursive: true });
       const model = join(root, "fern.glb");
       await copyFile(join(dirname(card), "fern.glb"), model);
+      // A sibling folder can sort before the renders of a picked model.
+      await mkdir(join(root, "fern-extras"));
+      await copyFile(
+        join(dirname(sourceRunFile), "c1-character-3d", "back.png"),
+        join(root, "fern-extras", "detail.png"),
+      );
+      const lookdev = prefix.startsWith("after");
       const artifacts = [];
       const extras =
         prefix === "lod0-"
@@ -1115,14 +1122,16 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
             ? [
                 "after-winter-front",
                 "before-front",
-                "compare-back",
-                "compare-front",
+                "compare-close-up",
+                ...cameras.map((camera) => "compare-" + camera).reverse(),
                 "after-summer-close-up",
               ]
             : ["walk-side"];
       for (const name of [...extras, ...cameras.map((camera) => prefix + camera).reverse()]) {
         const path = `${folder}/${name}.png`;
-        const camera = cameras.find((camera) => name === prefix + camera) ?? "back";
+        const camera =
+          cameras.find((camera) => name === prefix + camera || name === "compare-" + camera) ??
+          "back";
         await copyFile(
           join(dirname(sourceRunFile), "c1-character-3d", camera + ".png"),
           join(root, path),
@@ -1144,19 +1153,21 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
         "fern",
         [candidate],
         new Set(["c1"]),
-        prefix.startsWith("after") ? "look-dev" : undefined,
+        lookdev ? "look-dev" : undefined,
       );
-      if (!prefix.startsWith("after"))
+      if (!lookdev)
         assert.deepEqual(
           previews
             .filter((p) => p.shows === "turntable" && p.mediaType === "image/png")
             .map((p) => p.path),
           cameras.map((camera) => join(root, folder, prefix + camera + ".png")),
         );
-      if (prefix.startsWith("after"))
+      else
         assert.deepEqual(
           previews.filter((p) => p.shows === "before-after").map((p) => p.path),
-          ["front", "back"].map((camera) => join(root, folder, "compare-" + camera + ".png")),
+          [...cameras, "close-up"].map((camera) =>
+            join(root, folder, "compare-" + camera + ".png"),
+          ),
         );
       await writeContact(root, source.spec, [candidate], []);
       assert.deepEqual(
