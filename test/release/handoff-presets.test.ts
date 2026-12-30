@@ -182,24 +182,24 @@ function cases(): Record<string, () => Omit<TargetWrite, "targetDir">> {
 const BASE: Record<string, Record<string, string>> = {
   "embedded provenance": {
     "assets/source/fern/shelter.png":
-      "eae29499d87e74eb3220cb196396ece765051c893484ecc55d1063f51b879b35",
+      "d4f9fb13f0fb1acb5d2e3fa9383bef9ed5de3b184adadf2c2b6fa1e8368634df",
     "assets/manifests/fern/shelter.json":
-      "74e42563b62f23b78323fd4f6f907a1f61cc76f35e104565b83b02501f8e7733",
+      "7e87603f7c96fc318a63b45e641ecac5d8f365d7a1751f5a8dd25e61c4d0e2a9",
   },
   "provenance beside the media": {
     "assets/source/fern/shelter.png":
-      "eae29499d87e74eb3220cb196396ece765051c893484ecc55d1063f51b879b35",
+      "d4f9fb13f0fb1acb5d2e3fa9383bef9ed5de3b184adadf2c2b6fa1e8368634df",
     "assets/source/fern/shelter.png.provenance.json":
       "69ba466f7b597a2e4b4e9bbafeec1e89e7c8843ba6408438d5898a1a50d2699b",
     "assets/manifests/fern/shelter.json":
-      "e770445618e3a9a3caa9a060d61a1490699989407fb6a0d6138ce391787aca04",
+      "a0e24dede5868919ff71149828cde46e941af5586a7d02012c711883b46c3eb1",
   },
   "3d with sidecars and a provenance path": {
     "characters/fox/fox.eyes.png":
-      "ab0c481cf022d98577c408dea3099b6be87187c2ce25937b00a7d160e4e94306",
-    "characters/fox/fox.glb": "830d5d02aebcdf9db8e0f17894c23e7f5a388bc5831b8958126ec1904d127fd9",
+      "aab50eb9ff8e93080e54218e1ccb9043c9670c42610e90cc185e07d24f85cc92",
+    "characters/fox/fox.glb": "ee884b924a5bcacdc7877c6104048098daeaddd88c52db2d8a5e79470f325d33",
     "characters/fox/manifest.json":
-      "31d89ca5c905719f338c40992c83bf1148759f33f7ac03406d875f3a1b455c5f",
+      "8037832e06e476afed4ad6f2d0fc016d5364135919dcaa2393a03cf154821754",
     "characters/fox/provenance.json":
       "c079a6364f9a15eaf50a2da1fca7f6df319f722b31a329c9f607a1d953e601fb",
   },
