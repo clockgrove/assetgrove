@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { inProject } from "../fixtures/request-change.ts";
 /**
  * HEIC and HEIF reference images. The fixtures are synthetic: a 64x48 image of four flat

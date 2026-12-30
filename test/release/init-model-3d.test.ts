@@ -3,6 +3,7 @@
  * fresh from init forecasts, stages and picks a 3D character and a prop with no edit to its
  * profile, and its bible keeps each real subject's own forms.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

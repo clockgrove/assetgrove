@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { settingsPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";

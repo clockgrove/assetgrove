@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { approveProfile, useAttended } from "../fixtures/env.ts";
 import { frameLayoutOf } from "../../src/library/extent.ts";
 import { libraryProfile } from "../fixtures/library.ts";

@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { inProject } from "../fixtures/request-change.ts";
 /**
  * Images marked local never reach a provider: the bible's `use` and the `#use=local`

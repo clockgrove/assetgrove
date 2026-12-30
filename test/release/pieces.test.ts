@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";

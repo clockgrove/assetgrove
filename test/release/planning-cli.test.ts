@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { SCRIPTED_LIMIT, approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

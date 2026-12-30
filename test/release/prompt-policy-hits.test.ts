@@ -4,6 +4,7 @@
  * given the prompt as labelled parts with the hits and decides; an unambiguous name still refuses
  * for free; and text the prompt compiler wrote never makes a person's request exit 9 after spend.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

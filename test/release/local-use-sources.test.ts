@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { inProject } from "../fixtures/request-change.ts";
 /** The commands that send an image refuse exactly the local ones they would send. */
 import { approve, approveProfile } from "../fixtures/env.ts";

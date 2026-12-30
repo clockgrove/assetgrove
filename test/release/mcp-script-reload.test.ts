@@ -3,6 +3,7 @@
  * code: after the file is rewritten and approved again, the next call in the same session runs the
  * new code, not the module the process imported first.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

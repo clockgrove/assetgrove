@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, writeSettings } from "../fixtures/env.ts";
 import { answeredRunning } from "../fixtures/held-call.ts";

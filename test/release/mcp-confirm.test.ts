@@ -7,6 +7,7 @@
  * gets exit 8 `confirmation_required`. A 2025-era client is sent `elicitation/create`: answering it
  * completes a stage, and never answering ends the call as exit 8 once the form wait passes.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import {
   approvalsDir,

@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

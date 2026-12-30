@@ -3,6 +3,7 @@
  * the mask, marks override detection, the preview and boxes, `source` read through its suffix,
  * determinism, refusals and the MCP tool.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";

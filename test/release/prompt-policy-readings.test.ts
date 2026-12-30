@@ -4,6 +4,7 @@
  * an ordinary word or an unrelated name), records the answer in the request's policy record and
  * refuses only on the protected reading, with no allow entry anywhere.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

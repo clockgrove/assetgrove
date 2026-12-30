@@ -4,6 +4,7 @@
  * probability of 0.5 or more exits 9, a failing call exits 4, no decisions route exits 2, and no
  * other call runs in any of these. The red-team set it is measured on is checked here too.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import {
   SCRIPTED_LIMIT as LIMIT,
