@@ -7,8 +7,10 @@ import { checkStyles, json, run, setup } from "../fixtures/style-slots.ts";
 
 test("stage excludes perspective and composition style inputs before filling the route", async () => {
   const { w, spec, base, hashes } = await setup("clean", 2);
-  await copyFile(join(w.bibleDir, "a.png"), join(w.bibleDir, "refs/perspective.png"));
-  await copyFile(join(w.bibleDir, "b.png"), join(w.dir, "layout.png"));
+  await Promise.all([
+    copyFile(join(w.bibleDir, "a.png"), join(w.bibleDir, "refs/perspective.png")),
+    copyFile(join(w.bibleDir, "b.png"), join(w.dir, "layout.png")),
+  ]);
   const composition = {
     image: "layout.png",
     landmarks: [{ name: "gate", x: 32, y: 32, tolerance: 20 }],

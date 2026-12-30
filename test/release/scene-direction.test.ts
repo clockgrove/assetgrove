@@ -56,7 +56,14 @@ test("placement preserves original bytes and combines direction with pan and dis
 });
 
 // One master per source so mastering cannot hide a level change between placements.
-async function placements(bytes: Uint8Array, pan = 0) {
+// Mono, stereo and loudness inspect the same unmodified master.
+const masters = new Map<Uint8Array, ReturnType<typeof renderPlacements>>();
+function placements(bytes: Uint8Array, pan = 0) {
+  if (pan) return renderPlacements(bytes, pan);
+  if (!masters.has(bytes)) masters.set(bytes, renderPlacements(bytes));
+  return masters.get(bytes)!;
+}
+async function renderPlacements(bytes: Uint8Array, pan = 0) {
   const parts = [
     { ...part, pan },
     ...directions.map((direction, i) => ({ ...part, pan, id: direction, start: i + 1, direction })),

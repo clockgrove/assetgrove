@@ -2,9 +2,10 @@
 // load at their use sites instead. A module-load hook in each child process records every package
 // a module resolves to.
 import "../fixtures/env.ts";
+import { writeProjectFiles } from "../../src/init.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,20 +52,14 @@ function heavyIn(packages: string[]): string[] {
   return packages.filter((p) => [...HEAVY, MCP_SERVER].some((pattern) => pattern.test(p)));
 }
 
-test("--help, --version and ls load no provider, codec or MCP server SDK", () => {
+test("--help, --version and ls load no provider, codec or MCP server SDK", async () => {
   const project = gitTarget(join(dir, "project"));
-  execFileSync(process.execPath, [
-    cli,
-    "init",
-    "--directory",
-    project,
-    "--profile-preset",
-    "sprite-32",
-    "--style-preset",
-    "flat-cartoon-kids",
-    "--world",
-    "Startup",
-  ]);
+  await writeProjectFiles({
+    directory: project,
+    profilePreset: "sprite-32",
+    stylePreset: "flat-cartoon-kids",
+    world: "Startup",
+  });
   for (const [args, cwd] of [
     [["--help"], root],
     [["--version"], root],

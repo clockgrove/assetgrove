@@ -1,4 +1,5 @@
-import { approve } from "../fixtures/env.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,13 +7,27 @@ import { test } from "node:test";
 import { checkStyles, json, run, setup } from "../fixtures/style-slots.ts";
 
 for (const format of ["png", "jpeg"])
-  for (const slots of [1, 4])
-    for (const copy of [true, false]) {
-      const source = copy ? "copy" : "original";
-      test(`stage excludes ${format} ${source} before filling ${slots} style slots`, async () => {
-        await (await setup(format, slots, copy)).stage();
-      });
-    }
+  for (const copy of [true, false]) {
+    const source = copy ? "copy" : "original";
+    test(`stage excludes ${format} ${source} before filling 1 and 4 style slots`, async () => {
+      const { w, base, provider, hashes, stage } = await setup(format, 1, copy);
+      await stage();
+      const route = loadSettings().routes!.still!;
+      writeSettings({ routes: { still: { ...route, styleReferences: 4 } } });
+      const args = [
+        "stage",
+        ...base,
+        ...provider,
+        "--runs",
+        join(w.dir, "four"),
+        "--candidates",
+        "1",
+      ];
+      const dry = await run(...args, "--dry-run");
+      const { candidates } = await run(...args);
+      checkStyles(dry.styleReferences, candidates[0].provenance.calls, "still", hashes);
+    });
+  }
 test("vary excludes the candidate before filling edit style slots", async () => {
   const { w, spec, bible, provider, hashes, path } = await setup("png", 4, true);
   const candidates = [{ id: "c1", file: path, mediaType: "image/png", provenance: {} }];

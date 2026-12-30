@@ -1,31 +1,13 @@
 import { HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as invoke } from "../../src/testing/cli.ts";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-
-interface Run {
-  code: number;
-  stdout: string;
-}
-
-async function cli(...args: string[]): Promise<Run> {
-  try {
-    const { stdout } = await exec(process.execPath, [CLI, ...args]);
-    return { code: 0, stdout };
-  } catch (error) {
-    const e = error as { code: number; stdout: string };
-    return { code: e.code, stdout: e.stdout };
-  }
-}
+const cli = (...args: string[]) => invoke(args);
 
 const workdir = () => mkdtemp(join(tmpdir(), "assetgrove-transform-cli-"));
 

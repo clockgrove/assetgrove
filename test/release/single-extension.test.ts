@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { inProject } from "../fixtures/request-change.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { decodeImage, getPixel } from "../../src/image/raster.ts";
 import { approve, writeSettings } from "../fixtures/env.ts";
@@ -73,9 +74,9 @@ test("extension palette preview matches delivered pixels without a profile style
   async function stage(kind: string, ...flags: string[]) {
     await writeSpec(kind);
     const args = ["stage", "--spec", spec, "--profile", profile, "--bible", bible];
-    const result = await cli([...args, "--provider-script", script, "--json", ...flags], {
-      cwd: dir,
-    });
+    const result = await inProject(dir, () =>
+      cli([...args, "--provider-script", script, "--json", ...flags]),
+    );
     assert.equal(result.code, 0, result.stdout + result.stderr);
     return JSON.parse(result.stdout);
   }

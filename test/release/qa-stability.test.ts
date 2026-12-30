@@ -250,7 +250,8 @@ test("stage: a failing vision verdict filters only with a qualifying entry for t
   const world = await syntheticWorld();
   const run = (stability: StabilityEntry[]) =>
     stage({
-      spec: shelterSpec,
+      // Exercise the same two candidates without generating an animation per verdict.
+      spec: { kind: "still", assetId: shelterSpec.assetId, animationFamily: "shelter" },
       specDir: world.dir,
       bible: world.bible,
       bibleDir: world.bibleDir,

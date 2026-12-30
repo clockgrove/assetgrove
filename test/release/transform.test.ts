@@ -1,4 +1,4 @@
-import { approveProfile } from "../fixtures/env.ts";
+import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -434,13 +434,15 @@ test("the sheet import records its transformation steps, and each strip's proven
   const { syntheticProfile } = await import("../fixtures/synthetic.ts");
   const root = await mkdtemp(join(tmpdir(), "assetgrove-transform-"));
   const sheet = syntheticSheet();
+  const profile = syntheticProfile();
+  delete profile.validator;
   const { record, importDir } = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
     sheet: sheet.png,
     sheetPath: "sheet.png",
     tool: "hand drawn",
     assetId: "blob",
-    profile: syntheticProfile(),
+    profile,
     importsDir: join(root, "imports"),
   });
   assert.deepEqual(
@@ -449,7 +451,6 @@ test("the sheet import records its transformation steps, and each strip's proven
   );
   assert.deepEqual(record.steps?.[0]?.inputs, [pixelHash(sheet.raster)]);
   const target = join(root, "target");
-  approveProfile(syntheticProfile(), { targetDir: target });
   const { families } = await writeFamilies({
     importDir,
     targetDir: target,

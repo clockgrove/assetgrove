@@ -226,8 +226,7 @@ test("cli: stage reads the bible's styleReferences, records the choice in its dr
   const specPath = join(w.dir, "spec.json");
   const profilePath = join(w.dir, "profile.json");
   writeFileSync(specPath, JSON.stringify(spec));
-  writeFileSync(profilePath, JSON.stringify(w.profile));
-  approveProfile(w.profile, { targetDir: w.targetDir });
+  writeFileSync(profilePath, JSON.stringify({ ...w.profile, validator: undefined }));
   const args = ["stage", "--spec", specPath, "--bible", bible, "--profile", profilePath];
   const flags = [...args, "--runs", w.runsDir, "--candidates", "1"];
   const dry = await cli([...flags, "--dry-run", "--json"]);

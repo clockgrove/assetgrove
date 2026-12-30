@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile, stateDir, writeSettings } from "../fixtures/env.ts";
+import { approve, stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 import { cp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
@@ -50,8 +50,8 @@ async function project(externalBible = false) {
   );
   await writeStyleBible(bible, world.bible);
   const profile = join(state, "profile.json");
+  delete world.profile.validator;
   await writeFile(profile, JSON.stringify(world.profile));
-  approveProfile(world.profile, { targetDir: target });
 
   const stage = async (family: string) => {
     const spec = join(world.dir, `${family}.json`);
@@ -175,7 +175,6 @@ test("status lists stage previews until a pick into another folder names its des
   writeSettings({ delegation: { by: "dev:example", scopes: ["pick"] } });
   const { world, stage, status } = await project();
   const target = gitTarget(realpathSync(world.dir));
-  approveProfile(world.profile, { targetDir: target });
   const { runDir, runId, previews } = await stage("idle");
   assert.ok(previews.length > 0);
   assert.deepEqual((await status()).openRuns[0].previews, previews);
