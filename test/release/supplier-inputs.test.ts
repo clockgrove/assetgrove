@@ -32,10 +32,10 @@ async function restricted(path: string) {
   assert.deepEqual(record.origin, origin);
   assert.throws(
     () => requireOriginTerms(record),
-    (e) =>
-      e instanceof LicenseError &&
-      e.terms?.[0]?.permission === "modification" &&
-      e.terms[0].outcome === "forbidden",
+    (e) => {
+      const term = e instanceof LicenseError ? e.terms?.[0] : undefined;
+      return term?.permission === "modification" && term.outcome === "forbidden";
+    },
   );
   return record;
 }
@@ -114,7 +114,7 @@ test("mask extraction carries the parameter picture's terms and refuses conflict
   assert.equal((await command(args, 2)).error.code, "invalid_input");
 });
 
-test("materials ignores unused maps and carries map terms through outputs and checks albedo and light masks", async () => {
+test("materials protects unused maps while reading terms only from active maps, albedo and light masks", async () => {
   const dir = await mkdtemp(join(tmpdir(), "materials-"));
   const file = (name: string) => join(dir, name);
   const save = (name: string, data: unknown) => writeFile(file(name), JSON.stringify(data));
@@ -129,10 +129,13 @@ test("materials ignores unused maps and carries map terms through outputs and ch
   await save("spec.json", { kind: "still", assetId: "lamp", frames, fields });
   const height = { method: "mask-extraction", version: "1", path: "height.png" };
   await save("unused.png.provenance.json", { origin: other });
-  await save("derive.json", {
-    maps: { height, roughness: { ...height, path: "unused.png" } },
-    lightSources: [{ name: "lamp", mask: "light.png" }],
-  });
+  const roughness = { ...height, path: "unused.png" };
+  const derive = () =>
+    save("derive.json", {
+      maps: { height, roughness },
+      lightSources: [{ name: "lamp", mask: "light.png" }],
+    });
+  await derive();
   await writeFile(
     renderer,
     `import {copyFileSync} from 'node:fs';copyFileSync(process.argv[2],process.argv[3]);`,
@@ -161,8 +164,7 @@ test("materials ignores unused maps and carries map terms through outputs and ch
     "provider-script": provider,
   };
   const args = ["materials", ...flags(inputs)];
-  const result = await command(args);
-  await restricted(result.reportPath);
+  await restricted((await command(args)).reportPath);
   await restricted(file("out/height@1x.png.provenance.json"));
   for (const name of ["light", "base"]) {
     const path = name + ".png.provenance.json";
@@ -170,4 +172,9 @@ test("materials ignores unused maps and carries map terms through outputs and ch
     assert.equal((await command(args, 2)).error.code, "invalid_input");
     await save(path, { origin });
   }
+  roughness.path = "out/height@1x.png";
+  await derive();
+  await writeFile(file(roughness.path), bytes);
+  assert.equal((await command(args, 2)).error.code, "invalid_input");
+  assert.deepEqual(await readFile(file(roughness.path)), bytes);
 });
