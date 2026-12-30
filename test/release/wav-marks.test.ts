@@ -1,3 +1,4 @@
+import wavefile from "wavefile";
 import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -66,7 +67,7 @@ function handoff(targetDir: string, bytes: Uint8Array): TargetWrite {
 }
 
 function samples(bytes: Uint8Array): unknown {
-  return new WaveFile(bytes).getSamples();
+  return new wavefile.WaveFile(bytes).getSamples();
 }
 
 test("WAV mark check passes, and fails once the _PMX chunk is removed", () => {
