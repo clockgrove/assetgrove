@@ -13,6 +13,8 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 
 Each runner expands the suite globs and assigns the longest files first to the lightest shard. All machines use the same committed Node file durations in milliseconds (`scripts/test-timings.json`), portable path order and shard number to agree on membership. Unknown files get the upper median of known suite times, or equal weight if none are usable. This keeps discovery independent of the snapshot.
 
+Keep look-dev CLI release tests for spend, loss of work, licensing, provenance and credit. Use full runs only for distinct end-to-end flows. Replaying every past fix serially makes one file determine release time.
+
 To refresh during a planned run, use `pnpm test:all --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/test-timings.ts --test-reporter-destination=timings.json`. Review the successful file summaries and replace the snapshot together. Adding a test needs no timing edit.
 
 ## Biome formats and lints: a dev-only native binary
