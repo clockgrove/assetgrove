@@ -28,12 +28,8 @@ import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/
 import type { TargetProfile } from "../../src/types.ts";
 import { fernAseprite } from "../../src/testing/index.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
-import {
-  AUDIO_SCRIPT,
-  audioProject,
-  cleanAudioProjects,
-  cli as audioCli,
-} from "../fixtures/audio-project.ts";
+import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
@@ -629,7 +625,7 @@ const rows: Row[] = [
       writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
       const p = await audioProject();
       const music = { kind: "music", assetId: "theme", brief: "a calm theme", form: "track" };
-      const staged = await audioCli([
+      const staged = await cli([
         ...["stage", "--spec", await p.spec({ ...music, durationS: 45 }), "--bible", p.bible],
         ...["--profile", p.profilePath, "--runs", p.runs, "--candidates", "1"],
         ...["--provider-script", AUDIO_SCRIPT, "--json"],
@@ -637,7 +633,7 @@ const rows: Row[] = [
       assert.equal(staged.code, 0, staged.stdout + staged.stderr);
       const runDir = (JSON.parse(staged.stdout) as Doc)["runDir"] as string;
       const pick = ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"];
-      const picked = await audioCli(pick, p.target);
+      const picked = await inProject(p.target, () => cli(pick));
       assert.equal(picked.code, 0, picked.stdout + picked.stderr);
       return {
         track: join(p.target, "assets", "theme.wav"),
@@ -1530,8 +1526,7 @@ async function compareRow(row: Row): Promise<void> {
   if (!servers.has(provider)) servers.set(provider, await connect({ providerScript: provider }));
   const listed = settingsText();
   const args = await row.prepare(previous);
-  // The server loads the settings once: a command the row approved (headless settings list it)
-  // reaches the tool through a fresh server.
+  // Refresh the server after a row changes headless approvals.
   if (settingsText() !== listed) servers.set(provider, await connect({ providerScript: provider }));
   // A paid row runs under the work directory, which is restored between the command and the
   // tool, so neither returns a finished run another test left in the default runs directory.

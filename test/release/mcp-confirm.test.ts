@@ -1,5 +1,6 @@
 /**
- * Confirmation through the harness, over MCP (design section 7), with the official client: a client that declares form elicitation gets inputRequired forms for stage's spend, pick's
+ * Confirmation through the harness, over MCP (design section 7), with the official client.
+ * A client that declares form elicitation gets inputRequired forms for stage's spend, pick's
  * candidate and an unapproved validator; accept writes the configDir record (method `elicitation`,
  * the client's name and protocol version), decline exits 8 `confirmation_declined`, a request that
  * changed while the form was open exits 2 `plan_changed`, and a client without form elicitation

@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/client";
-import { connectMcp } from "../../src/testing/mcp.ts";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { formatLine } from "../../src/formats.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
@@ -48,7 +48,13 @@ test("MCP starts with missing settings but still refuses stage", async (t) => {
   const path = settingsPath + ".missing";
   const client = new Client({ name: "testing", version: "1" });
   t.after(() => client.close());
-  await connectMcp(client, { env: { ASSETGROVE_CONFIG: path } });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["src/cli.ts", "mcp"],
+      env: { ASSETGROVE_CONFIG: path },
+    }),
+  );
   const call = async (name: string, args: Record<string, string>) =>
     (await client.callTool({ name, arguments: args })).structuredContent;
   assert.partialDeepStrictEqual(await call("settings", { action: "path" }), {
