@@ -130,19 +130,19 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     [await pins(undefined, gpt), await pins(styled, gpt), await pins(undefined, nb3)],
     [
       [
-        "5dd754d7a86b6ef6b11cca03b80b2f8bfcda876ec04eb8aff09033634902dcf7",
+        "b168c2faeef6cc920435ab8e4e0d1479ba457b34987b2ba48db33f492d58fd6d",
         "4048eca3f6d783eb2bb60e84645e4d1fe9a20940027ff1be7961d7c125fdbab1",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
         "f1aae147e63f6b975af6b549cc5f900ecd2fd703188b091b9286800cac34ef4b",
       ],
       [
-        "f343b4eae2f23181f81aa40fc74531f0376f74e78ebc058a826f30c84b8957e6",
+        "b08166b509fdbafca211be892841f1e80367670942d7b69d544b6a216ab7f03d",
         "17846749560fe6f0690ac1f0f1b68972815699a042987951b2381425b47dc6d5",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
         "299255d255212f5775a789e81a2347cf5eb4d502853d3985f2dd12b651164370",
       ],
       [
-        "df5f908af8562deac906af6b3e09e1122f47bdd2415dc1b3ce0474f7f8867726",
+        "5a7b6800a585b6c919d0dd3cbfd295c1fe5352a18b974aa03d158ab07619a1fe",
         "4048eca3f6d783eb2bb60e84645e4d1fe9a20940027ff1be7961d7c125fdbab1",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
         "daeeac9d3ddc71309f4bc0288737c1d68c7a5ec9d33f1fd2621d35560ffebd4d",

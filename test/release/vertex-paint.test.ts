@@ -120,10 +120,10 @@ test("paint1540-5 untinted fur inherits red exactly like a red material", () => 
 
 test("paint1540-6 unpainted rig, phone and fur bytes match the original", async () => {
   const g = parseGlb(syntheticQuadruped());
-  assert.equal(sha256(rig(g)), "f63573f14e69c34efdba90b72cad1a9146608b63ebf91c04e9c15cf059385ae9");
+  assert.equal(sha256(rig(g)), "36b0f9ae5f690df35e607e1327cbf3f088b2206c69abfff115c9b252f54e6208");
   assert.equal(
     sha256((await usdzOf(g, { forward: "+z" })).bytes),
-    "125cc41b5765a9c9cd3917f2e62fff55a262d8839a5627bc1ad72f954fdc4128",
+    "58a1e233ac8e7047f7198322d6223d5e45bb635fbaf95382a46332d01a75920a",
   );
   assert.equal(sha256(fur(g)), "370b720888657692b9783c40708ab77736bdb250750b82d8d6653806ebe7adfc");
 });

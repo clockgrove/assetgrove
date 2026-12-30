@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRaster, encodePng, decodePng } from "../../src/image/raster.ts";
+import { constants } from "node:zlib";
+import { PNG } from "pngjs";
+import {
+  createRaster,
+  encodeModelPng,
+  encodeReferencePng,
+  encodePng,
+  decodePng,
+} from "../../src/image/raster.ts";
 import { encodeWebpLossless } from "../../src/image/webp.ts";
 import { decodeWebpLossless } from "../fixtures/webp-decode.ts";
 import {
@@ -24,6 +32,42 @@ function chunks(bytes: Uint8Array, png = false) {
 }
 const raster = createRaster(3, 2);
 raster.data.set([200, 80, 42, 255, 0, 0, 0, 0, 12, 34, 56, 128]);
+
+test("journal PNGs preserve reference and model bytes", () => {
+  const png = new PNG({ width: raster.width, height: raster.height });
+  png.data.set(raster.data);
+  assert.deepEqual(
+    Buffer.from(encodeReferencePng(raster)),
+    PNG.sync.write(png, {
+      filterType: 0,
+      deflateLevel: 9,
+      deflateStrategy: constants.Z_RLE,
+    }),
+  );
+  const fast = encodeModelPng(raster);
+  assert.deepEqual(
+    Buffer.from(fast),
+    PNG.sync.write(png, {
+      filterType: 0,
+      deflateLevel: 1,
+      deflateStrategy: constants.Z_DEFAULT_STRATEGY,
+    }),
+  );
+  assert.deepEqual(encodeModelPng(raster), fast);
+  assert.deepEqual(decodePng(fast), raster);
+});
+
+test("shipped PNGs use one adaptive level-6 write", (t) => {
+  const png = new PNG({ width: raster.width, height: raster.height });
+  png.data.set(raster.data);
+  const expected = PNG.sync.write(png, {
+    deflateLevel: 6,
+    deflateStrategy: constants.Z_DEFAULT_STRATEGY,
+  });
+  const write = t.mock.method(PNG.sync, "write");
+  assert.deepEqual(Buffer.from(encodePng(raster)), expected);
+  assert.equal(write.mock.callCount(), 1);
+});
 
 test("PNG XMP preserves origin and pixels", () => {
   const value = types.generated;
