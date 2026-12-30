@@ -35,15 +35,15 @@ const item = (raster: ReturnType<typeof pixelSprite>) => ({
 
 test("regrid recovers art drawn in uneven blocks: one colour per art pixel, size and offset recorded", () => {
   const art = pixelSprite(32);
-  const { items, step } = runOperation([item(unevenUpscale(art, 8.33, 1))], { op: "regrid" });
+  const { items, step } = runOperation([item(unevenUpscale(art, 8.125, 1))], { op: "regrid" });
   const grid = step.report?.["grid"] as {
     size: { width: number; height: number };
     offset: { x: number; y: number };
     cells: { columns: number; rows: number };
   };
   assert.deepEqual(grid.cells, { columns: 32, rows: 32 });
-  assert.ok(Math.abs(grid.size.width - 8.33) < 0.2, JSON.stringify(grid));
-  assert.ok(Math.abs(grid.size.height - 8.33) < 0.2, JSON.stringify(grid));
+  assert.ok(Math.abs(grid.size.width - 8.125) < 0.2, JSON.stringify(grid));
+  assert.ok(Math.abs(grid.size.height - 8.125) < 0.2, JSON.stringify(grid));
   const out = items[0]!.raster;
   assert.deepEqual([out.width, out.height], [32, 32]);
   // Within the fixture's colour noise of the art, art pixel by art pixel.

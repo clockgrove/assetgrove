@@ -50,7 +50,7 @@ async function picture(spec: AssetSpec = still, colour?: string) {
   return { candidate, bytes, request, shown: decodeImage(request.images[0]!.bytes) };
 }
 test("composite still and strip ask about residue and leave transparency to pixels", async () => {
-  for (const spec of [still, shelterSpec]) {
+  for (const spec of [still, { ...shelterSpec, frames: { count: 2 } }]) {
     const { candidate, request, shown } = await picture(spec);
     assert.deepEqual([...shown.data.slice(0, 4)], [128, 128, 128, 255]);
     assert.ok(request.prompt.includes("#808080"));

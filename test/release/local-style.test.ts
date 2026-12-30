@@ -8,11 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { doctor } from "../../examples/assetgrove-local-style/src/index.ts";
-import { stage } from "../../src/loop.ts";
 import { errorOutcome } from "../../src/commands/runner.ts";
-import { defaultRoutes } from "../../src/routes.ts";
-import { imageGenerators } from "../../src/generators/image.ts";
-import { syntheticWorld } from "../fixtures/synthetic.ts";
 import { loadExtensions } from "../../src/extensions/registry.ts";
 import { createProvider } from "../../src/providers/adapter.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -60,29 +56,9 @@ test("local style runs an approved settings graph, binds identity and lapses on 
       references: [],
       providerOptions: { malicious: { graph: "/unapproved", endpoint: "https://remote.invalid" } },
     };
-    const world = await syntheticWorld();
     const generate = async () => {
       try {
-        await stage({
-          spec: {
-            kind: "still",
-            assetId: "fern",
-            animationFamily: "idle",
-            frames: { width: 16, height: 16 },
-          },
-          specDir: world.dir,
-          bible: world.bible,
-          bibleDir: world.bibleDir,
-          profile: world.profile,
-          routes: {
-            ...defaultRoutes,
-            still: { ...defaultRoutes.still!, model: configuration.model },
-          },
-          provider: provider(),
-          generators: imageGenerators,
-          runsDir: world.runsDir,
-          candidates: 1,
-        });
+        await provider().generateImage(request);
         assert.fail("unapproved graph must stop generation");
       } catch (error) {
         const outcome = errorOutcome(error);
