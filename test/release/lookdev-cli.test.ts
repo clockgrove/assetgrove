@@ -1018,6 +1018,41 @@ test("split eyes preserve an artist's eyes material and share the body's highlig
   assert.equal(manifest.eyes.material, eye.name);
 });
 
+test("a second look-dev updates the split and preserves the artist's eyes", async () => {
+  const w = await world();
+  const input = await riggedModel(w);
+  const source = parseGlb(await readFile(input.model));
+  const artist = { name: "eyes", emissiveFactor: [0.1, 0.2, 0.3] };
+  const index = source.json.materials!.push(artist) - 1;
+  await writeFile(input.model, writeGlb(source));
+  await writeFile(
+    input.provenance,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.generated }),
+  );
+  const first = await successful(lookDevArgs(w, input));
+  await successful(["pick", "--run", first["runDir"], "--candidate", "c1", "--target", w.target]);
+  const model = join(w.target, "characters/kit/kit.glb");
+  const before = parseGlb(await readFile(model)).json;
+  const split = before.materials!.findIndex((m) => m.name === "eyes-2");
+  assert.ok(split >= 0);
+  const second = await successful(
+    lookDevArgs(w, { model, provenance: model + ".provenance.json" }),
+  );
+  const candidate = second["candidates"][0];
+  const { json } = parseGlb(await readFile(join(second["runDir"], candidate.file)));
+  const materials = json.materials!;
+  assert.equal(JSON.stringify(materials[index]), JSON.stringify(artist));
+  const highlight = materials[0]!["emissiveTexture"];
+  assert.notDeepEqual(highlight, before.materials![split]!["emissiveTexture"]);
+  assert.deepEqual(materials[split]!["emissiveTexture"], highlight);
+  assert.equal(materials.length, before.materials!.length);
+  assert.equal((json.asset["extras"] as Doc)["lookdev"].eyes.material, "eyes-2");
+  assert.equal(
+    candidate.sidecars.find((s: { field: string }) => s.field === "eyes").extra.material,
+    "eyes-2",
+  );
+});
+
 test("missing split highlight fails eyes-catch-light even when painted texels are visible", async () => {
   const w = await world();
   const run = await successful(lookDevArgs(w, await riggedModel(w)));
@@ -1060,7 +1095,11 @@ test("an eye smaller than one triangle still gets its catch-light, and the exact
   ];
   const check = all.find((x) => x.check === "eyes-catch-light")!;
   assert.equal(check.passed, true, check.reason);
-  assert.match(check.reason, /0 triangle\(s\) in the "eyes" material/);
+  assert.equal((json.asset["extras"] as Doc)["lookdev"].eyes.material, undefined);
+  assert.equal(
+    candidate.sidecars.find((s: { field: string }) => s.field === "eyes").extra?.material,
+    undefined,
+  );
   assert.match(check.reason, /in 2 of 2 eye\(s\)/);
   assert.match(check.reason, /the catch-light is the textured material's emissive texture/);
 });
