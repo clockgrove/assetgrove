@@ -1,6 +1,5 @@
 /**
- * Confirmation through the harness, over MCP (design section 7), with the official client over
- * stdio: a client that declares form elicitation gets inputRequired forms for stage's spend, pick's
+ * Confirmation through the harness, over MCP (design section 7), with the official client: a client that declares form elicitation gets inputRequired forms for stage's spend, pick's
  * candidate and an unapproved validator; accept writes the configDir record (method `elicitation`,
  * the client's name and protocol version), decline exits 8 `confirmation_declined`, a request that
  * changed while the form was open exits 2 `plan_changed`, and a client without form elicitation
@@ -19,18 +18,18 @@ import {
 import { terminalCli } from "../../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, mock, test, afterEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { FORM_MAX_LINES, shownId } from "../../src/confirm/prompt.ts";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
+
 import { FORM_WAIT_MS } from "../../src/mcp.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
@@ -42,7 +41,7 @@ import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthe
 type Doc = Record<string, any>;
 type Answer = (form: ElicitRequest["params"]) => Promise<ElicitResult> | ElicitResult;
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 const freeScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const MODERN = "2026-07-28";
 const CLIENT = "assetgrove-confirm-test";
@@ -74,19 +73,8 @@ async function paidScript(): Promise<string> {
 }
 approve(freeScript);
 
-function childEnv(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
-  return env;
-}
-
 /**
- * Starts `assetgrove mcp --provider-script <script>` and connects the official client. With
+ * Connects the official client to the scripted server. With
  * `answer` the client declares form elicitation and answers each form with it; `era` picks the
  * 2026-07-28 revision (inputRequired) or the 2025 one (the server sends `elicitation/create`).
  */
@@ -109,15 +97,7 @@ async function connect(
       return answer(request.params);
     });
   }
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", script],
-      cwd: root,
-      env: childEnv(),
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: script });
   clients.push(client);
   return { client, forms };
 }
@@ -129,7 +109,7 @@ let rounds = 0;
 async function stageWorld() {
   const world = await syntheticWorld();
   temporary.push(world.dir);
-  gitTarget(world.targetDir);
+
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
@@ -163,12 +143,22 @@ const record = async (digest: string) =>
   JSON.parse(await readFile(join(confirmationsDir, `${digest}.json`), "utf8")) as Doc;
 
 /** A run staged without a spend confirmation (the free script forecasts nothing). */
-async function stagedRun() {
+async function stageTemplate() {
   const staging = await stageWorld();
   const { client } = await connect(freeScript);
   const staged = await call(client, "stage", staging.args);
   assert.equal(staged["exitCode"], 0, JSON.stringify(staged["error"]));
-  return { ...staging, runDir: staged["runDir"] as string };
+  return staged["runDir"] as string;
+}
+
+// Batch entries need distinct rounds. Each pick edits its own copy and has a fresh target.
+const templates: string[] = [];
+async function stagedRun(index = 0) {
+  const source = (templates[index] ??= await stageTemplate());
+  const dir = await tempDir("assetgrove-pick-");
+  const runDir = join(dir, basename(source));
+  await cp(source, runDir, { recursive: true });
+  return { world: { targetDir: gitTarget(join(dir, "target")) }, runDir };
 }
 
 test("stage over MCP: an accepted spend form writes the record (method elicitation, client, protocol version) and run.json carries it", async () => {
@@ -400,7 +390,7 @@ test("pick over MCP: settings made invalid while the form is open fail the next 
 
 test("pick_batch over MCP: one form lists both entries, accepting it writes both picks, and each record names the batch's confirmation", async () => {
   const first = await stagedRun();
-  const second = await stagedRun();
+  const second = await stagedRun(1);
   useAttended();
   const { client, forms } = await connect(
     freeScript,
@@ -441,7 +431,7 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
 
 test("pick_batch over MCP: a candidate changed while the form is open makes the confirmation stale (plan_changed) and writes nothing", async () => {
   const first = await stagedRun();
-  const second = await stagedRun();
+  const second = await stagedRun(1);
   useAttended();
   const { client } = await connect(freeScript, async () => {
     const run = JSON.parse(await readFile(join(second.runDir, "run.json"), "utf8")) as Doc;
@@ -461,7 +451,7 @@ test("pick_batch over MCP: a candidate changed while the form is open makes the 
 
 test("pick_batch over MCP: two entries that write one file name the entry and write nothing", async () => {
   const first = await stagedRun();
-  const second = await stagedRun();
+  const second = await stagedRun(1);
   useAttended();
   const { client, forms } = await connect(freeScript, acceptAll());
   const doc = await call(client, "pick_batch", {
@@ -480,6 +470,7 @@ test("pick_batch over MCP: two entries that write one file name the entry and wr
 test("library adopt over MCP: the pick form is one plain question, and accepting it adopts the hand edit", async () => {
   const staging = await stageWorld();
   const { world } = staging;
+  gitTarget(world.targetDir);
   const runs = join(world.targetDir, ".assetgrove", "runs");
   const { client: stager } = await connect(freeScript);
   const staged = await call(stager, "stage", { ...staging.args, runs });
