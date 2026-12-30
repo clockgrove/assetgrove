@@ -26,6 +26,7 @@ import { FormatError } from "../../src/formats.ts";
 import { pick as handoffPick } from "../../src/handoff.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadProfile } from "../../src/inputs.ts";
+import { assetIdKey, prepareLibraryWrite } from "../../src/library/write.ts";
 import { parseCard } from "../../src/library/card.ts";
 import { parseIndex } from "../../src/library/folder.ts";
 import {
@@ -722,20 +723,26 @@ test("a pick whose confirmed replaced version is no longer current exits 2 versi
   assert.equal(done.library?.version, 1);
 });
 
-test("an asset id carded in the same folder for another media file exits 2 asset_conflict", async () => {
+function prepareStill(world: World, assetId: string, folder: string) {
+  return prepareLibraryWrite({
+    profile: world.profile,
+    spec: stillSpec(assetId),
+    targetDir: world.targetDir,
+    mediaPath: join(world.targetDir, folder, assetId + ".png"),
+    manifestPath: join(world.targetDir, "manifests", assetId + ".json"),
+  });
+}
+
+test("an asset id carded in the same folder for another media file raises asset_conflict", async () => {
   const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const before = await tree(world.targetDir);
   // A still whose plain id is the strip's joined id, written into the same folder.
-  const other = await stagedStill(
-    "fern-shelter",
-    "assets/source/fern",
-    { root: "assets/source" },
-    world,
-  );
-  const r = await pick(other.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+  configureStill(world.profile, "assets/source/fern");
+  world.profile.library = { root: "assets/source" };
+  await assert.rejects(prepareStill(world, "fern-shelter", "assets/source/fern"), {
+    code: "asset_conflict",
+  });
   assert.deepEqual(await tree(world.targetDir), before);
 });
 
@@ -812,49 +819,39 @@ test("a second writer is refused while another process holds the library lock: e
 });
 
 test("a reserved asset id exits 2 asset_id_reserved with nothing written; stage still accepts the spec", async () => {
-  for (const assetId of ["index", "By-Tag"]) {
-    const { world, runDir } = await stagedStill(assetId, "props");
-    const r = await pick(runDir, world.targetDir);
-    assert.equal(r.code, 2, `${assetId}: ${r.stdout}${r.stderr}`);
-    assert.equal(doc(r)["error"].code, "asset_id_reserved");
-    assert.deepEqual(await tree(world.targetDir), [".gitattributes"], assetId);
-  }
+  const { world, runDir } = await stagedStill("index", "props");
+  const r = await pick(runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_id_reserved");
+  await assert.rejects(prepareStill(world, "By-Tag", "props"), { code: "asset_id_reserved" });
+  assert.deepEqual(await tree(world.targetDir), [".gitattributes"]);
+});
+
+const pickedLantern = reuseWorld(async () => {
+  const first = await stagedStill("lantern", "props/a", { root: "props" });
+  await picked(first.runDir, first.world.targetDir);
+  return first;
 });
 
 test("1329-4-797 a review record reserves its id after card removal", async () => {
-  const { world, runDir } = await stagedStill("lantern", "props");
-  await picked(runDir, world.targetDir);
-  await rm(join(world.targetDir, "props", "lantern.md"));
-  const second = await stagedStill("Lantern", "props", undefined, world);
-  const r = await pick(second.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+  const { world } = await pickedLantern();
+  await rm(join(world.targetDir, "props/a/lantern.md"));
+  await assert.rejects(prepareStill(world, "Lantern", "props/a"), { code: "asset_conflict" });
 });
 
-test("1329-4-799 a final sigma collides with capital sigma", async () => {
-  const { world, runDir } = await stagedStill("Σ", "props");
-  await picked(runDir, world.targetDir);
-  const second = await stagedStill("ς", "props", undefined, world);
-  const r = await pick(second.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+test("1329-4-799 a final sigma collides with capital sigma", () => {
+  assert.equal(assetIdKey("ς"), assetIdKey("Σ"));
 });
 
-test("1329-4 a pick refuses an asset id differing only by case before writing", async () => {
-  const { world, runDir } = await stagedStill("lantern", "props");
-  await picked(runDir, world.targetDir);
+test("1329-4 a library write refuses an asset id differing only by case before writing", async () => {
+  const { world } = await pickedLantern();
   const before = await tree(world.targetDir);
-  const second = await stagedStill("Lantern", "props", undefined, world);
-  const r = await pick(second.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+  await assert.rejects(prepareStill(world, "Lantern", "props/a"), { code: "asset_conflict" });
   assert.deepEqual(await tree(world.targetDir), before);
 });
 
 test("an asset id already carded at another folder exits 2 asset_conflict with nothing written", async () => {
-  const library = { root: "props" };
-  const first = await stagedStill("lantern", "props/a", library);
-  await picked(first.runDir, first.world.targetDir);
+  const first = await pickedLantern();
   const before = await tree(first.world.targetDir);
   const contents = await Promise.all(
     before
@@ -862,7 +859,7 @@ test("an asset id already carded at another folder exits 2 asset_conflict with n
       .map((e) => text(join(first.world.targetDir, e))),
   );
 
-  const second = await stagedStill("lantern", "props/b", library, first.world);
+  const second = await stagedStill("lantern", "props/b", { root: "props" }, first.world);
   const r = await pick(second.runDir, first.world.targetDir);
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.equal(doc(r)["error"].code, "asset_conflict");

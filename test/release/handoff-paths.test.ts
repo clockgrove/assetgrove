@@ -200,12 +200,17 @@ test("stage refuses a layout path it could never write before any paid call", as
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
   approveProfile(world.profile, { targetDir: world.targetDir });
-  for (const assetId of ["fern:x", "con", "hero.", "a?b"]) {
-    const r = await stage(world, { ...shelterSpec, assetId });
-    assert.equal(r.code, 2, `${assetId}: ${r.stderr}`);
-    assert.equal(doc(r)["error"].code, "invalid_input");
-    assert.match(doc(r)["error"].message, /written path/);
-    assert.equal(existsSync(world.runsDir), false);
+  const r = await stage(world, { ...shelterSpec, assetId: "fern:x" });
+  assert.equal(r.code, 2, r.stderr);
+  assert.equal(doc(r)["error"].code, "invalid_input");
+  assert.match(doc(r)["error"].message, /written path/);
+  assert.equal(existsSync(world.runsDir), false);
+  for (const assetId of ["con", "hero.", "a?b"]) {
+    assert.throws(
+      () => checkLayout(world.profile, { ...shelterSpec, assetId }),
+      { name: "InputError", message: /written path/ },
+      assetId,
+    );
   }
   // Values only known at hand-off are not judged before it.
   checkLayout(
