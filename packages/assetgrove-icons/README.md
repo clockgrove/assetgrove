@@ -12,14 +12,12 @@ After settings approval, `extensions add icons` copies the installed pack’s `a
 
 One icon per asset, at one size, checked for contrast against the backgrounds it will sit on.
 
-> Pre-1.0: this is a release candidate (1.0.0-rc.N on the `next` dist-tag). It may change before 1.0.
-
 ## Quick start
 
 Requirements: Node 26 or later, a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
 
 ```sh
-npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-icons@next
+npm install -D --save-exact @clockgrove/assetgrove @clockgrove/assetgrove-icons
 ```
 
 List the pack under `extensions` in the developer settings:
