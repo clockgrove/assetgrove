@@ -35,10 +35,10 @@ async function walk(playback: object | undefined, override?: number) {
     strip.data.copyWithin(0, shift);
     strip.data.fill(0, -shift);
   }
+  const bytes = encodePng(strip);
   for (const facing of ["east", "north", "south"]) {
     const id = "fern-walk-" + facing;
     const file = join(root, id + ".png");
-    const bytes = encodePng(strip);
     await writeFile(file, bytes);
     const anchor = playback ? { x: 16, y: override ? 23 : 27 } : undefined;
     await writeFile(
@@ -123,18 +123,14 @@ async function mirror(args: string[], durationMs: number) {
   return west.importDir as string;
 }
 
-test("saved walk passes at exactly 1200 ms on row 27", async () => {
-  const { qa } = await walk({ durationMs: 100 });
-  await check(qa);
-});
-
 test("direct strip QA uses the matching card time and picked ground point", async () => {
   const { direct } = await walk({ durationMs: 100 });
   await check(direct);
 });
 
-test("mirror preserves east timing in the import and written west card", async () => {
-  const { fill, target, root } = await walk({ durationMs: 100 });
+test("saved walk passes at exactly 1200 ms on row 27 and its mirror preserves east timing in the import and written west card", async () => {
+  const { qa, fill, target, root } = await walk({ durationMs: 100 });
+  await check(qa);
   const dir = await mirror(fill, 100);
   const path = join(dir, "grouping.json");
   const grouping = JSON.parse(await readFile(path, "utf8"));

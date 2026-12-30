@@ -4,6 +4,7 @@
  * the option before anything is spent or written, and a file named exactly as written wins.
  */
 import "../fixtures/env.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
@@ -152,7 +153,7 @@ test("import --sheet with a region imports the box, records the file's sha256 wi
     ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports")],
     ...["--digital-source-type", "digitalCreation", "--json"],
   ];
-  const r = await cli(args, { cwd: w.dir });
+  const r = await inProject(w.dir, () => cli(args));
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const imported = doc(r.stdout);
   const recorded = { path: file, sha256: sha256(bytes), mediaType: "image/png", region: selector };
@@ -162,9 +163,9 @@ test("import --sheet with a region imports the box, records the file's sha256 wi
   // The frames are those of the sheet alone, at the same boxes: the import saw only the region.
   const plainPath = join(w.dir, "plain.png");
   await writeFile(plainPath, syntheticSheet().png);
-  const plain = await cli([...args.slice(0, 2), plainPath, ...args.slice(3, -3), "--json"], {
-    cwd: w.dir,
-  });
+  const plain = await inProject(w.dir, () =>
+    cli([...args.slice(0, 2), plainPath, ...args.slice(3, -3), "--json"]),
+  );
   assert.equal(plain.code, 0, plain.stdout + plain.stderr);
   const boxes = (d: ReturnType<typeof doc>) => d["frames"].map((f: { box: unknown }) => f.box);
   assert.ok(boxes(imported).length > 0);
@@ -189,13 +190,12 @@ test("fix-frame --key-pose with a region edits from the box and records the file
     }),
   );
   // The key pose is frame 2 of the strip.
-  const r = await cli(
-    [
+  const r = await inProject(w.dir, () =>
+    cli([
       ...["fix-frame", "--strip", stripPath, "--family", "walk", "--profile", w.profile],
       ...["--frame", "3", "--key-pose", `${stripPath}#xywh=64,0,64,64`],
       ...["--out", join(w.dir, "fixed"), "--provider-script", ANIMATION_SCRIPT, "--json"],
-    ],
-    { cwd: w.dir },
+    ]),
   );
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const fixed = doc(r.stdout);

@@ -1,6 +1,7 @@
 import "../fixtures/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -234,20 +235,12 @@ test("sheet-blob: a route on the decisions role at $0.001, at most SHEET_BLOB_LI
 });
 
 test("sheet-blob: import's plan forecasts one call per ambiguous blob on the sheet, and none for a clean sheet", async () => {
-  const { execFile } = await import("node:child_process");
-  const { writeFile } = await import("node:fs/promises");
-  const { promisify } = await import("node:util");
-  const { fileURLToPath } = await import("node:url");
-  const exec = promisify(execFile);
-  const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
   const root = await mkdtemp(join(tmpdir(), "assetgrove-blob-cli-"));
   await writeFile(join(root, "profile.json"), JSON.stringify(syntheticProfile()));
   const dryRun = async (sheet: Raster) => {
     await writeFile(join(root, "sheet.png"), encodePng(sheet));
-    const { stdout } = await exec(
-      process.execPath,
+    const { code, stdout, stderr } = await cli(
       [
-        cli,
         "import",
         ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
         ...["--asset", "fern", "--tool", "hand drawn", "--no-propose", "--frames", "4"],
@@ -255,6 +248,7 @@ test("sheet-blob: import's plan forecasts one call per ambiguous blob on the she
       ],
       { env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" } },
     );
+    assert.equal(code, 0, stdout + stderr);
     return stdout;
   };
   assert.match(

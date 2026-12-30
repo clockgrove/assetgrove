@@ -1,4 +1,6 @@
 import "../fixtures/env.ts";
+import { cli as runCli } from "../../src/testing/cli.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -25,9 +27,9 @@ async function setup(
   const write = async (name: string, value: unknown) =>
     writeFile(file(name), JSON.stringify(value, null, 2).replaceAll("\n", "\r\n"));
   const cli = async (...args: string[]) => {
-    const result = await project.cli([...args, "--json"]);
+    const result = await inProject(project.dir, () => runCli([...args, "--json"]));
     assert.equal(result.code, 0, result.stdout + result.stderr);
-    return result.json!;
+    return JSON.parse(result.stdout) as Record<string, unknown>;
   };
   await writeFile(file(".gitattributes"), BLOCK);
   const profile = sampleProfile();
@@ -155,7 +157,7 @@ test("weather keeps supplier terms", async (t) => {
 test("weather checks project limits before prompt policy", async (t) => {
   const { project, vary, write, file } = await setup(t, { paid: true });
   await write("profile.json", sampleProfile({ spend: { projectLimitUsd: 0.000001 } }));
-  const result = await project.cli([...vary, "--json"]);
+  const result = await inProject(project.dir, () => runCli([...vary, "--json"]));
   assert.equal(result.code, 3, result.stdout + result.stderr);
   await assert.rejects(readFile(file("policy")), { code: "ENOENT" });
 });
@@ -222,6 +224,7 @@ test("vary screens a picked weather set, hands off protected lettering and retri
 test("weather resumes a crashed version without another edit", async (t) => {
   const { project, vary, file, cli } = await setup(t, { paid: true, crash: true });
   const args = [...vary, "--only", "dim"];
+  // The crashing provider replaces PNG.sync.read for the life of its process.
   const result = await project.cli([...args, "--json"]);
   const doc = JSON.parse(result.stdout);
   assert.equal(doc.error?.code, "candidate_error", result.stdout);
