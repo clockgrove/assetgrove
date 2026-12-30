@@ -9,7 +9,10 @@ import test from "node:test";
 import { encodeWav } from "../../src/audio/engine.ts";
 import { BudgetExceededError } from "../../src/budget.ts";
 import { InputError } from "../../src/errors.ts";
-import { checkSpeech } from "../../src/speech-check.ts";
+import { checkSpeech, type SpeechCheck } from "../../src/speech-check.ts";
+
+// @ts-expect-error The gateway compares by ear without spelling aliases.
+export type GatewayAliases = Extract<SpeechCheck, { route: "gateway" }>["aliases"];
 
 function clip(level: number, steady = false) {
   return encodeWav({
@@ -26,10 +29,11 @@ function clip(level: number, steady = false) {
   });
 }
 
-test("speech cap refuses before provider access", async () => {
+test("speech cap refuses before provider access", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30) });
   await assert.rejects(
-    checkSpeech({ route: "gateway", wav: clip(0.1), script: "Go", maxCostUsd: 0.000265 }),
-    (error: unknown) => error instanceof BudgetExceededError && error.requestedUsd === 0.000266,
+    checkSpeech({ route: "gateway", wav: clip(0.1), script: "Go", maxCostUsd: 0.00809 }),
+    (error: unknown) => error instanceof BudgetExceededError && error.requestedUsd === 0.008091,
   );
 });
 
@@ -49,13 +53,14 @@ test("a steady tone cannot verify a local line", async () => {
 });
 
 test("a scripted Gateway response settles the separate speech reservation", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30) });
   writeSettings({
     providers: { "vercel-ai-gateway": { keyAttached: true, limit: SCRIPTED_LIMIT } },
   });
   const call = t.mock.method(VercelGateway.prototype, "analyzeImages", async () => ({
     requestId: "synthetic",
     costUsd: 0.0002,
-    text: JSON.stringify({ clear: true, transcript: "open door" }),
+    text: JSON.stringify({ heard: "open door", right: false, why: "open instead of close" }),
   }));
   const result = await checkSpeech({
     route: "gateway",
@@ -66,7 +71,15 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
   assert.equal(call.mock.callCount(), 1);
   assert.equal(result.costUsd, 0.0002);
   assert.equal(result.status, "mismatch");
-  assert.deepEqual(result.edits, [{ kind: "changed", expected: "close", heard: "open" }]);
+  assert.equal(result.transcript, "open door");
+  assert.equal(result.reason, "open instead of close");
+  const [request] = call.mock.calls[0]!.arguments;
+  assert.ok(request);
+  assert.equal(request.model, "google/gemini-3.8-flash");
+  assert.equal(request.images[0]!.mediaType, "audio/wav");
+  assert.equal(request.reasoning, "low");
+  assert.equal(request.maxOutputTokens, 2048);
+  assert.ok(request.prompt.includes('<script>"close door"</script>'));
   const entries = readFileSync(ledgerPath, "utf8")
     .trim()
     .split(/\r?\n/)
@@ -74,7 +87,7 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
   assert.deepEqual(
     entries.slice(-2).map((e) => [e.op, e.amountUsd ?? e.costUsd]),
     [
-      ["reserve", 0.000266],
+      ["reserve", 0.008097],
       ["settle", 0.0002],
     ],
   );

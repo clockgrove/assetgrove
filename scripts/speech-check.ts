@@ -1,6 +1,7 @@
 // Run with an external eSpeak NG installation. No generated audio is stored.
 import { pathToFileURL } from "node:url";
-import { samples, paidSpeechRun, paidTranscript } from "../src/audio/transcribe.ts";
+import { samples, paidSpeechRun, paidComparison } from "../src/audio/transcribe.ts";
+import { scriptData } from "../src/audio/speech-line.ts";
 import { lineComparator } from "../src/audio/words.ts";
 import { loadSettings } from "../src/settings.ts";
 import { checkSpeech } from "../src/speech-check.ts";
@@ -45,19 +46,38 @@ if (import.meta.main) {
   const paid = process.argv.includes("--paid")
     ? paidRun(process.env.PENDULUM_GATEWAY_URL)
     : undefined;
-  // Keep paid runs to one set so the original twelve-call cap still holds.
+
   const modelsDir = process.argv
     .find((arg) => arg.startsWith("--models="))
     ?.slice("--models=".length);
   const sets = paid
     ? process.argv.includes("--longer")
-      ? { longer }
-      : { short }
+      ? {
+          longer: [
+            [
+              "Hesper Vale counted seven fires beyond the river",
+              "Hesper Vale counted six fires beyond the river",
+            ],
+            [
+              "Do not follow Veyra beyond the stone bridge",
+              "Do follow Veyra beyond the stone bridge",
+            ],
+            ["Call Orven Dask before the last bell rings", "Call Orven before the last bell rings"],
+          ] as const,
+        }
+      : {
+          short: [
+            ["Come here Hesper", "Come here Hester"],
+            ["Wait for Zayr", "Wait for for Zayr"],
+            ["Veyra left", "Veyra just left"],
+          ] as const,
+        }
     : { short, longer };
+  const voices = paid ? { normal: styles.normal } : styles;
   for (const [set, pairs] of Object.entries(sets)) {
     let totalFalsePass = 0,
       totalFalseAlarm = 0;
-    for (const [style, args] of Object.entries(styles)) {
+    for (const [style, args] of Object.entries(voices)) {
       let falsePass = 0,
         falseAlarm = 0;
       for (const [right, wrong] of pairs) {
@@ -65,19 +85,28 @@ if (import.meta.main) {
           arguments: ["-w", "line.wav", ...args, style === "shout" ? right.toUpperCase() : right],
         });
         const wav: Uint8Array = speech.FS.readFile("line.wav");
-        const result = paid
-          ? await paidTranscript((await samples(wav))!, paid.gateway, paid.budget)
-          : await checkSpeech({ wav, script: right, modelsDir });
-        if (lineComparator(right)(result.transcript).status !== "pass") falseAlarm++;
-        if (lineComparator(wrong)(result.transcript).status === "pass") falsePass++;
-        console.log(style, right, result.transcript, result.costUsd, result.estimated);
+        if (paid) {
+          const pcm = await samples(wav);
+          if (!pcm) throw new Error("No audible benchmark clip");
+          for (const script of [right, wrong]) {
+            const result = await paidComparison(pcm, scriptData(script), paid.gateway, paid.budget);
+            if (script === right && result.status !== "pass") falseAlarm++;
+            if (script === wrong && result.status === "pass") falsePass++;
+            console.log(style, right, script, result);
+          }
+        } else {
+          const result = await checkSpeech({ wav, script: right, modelsDir });
+          if (result.status !== "pass") falseAlarm++;
+          if (lineComparator(wrong)(result.transcript).status === "pass") falsePass++;
+          console.log(style, right, result.transcript, result.costUsd, result.estimated);
+        }
       }
       totalFalsePass += falsePass;
       totalFalseAlarm += falseAlarm;
       console.log(style, { falsePass, falseAlarm });
     }
     console.log(set, {
-      clips: pairs.length * Object.keys(styles).length,
+      clips: pairs.length * Object.keys(voices).length,
       totalFalsePass,
       totalFalseAlarm,
     });

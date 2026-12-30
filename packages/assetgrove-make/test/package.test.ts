@@ -45,14 +45,14 @@ const result = await make(
   },
 );
 const checked = await checkSpeech({wav:readFileSync("line.wav"),script:"Go"}, {
-  capUsd:0.001, now:()=>new Date(0), signal:new AbortController().signal,
+  capUsd:0.03, now:()=>new Date(0), signal:new AbortController().signal,
   provider:async call=>{
     assert.equal(call.references[0].mediaType,"audio/wav");
-    return {requestId:"b",text:JSON.stringify({clear:true,transcript:"Go"})};
+    return {requestId:"b",text:JSON.stringify({heard:"Go",right:true,why:""})};
   },
 });
 assert.ok(checked.ok);
-assert.deepEqual(checked.value,{status:"pass",transcript:"Go",edits:[]});
+assert.deepEqual(checked.value,{status:"pass",transcript:"Go"});
 assert.equal(checked.costUsd,"unknown");
 console.log(manifest.version, result.ok, result.costUsd);
 `,

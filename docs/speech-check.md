@@ -15,9 +15,9 @@ console.log(result.status, result.transcript, result.edits, result.costUsd);
 
 ## Reading a result
 
-A `mismatch` lists ordered edits. A missing word has `expected`, an added word has `heard`, and a changed word has both. Silence, steady tones, empty recognition, local recognition warnings and a model reporting indistinct speech give `unclear`. A recognizer can still mistake noise for words.
+A paid `mismatch` gives the model’s short `reason` alongside the transcript as heard. A local `mismatch` lists ordered edits. A missing word has `expected`, an added word has `heard`, and a changed word has both. Silence, steady tones, empty recognition, local recognition warnings and a model reporting indistinct speech give `unclear`. A recognizer can still mistake noise for words.
 
-English numbers expand to words before alignment. The CMU dictionary matches pronunciations such as Jon and John or gray and grey. A compound can be heard as one word or several, such as fieldstone and field stone. For a name outside the dictionary, pass a lowercase spelling map such as `aliases: { zayr: "zare" }`. Use at most 256 expanded words, 4096 characters and 12 characters per number. The clip limit is 30 seconds and 32 MiB.
+Locally, English numbers expand to words before alignment. The CMU dictionary matches pronunciations such as Jon and John or gray and grey. A compound can be heard as one word or several, such as fieldstone and field stone. For a name outside the dictionary, pass a lowercase spelling map such as `aliases: { zayr: "zare" }`. Local comparison accepts up to 256 expanded words and 12 characters per number. Both routes accept up to 4096 script characters. The clip limit is 30 seconds and 32 MiB.
 
 ## Choosing a recognizer
 
@@ -32,11 +32,17 @@ Pass `modelsDir` to use another installation folder. The default is `models` und
 
 ### Paid checks
 
-To send audio to Gemini 2.5 Flash Lite, add `route: "gateway", maxCostUsd: 0.01`. Configure a paid `vercel-ai-gateway` provider and its limit in [settings](settings.md), or name its settings ID with `provider`. The request sends mono samples without the script or WAV metadata. Each check reserves the [duration-based ceiling](#reservation) against the run cap and ledger. When no receipt arrives, the full reservation counts. Check `estimated` before treating `costUsd` as a receipt.
+To send **both the script and recording** to `google/gemini-3.8-flash`, add `route: "gateway", maxCostUsd: 0.03`. Configure a paid `vercel-ai-gateway` provider and its limit in [settings](settings.md), or name its settings ID with `provider`. Make uses the same model with its own context. One call sends a mono WAV without metadata and the script as quoted data. The model transcribes by ear before comparing every word in order. A natural pronunciation of an invented name can pass with a different spelling. Another name or number and changed, missing, extra or repeated words fail. Cut-off, malformed and indistinct answers give `unclear`.
 
 ### Reservation
 
-Both packages use Gemini 2.5 Flash Lite’s [standard rates](https://ai.google.dev/gemini-api/docs/pricing#gemini-2.5-flash-lite) per million tokens. Allow 512 text tokens at $0.10 for the fixed instruction and framing, [32 audio tokens per second](https://ai.google.dev/gemini-api/docs/audio#technical-details) at $0.30 and all 512 output tokens at $0.40. Round the sent duration up to whole seconds and the sum up to whole microdollars. One second reserves $0.000266 and 30 seconds reserves $0.000544. A replacement provider must respect the same maximum.
+The gateway route reserves against the run cap and ledger. Without a receipt, it charges the full reservation and sets `estimated`. Make checks the same ceiling against `capUsd`. Replacement providers must respect it.
+
+Both packages allow 512 tokens for fixed instructions and framing, one per UTF-8 byte of the JSON-quoted script (angle brackets escaped), and [32 audio tokens per started second](https://ai.google.dev/gemini-api/docs/audio#technical-details). Reserve all 2048 output tokens, including thinking at low reasoning. [Gemini 3.8 Flash standard prices](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) per million tokens are $0.75 input and $3.75 output through December 31, 2026, then $1.50 and $7.50 from January 1, 2027 UTC. Round the total up to whole microdollars. One second of “Go” reserves $0.008091, then $0.016182.
+
+## Paid measurement
+
+[Issue #1695](https://github.com/clockgrove/assetgrove/issues/1695) reports December 29, 2026 measurements with Gemini 3.8 Flash TTS through Vercel AI Gateway. The first run refused 0/28 right lines and passed 0/20 wrong ones. Two more runs with new lines and a second voice refused 1/88 right lines (1.1%) and passed 0/80 wrong ones. Errors tested included Hester for Hesper, another number, missing “not” or a surname, and repeated speech. These synthetic results do not establish accuracy for human voices.
 
 ## Local measurement
 
@@ -48,7 +54,7 @@ The 23 December reference measurement in [issue #1377](https://github.com/clockg
 | Longer lines                  |    0/12 (0%) | 2/12 (16.7%) |
 | Combined                      |    0/24 (0%) |  2/24 (8.3%) |
 
-Both false alarms came from hearing “ferryman” as another word. The longer set changes sunset to sunrise, changes 27 to 26, drops “old” from Margaret’s line and drops “not” from the warning. These small synthetic sets cannot establish accuracy for human voices. Paid error rates are unmeasured.
+Both false alarms came from hearing “ferryman” as another word. The longer set changes sunset to sunrise, changes 27 to 26, drops “old” from Margaret’s line and drops “not” from the warning. These small synthetic sets cannot establish accuracy for human voices.
 
 ### Run with the benchmark below
 
@@ -72,4 +78,4 @@ export ESPEAK_MODULE="$TMPDIR/voice/node_modules/espeak-ng/dist/espeak-ng.js"
 node scripts/speech-check.ts
 ```
 
-Use `--models=PATH` for another model folder. The script reports each style and totals each set separately. For a paid run, set the configured `vercel-ai-gateway` provider’s `baseURL` to the Pendulum relay URL (`PENDULUM_GATEWAY_URL`) plus `/v4/ai`. Then `--paid` runs the short set and `--paid --longer` runs the longer one. Developer limits and open holds apply, with an additional $0.12 cap per run.
+Use `--models=PATH` for another model folder. The script reports each style and totals each set separately. For a paid run, set the configured `vercel-ai-gateway` provider’s `baseURL` to the Pendulum relay URL (`PENDULUM_GATEWAY_URL`) plus `/v4/ai`. The paid eSpeak smoke test uses three short invented-name lines with `--paid` or three longer ones with `--paid --longer`. Each normal reading gets separate matching and altered script calls (six calls per set). Developer limits and open holds apply, with an additional $0.12 cap per run.

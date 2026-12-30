@@ -8,7 +8,7 @@ import { routeName } from "../routes.ts";
 import type { Settings } from "../settings.ts";
 import { assertNoOpenHold, ledgerFor, SpendLedger } from "../spend.ts";
 import { InputError } from "../errors.ts";
-import { speechRequest, speechModel, speechCeiling, readTranscript } from "./speech-line.ts";
+import { speechRequest, speechModel, speechCeiling, readComparison } from "./speech-line.ts";
 export { samples } from "./speech-line.ts";
 
 export const localModel = "parakeet-tdt-0.6b-v3";
@@ -57,10 +57,10 @@ export function paidSpeechRun(
   settings: Settings,
   cap: { flag: number } | { commandDefault: number },
   id = "vercel-ai-gateway",
-  frames?: number,
+  ceilingUsd?: number,
 ) {
   const { usd } = resolveRunCap({ settings, ...cap });
-  if (frames !== undefined) new Budget(usd).check(speechCeiling(frames), "speech check");
+  if (ceilingUsd !== undefined) new Budget(usd).check(ceilingUsd, "speech check");
   const entry = settings.providers[id];
   if (!entry) throw new InputError("Configure the Vercel AI Gateway provider");
   checkEnvironment(
@@ -77,15 +77,20 @@ export function paidSpeechRun(
   return { gateway: provider, budget: new Budget(usd, ledger) };
 }
 
-export async function paidTranscript(pcm: Float64Array, gateway: VercelGateway, budget: Budget) {
-  const ceilingUsd = speechCeiling(pcm.length);
+export async function paidComparison(
+  pcm: Float64Array,
+  data: string,
+  gateway: VercelGateway,
+  budget: Budget,
+) {
+  const ceilingUsd = speechCeiling(pcm.length, data);
   const provider = gateway.billing.providerId;
   const route = routeName(provider, "transcribe", speechModel);
   const ceiling = { provider, route, ceilingUsd };
   const reservation = budget.reserve(ceilingUsd, "speech check", route, { provider, ceilingUsd });
   let result;
   try {
-    result = await gateway.analyzeImages(speechRequest(pcm));
+    result = await gateway.analyzeImages(speechRequest(pcm, data));
   } catch (error) {
     budget.settle(reservation, ceilingUsd);
     throw error;
@@ -97,6 +102,11 @@ export async function paidTranscript(pcm: Float64Array, gateway: VercelGateway, 
   budget.settle(reservation, costUsd, { ceiling, requestId });
   if (costUsd > ceilingUsd)
     throw new InputError("Speech check exceeded its reservation: $" + costUsd);
-  const transcript = readTranscript(result.text);
-  return { model: speechModel, transcript, costUsd, estimated, requestId };
+  return {
+    model: speechModel,
+    ...readComparison(result.text, result.finishReason),
+    costUsd,
+    estimated,
+    requestId,
+  };
 }

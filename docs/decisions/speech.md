@@ -6,9 +6,11 @@ A speech request binds a stock voice ID to a gateway and model. Keep delivery se
 
 ## Checking spoken words
 
-[Speech checking](../speech-check.md) is an explicit operation on a WAV master. Giving the recognizer the expected script would bias it toward a pass. GroveConvert’s local Parakeet v3 is the default because it accepted no altered scripts in 24 synthetic clips and costs nothing. Load GroveConvert and sherpa-onnx-node as optional peers only for local recognition so other callers need neither the native runtime nor the 673 MB model. The paid option uses the existing Vercel multimodal adapter with fresh 16 kHz audio, a fixed instruction and 512 output tokens. Make uses its explicit context for the same request. Both reserve for the fixed prompt, rounded-up audio duration and full output limit so short lines need less headroom.
+[Speech checking](../speech-check.md) is an explicit operation on a WAV master. GroveConvert’s local Parakeet v3 is the default because it accepted no altered scripts in 24 synthetic clips and costs nothing. Load GroveConvert and sherpa-onnx-node as optional peers only for local recognition so other callers need neither the native runtime nor the 673 MB model.
 
-The comparator uses `to-words` (MIT) and `cmu-pronouncing-dictionary` (ISC) before unit-cost word alignment. Equal pronunciation costs zero and a substitution costs one so a changed word stays paired. Missing or unclear recognition cannot pass. No check approves a line.
+Send the script as escaped data alongside fresh 16 kHz audio in one Gemini 3.8 Flash call. Transcribing first and judging by sound reduced false refusals on invented names in the measured sets. Pin the model because cheaper listeners accepted changed words. Require a complete verdict and a reason for a mismatch. Make and the settings route reserve for the fixed instruction, encoded script bytes, rounded-up audio duration and full output including thinking.
+
+The local comparator uses `to-words` (MIT) and `cmu-pronouncing-dictionary` (ISC) before unit-cost word alignment. Equal pronunciation costs zero and a substitution costs one so a changed word stays paired. Missing or unclear recognition cannot pass. No check approves a line.
 
 ## Make’s speech check uses guarded fetch
 

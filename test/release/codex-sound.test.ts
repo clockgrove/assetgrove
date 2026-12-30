@@ -466,10 +466,10 @@ test("Sound speech replays single-voice logs through pick, scene and check", asy
   t.mock.method(VercelGateway.prototype, "analyzeImages", async () => ({
     requestId: "synthetic",
     costUsd: 0.0002,
-    text: JSON.stringify({ clear: true, transcript: "Open door now" }),
+    text: JSON.stringify({ heard: "Open door now", right: true, why: "" }),
   }));
   assert.equal(
-    (await checkSpeech({ route: "gateway", script: transcript, wav: master, maxCostUsd: 0.01 }))
+    (await checkSpeech({ route: "gateway", script: transcript, wav: master, maxCostUsd: 0.03 }))
       .status,
     "pass",
   );
