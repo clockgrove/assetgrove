@@ -24,6 +24,10 @@ import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import { checkerPng, lodModel } from "../fixtures/lod.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+delete process.env["TRIPO_API_KEY"];
+delete process.env["MESHY_API_KEY"];
+
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 const VALIDATOR = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 approve(SCRIPT);
@@ -85,17 +89,18 @@ test("meshopt and KTX2 are each asked for on their own, and the same input gives
     assert.deepEqual(required(first.bytes), extensions);
     assert.equal(parseGlb(first.bytes).json.images?.[0]?.mimeType, mimeType);
     assert.equal((await validatorCheck(first.bytes)).passed, true);
+    if ("ktx2" in handoff) {
+      assert.deepEqual(first.fields["compression"], {
+        meshopt: false,
+        ktx2: {
+          mode: "uastc",
+          mipmaps: true,
+          encoder: "ktx2-encoder 0.6.0",
+          textures: [{ image: 0, colorSpace: "srgb", rmse: 0.031, maxRmse: 4 }],
+        },
+      });
+    }
   }
-  const ktx2 = await shapeModelHandoff(profileWith({ ktx2: true }), input);
-  assert.deepEqual(ktx2.fields["compression"], {
-    meshopt: false,
-    ktx2: {
-      mode: "uastc",
-      mipmaps: true,
-      encoder: "ktx2-encoder 0.6.0",
-      textures: [{ image: 0, colorSpace: "srgb", rmse: 0.031, maxRmse: 4 }],
-    },
-  });
   const plain = await shapeModelHandoff(profileWith(), input);
   assert.equal(plain.bytes, input.bytes);
   assert.equal(plain.fields["compression"], undefined);
@@ -218,24 +223,24 @@ test("pick hands off a compressed .glb that core's checks measure as the staged 
   const target = join(dir, "target");
   gitTarget(target);
   approveProfile(profile, { targetDir: target });
-  const env = { ...process.env };
-  for (const name of ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"])
-    delete env[name];
-  const staged = await cli(
-    [
-      ...["stage", "--spec", join(dir, "spec.json"), "--bible", join(dir, "BIBLE.md")],
-      ...["--profile", join(dir, "profile.json"), "--runs", join(dir, "runs")],
-      ...["--provider-script", SCRIPT, "--candidates", "1", "--json"],
-    ],
-    { env },
-  );
+  const staged = await cli([
+    ...["stage", "--spec", join(dir, "spec.json"), "--bible", join(dir, "BIBLE.md")],
+    ...["--profile", join(dir, "profile.json"), "--runs", join(dir, "runs")],
+    ...["--provider-script", SCRIPT, "--candidates", "1", "--json"],
+  ]);
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const run = JSON.parse(staged.stdout);
   const runDir = join(dir, "runs", run.runId);
-  const picked = await cli(
-    ["pick", "--run", runDir, "--candidate", "c1", "--target", target, "--json"],
-    { env },
-  );
+  const picked = await cli([
+    "pick",
+    "--run",
+    runDir,
+    "--candidate",
+    "c1",
+    "--target",
+    target,
+    "--json",
+  ]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
 
   const written = new Uint8Array(await readFile(join(target, "characters/fern/fern.glb")));

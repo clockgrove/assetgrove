@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
@@ -24,6 +24,8 @@ import {
   syntheticWorld,
 } from "../fixtures/synthetic.ts";
 
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
 const SCRIPT_3D = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
@@ -32,29 +34,8 @@ approve(SCRIPT);
 approve(SCRIPT_3D);
 approve(SCRIPT_PHOTOS);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Result> {
-  const env = { ...process.env, ...extraEnv };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
+const doc = (r: { stdout: string }): Record<string, any> => JSON.parse(r.stdout);
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 async function walk(dir: string): Promise<string[]> {
@@ -125,7 +106,7 @@ test("the help and docs/turnaround.md give the shot list the dry run returns", a
   }
 });
 
-test("--check-photos reports each wanted view as covered or missing, with its cost, and makes no sheet", async () => {
+test("--check-photos reports each wanted view as covered or missing, with its cost, and makes no sheet", async (t) => {
   const w = await world();
   const args = ["turnaround", ...w.base, "--check-photos", "--provider-script", SCRIPT_PHOTOS];
   // Its forecast is the check's alone: policy and one decision per photo, no sheet call.
@@ -152,7 +133,11 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   assert.equal(doc(low)["plan"].withinCap, false);
 
   const log = join(w.dir, "decisions.log");
-  const r = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
+  process.env["SCRIPT_PHOTO_VIEW_LOG"] = log;
+  t.after(() => {
+    delete process.env["SCRIPT_PHOTO_VIEW_LOG"];
+  });
+  const r = await cli([...args, "--json"]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const check = doc(r);
   assert.deepEqual(
@@ -244,7 +229,7 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   // The same request again returns the finished run: no decision is made and nothing is spent.
   const ledger: string = doc(planned)["spend"].ledger;
   const spent = await readFile(ledger, "utf8");
-  const again = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
+  const again = await cli([...args, "--json"]);
   assert.equal(again.code, 0, again.stdout + again.stderr);
   assert.equal(doc(again)["reused"], true);
   for (const field of ["coverage", "missing", "photos", "spentUsd", "runDir"])
@@ -254,7 +239,7 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   assert.equal((await readdir(join(runDir, "calls"))).length, journal.length);
 });
 
-test("photos to a picked turnaround, and the lock is read by later runs with no hand edit", async () => {
+test("photos to a picked turnaround, and the lock is read by later runs with no hand edit", async (t) => {
   const w = await world();
   const r = await cli([
     "turnaround",
@@ -433,25 +418,29 @@ test("photos to a picked turnaround, and the lock is read by later runs with no 
       heightM: 0.5,
     }),
   );
-  const staged3d = await cli(
-    [
-      "stage",
-      "--spec",
-      spec3d,
-      "--bible",
-      w.bible,
-      "--profile",
-      profile3dPath,
-      "--runs",
-      w.runs,
-      "--candidates",
-      "1",
-      "--provider-script",
-      SCRIPT_3D,
-      "--json",
-    ],
-    { SCRIPT_REFERENCE_VIEWS: JSON.stringify({ "character sheet": "front", turnaround: "left" }) },
-  );
+  process.env["SCRIPT_REFERENCE_VIEWS"] = JSON.stringify({
+    "character sheet": "front",
+    turnaround: "left",
+  });
+  t.after(() => {
+    delete process.env["SCRIPT_REFERENCE_VIEWS"];
+  });
+  const staged3d = await cli([
+    "stage",
+    "--spec",
+    spec3d,
+    "--bible",
+    w.bible,
+    "--profile",
+    profile3dPath,
+    "--runs",
+    w.runs,
+    "--candidates",
+    "1",
+    "--provider-script",
+    SCRIPT_3D,
+    "--json",
+  ]);
   assert.equal(staged3d.code, 0, staged3d.stdout + staged3d.stderr);
   const model = doc(staged3d)["candidates"][0].provenance.calls.find(
     (c: { operation: string }) => c.operation === "model3d",

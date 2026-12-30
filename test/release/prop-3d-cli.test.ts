@@ -9,54 +9,33 @@ import { gitTarget } from "../fixtures/git.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mp4Frames } from "../fixtures/mp4.ts";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
-import { measure } from "../../src/model3d/scene.ts";
+import { coreModelChecks } from "../../src/model3d/core-checks.ts";
+import type { AssetSpec, TargetProfile } from "../../src/types.ts";
+import { syntheticCharacter } from "../fixtures/glb.ts";
+import { measure, normalize } from "../../src/model3d/scene.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+delete process.env["TRIPO_API_KEY"];
+delete process.env["MESHY_API_KEY"];
+
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 const VALIDATOR = fileURLToPath(new URL("../fixtures/validator-prop-3d.ts", import.meta.url));
 approve(SCRIPT);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function childEnv(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  for (const name of ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"])
-    delete env[name];
-  return env;
-}
-
-function cli(args: string[], env: Record<string, string> = {}): Promise<Result> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: { ...childEnv(), ...env }, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
+const doc = (r: { stdout: string }): Record<string, any> => JSON.parse(r.stdout);
 
 const BENCH = { widthM: 1.2, heightM: 0.8, depthM: 0.5 };
 
@@ -119,15 +98,12 @@ const profile3d = (model3d: Record<string, unknown> = {}) => ({
   validator: { command: [process.execPath, VALIDATOR, "{{manifest}}"] },
 });
 
-const worlds: string[] = [];
-
 async function world(
   spec: Record<string, unknown> = {},
   model3d: Record<string, unknown> = {},
   options: { subject?: string } = {},
 ) {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-prop-")));
-  worlds.push(dir);
   await mkdir(join(dir, "refs"));
   const roles = ["bench-front", "bench-side"];
   for (const [i, role] of roles.entries()) {
@@ -168,10 +144,12 @@ async function world(
   await writeFile(files.profile, JSON.stringify(profile3d(model3d)));
   const runs = join(dir, "runs");
   const target = join(dir, "target");
-  gitTarget(target);
-  approveProfile(profile3d(model3d), { targetDir: target });
+  const prepareTarget = () => {
+    gitTarget(target);
+    approveProfile(profile3d(model3d), { targetDir: target });
+  };
   const base = ["--spec", files.spec, "--bible", files.bible, "--profile", files.profile];
-  return { dir, base, runs, target, files };
+  return { dir, base, runs, target, files, prepareTarget };
 }
 
 const stageArgs = (w: { base: string[]; runs: string }, candidates: number) => [
@@ -200,7 +178,6 @@ const INVALID: Array<[string, Record<string, unknown>, RegExp]> = [
 ];
 
 test("stage validates a prop-3d spec before any spend: size, references, class, no rig fields", async () => {
-  // Each refusal is its own process; they run side by side.
   await Promise.all(
     INVALID.map(async ([label, spec, message]) => {
       const w = await world(spec);
@@ -220,28 +197,10 @@ test("stage validates a prop-3d spec before any spend: size, references, class, 
   assert.match(doc(n)["error"].message, /a prop-3d spec takes no note/);
 });
 
-const clients: Client[] = [];
-after(async () => {
-  await Promise.all(clients.map((c) => c.close()));
-});
-
-test("the MCP stage tool validates a prop-3d spec as the CLI does", async () => {
-  const env = childEnv();
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
+test("the MCP stage tool validates a prop-3d spec as the CLI does", async (t) => {
   const client = new Client({ name: "assetgrove-prop-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", SCRIPT],
-      cwd: root,
-      env,
-      stderr: "pipe",
-    }),
-  );
-  clients.push(client);
+  await connectMcp(client, { providerScript: SCRIPT });
+  t.after(() => client.close());
   const call = async (w: Awaited<ReturnType<typeof world>>) => {
     const result = await client.callTool({
       name: "stage",
@@ -376,6 +335,7 @@ test("stage makes props with no rig or animate call, checked against the prop cl
   assert.equal(glb.json.scenes?.[0]?.nodes?.length, 1);
   assert.equal(glb.json.animations, undefined);
 
+  w.prepareTarget();
   const picked = await cli([
     "pick",
     "--run",
@@ -419,19 +379,32 @@ test("stage makes props with no rig or animate call, checked against the prop cl
 
 test("a bounds box fits along the profile's forward axis, and a model over the prop budget is rejected", async () => {
   // The depth binds: 1 deep along +z, so 0.5 m deep scales it by a half.
-  const deep = await world({ bounds: { widthM: 1, heightM: 2, depthM: 0.5 } });
-  const r = await cli(stageArgs(deep, 1));
-  assert.equal(r.code, 0, r.stdout + r.stderr);
-  const bounds = reasonsOf(doc(r)["candidates"][0])["bounds"]!;
-  assert.match(bounds.reason, /^size 0\.3 × 1 × 0\.5 m .* depth within/);
-
-  // Facing +x, the same box's depth runs along x.
-  const turned = await world({ bounds: { widthM: 1, heightM: 2, depthM: 0.5 } }, { forward: "+x" });
-  const t = await cli(stageArgs(turned, 1));
-  assert.equal(t.code, 0, t.stdout + t.stderr);
-  const c = doc(t)["candidates"][0];
-  assert.match(reasonsOf(c)["bounds"]!.reason, /^size 0\.3 × 1 × 0\.5 m/);
-  assert.ok(Math.abs(c.fields.bounds.max[0] - c.fields.bounds.min[0] - 0.5) < 1e-6, "x is depth");
+  const box = { widthM: 1, heightM: 2, depthM: 0.5 };
+  for (const forward of ["+z", "+x"] as const) {
+    const model = parseGlb(syntheticCharacter({ triangles: 300 }));
+    const bounds = normalize(model, { sourceForward: "+x", forward, box });
+    const reasons = await coreModelChecks({
+      bytes: writeGlb(model),
+      spec: {
+        kind: "prop-3d",
+        assetId: "bench",
+        subject: "bench",
+        tier: "phone",
+        bounds: box,
+      } as AssetSpec,
+      profile: profile3d({ forward }) as unknown as TargetProfile,
+    });
+    assert.ok(
+      reasons.every((r) => r.passed),
+      JSON.stringify(reasons),
+    );
+    assert.match(
+      reasonsOf({ reasons })["bounds"]!.reason,
+      /^size 0\.3 × 1 × 0\.5 m .* depth within/,
+    );
+    if (forward === "+x")
+      assert.ok(Math.abs(bounds.max[0] - bounds.min[0] - 0.5) < 1e-6, "x is depth");
+  }
 
   // heightM scales to that height; the class budget of 100 a character gets does not apply.
   const tall = await world({ bounds: undefined, heightM: 1.5 });
@@ -465,7 +438,9 @@ test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped mod
   );
 
   // A panel 0.1 deep along the route's +x, 2.4 wide: every extent meets its bound.
-  const flat = await cli(stageArgs(await world(panel), 1), { SCRIPT_3D_EXTENTS: "0.05 0.9 1.2" });
+  const flat = await cli(stageArgs(await world(panel), 1), {
+    env: { ...process.env, SCRIPT_3D_EXTENTS: "0.05 0.9 1.2" },
+  });
   assert.equal(flat.code, 0, flat.stdout + flat.stderr);
   const passed = reasonsOf(doc(flat)["candidates"][0])["bounds"]!;
   assert.equal(passed.passed, true, passed.reason);
@@ -544,6 +519,7 @@ test("lod makes a prop's detail levels and tier renditions from the profile's ti
   );
   assert.equal(c1.fields.chain.levels.length, 2);
 
+  w.prepareTarget();
   const picked = await cli([
     "pick",
     "--run",

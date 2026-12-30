@@ -7,7 +7,7 @@
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,31 +34,13 @@ import type { AssetSpec, Reason, StyleProfile } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { drawSubject, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(script);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
+const doc = (r: { stdout: string }): Record<string, any> => JSON.parse(r.stdout);
 
 const spec: AssetSpec = { kind: "still", assetId: "lantern", subject: "fern" };
 

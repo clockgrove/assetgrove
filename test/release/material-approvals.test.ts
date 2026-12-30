@@ -1,30 +1,17 @@
 import "../fixtures/env.ts";
 import { approve, approveCommand, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { commandIdentity } from "../../src/approvals.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { targetCommand } from "../../src/material/engine.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-
-async function cli(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  try {
-    const { stdout, stderr } = await exec(process.execPath, [CLI, ...args], { timeout: 60_000 });
-    return { code: 0, stdout, stderr };
-  } catch (error) {
-    const e = error as { code: number; stdout: string; stderr: string };
-    return { code: e.code, stdout: e.stdout, stderr: e.stderr };
-  }
-}
+const runCli = (...args: string[]) => cli(args);
 
 /** A still with a copying preview and a fake-only KTX2 compressor (a structural fixture). */
 async function materialFiles() {
@@ -91,7 +78,7 @@ async function materialFiles() {
   );
   const out = join(dir, "out");
   const run = () =>
-    cli(
+    runCli(
       "materials",
       "--albedo",
       albedo,
@@ -164,7 +151,7 @@ test("an unapproved preview command exits 8, and approveProfile approves both co
 });
 
 test("ops --json does not list material-encode, and a recipe naming it exits 2", async () => {
-  const ops = await cli("ops", "--json");
+  const ops = await runCli("ops", "--json");
   assert.equal(ops.code, 0);
   const listed = JSON.parse(ops.stdout) as { operations: { name: string }[] };
   const names = listed.operations.map((o) => o.name);
@@ -188,7 +175,7 @@ test("ops --json does not list material-encode, and a recipe naming it exits 2",
       ],
     }),
   );
-  const r = await cli("recipe", recipe, input, "--out", join(dir, "out"), "--json");
+  const r = await runCli("recipe", recipe, input, "--out", join(dir, "out"), "--json");
   assert.equal(r.code, 2, r.stdout);
   assert.equal(JSON.parse(r.stdout).error.code, "invalid_input");
   assert.match(JSON.parse(r.stdout).error.message, /material-encode/);
