@@ -20,6 +20,8 @@ import { Client } from "@modelcontextprotocol/client";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
+import { propSpec } from "../../src/model3d/prop.ts";
+import { tierBudget } from "../../src/model3d/lod/settings.ts";
 import { coreModelChecks } from "../../src/model3d/core-checks.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
@@ -174,7 +176,6 @@ const INVALID: Array<[string, Record<string, unknown>, RegExp]> = [
   ["a malformed box", { bounds: { widthM: 1, heightM: 0 } }, /bounds must be \{ widthM, heightM/],
   ["a gait", { gait: "biped" }, /takes no gait: a prop is static/],
   ["clips", { clips: ["idle"] }, /takes no clips: a prop is static/],
-  ["an undeclared class", { tierClass: "vehicle" }, /"vehicle" is not declared/],
 ];
 
 test("stage rejects missing prop references and unsupported notes before spend", async () => {
@@ -189,7 +190,20 @@ test("stage rejects missing prop references and unsupported notes before spend",
   assert.match(doc(n)["error"].message, /a prop-3d spec takes no note/);
 });
 
-test("CLI and MCP validate the same prop sizes, classes and rig fields before spend", async (t) => {
+test("prop specs require exactly one valid size, no rig fields and a declared tier class", () => {
+  for (const [label, fields, message] of INVALID) {
+    const spec = { kind: "prop-3d", assetId: "bench", subject: "bench", bounds: BENCH, ...fields };
+    assert.throws(() => propSpec(spec as AssetSpec), message, label);
+  }
+  assert.throws(
+    () => tierBudget(profile3d() as unknown as TargetProfile, "phone", "vehicle"),
+    /"vehicle" is not declared/,
+  );
+});
+
+const CRATE = { widthM: 1, heightM: 2, depthM: 0.5 };
+
+test("MCP stages a prop facing +x and both CLI and MCP refuse a sizeless prop before spend", async (t) => {
   const client = new Client({ name: "assetgrove-prop-test", version: "0.0.0" });
   await connectMcp(client, { providerScript: SCRIPT });
   t.after(() => client.close());
@@ -207,23 +221,23 @@ test("CLI and MCP validate the same prop sizes, classes and rig fields before sp
     // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     return result.structuredContent as Record<string, any>;
   };
-  const valid = await call(await world());
+  const valid = await call(await world({ bounds: CRATE }, { forward: "+x" }));
   assert.equal(valid["ok"], true, JSON.stringify(valid));
+  const { min, max } = valid["candidates"][0].fields.bounds;
+  assert.ok(Math.abs(max[0] - min[0] - CRATE.depthM) < 1e-6, "x is depth");
   assert.deepEqual(
     valid["candidates"][0].provenance.calls.map((c: { operation: string }) => c.operation),
     ["model3d", "model3d-facing", "identity"],
   );
-  for (const [label, spec, message] of INVALID) {
-    const w = await world(spec);
-    const r = await cli(["stage", ...w.base, "--dry-run", "--json"]);
-    assert.equal(r.code, 2, `${label}: ${r.stdout}${r.stderr}`);
-    assert.match(doc(r)["error"].message, message, label);
-    const refused = await call(w);
-    assert.equal(refused["ok"], false, label);
-    assert.equal(refused["exitCode"], 2, label);
-    assert.match(refused["error"].message, message, label);
-    assert.equal(existsSync(w.runs), false, `${label}: nothing staged`);
-  }
+  const w = await world({ bounds: undefined });
+  const r = await cli(["stage", ...w.base, "--dry-run", "--json"]);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "invalid_input");
+  const refused = await call(w);
+  assert.equal(refused["ok"], false);
+  assert.equal(refused["exitCode"], 2);
+  assert.equal(refused["error"].code, "invalid_input");
+  assert.equal(existsSync(w.runs), false);
 });
 
 test("--dry-run prices only the calls a prop makes: no rig, clip or clip-map call", async () => {
@@ -372,34 +386,30 @@ test("stage makes props with no rig or animate call, checked against the prop cl
   assert.deepEqual(doc(checked)["problems"], []);
 });
 
+async function propChecks(box: typeof BENCH, extents: [number, number, number]) {
+  const model = parseGlb(syntheticCharacter({ triangles: 300, extents }));
+  normalize(model, { sourceForward: "+x", forward: "+z", box });
+  const reasons = await coreModelChecks({
+    bytes: writeGlb(model),
+    spec: {
+      kind: "prop-3d",
+      assetId: "bench",
+      subject: "bench",
+      tier: "phone",
+      bounds: box,
+    } as AssetSpec,
+    profile: profile3d() as unknown as TargetProfile,
+  });
+  return reasons;
+}
+
 test("a bounds box fits along the profile's forward axis, and a model over the prop budget is rejected", async () => {
-  // The depth binds: 1 deep along +z, so 0.5 m deep scales it by a half.
-  const box = { widthM: 1, heightM: 2, depthM: 0.5 };
-  for (const forward of ["+z", "+x"] as const) {
-    const model = parseGlb(syntheticCharacter({ triangles: 300 }));
-    const bounds = normalize(model, { sourceForward: "+x", forward, box });
-    const reasons = await coreModelChecks({
-      bytes: writeGlb(model),
-      spec: {
-        kind: "prop-3d",
-        assetId: "bench",
-        subject: "bench",
-        tier: "phone",
-        bounds: box,
-      } as AssetSpec,
-      profile: profile3d({ forward }) as unknown as TargetProfile,
-    });
-    assert.ok(
-      reasons.every((r) => r.passed),
-      JSON.stringify(reasons),
-    );
-    assert.match(
-      reasonsOf({ reasons })["bounds"]!.reason,
-      /^size 0\.3 × 1 × 0\.5 m .* depth within/,
-    );
-    if (forward === "+x")
-      assert.ok(Math.abs(bounds.max[0] - bounds.min[0] - 0.5) < 1e-6, "x is depth");
-  }
+  const reasons = await propChecks(CRATE, [1, 2, 0.6]);
+  assert.ok(
+    reasons.every((r) => r.passed),
+    JSON.stringify(reasons),
+  );
+  assert.match(reasonsOf({ reasons })["bounds"]!.reason, /^size 0\.3 × 1 × 0\.5 m .* depth within/);
 
   // heightM scales to that height; the class budget of 100 a character gets does not apply.
   const tall = await world({ bounds: undefined, heightM: 1.5 });
@@ -421,11 +431,8 @@ test("a bounds box fits along the profile's forward axis, and a model over the p
 });
 
 test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped model passes", async () => {
-  const panel = { bounds: { widthM: 2.4, heightM: 1.8, depthM: 0.1 } };
-  // The synthetic box (0.6 wide, 2 tall, 1 deep) fits by its depth, as the crate did.
-  const box = await cli(stageArgs(await world(panel), 1));
-  assert.equal(box.code, 5, box.stdout + box.stderr);
-  const failed = reasonsOf(doc(box)["rejections"][0])["bounds"]!;
+  const panel = { widthM: 2.4, heightM: 1.8, depthM: 0.1 };
+  const failed = reasonsOf({ reasons: await propChecks(panel, [1, 2, 0.6]) })["bounds"]!;
   assert.equal(failed.passed, false);
   assert.match(
     failed.reason,
@@ -433,11 +440,12 @@ test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped mod
   );
 
   // A panel 0.1 deep along the route's +x, 2.4 wide: every extent meets its bound.
-  const flat = await cli(stageArgs(await world(panel), 1), {
-    env: { ...process.env, SCRIPT_3D_EXTENTS: "0.05 0.9 1.2" },
-  });
-  assert.equal(flat.code, 0, flat.stdout + flat.stderr);
-  const passed = reasonsOf(doc(flat)["candidates"][0])["bounds"]!;
+  const flat = await propChecks(panel, [0.05, 0.9, 1.2]);
+  assert.ok(
+    flat.every((r) => r.passed),
+    JSON.stringify(flat),
+  );
+  const passed = reasonsOf({ reasons: flat })["bounds"]!;
   assert.equal(passed.passed, true, passed.reason);
   assert.match(passed.reason, /^size 2\.4 × 1\.8 × 0\.1 m/);
 });

@@ -13,6 +13,7 @@ import { InputError } from "../../src/errors.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { riggedCandidate } from "../../src/model3d/rig/candidate.ts";
+import { rigCharacter } from "../../src/model3d/rig/rig.ts";
 import { timeline } from "../../src/model3d/rig/motion.ts";
 import type { RiggedCandidate } from "../../src/model3d/rig/candidate.ts";
 import { model3dSettings } from "../../src/model3d/profile.ts";
@@ -445,9 +446,9 @@ test("QA filters a motion that does not end on its idle, slides a planted foot, 
   assert.equal(qaPassed(over.reasons), false);
 });
 
-test("a one-shot's foot lifted for most of the clip is measured on every key it is planted", () => {
+test("a one-shot's foot lifted for most of the clip is measured on every key it is planted", async () => {
   const lifted = { feet: { foot_l: { liftBodyLengths: 0.06 } } };
-  const run = (entryS: number, exitS: number) => {
+  const run = async (entryS: number, exitS: number) => {
     const wave: MotionProfile = {
       ...bipedWave(),
       entryS,
@@ -460,14 +461,23 @@ test("a one-shot's foot lifted for most of the clip is measured on every key it 
         { at: 1, pose: {} },
       ],
     };
-    return checksOf(waveChecks(wave))["contact-wave"]!;
+    const source = parseGlb(syntheticBiped());
+    normalize(source, { sourceForward: "+z", forward: "+z" });
+    const result = await rigCharacter({
+      source,
+      yaw: 0,
+      sizePx: 16,
+      rig: loaded(bipedTemplate(), { idle: bipedIdle(), wave }),
+      families: ["wave"],
+    });
+    return checksOf(result)["contact-wave"]!;
   };
   // Planted through the entry and the exit only, each under the 0.03 a gait skips at its ends.
-  const brief = run(0.15, 0.15);
+  const brief = await run(0.15, 0.15);
   assert.equal(brief.passed, true, brief.reason);
   assert.match(brief.reason, /foot_l sole/);
   // Planted on the first key alone.
-  const once = run(0, 0);
+  const once = await run(0, 0);
   assert.equal(once.passed, false, once.reason);
   assert.match(
     once.reason,
