@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { InputError } from "./errors.ts";
-import { pickedRecord, sideFileAsset } from "./library/picked.ts";
+import { sourceRecordInputs } from "./library/picked.ts";
 import { splitImageArg } from "./image/region.ts";
 
 /** The uses an image can be marked with; unset, it may be sent. */
@@ -235,9 +235,6 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
     );
     return (own.length > 0 ? own : all).flatMap((c) => sources(record, c.provenance));
   };
-  let picked = pickedRecord(file);
-  const asset = picked.record ? undefined : sideFileAsset(dir, name);
-  if (asset !== undefined) picked = pickedRecord(file, asset);
   const importDir =
     name === "contact.png"
       ? dir
@@ -245,7 +242,7 @@ function madeFrom(file: string): { record: string; from: MadeFrom }[] {
         ? dirname(dir)
         : undefined;
   return [
-    ...sources(picked.path, picked.record),
+    ...sourceRecordInputs(file, false).flatMap(({ path, record }) => sources(path, record)),
     ...read(join(dir, "provenance.json"), (r) =>
       r.outputs?.some((o) => typeof o.path === "string" && basename(o.path) === name)
         ? r

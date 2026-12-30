@@ -52,20 +52,55 @@ export function matchingCard(dir: string, file: string) {
  * The asset in `dir` whose side file `file` is: side files are named after their asset
  * (`prop.lod1.glb`, `prop.normal.png`). None for a file with a card of its own.
  */
-export function sideFileAsset(dir: string, file: string): string | undefined {
+function sideFileAsset(dir: string, file: string) {
   const parts = file.split(".");
   for (let n = parts.length - 1; n > 0; n--) {
     const id = parts.slice(0, n).join(".");
-    const path = join(dir, `${id}.md`);
-    if (id === "" || !existsSync(path)) continue;
-    try {
-      const { resource } = parseCard(readFileSync(path, "utf8"), path).data;
-      if (typeof resource === "string") return cardFor(dir, file) === undefined ? id : undefined;
-    } catch {
-      // Not a card.
+    if (!id) continue;
+    const path = libraryPath(dir, dir, `${id}.md`, file);
+    if (existsSync(path)) {
+      try {
+        const resource = parseCard(readFileSync(path, "utf8"), path).data["resource"];
+        if (typeof resource === "string")
+          return cardFor(dir, file) === undefined ? { id, resource } : undefined;
+      } catch {
+        // A damaged card cannot hide the review's current pick.
+      }
     }
+    const review = libraryPath(dir, dir, `${id}.review.json`, file);
+    if (!existsSync(review)) continue;
+    if (cardFor(dir, file) !== undefined) return undefined;
+    const media = reviewedMedia(review);
+    if (!media) continue;
+    if (media.size !== 1)
+      throw new InputError(`${review}: cannot identify the current asset's media`);
+    return { id, resource: media.values().next().value! };
   }
   return undefined;
+}
+
+/** A side file inherits restrictions, but only its own record can bind its bytes. */
+export function sourceRecordInputs(file: string, strict: boolean) {
+  const own = readRecordInput(recordLocation(file), strict);
+  const dir = dirname(resolve(file));
+  const asset = existsSync(file) && sideFileAsset(dir, basename(file));
+  if (!asset) return [own];
+  const media = libraryPath(dir, dir, asset.resource, file);
+  const parent = recordLocation(media, asset.id);
+  return parent.path === own.path ? [own] : [own, readRecordInput(parent, strict)];
+}
+
+/** Only targets of the current version identify the picked media. */
+function reviewedMedia(path: string) {
+  const review = parseReview(readFileSync(path, "utf8"), path);
+  const current = currentVersion(review);
+  if (!current) return undefined;
+  const media = new Set<string>();
+  for (const annotation of review.annotations) {
+    if (typeof annotation.target !== "string" && targetVersion(annotation) === current.sha256)
+      media.add(annotation.target.source);
+  }
+  return media;
 }
 
 /** A missing or unreadable card cannot remove restrictions on the picked file. */
@@ -73,18 +108,7 @@ function reviewedAsset(dir: string, file: string): string | undefined {
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".review.json")) continue;
     const path = libraryPath(dir, dir, name, file);
-    const review = parseReview(readFileSync(path, "utf8"), path);
-    const current = currentVersion(review);
-    if (
-      current &&
-      review.annotations.some(
-        (a) =>
-          typeof a.target !== "string" &&
-          a.target.source === file &&
-          targetVersion(a) === current.sha256,
-      )
-    )
-      return name.slice(0, -".review.json".length);
+    if (reviewedMedia(path)?.has(file)) return name.slice(0, -".review.json".length);
   }
   return undefined;
 }

@@ -1,3 +1,4 @@
+import { sourceRecords } from "../transform/source.ts";
 import { protectInputs } from "../file-identity.ts";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { frameSize } from "../frames.ts";
@@ -58,6 +59,44 @@ export interface MaterialDerivation {
     >
   >;
   lightSources?: { name: string; mask: string }[];
+}
+
+/** Planning, source records and derivation must agree on which maps are used. */
+export function materialOrder(channels: MaterialChannel[], derivation: MaterialDerivation) {
+  // The serial order: a height-derived normal follows the height it is derived from.
+  const order: MaterialChannel[] = [];
+  const visit = (channel: MaterialChannel): void => {
+    if (order.includes(channel)) return;
+    if (channel === "normal" && derivation.maps?.[channel]?.method === "height-derived-normal")
+      visit("height");
+    order.push(channel);
+  };
+  for (const channel of channels) visit(channel);
+  return order;
+}
+
+/** Resolve the pictures read by the pipeline for confirmation and supplier terms. */
+export function materialSources(
+  albedoPath: string,
+  derivation: MaterialDerivation,
+  baseDir: string,
+  order: MaterialChannel[],
+) {
+  const reads: Record<string, string> = {};
+  for (const channel of order) {
+    const input = derivation.maps?.[channel];
+    if (input?.method !== "mask-extraction") continue;
+    if (typeof input.path !== "string" || input.path === "") continue;
+    const path = resolve(baseDir, input.path);
+    reads[`derivation/maps/${channel}`] = path;
+  }
+  (derivation.lightSources ?? []).forEach((source, index) => {
+    if (typeof source?.mask !== "string" || source.mask === "") return;
+    const path = resolve(baseDir, source.mask);
+    reads[`derivation/lightSources/${index}`] = path;
+  });
+  const pictures = { albedo: resolve(albedoPath), ...reads };
+  return { pictures, records: sourceRecords([...new Set(Object.values(pictures))]) };
 }
 
 export interface MaterialOutput {
@@ -142,15 +181,17 @@ export async function runMaterials(options: {
     ...scenes.map((scene) => join(outDir, `${scene}.png`)),
     htmlPath,
   ];
-  const inputs = [options.albedoPath, ...(options.inputFiles ?? [])];
-  for (const map of Object.values(derivation.maps ?? {}))
-    if (map?.path) inputs.push(resolve(options.baseDir, map.path));
-  for (const light of derivation.lightSources ?? [])
-    inputs.push(resolve(options.baseDir, light.mask));
-  await protectInputs(inputs, [
-    reportPath,
-    ...products.flatMap((path) => [path, `${path}.provenance.json`]),
-  ]);
+  const order = materialOrder(config.channels, derivation);
+  const { records } = materialSources(options.albedoPath, derivation, options.baseDir, order);
+  const inputs = new Set([...records.inputs, ...(options.inputFiles ?? [])]);
+  // Even maps unused by this run may hold hand-edited work.
+  for (const map of Object.values(derivation.maps ?? {})) {
+    if (typeof map?.path === "string" && map.path) inputs.add(resolve(options.baseDir, map.path));
+  }
+  await protectInputs(
+    [...inputs],
+    [reportPath, ...products.flatMap((path) => [path, `${path}.provenance.json`])],
+  );
   await mkdir(outDir, { recursive: true });
   await rm(reportPath, { force: true });
   // Before any paid call: every command the profile style names runs only with an approval.
@@ -268,15 +309,6 @@ export async function runMaterials(options: {
     if (!namedLightSources.includes(source.name))
       throw new InputError(`emissive source is not named in the spec: ${source.name}`);
   type Derived = typeof mapSources extends Map<unknown, infer V> ? V : never;
-  // The serial order: a height-derived normal follows the height it is derived from.
-  const order: MaterialChannel[] = [];
-  const visit = (channel: MaterialChannel): void => {
-    if (order.includes(channel)) return;
-    if (channel === "normal" && derivation.maps[channel]?.method === "height-derived-normal")
-      visit("height");
-    order.push(channel);
-  };
-  for (const channel of config.channels) visit(channel);
   // The free checks run, in the serial order, before any paid call.
   for (const channel of order) {
     const input = derivation.maps[channel];
@@ -390,6 +422,8 @@ export async function runMaterials(options: {
     ? flickerFiltering
     : undefined;
   const common = {
+    ...(records.origin && { origin: records.origin }),
+    ...(records.provenance.size && { provenanceInputs: [...records.provenance.values()].flat() }),
     startedAt,
     profileHash: sha256(Buffer.from(JSON.stringify(profile))),
     specHash: sha256(Buffer.from(JSON.stringify(spec))),
