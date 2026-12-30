@@ -3,6 +3,7 @@
  * the mask, marks override detection, the preview and boxes, `source` read through its suffix,
  * determinism, refusals and the MCP tool.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
@@ -238,10 +239,13 @@ test("the same inputs give byte-identical mask, preview and JSON", async () => {
   assert.deepEqual(await bytes(), before);
 });
 
+// These cases read identical pixels but own their output and collision paths.
+const framedPng = encodePng(draw(true));
+
 test("a #xywh= region is segmented alone, its mask the region's size and its boxes in the file's pixels", async () => {
   const d = await dir();
   const file = join(d, "ref.png");
-  await writeFile(file, encodePng(draw(true)));
+  await writeFile(file, framedPng);
   const out = join(d, "m.png");
   const r = await cli([
     "look",
@@ -276,7 +280,7 @@ test("a #xywh= region is segmented alone, its mask the region's size and its box
 test("an unreadable image, a box outside it or no art left exits 2 invalid_input naming the field, and writes nothing", async () => {
   const d = await dir();
   const file = join(d, "ref.png");
-  await writeFile(file, encodePng(draw(true)));
+  await writeFile(file, framedPng);
   await writeFile(join(d, "bad.png"), "not an image");
   const out = join(d, "m.png");
   const cases: [string, string[]][] = [
@@ -300,7 +304,7 @@ test("an unreadable image, a box outside it or no art left exits 2 invalid_input
 test("output paths that collide with each other or the image, or an art mask path holding #, exit 2 invalid_input naming the option, and write nothing", async () => {
   const d = await dir();
   const file = join(d, "ref.png");
-  const bytes = encodePng(draw(true));
+  const bytes = framedPng;
   await writeFile(file, bytes);
   await writeFile(join(d, "m.art.png"), bytes);
   // Other spellings of ref.png: a symlink to it, and a path through a symlinked directory.
@@ -338,7 +342,7 @@ test("output paths that collide with each other or the image, or an art mask pat
 test("the look_segment MCP tool writes the mask and returns the parts", async () => {
   const d = await dir();
   const file = join(d, "ref.png");
-  await writeFile(file, encodePng(draw(true)));
+  await writeFile(file, framedPng);
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client, { target: d });
   const result = await client.callTool({

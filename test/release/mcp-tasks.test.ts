@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -16,7 +17,6 @@ import { connectMcp } from "../../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import { threadGate } from "../fixtures/thread-gate.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const base = pathToFileURL(fileURLToPath(new URL("../fixtures/script.ts", import.meta.url))).href;
 const temporary: string[] = [];
 const clients: Client[] = [];
@@ -40,7 +40,7 @@ async function held() {
   await writeStyleBible(bible!, world.bible);
   await writeFile(profile!, JSON.stringify(world.profile));
   approveProfile(world.profile, { targetDir: world.targetDir });
-  const args = { spec, bible, profile, runs: world.runsDir, candidates: 2 };
+  const args = { spec, bible, profile, runs: world.runsDir, candidates: 1 };
   const script = join(world.dir, "held.mjs");
   const events = join(world.dir, "held.events");
   const gate = threadGate();
@@ -63,7 +63,7 @@ export default {
   );
   approve(script);
   const flags = Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)]);
-  const dry = await cli(["stage", ...flags, "--dry-run", "--json"], { cwd: root });
+  const dry = await cli(["stage", ...flags, "--dry-run", "--json"]);
   assert.equal(dry.code, 0, dry.stderr);
   const plan = JSON.parse(dry.stdout) as { jobs: { count: number }[]; runDir: string };
   // Both clients speak 2026-07-28: the tasks capability is all that tells them apart.

@@ -1,7 +1,8 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { mkdirSync } from "node:fs";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
@@ -15,8 +16,10 @@ import { stage } from "../../src/loop.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { checkWrites, readRecordPath, recordPath, safeFileName } from "../../src/paths.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { shelterSpec, syntheticWorld as plainWorld } from "../fixtures/synthetic.ts";
+import { syntheticWorld as plainWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
+
+const still = { kind: "still", assetId: "fern", animationFamily: "shelter" } as const;
 
 async function syntheticWorld(): Promise<World> {
   const world = await plainWorld();
@@ -25,28 +28,8 @@ async function syntheticWorld(): Promise<World> {
   return world;
 }
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
@@ -65,7 +48,7 @@ async function stageOne(world: World, runsDir = world.runsDir): Promise<string> 
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeFile(spec, JSON.stringify(still));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   const r = await cli([
@@ -148,6 +131,11 @@ test("stage and pick into a target whose path exceeds 260 characters succeed, an
 
   const runDir = await stageOne(world, runsDir);
   assert.ok(runDir.length > 260);
+  const written = await tree(runsDir);
+  assert.ok(written.some((path) => path.endsWith("run.json")));
+  for (const path of written) {
+    for (const segment of path.split(/[\\/]/)) assert.ok(!segment.includes(":"), path);
+  }
   const r = await pick(runDir, targetDir);
   assert.equal(r.code, 0, r.stderr);
   const picked = doc(r);
@@ -163,19 +151,9 @@ test("stage and pick into a target whose path exceeds 260 characters succeed, an
   assert.equal(manifest.source.path, "assets/source/fern/shelter.png");
 });
 
-test("a stage run writes no path segment containing ':'", async () => {
-  const world = await syntheticWorld();
-  await stageOne(world);
-  const written = await tree(world.runsDir);
-  assert.ok(written.some((path) => path.endsWith("run.json")));
-  for (const path of written) {
-    for (const segment of path.split(/[\\/]/)) assert.ok(!segment.includes(":"), path);
-  }
-});
-
 test("staged and rejected candidates record their artifacts with / separators", async () => {
   const world = await syntheticWorld();
-  const base = imageGenerators.find((g) => g.kind === shelterSpec.kind) as Generator;
+  const base = imageGenerators.find((g) => g.kind === still.kind) as Generator;
   const withArtifacts: Generator = {
     ...base,
     async generate(input) {
@@ -192,7 +170,7 @@ test("staged and rejected candidates record their artifacts with / separators", 
     },
   };
   const { run, runDir } = await stage({
-    spec: shelterSpec,
+    spec: still,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
@@ -204,7 +182,7 @@ test("staged and rejected candidates record their artifacts with / separators", 
     runsDir: world.runsDir,
     candidates: 2,
   });
-  const kind = shelterSpec.kind;
+  const kind = still.kind;
   const record = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
   assert.deepEqual(record.candidates[0].artifacts, [
     `c1-${kind}/sheet.png`,
@@ -235,7 +213,7 @@ test("safeFileName maps names the path rules refuse to names checkWrites accepts
 
 test("a generator's artifact names the path rules refuse never lose the paid candidate", async () => {
   const world = await syntheticWorld();
-  const base = imageGenerators.find((g) => g.kind === shelterSpec.kind) as Generator;
+  const base = imageGenerators.find((g) => g.kind === still.kind) as Generator;
   const names = [
     "view:front.png",
     "con",
@@ -257,7 +235,7 @@ test("a generator's artifact names the path rules refuse never lose the paid can
     },
   };
   const { run, runDir } = await stage({
-    spec: shelterSpec,
+    spec: still,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
@@ -269,7 +247,7 @@ test("a generator's artifact names the path rules refuse never lose the paid can
     runsDir: world.runsDir,
     candidates: 2,
   });
-  const kind = shelterSpec.kind;
+  const kind = still.kind;
   const record = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
   assert.equal(record.candidates.length, 1);
   for (const [id, entry] of [

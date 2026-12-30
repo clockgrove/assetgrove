@@ -3,6 +3,7 @@
  * fresh from init forecasts, stages and picks a 3D character and a prop with no edit to its
  * profile, and its bible keeps each real subject's own forms.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -21,7 +22,7 @@ import { encodePng } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { git } from "../fixtures/git.ts";
 import { drawSubject } from "../fixtures/synthetic.ts";
-import { withYes } from "../fixtures/yes.ts";
+import { planBibleEdit } from "../../src/bible-edit.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 approve(SCRIPT);
@@ -98,14 +99,17 @@ test("a project from init's model-3d preset forecasts, stages and picks a 3D cha
 
   const root = dirname(file("gitattributes"));
   for (const [i, spec] of SPECS.entries()) {
-    const image = join(dir, `${spec.subject}.png`);
+    const image = join(dirname(bible), `${spec.subject}.png`);
     await writeFile(image, encodePng(drawSubject(64, i * 4)));
-    await withYes(() =>
-      json([
-        ...["bible", "anchor", "add", "--bible", bible, "--image", image],
-        ...["--role", "positive", "--subject", spec.subject, "--view", "front"],
-      ]),
-    );
+    const anchor = await planBibleEdit(bible, {
+      action: "anchor-add",
+      image,
+      role: "positive",
+      subject: spec.subject,
+      view: "front",
+      cwd: dir,
+    });
+    await writeFile(bible, anchor.text);
     const specPath = join(dir, `${spec.assetId}.json`);
     await writeFile(specPath, JSON.stringify(spec));
 

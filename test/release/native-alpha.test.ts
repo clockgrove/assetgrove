@@ -62,7 +62,8 @@ async function staged(
   const { run, runDir } = await stage({
     ...{ spec: still, specDir: w.dir, bible: w.bible, bibleDir: w.bibleDir, profile, routes },
     ...{ provider, providerName: "scripted", generators: imageGenerators, runsDir: w.runsDir },
-    ...(options.candidates !== undefined && { candidates: options.candidates }),
+    // Two seeds exercise per-candidate checks without repeating the same 1K mask four times.
+    candidates: options.candidates ?? 2,
   });
   const images = provider.calls.flatMap((c) => (c.kind === "image" ? [c.request] : []));
   const decided = (operation: string) =>
@@ -75,8 +76,8 @@ async function staged(
 
 /** Every candidate is judged by `cutout` and `holes` and records its alpha path. */
 function judgedEvery(s: Awaited<ReturnType<typeof staged>>, path: string): void {
-  assert.equal(s.run.candidates.length, 4);
-  assert.deepEqual([s.cutouts, s.holes], [4, 4]);
+  assert.equal(s.run.candidates.length, 2);
+  assert.deepEqual([s.cutouts, s.holes], [2, 2]);
   for (const c of s.run.candidates) {
     assert.equal(c.provenance.parameters["alphaPath"], path);
     assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
@@ -125,19 +126,15 @@ test("native alpha keeps the model's own mask where colour matting would differ:
   const matted = await staged(nativeRoutes, () => drawSubject(SIZE));
   const delivered = (s: Awaited<ReturnType<typeof staged>>) =>
     s.run.candidates.map((c) => decodePng(new Uint8Array(readFileSync(join(s.runDir, c.file)))));
-  assert.equal(native.run.candidates.length, 4);
+  assert.equal(native.run.candidates.length, 2);
   for (const [i, image] of delivered(native).entries()) {
     assert.equal(native.run.candidates[i]!.provenance.parameters["alphaPath"], "native-alpha");
     assert.ok(rowGap(image), "the band the model made transparent is transparent");
   }
   for (const image of delivered(matted)) assert.ok(!rowGap(image), "matting keeps the band");
-});
-
-test("an opaque answer to the transparent ask is matted by stage, records matting and fails no output check; cutout and holes judge every candidate", async () => {
-  const s = await staged(nativeRoutes, () => drawSubject(SIZE));
-  for (const r of s.images) assert.equal(askedBackground(r), "transparent");
-  judgedEvery(s, "matting");
-  for (const c of s.run.candidates) {
+  for (const r of matted.images) assert.equal(askedBackground(r), "transparent");
+  judgedEvery(matted, "matting");
+  for (const c of matted.run.candidates) {
     assert.deepEqual(c.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
     assert.ok(!c.reasons.some((x) => x.check === "output-settings" && !x.passed));
   }
@@ -154,6 +151,11 @@ test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks n
     assert.equal(c.provenance.parameters["nativeAlphaAsked"], undefined);
     assert.ok(!c.reasons.some((x) => x.check === ALPHA_PATH_CHECK || x.check === "holes"));
   }
+  assert.equal(run.candidates.length, 2);
+  for (const [i, candidate] of run.candidates.entries()) {
+    assert.ok(candidate.provenance.prompt.includes("#b87c70"));
+    assert.equal(candidate.provenance.prompt, images[i]!.prompt);
+  }
 });
 
 const opaqueRoutes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: false } };
@@ -161,15 +163,6 @@ const opaqueRoutes = { ...defaultRoutes, still: { ...defaultRoutes.still, native
 test("the matte records the returned cream ground when the model ignores the request", async () => {
   const { run } = await staged(opaqueRoutes, () => drawSubject(SIZE), { candidates: 1 });
   assert.deepEqual(run.candidates[0]!.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
-});
-
-test("ground provenance repeats the sent hex across candidate seeds", async () => {
-  const { run, images } = await staged(opaqueRoutes, () => drawSubject(SIZE), { candidates: 2 });
-  assert.equal(run.candidates.length, 2);
-  for (const [i, candidate] of run.candidates.entries()) {
-    assert.ok(candidate.provenance.prompt.includes("#b87c70"));
-    assert.equal(candidate.provenance.prompt, images[i]!.prompt);
-  }
 });
 
 test("a flat route without transparency support, asks exactly as before even with nativeAlpha set", async () => {
@@ -200,7 +193,7 @@ test("a flat route without transparency support, asks exactly as before even wit
   }
   assert.equal(before.holes + asked.holes, 0);
   assert.ok(before.images.length > 0);
-  assert.equal(before.run.candidates.length, 4);
+  assert.equal(before.run.candidates.length, 2);
   assert.deepEqual(asked.images, before.images);
   for (const r of asked.images) {
     assert.deepEqual(r.providerOptions, {

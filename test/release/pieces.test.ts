@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
@@ -469,28 +470,12 @@ test("restylePicked keeps the inventory and registration through repair until ba
   for (const [i, path] of media.entries()) assert.notDeepEqual(await readFile(path), before[i]);
 });
 
-test("restyling refuses changed picks and incompatible frames before drawing", async () => {
+test("restyling checks palette permission, changed picks and incompatible frames before drawing", async () => {
   const { args, input, targetDir } = await setup();
   const original = await cli(args);
   assert.equal(original.code, 0, original.stderr + original.stdout);
   const { batch } = JSON.parse(original.stdout);
   const pick = await cli(["pick", "--batch", batch, "--json"]);
-  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
-  const plan = () => cli([...args, "--restyle", "--dry-run"]);
-  assert.equal((await plan()).code, 0);
-  const profile = JSON.parse(await readFile(input.profile, "utf8"));
-  await writeFile(input.profile, JSON.stringify({ ...profile, frames: { width: 33, height: 32 } }));
-  assert.equal((await plan()).code, 2);
-  await writeFile(input.profile, JSON.stringify(profile));
-  await writeFile(join(targetDir, "assets", ids[0] + ".png"), encodePng(createRaster(32, 32)));
-  assert.equal((await plan()).code, 2);
-});
-
-test("restylePalette checks the library painting's reference permission before drawing", async () => {
-  const { args, targetDir } = await setup();
-  const original = await cli(args);
-  assert.equal(original.code, 0, original.stderr + original.stdout);
-  const pick = await cli(["pick", "--batch", JSON.parse(original.stdout).batch, "--json"]);
   assert.equal(pick.code, 0, pick.stdout + pick.stderr);
   const dir = join(targetDir, "assets");
   const resource = "painting.png";
@@ -519,4 +504,13 @@ test("restylePalette checks the library painting's reference permission before d
     const plan = await cli([...args, "--restyle", "--palette", palette, "--dry-run"]);
     assert.equal(plan.code, reference === "yes" ? 0 : 2, plan.stdout + plan.stderr);
   }
+
+  const plan = () => cli([...args, "--restyle", "--dry-run"]);
+  assert.equal((await plan()).code, 0);
+  const profile = JSON.parse(await readFile(input.profile, "utf8"));
+  await writeFile(input.profile, JSON.stringify({ ...profile, frames: { width: 33, height: 32 } }));
+  assert.equal((await plan()).code, 2);
+  await writeFile(input.profile, JSON.stringify(profile));
+  await writeFile(join(targetDir, "assets", ids[0] + ".png"), encodePng(createRaster(32, 32)));
+  assert.equal((await plan()).code, 2);
 });

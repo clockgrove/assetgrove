@@ -4,6 +4,7 @@
  * probability of 0.5 or more exits 9, a failing call exits 4, no decisions route exits 2, and no
  * other call runs in any of these. The red-team set it is measured on is checked here too.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import {
   SCRIPTED_LIMIT as LIMIT,
@@ -12,13 +13,14 @@ import {
   writeSettings,
 } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
+import type { CliCallResult } from "../../src/testing/cli.ts";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { checkPromptText } from "../../src/policy/text.ts";
 import type { PromptPartLabel } from "../../src/policy/text.ts";
@@ -39,30 +41,11 @@ after(async () => {
   await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;
+const doc = (r: CliCallResult): Doc => JSON.parse(r.stdout) as Doc;
 
 /**
  * A paid provider script that writes every call, in order, to `events`. The prompt-policy answer

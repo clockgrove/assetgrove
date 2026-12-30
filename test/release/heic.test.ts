@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 /**
  * HEIC and HEIF reference images. The fixtures are synthetic: a 64x48 image of four flat
  * quadrants (red, green / blue, white), HEVC-coded by x265 4.3 through libheif 1.23.7 with
@@ -13,6 +14,7 @@
  * photo arrives in: stored on its side with orientation 6, and an ICC profile segment (a made-up
  * profile body).
  */
+import { inProject } from "../fixtures/request-change.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
@@ -252,15 +254,18 @@ test("stage-source stages a HEIC still's decoded pixels unchanged and records th
       at("photo.json"),
       "--json",
     ];
-    const r = await project.cli([...stage, "--profile", at("profile.json"), "--runs", at("runs")]);
+    const r = await inProject(project.dir, () =>
+      cli([...stage, "--profile", at("profile.json"), "--runs", at("runs")]),
+    );
+    const record = JSON.parse(r.stdout);
     assert.equal(r.code, 0, r.stdout + r.stderr);
     const source = await bytesOf(ROTATED);
-    assert.deepEqual(r.json?.["sourceFile"], {
+    assert.deepEqual(record.sourceFile, {
       name: "rotated.heic",
       sha256: sha256(source),
       mediaType: "image/heic",
     });
-    const staged = decodeImage(await bytesOf(join(r.json?.["runDir"] as string, "c1.png")));
+    const staged = decodeImage(await bytesOf(join(record.runDir, "c1.png")));
     assert.deepEqual(staged, await decodeHeif(source));
   } finally {
     project.close();

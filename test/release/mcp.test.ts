@@ -1,16 +1,18 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, writeSettings } from "../fixtures/env.ts";
 import { answeredRunning } from "../fixtures/held-call.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { cli } from "../../src/testing/cli.ts";
+import { execFileSync } from "node:child_process";
+import { cp, rename, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cpSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { commands } from "../../src/commands/registry.ts";
 import { requireConfirmation } from "../../src/confirm/index.ts";
 import { loadAsset, locateAsset } from "../../src/library/actions.ts";
@@ -19,7 +21,7 @@ import { loadSettings } from "../../src/settings.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { appendVersion, emptyReview, writeReview } from "../../src/library/review.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
+
 import { flagName } from "../../src/commands/runner.ts";
 import type { CommandSpec } from "../../src/commands/types.ts";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
@@ -27,12 +29,9 @@ import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/
 import type { TargetProfile } from "../../src/types.ts";
 import { fernAseprite } from "../../src/testing/index.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
-import {
-  AUDIO_SCRIPT,
-  audioProject,
-  cleanAudioProjects,
-  cli as audioCli,
-} from "../fixtures/audio-project.ts";
+import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
+import { toneWav } from "../fixtures/wav.ts";
+import { newCard, writeCard } from "../../src/library/card.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
@@ -79,44 +78,13 @@ async function tempDir(prefix: string): Promise<string> {
   return dir;
 }
 
-/** The environment of every child: the test settings and ledger, and no model key. */
-function childEnv(extra: Record<string, string> = {}): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  // The mark test's own settings allow no proxy or TLS variable; the server needs no network.
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
-  return { ...env, ...extra };
-}
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
-/** Starts `assetgrove mcp` with the given flags over stdio and connects a client to it. */
-async function connect(flags: string[], env: Record<string, string> = childEnv()) {
+async function connect(options: Parameters<typeof connectMcp>[1]) {
   const client = new Client({ name: "assetgrove-mcp-test", version: "0.0.0" });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: ["src/cli.ts", "mcp", ...flags],
-    cwd: root,
-    env,
-    stderr: "pipe",
-  });
-  await client.connect(transport);
+  await connectMcp(client, options);
   clients.push(client);
   return client;
-}
-
-function cli(argv: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...argv],
-      { cwd: root, env: childEnv() },
-      (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
 }
 
 const spec = (tool: string): CommandSpec => commands.find((c) => c.tool === tool)!;
@@ -208,7 +176,7 @@ const settingsText = () => readFileSync(settingsPath, "utf8");
 before(async () => {
   work = await tempDir("assetgrove-mcp-");
   script = await writeScript(work);
-  server = await connect(["--provider-script", script]);
+  server = await connect({ providerScript: script });
 });
 
 test("tools/list names equal the registry's tool names and no tool takes a CLI-only argument", async () => {
@@ -651,31 +619,39 @@ const rows: Row[] = [
     },
     cli: () => ({ file: join(work, "batch.json") }),
   },
-  // One edit of a picked music master, staged and picked by the CLI on the scripted Lyria.
+  // The edit needs a locked master from the same model. Pick parity has its own rows.
   {
     tool: "edit_track",
     script: async () => AUDIO_SCRIPT,
     prepare: async () => {
       writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
       const p = await audioProject();
-      const music = { kind: "music", assetId: "theme", brief: "a calm theme", form: "track" };
-      const staged = await audioCli([
-        ...["stage", "--spec", await p.spec({ ...music, durationS: 45 }), "--bible", p.bible],
-        ...["--profile", p.profilePath, "--runs", p.runs, "--candidates", "1"],
-        ...["--provider-script", AUDIO_SCRIPT, "--json"],
-      ]);
-      assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-      const runDir = (JSON.parse(staged.stdout) as Doc)["runDir"] as string;
-      const pick = ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"];
-      const picked = await audioCli(pick, p.target);
-      assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+      const bytes = toneWav({ channels: 2, length: 45 * 44100 });
+      const assets = join(p.target, "assets");
+      await mkdir(assets, { recursive: true });
+      await writeFile(join(assets, "theme.wav"), bytes);
+      const card = newCard(
+        { title: "Theme" },
+        {
+          type: "Game Asset",
+          format: "assetgrove-card/1",
+          resource: "theme.wav",
+          kind: "music",
+          generated: {
+            by: "assetgrove/0.2.0 via scripted:audio:google/lyria-4",
+            at: "2026-01-01T00:00:00Z",
+          },
+          lock: { sha256: sha256Hex(bytes) },
+        },
+      );
+      await writeFile(join(assets, "theme.md"), writeCard(card));
       return {
         track: join(p.target, "assets", "theme.wav"),
         swapStem: "drums",
         with: "congas",
         bible: p.bible,
         profile: p.profilePath,
-        runs: join(work, ".edit-runs"),
+        runs: p.runs,
       };
     },
   },
@@ -1121,7 +1097,7 @@ export default {
         spec: join(dir, "spec.json"),
         bible: join(dir, "BIBLE.md"),
         profile: join(dir, "profile.json"),
-        runs: join(dir, "runs"),
+        runs: await tempDir("assetgrove-look-dev-runs-"),
       };
     },
   },
@@ -1557,13 +1533,11 @@ let previous: Doc = {};
 async function compareRow(row: Row): Promise<void> {
   if (!servers.has(script)) servers.set(script, server);
   const provider = row.script ? await row.script() : script;
-  if (!servers.has(provider)) servers.set(provider, await connect(["--provider-script", provider]));
   const listed = settingsText();
   const args = await row.prepare(previous);
-  // The server loads the settings once: a command the row approved (headless settings list it)
-  // reaches the tool through a fresh server.
-  if (settingsText() !== listed)
-    servers.set(provider, await connect(["--provider-script", provider]));
+  // Refresh the server after a row changes headless approvals.
+  if (!servers.has(provider) || settingsText() !== listed)
+    servers.set(provider, await connect({ providerScript: provider }));
   // A paid row runs under the work directory, which is restored between the command and the
   // tool, so neither returns a finished run another test left in the default runs directory.
   const command = spec(row.tool);
@@ -1573,7 +1547,7 @@ async function compareRow(row: Row): Promise<void> {
   // The command and the tool start from the same files: the work directory is restored between.
   const snapshot = `${work}.snapshot`;
   await rm(snapshot, { recursive: true, force: true });
-  await cp(work, snapshot, { recursive: true });
+  cpSync(work, snapshot, { recursive: true });
   const ran = await cli(commandLine(spec(row.tool), row.cli?.(args) ?? args, provider));
   const document = JSON.parse(ran.stdout) as Doc;
   // A paid run's directory may sit outside the work directory (the default runs directory):
@@ -1589,8 +1563,7 @@ async function compareRow(row: Row): Promise<void> {
   };
   await removeRun(document);
   await rm(work, { recursive: true, force: true });
-  await cp(snapshot, work, { recursive: true });
-  await rm(snapshot, { recursive: true, force: true });
+  await rename(snapshot, work);
   const mcp = servers.get(provider)!;
   let result = await mcp.callTool({ name: row.tool, arguments: args });
   // A slow runner (Windows) can pass ANSWER_WITHIN_MS: the call then answers running, and what it
@@ -1681,7 +1654,9 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
   assert.notEqual(spec("bible").personOnly, true);
   assert.equal(spec("bible").confirm, undefined);
 
-  const attended = await connect([], childEnv({ ASSETGROVE_CONFIG: await settingsFile({}) }));
+  const attended = await connect({
+    env: { ...process.env, ASSETGROVE_CONFIG: await settingsFile({}) },
+  });
   for (const tool of (await attended.listTools()).tools) {
     const command = spec(tool.name);
     assert.equal(tool._meta?.[MARK] === true, command.confirm !== undefined, tool.name);
@@ -1689,10 +1664,12 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
     if (tool.name === "spec_edit") assert.equal(tool._meta?.[MARK], true);
   }
 
-  const headless = await connect(
-    [],
-    childEnv({ ASSETGROVE_CONFIG: await settingsFile({ headless: { operator: "ci:example" } }) }),
-  );
+  const headless = await connect({
+    env: {
+      ...process.env,
+      ASSETGROVE_CONFIG: await settingsFile({ headless: { operator: "ci:example" } }),
+    },
+  });
   for (const tool of (await headless.listTools()).tools) {
     const command = spec(tool.name);
     // A tool whose every call is person-only stays marked under headless settings.
@@ -1724,7 +1701,7 @@ test("turnaround's checkPhotos over MCP: estimate plans the photo check, and the
     runs: join(dir, "runs"),
     checkPhotos: true,
   };
-  const client = await connect(["--provider-script", PHOTO_VIEW_SCRIPT]);
+  const client = await connect({ providerScript: PHOTO_VIEW_SCRIPT });
 
   // A tool has no --dry-run: `estimate` returns the command's dry-run document.
   const planned = await client.callTool({

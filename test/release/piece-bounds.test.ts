@@ -1,10 +1,18 @@
+import "../fixtures/command-directory.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import {
+  createRaster,
+  decodePng,
+  encodePng,
+  setPixel,
+  stripBounds,
+} from "../../src/image/raster.ts";
+import { resolveStyle } from "../../src/style.ts";
 import { readRun } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
@@ -83,8 +91,10 @@ const solid = { x: 6, y: 12, width: 20, height: 20 };
 
 test("piece thresholds include faint edges only when visible", async () => {
   assert.deepEqual((await disc({ alpha: { mode: "binary" } })).bounds, solid);
-  assert.deepEqual((await disc({ alpha: { mode: "soft", threshold: 200 } })).bounds, solid);
-  assert.deepEqual((await disc({ alpha: { mode: "soft", threshold: 64 } })).bounds, soft);
+  const { image, bounds } = await disc({ alpha: { mode: "soft", threshold: 200 } });
+  assert.deepEqual(bounds, solid);
+  const style = resolveStyle({ alpha: { mode: "soft", threshold: 64 } });
+  assert.deepEqual(stripBounds(image, { width: 32, height: 32 }, 1, style.alpha.threshold), soft);
 });
 
 test("pick writes the entire soft disc to the manifest", async () => {

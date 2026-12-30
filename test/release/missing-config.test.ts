@@ -1,3 +1,4 @@
+import "../fixtures/command-directory.ts";
 import { settingsPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
@@ -5,7 +6,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { PassThrough } from "node:stream";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { createRunContext, settingsScope } from "../../src/commands/context.ts";
+import { serveMcp } from "../../src/mcp.ts";
 import { formatLine } from "../../src/formats.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
@@ -47,14 +51,25 @@ test("a missing explicit settings file gives repair steps to diagnostics and blo
 test("MCP starts with missing settings but still refuses stage", async (t) => {
   const path = settingsPath + ".missing";
   const client = new Client({ name: "testing", version: "1" });
-  t.after(() => client.close());
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp"],
-      env: { ASSETGROVE_CONFIG: path },
-    }),
-  );
+  // The CLI's mcp scope enables missing-file diagnostics before the first request.
+  const ctx = await createRunContext({
+    ...settingsScope({}, "mcp"),
+    env: { ASSETGROVE_CONFIG: path },
+    log: () => {},
+  });
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const serving = serveMcp(ctx, input, output);
+  t.after(async () => {
+    input.end();
+    await serving;
+    await client.close();
+  });
+  // Stdio framing is bidirectional. The client reads the server's output and vice versa.
+  await Promise.race([
+    client.connect(new StdioServerTransport(output, input)),
+    serving.then(() => assert.fail("server ended before initialization")),
+  ]);
   const call = async (name: string, args: Record<string, string>) =>
     (await client.callTool({ name, arguments: args })).structuredContent;
   assert.partialDeepStrictEqual(await call("settings", { action: "path" }), {

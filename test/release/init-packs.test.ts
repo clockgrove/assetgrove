@@ -2,36 +2,21 @@ import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { resetSettings, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { cpSync, realpathSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { after, afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { git } from "../fixtures/git.ts";
 import { keyRecipe } from "../../src/keys.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const fixture = fileURLToPath(new URL("../fixtures/extension-keyed-package", import.meta.url));
 const PACKAGE = "assetgrove-fixture-keyed";
+const home = process.cwd();
+afterEach(() => process.chdir(home));
 after(() => resetSettings());
-
-function cli(
-  args: string[],
-  cwd: string,
-): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src", "cli.ts"), ...args],
-      { cwd, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 async function project(paint: Record<string, string> = {}): Promise<string> {
   const dir = gitTarget(await mkdtemp(join(realpathSync(tmpdir()), "assetgrove-initpack-")));
@@ -45,6 +30,7 @@ async function project(paint: Record<string, string> = {}): Promise<string> {
     providers: { paint: { adapter: "keyed:paint", ...paint } },
     routes: { still: { provider: "paint", model: "paint-1", estimatedCostUsd: 0.01 } },
   });
+  process.chdir(dir);
   return dir;
 }
 
@@ -65,7 +51,7 @@ const initArgs = (dir: string, ...more: string[]) => [
 
 test("init lists a listed pack's adapter, hosts and key recipe", async () => {
   const dir = await project();
-  const result = await cli([...initArgs(dir), "--json"], dir);
+  const result = await cli([...initArgs(dir), "--json"]);
   assert.equal(result.code, 0, result.stderr);
   const doc = JSON.parse(result.stdout);
 
@@ -103,7 +89,7 @@ test("init lists a listed pack's adapter, hosts and key recipe", async () => {
 
 test("the human output lists the pack's adapter", async () => {
   const dir = await project();
-  const result = await cli(initArgs(dir), dir);
+  const result = await cli(initArgs(dir));
   assert.equal(result.code, 0, result.stderr);
   assert.match(
     result.stdout,
@@ -115,7 +101,7 @@ test("the human output lists the pack's adapter", async () => {
 
 test("init names the key variable the settings give a pack adapter", async () => {
   const dir = await project({ keyEnv: "PAINT_KEY" });
-  const result = await cli([...initArgs(dir), "--json"], dir);
+  const result = await cli([...initArgs(dir), "--json"]);
   assert.equal(result.code, 0, result.stderr);
   const doc = JSON.parse(result.stdout);
   assert.equal(doc.adapters[0].keyEnv, "PAINT_KEY");
@@ -123,7 +109,7 @@ test("init names the key variable the settings give a pack adapter", async () =>
   assert.match(first.detail, /PAINT_KEY \(keyed:paint\)/);
   assert.doesNotMatch(first.detail, /KEYED_API_KEY/);
 
-  const human = await cli(initArgs(dir), dir);
+  const human = await cli(initArgs(dir));
   assert.equal(human.code, 0, human.stderr);
   assert.match(human.stdout, /- pack adapter keyed:paint .*; key PAINT_KEY/);
 });
@@ -136,16 +122,13 @@ test("a core-only key recipe names no pack key", () => {
 
 test("init names every listed provider's key and gives the keys command", async () => {
   const dir = await project();
-  const result = await cli(
-    [
-      ...initArgs(dir).slice(0, -1),
-      "vercel-ai-gateway,tripo",
-      "--harness",
-      "claude-code",
-      "--json",
-    ],
-    dir,
-  );
+  const result = await cli([
+    ...initArgs(dir).slice(0, -1),
+    "vercel-ai-gateway,tripo",
+    "--harness",
+    "claude-code",
+    "--json",
+  ]);
   assert.equal(result.code, 0, result.stderr);
   const step = JSON.parse(result.stdout).steps.find(
     (s: { id: string }) => s.id === "claude-code.user-scope",
@@ -157,17 +140,10 @@ test("init names every listed provider's key and gives the keys command", async 
 });
 
 test("doctor reports keySeen for a requested loaded pack adapter with no entry yet", async () => {
-  const dir = await project();
+  await project();
   writeSettings({ extensions: [PACKAGE], providers: {} });
-  const result = await new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src", "cli.ts"), "doctor", "--providers", "keyed:paint", "--json"],
-      { cwd: dir, env: { ...process.env, KEYED_API_KEY: "synthetic-keyed-value" } },
-      (error, stdout, stderr) =>
-        done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
+  const result = await cli(["doctor", "--providers", "keyed:paint", "--json"], {
+    env: { ...process.env, KEYED_API_KEY: "synthetic-keyed-value" },
   });
   const keys = JSON.parse(result.stdout).keys as {
     provider: string;
@@ -184,7 +160,7 @@ test("doctor reports keySeen for a requested loaded pack adapter with no entry y
 test("with no provider entry, init's key step asks for a requested pack adapter's key", async () => {
   const dir = await project();
   writeSettings({ extensions: [PACKAGE], providers: {} });
-  const result = await cli([...initArgs(dir), "--json"], dir);
+  const result = await cli([...initArgs(dir), "--json"]);
   assert.equal(result.code, 0, result.stderr);
   const doc = JSON.parse(result.stdout);
   const first = doc.steps.find((s: { id: string }) => s.id === "claude-code.user-scope");
@@ -197,7 +173,7 @@ test("init refuses a tracked file that holds a loaded pack's key", async () => {
   const name = ["KEYED", "API", "KEY"].join("_");
   await writeFile(join(dir, ".env"), `${name}=sk-proj-AbC123dEf456GhI789jKl0\n`);
   git(dir, ["add", "-f", ".env"]);
-  const result = await cli([...initArgs(dir), "--json"], dir);
+  const result = await cli([...initArgs(dir), "--json"]);
   assert.equal(result.code, 2, result.stdout);
   assert.match(result.stdout, /KEYED_API_KEY/);
 });

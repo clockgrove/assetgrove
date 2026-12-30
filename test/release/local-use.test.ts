@@ -1,8 +1,10 @@
+import "../fixtures/command-directory.ts";
 /**
  * Images marked local never reach a provider: the bible's `use` and the `#use=local`
  * suffix, the plan step's refusal before any reservation, the Caller's backstop, and the record of
  * each local image read.
  */
+import { inProject } from "../fixtures/request-change.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -131,13 +133,12 @@ test("stage-source reads a #use=local source and records it local, by sha256", a
   const spec = join(w.dir, "still.json");
   const frames = { width: 96, height: 96 };
   await writeFile(spec, JSON.stringify({ kind: "still", assetId: "crate", frames }));
-  const r = await cli(
-    [
+  const r = await inProject(w.dir, () =>
+    cli([
       ...["stage-source", "--source", "key-pose.png#xywh=0,0,96,96&use=local", "--spec", spec],
       ...["--profile", profile, "--runs", w.runsDir, "--digital-source-type", "digitalCreation"],
       "--json",
-    ],
-    { cwd: w.dir },
+    ]),
   );
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const run = JSON.parse(r.stdout);

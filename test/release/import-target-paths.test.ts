@@ -3,7 +3,6 @@
  * it is named by its file name and sha256, and `library check` flags a record that climbs out.
  */
 import "../fixtures/env.ts";
-import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -30,10 +29,10 @@ async function importFromOutside() {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-802-")));
   const target = join(root, "target");
   await mkdir(target);
-  approveProfile(syntheticProfile(), { targetDir: target });
   const sheet = syntheticSheet().png;
   await writeFile(join(root, "sheet.png"), sheet);
   const base = syntheticProfile();
+  delete base.validator;
   const style = { alpha: { mode: "soft" }, color: { rule: "full" } };
   const manifest = { ...(base.manifest as Record<string, unknown>), style: "{{profile.style?}}" };
   const profile = join(root, "profile.json");
@@ -63,8 +62,8 @@ async function importFromOutside() {
   return { root, target, profile, sheet };
 }
 
-test("importing a sheet from outside the target records its name and sha256, no path that leaves it", async () => {
-  const { root, target, sheet } = await importFromOutside();
+test("importing a sheet from outside the target records its name and sha256, and library check flags an escaping path", async () => {
+  const { root, target, sheet, profile } = await importFromOutside();
   const sheets: unknown[] = [];
   for (const entry of await readdir(target, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
@@ -84,10 +83,7 @@ test("importing a sheet from outside the target records its name and sha256, no 
       mediaType: "image/png",
       tool: "hand drawn",
     });
-});
 
-test("library check reports a committed provenance whose source path leaves the target", async () => {
-  const { target, profile } = await importFromOutside();
   const codes = async () => {
     const r = await cli(["library", "check", "--target", target, "--profile", profile, "--json"]);
     const problems = (JSON.parse(r.stdout)["problems"] ??
@@ -99,8 +95,8 @@ test("library check reports a committed provenance whose source path leaves the 
   // A record written before the target-path rule: the sheet named by a path that climbs out of the target.
   const path = join(target, "assets/source/fern/walk-right.provenance.json");
   const record = JSON.parse(await readFile(path, "utf8"));
-  const { name, ...sheet } = record.sheet;
-  record.sheet = { ...sheet, path: `../../../../${name}` };
+  const { name, ...metadata } = record.sheet;
+  record.sheet = { ...metadata, path: `../../../../${name}` };
   await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
   assert.deepEqual(await codes(), ["path_leaves_target"]);
 });

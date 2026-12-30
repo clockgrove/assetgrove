@@ -137,7 +137,15 @@ test("a paid call that fails with a retryable status reaches the provider once, 
   }
 });
 
-test("a gateway decision refused with HTTP 429 is sent again; a 5xx after it is not", async () => {
+test("a gateway decision refused with HTTP 429 is sent again; a 5xx after it is not", async (t) => {
+  // Keep the HTTP exchange real and advance only the gateway's retry timer.
+  const schedule = globalThis.setTimeout;
+  t.mock.method(
+    globalThis,
+    "setTimeout",
+    (fn: (...args: unknown[]) => void, ms: number, ...args: unknown[]) =>
+      schedule(fn, ms === 2000 ? 0 : ms, ...args),
+  );
   const server = await failing([429, 502]);
   try {
     const gateway = new VercelGateway({

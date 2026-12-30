@@ -1,11 +1,11 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approveProfile, stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { access, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { promisify } from "node:util";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { throwIfStopped } from "../../src/concurrent.ts";
@@ -52,8 +52,6 @@ async function syntheticWorld(): Promise<World> {
   approveProfile(world.profile, { targetDir: world.targetDir });
   return world;
 }
-
-const exec = promisify(execFile);
 
 /**
  * Qualifying stability entries for the vision verdict's checks on the default vision model, so
@@ -133,6 +131,10 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   const keyPoseBytes = await readFile(keyPosePath);
 
   const provider = scriptedProvider({ failIdentity: [1], imageCostUsd: 0.04, visionCostUsd: 0.01 });
+  world.profile.manifest = {
+    ...(world.profile.manifest as object),
+    review: { status: "approved" },
+  };
   const seededEdit = { ...defaultRoutes.edit, supportsSeed: true };
   const { run, runDir } = await stage({
     ...options(world, provider, { ...shelterSpec, keyPose: keyPosePath }),
@@ -183,6 +185,10 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
     }
   }
 
+  await assert.rejects(
+    pick({ runDir, candidateId: rejected, targetDir: world.targetDir }),
+    /not a QA-passing candidate/,
+  );
   // The author picks one; the strip and its manifest land in the target, pending, with provenance.
   const result = await pick({ runDir, candidateId: ids[1]!, targetDir: world.targetDir });
   assert.equal(result.validator?.accepted, true, result.validator?.output);
@@ -284,24 +290,6 @@ test("each call reserves before it is made, so spend reported above the estimate
   assert.ok(shown.length > 0, "an edit overrun is shown");
   for (const amount of shown) assert.ok(forecasts.includes(amount), `reserved ${amount}`);
   assert.deepEqual(call.records[0]?.overrun, { model, reservedUsd, settledUsd: 0.3 });
-});
-
-test("a candidate that failed QA cannot be picked, and the review field is always written pending", async () => {
-  const world = await syntheticWorld();
-  world.profile.manifest = {
-    ...(world.profile.manifest as object),
-    review: { status: "approved" },
-  };
-  const { run, runDir } = await stage(options(world, scriptedProvider({ failIdentity: [0] })));
-  await assert.rejects(
-    pick({ runDir, candidateId: run.rejections![0]!.id!, targetDir: world.targetDir }),
-    /not a QA-passing candidate/,
-  );
-  await pick({ runDir, candidateId: run.candidates[0]!.id, targetDir: world.targetDir });
-  const manifest = JSON.parse(
-    await readFile(join(world.targetDir, "assets/manifests/fern/shelter.json"), "utf8"),
-  );
-  assert.equal(manifest.review.status, "pending");
 });
 
 test("a strip spec without an approved key pose is refused before any provider call", async () => {
@@ -462,26 +450,12 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
   });
   const env = { ...process.env };
   delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  await assert.rejects(
-    exec(
-      process.execPath,
-      [
-        "src/cli.ts",
-        "stage",
-        "--spec",
-        spec,
-        "--bible",
-        bible,
-        "--profile",
-        profile,
-        "--runs",
-        world.runsDir,
-      ],
-      { env },
-    ),
-    (error: { code: number; stderr: string }) =>
-      error.code === 4 && /VERCEL_AI_GATEWAY_API_KEY is not set/.test(error.stderr),
+  const result = await cli(
+    ["stage", "--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
+    { env },
   );
+  assert.equal(result.code, 4);
+  assert.match(result.stderr, /VERCEL_AI_GATEWAY_API_KEY is not set/);
 });
 
 test("planStage forecasts a still and a strip without spending, and flags an over-cap forecast", () => {

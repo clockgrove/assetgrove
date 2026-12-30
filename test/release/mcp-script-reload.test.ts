@@ -3,6 +3,7 @@
  * code: after the file is rewritten and approved again, the next call in the same session runs the
  * new code, not the module the process imported first.
  */
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -13,15 +14,14 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
-import { gitTarget } from "../fixtures/git.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
+
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 const freeScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(freeScript);
 
@@ -32,36 +32,17 @@ after(async () => {
   await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-function childEnv(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
-  return env;
-}
-
-let rounds = 0;
-
-/** Stage arguments for a fresh synthetic world, so no earlier round covers the request. */
 async function stageArgs() {
   const world = await syntheticWorld();
   temporary.push(world.dir);
-  gitTarget(world.targetDir);
+
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
-  return { spec, bible, profile, runs: world.runsDir, candidates: 1, round: ++rounds };
-}
-
-async function stage(client: Client): Promise<Doc> {
-  const result = await client.callTool({ name: "stage", arguments: await stageArgs() });
-  return result.structuredContent as Doc;
+  return { spec, bible, profile, runs: world.runsDir, candidates: 1 };
 }
 
 test("an MCP session runs a provider script rewritten and re-approved after its first call", async () => {
@@ -75,18 +56,15 @@ test("an MCP session runs a provider script rewritten and re-approved after its 
   approve(script);
 
   const client = new Client({ name: "assetgrove-script-reload-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", script],
-      cwd: root,
-      env: childEnv(),
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: script });
   clients.push(client);
 
-  const first = await stage(client);
+  const args = await stageArgs();
+  const stage = async (round: number) => {
+    const result = await client.callTool({ name: "stage", arguments: { ...args, round } });
+    return result.structuredContent as Doc;
+  };
+  const first = await stage(1);
   assert.equal(first["exitCode"], 0, JSON.stringify(first["error"]));
 
   await writeFile(
@@ -95,7 +73,7 @@ test("an MCP session runs a provider script rewritten and re-approved after its 
   );
   approve(script);
 
-  const second = await stage(client);
+  const second = await stage(2);
   assert.notEqual(second["exitCode"], 0, "the rewritten script must run, not the first import");
   assert.match(JSON.stringify(second["error"]), /script B ran/);
 });

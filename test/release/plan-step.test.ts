@@ -1,15 +1,17 @@
+import "../fixtures/command-directory.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
+import type { CliCallResult } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { canonicalJson, requestDigest } from "../../src/runs/plan.ts";
@@ -28,7 +30,6 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const synthetic = fileURLToPath(new URL("../fixtures/synthetic.ts", import.meta.url));
 const raster = fileURLToPath(new URL("../../src/image/raster.ts", import.meta.url));
@@ -47,34 +48,11 @@ async function tempDir(prefix: string): Promise<string> {
   return dir;
 }
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function childEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return env;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: childEnv(), maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-const doc = (r: Result): Doc => JSON.parse(r.stdout);
+const doc = (r: CliCallResult): Doc => JSON.parse(r.stdout);
 
 /**
  * A provider script that answers like a passing model and appends one line to `events` for every
@@ -459,6 +437,13 @@ test("the digest is stable across key order and changes with any input hash, opt
   const digests = [first, round, candidates, bytes].map((d) => d.digest);
   for (const d of digests) assert.match(d, DIGEST);
   assert.equal(new Set(digests).size, 4, digests.join(" "));
+
+  // Keep the modified spec fixed while changing only the image the bible names.
+  const reference = stage.world.bible.references[0]!.path;
+  assert.ok(bytes["inputs"][`bible/${reference}`], JSON.stringify(bytes["inputs"]));
+  const image = join(stage.world.bibleDir, reference);
+  await writeFile(image, Buffer.concat([await readFile(image), Buffer.from([0])]));
+  assert.notEqual((await dry()).digest, bytes.digest, "a changed reference image");
 });
 
 test("MCP estimate for stage deep-equals stage --dry-run --json", async () => {
@@ -471,15 +456,7 @@ test("MCP estimate for stage deep-equals stage --dry-run --json", async () => {
   const expected = doc(cliRun);
 
   const client = new Client({ name: "plan-step-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", script],
-      cwd: root,
-      env: childEnv() as Record<string, string>,
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: script });
   clients.push(client);
   const result = await client.callTool({
     name: "estimate",
@@ -578,19 +555,9 @@ test("plan's forecast holds the planning call and every job of the later apply",
   assert.ok(Math.abs(forecast["forecastUsd"] - expected) < 1e-9, `${forecast["forecastUsd"]}`);
 });
 
-test("the digest changes with a file the request reads through its arguments", async () => {
-  // stage: a reference image the style bible names.
-  const stage = await stageFiles();
+test("the plan digest changes when the default template changes", async () => {
   const dry = async (command: string, flags: string[]) =>
     doc(await cli([command, ...flags, "--dry-run", "--json"]));
-  const before = await dry("stage", stage.flags);
-  const reference = stage.world.bible.references[0]!.path;
-  assert.ok(before["inputs"][`bible/${reference}`], JSON.stringify(before["inputs"]));
-  const image = join(stage.world.bibleDir, reference);
-  await writeFile(image, Buffer.concat([await readFile(image), Buffer.from([0])]));
-  const changed = await dry("stage", stage.flags);
-  assert.notEqual(changed["digest"], before["digest"], "a changed reference image");
-
   // plan: the default prompt template it reads when --template is absent.
   const dir = await tempDir("assetgrove-plan-step-reads-");
   const f = await planFiles(dir, 1);

@@ -1,7 +1,23 @@
 import "../fixtures/env.ts";
-import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
+import { stage } from "../../src/loop.ts";
+import { pick } from "../../src/handoff.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { audioGenerators } from "../../src/audio/kinds.ts";
+import tone from "../fixtures/audio-script.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
+import { gitTarget } from "../fixtures/git.ts";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
-import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -15,17 +31,21 @@ import { appendVersion, emptyReview, writeReview } from "../../src/library/revie
 import { cli as run } from "../../src/testing/cli.ts";
 import { sampleWav } from "../../src/testing/index.ts";
 import type { AssetSpec } from "../../src/types.ts";
-import {
-  audioProject,
-  cleanAudioProjects,
-  cli,
-  confirm,
-  doc,
-  LOUDNESS,
-} from "../fixtures/audio-project.ts";
-import { fixtureLibrary, GAME, libraryProfile, RUN_ID, sha256 } from "../fixtures/library.ts";
+import { LOUDNESS } from "../fixtures/audio-project.ts";
+import { LIBRARY_ROOT, GAME, libraryProfile, RUN_ID, sha256 } from "../fixtures/library.ts";
 
-after(cleanAudioProjects);
+const temporary: string[] = [];
+after(() => {
+  for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
+});
+
+function musicLibrary() {
+  const dir = gitTarget(realpathSync(mkdtempSync(join(tmpdir(), "layer-set-"))));
+  temporary.push(dir);
+  mkdirSync(join(dir, ".assetgrove"));
+  writeFileSync(join(dir, ".assetgrove", "profile.json"), JSON.stringify(libraryProfile()));
+  return { dir, root: join(dir, LIBRARY_ROOT) };
+}
 
 const AT = "2026-11-11T10:00:00Z";
 
@@ -139,7 +159,7 @@ test("a stem edit whose own parent was replaced roots the set of its current-ver
 });
 
 test("library check refuses a layer set whose members differ in length, naming each length", async () => {
-  const lib = fixtureLibrary();
+  const lib = musicLibrary();
   const rootSha = music(lib.root, "town", 4410);
   music(lib.root, "town-no-drums", 4410, "remove-stem", rootSha);
   const check = async () => {
@@ -162,7 +182,7 @@ test("library check refuses a layer set whose members differ in length, naming e
 });
 
 test("library check refuses the rest of a chain whose first link was replaced", async () => {
-  const lib = fixtureLibrary();
+  const lib = musicLibrary();
   const a = music(lib.root, "town", 4400);
   const b = music(lib.root, "town-no-drums", 4410, "remove-stem", a);
   music(lib.root, "town-no-drums-congas", 4411, "add-stem", b);
@@ -184,73 +204,66 @@ test("library check refuses the rest of a chain whose first link was replaced", 
 });
 
 test("a picked stem edit's hand-off names its layer set with each member's path and frames", async () => {
-  writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
-  useAttended();
-  const p = await audioProject();
-  const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
-  profile.manifest = { ...profile.manifest, output: "{{output}}" };
-  await writeFile(p.profilePath, JSON.stringify(profile));
-  const script = join(p.dir, "script.ts");
-  await writeFile(
-    script,
-    `import { toneWav } from "${new URL("../fixtures/wav.ts", import.meta.url).pathname}";
-export default {
-  paid: true,
-  image() { throw new Error("no image call"); },
-  vision() { throw new Error("no vision call"); },
-  audio(request) {
-    const length = Math.round((request.durationS + 0.3) * 44100);
-    return { audio: { mediaType: "audio/wav", bytes: toneWav({ channels: 2, length }) }, costUsd: 0.1 };
-  },
-};
-`,
-  );
-  approve(script);
-  const paid = async (args: string[], cwd?: string) => {
-    const result = await cli(args, cwd);
-    if (result.code !== 8) return result;
-    await confirm(doc(result)["error"].confirmation.id as string);
-    return cli(args, cwd);
+  const world = await syntheticWorld();
+  temporary.push(world.dir);
+  const target = gitTarget(world.targetDir);
+  const profile = libraryProfile();
+  profile.audio = { loudness: LOUDNESS };
+  profile.manifest = { ...(profile.manifest as object), output: "{{output}}" };
+  // Exercise real master processing and stem edits without a commercial route's 45 s minimum.
+  const bounds = { minDurationS: 1, maxDurationS: 5 };
+  const audio = {
+    ...defaultRoutes["audio"],
+    model: "test/stems",
+    estimatedCostUsd: 0.1,
+    audioModel: { kinds: ["music"] as const, ...bounds, inputAudio: bounds },
   };
-  const pick = async (runDir: string) => {
-    const picked = await paid(
-      ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"],
-      p.target,
-    );
-    assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const stageTrack = async (assetId: string, edit?: Record<string, string>) => {
+    const spec = {
+      kind: "music",
+      assetId,
+      subject: "theme",
+      brief: "a calm theme",
+      form: "track",
+      ...(edit ? { edit: { parent: "theme.wav", ...edit } } : { durationS: 1.5 }),
+    };
+    const { runDir } = await stage({
+      spec,
+      specDir: join(target, "assets"),
+      bible: world.bible,
+      bibleDir: world.bibleDir,
+      profile,
+      routes: { ...defaultRoutes, audio },
+      provider: new ScriptedProvider(tone),
+      providerName: "scripted",
+      generators: audioGenerators,
+      runsDir: world.runsDir,
+      candidates: 1,
+    });
+    return runDir;
   };
-  const common = ["--bible", p.bible, "--profile", p.profilePath, "--runs", p.runs];
-  const provider = ["--provider-script", script, "--json"];
-
-  const spec = await p.spec({
-    kind: "music",
-    assetId: "theme",
-    brief: "a calm theme",
-    form: "track",
-    durationS: 45,
+  const runDir = await stageTrack("theme");
+  const rootPick = { runDir, candidateId: "c1", targetDir: target };
+  await pick(rootPick);
+  const drums = await stageTrack("theme-swap-stem-drums", {
+    op: "swap-stem",
+    stem: "drums",
+    with: "congas",
   });
-  const staged = await paid(["stage", "--spec", spec, ...common, "--candidates", "1", ...provider]);
-  await pick(doc(staged)["runDir"]);
-  const track = join(p.target, "assets", "theme.wav");
-  const swap = ["--swap-stem", "drums", "--with", "congas"];
-  const drums = await paid(["edit-track", "--track", track, ...swap, ...common, ...provider]);
-  const remove = ["--remove-stem", "bass"];
-  const bass = await paid(["edit-track", "--track", track, ...remove, ...common, ...provider]);
+  const bass = await stageTrack("theme-remove-stem-bass", { op: "remove-stem", stem: "bass" });
   // Sibling edits picked in one batch: the later one's hand-off names the earlier one too.
-  const batch = join(p.dir, "batch.json");
+  const batch = join(world.dir, "batch.json");
   await writeFile(
     batch,
-    JSON.stringify(
-      [bass, drums].map((r) => ({ run: doc(r)["runDir"], candidate: "c1", target: p.target })),
-    ),
+    JSON.stringify([bass, drums].map((run) => ({ run, candidate: "c1", target }))),
   );
-  const picked = await paid(["pick", "--batch", batch, "--json"], p.target);
-  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const result = await run(["pick", "--batch", batch, "--json"]);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
 
   const layerSetOfManifest = async (id: string) =>
-    JSON.parse(await readFile(join(p.target, "manifests", `${id}.json`), "utf8")).output.layerSet;
+    JSON.parse(await readFile(join(target, "manifests", `${id}.json`), "utf8")).output.layerSet;
   const framesOf = async (rel: string) =>
-    frameCount(decodeAudio(new Uint8Array(await readFile(join(p.target, rel))), rel));
+    frameCount(decodeAudio(new Uint8Array(await readFile(join(target, rel))), rel));
   const members = [
     { assetId: "theme", path: "assets/theme.wav" },
     { assetId: "theme-remove-stem-bass", path: "assets/theme-remove-stem-bass.wav" },
@@ -266,13 +279,13 @@ export default {
   assert.deepEqual(await layerSetOfManifest("theme-swap-stem-drums"), whole);
 
   // The root picked again, unchanged: its signed WAV is the hash its edits record.
-  await pick(doc(staged)["runDir"]);
+  await pick(rootPick);
   assert.deepEqual(await layerSetOfManifest("theme"), whole);
 });
 
 for (const kind of ["sfx", "music"]) {
   test(`LFS advice for an unmeasured ${kind} member escapes its path`, async () => {
-    const lib = fixtureLibrary();
+    const lib = musicLibrary();
     const root = join(lib.root, "[mix], v1");
     const id = kind === "music" ? "town" : "town-01";
     const parent = music(root, id, 4410, undefined, undefined, kind);
@@ -309,7 +322,7 @@ for (const kind of ["sfx", "music"]) {
 }
 
 test("a member whose WAV is a Git LFS pointer has null frames and is listed unmeasured", async () => {
-  const lib = fixtureLibrary();
+  const lib = musicLibrary();
   const rootSha = music(lib.root, "town", 4410);
   writeFileSync(
     join(lib.root, "town.wav"),
@@ -333,7 +346,7 @@ test("a member whose WAV is a Git LFS pointer has null frames and is listed unme
 });
 
 test("a member whose card's resource resolves outside the library root is refused, not read", async () => {
-  const lib = fixtureLibrary();
+  const lib = musicLibrary();
   const rootSha = music(lib.root, "town", 4410);
   const outside = join(lib.dir, "outside");
   mkdirSync(outside, { recursive: true });

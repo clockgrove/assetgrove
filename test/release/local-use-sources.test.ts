@@ -1,4 +1,6 @@
+import "../fixtures/command-directory.ts";
 /** The commands that send an image refuse exactly the local ones they would send. */
+import { inProject } from "../fixtures/request-change.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -23,7 +25,7 @@ import { sentFrame } from "../../src/sheet/video.ts";
 import { markLocal } from "../fixtures/local-mark.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
-import { cli } from "../../src/testing/cli.ts";
+import { cli as run } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/index.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { toneWav } from "../fixtures/wav.ts";
@@ -71,6 +73,10 @@ async function lockBible(root: string, local: string): Promise<string> {
   const bible = join(root, "art/BIBLE.md");
   await writeFile(bible, serializeBible(data, "# Synthetic\n\n## Do's and Don'ts\nDo.\n"));
   return bible;
+}
+
+function cli(args: string[], root?: string) {
+  return root ? inProject(root, () => run(args)) : run(args);
 }
 
 test("import refuses a --sheet marked local when a call would send it, before any run is opened", async () => {
@@ -129,7 +135,7 @@ test("a command not given the project's bible still refuses an image that bible 
   for (const suffix of ["", "#xywh=percent:0,0,100,100"]) {
     const sheet = flags.indexOf("--sheet") + 1;
     flags[sheet] = `${join(root, "sheet.png")}${suffix}`;
-    const out = await cli([...flags, "--dry-run"], { cwd: root });
+    const out = await cli([...flags, "--dry-run"], root);
     assert.equal(out.code, 2, out.stdout + out.stderr);
     const [image] = JSON.parse(out.stdout).error.localImages;
     assert.equal(image.path, "../../sheet.png");
@@ -257,7 +263,7 @@ test("a strip cut from a sheet marked local is refused wherever its frames would
     };
     await writeFile(join(root, "profile.json"), JSON.stringify(profileData));
     approveProfile(profileData, { targetDir: root });
-    const at = { cwd: root };
+    const at = root;
     const imported = await cli(
       [...flags, "--no-propose", "--digital-source-type", "digitalCreation"],
       at,
@@ -385,10 +391,10 @@ test("a transform of a local image is refused by the command that would send it"
       ...["op", "crop", join(root, "sheet.png"), "--out", join(root, "out.png")],
       ...["--params", JSON.stringify({ x: 0, y: 0, width: 64, height: 64 }), "--json"],
     ],
-    { cwd: root },
+    root,
   );
   assert.equal(made.code, 0, made.stdout + made.stderr);
-  const out = await cli([...flags, "--dry-run"], { cwd: root });
+  const out = await cli([...flags, "--dry-run"], root);
   assert.equal(out.code, 2, out.stdout + out.stderr);
   assert.equal(JSON.parse(out.stdout).error.localImages.length, 1);
 });
@@ -418,13 +424,13 @@ test("a strip rendered from a local model and a sound made from a local sound st
       ...["--profile", join(root, "camera.json"), "--runs", join(root, "runs")],
       ...["--digital-source-type", "digitalCreation", "--json"],
     ],
-    { cwd: root },
+    root,
   );
   assert.equal(rendered.code, 0, rendered.stdout + rendered.stderr);
   const still = join(JSON.parse(rendered.stdout).runDir, "c1.png");
   assert.ok(localMarkOf(still));
   flags[flags.indexOf(join(root, "rendered.png"))] = still;
-  const sent = await cli([...flags, "--dry-run"], { cwd: root });
+  const sent = await cli([...flags, "--dry-run"], root);
   assert.equal(sent.code, 2, sent.stdout + sent.stderr);
   assert.equal(JSON.parse(sent.stdout).error.localImages.length, 1);
 
@@ -440,7 +446,7 @@ test("a strip rendered from a local model and a sound made from a local sound st
       '{"target":-20,"truePeakCeiling":-1,"encoderHeadroom":0,"measure":"momentary"}',
       "--json",
     ],
-    { cwd: root },
+    root,
   );
   assert.equal(made.code, 0, made.stdout + made.stderr);
   assert.ok(localMarkOf(louder));
@@ -459,7 +465,7 @@ test("a sheet, preview or mix made from a local file stays local, and one made a
   for (const name of ["mine.png", "bed.wav"])
     await put(`${name}.provenance.json`, { sourceFile: { use: "local" } });
   const ok = async (...args: string[]) => {
-    const out = await cli([...args, "--json"], { cwd: root });
+    const out = await cli([...args, "--json"], root);
     assert.equal(out.code, 0, out.stdout + out.stderr);
   };
   for (const [input, local] of [
