@@ -6,7 +6,7 @@ A GLB can omit fallback geometry or images when an extension is required. Only p
 
 Lit sprites, model reviews and USDZ previews share the glTF emission rule. The factor supplies the glow on its own, even without UVs. An emissive texture multiplies that colour. The CPU renderer adds glow before tone mapping and omits it from unlit views so look-dev can repaint the base colour.
 
-The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
+The CPU renderer, detail-level copier and rig check share a synchronous accessor lookup. Each sparse override replaces the base element, which defaults to zero without a buffer view. Detail levels copy and compare the original component bytes for every kept attribute and morph target so normalization cannot round away differences. Recompute `POSITION` bounds from the kept values even when all zeros are implicit because glTF requires bounds on morph positions too. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
 ## Detail levels count every draw
 
