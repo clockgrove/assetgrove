@@ -347,26 +347,31 @@ export async function adoptSource(
     });
   }
   const extension = asset.resource.includes(".") ? asset.resource.split(".").pop()! : "";
-  // Pick may have applied a newer target license without changing the staged run.
-  const license = asset.card.data["license"];
-  const profile = typeof license === "string" ? { ...run.profile, license } : run.profile;
+  const staged = {
+    profile: run.profile,
+    spec: run.spec,
+    bibleVersion: run.bibleVersion,
+    mediaType:
+      candidate.mediaType ?? markableMediaType(asset.resource) ?? "application/octet-stream",
+    extension: candidate.extension ?? extension,
+    fields: candidate.fields ?? {},
+    ...(candidate.provenance !== undefined && { provenance: candidate.provenance }),
+  };
+  // Pick can change the staged license, and the card is an editable copy of the record.
+  const { license } = await currentProvenance(asset, staged, target, registry);
+  const profile = { ...run.profile, license };
   return {
+    ...staged,
     kind: "run",
     run: id,
     candidate: candidate.id,
     record: join(runDir, RUN_FILE),
     profile,
     profileSha256: digestOf(profile),
-    spec: run.spec,
-    bibleVersion: run.bibleVersion,
-    mediaType:
-      candidate.mediaType ?? markableMediaType(asset.resource) ?? "application/octet-stream",
-    extension: candidate.extension ?? extension,
     fields: Array.isArray(candidate.fields?.["palette"])
       ? editedFields(candidate, profile, rasterOf(edited)).fields
-      : (candidate.fields ?? {}),
+      : staged.fields,
     ...(sidecars.length > 0 && { sidecars }),
-    ...(candidate.provenance !== undefined && { provenance: candidate.provenance }),
   };
 }
 

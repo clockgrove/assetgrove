@@ -18,7 +18,7 @@ Provider terms differ on who owns an output, so each route declares its `outputG
 - **No grant, no hand-off.** A provenance with a call that records no grant is refused at `pick` and `write-families` with exit 7 `license_refused`. The message names the call's route and the settings field that declares it (`routes.<operation>.outputGrant` or `roles.<role>.outputGrant`).
 - The provenance's `license` is the target's licence only when the grant allows relabelling. Otherwise it is the granted licence, when that licence is commercial and the target lists it in `acceptedLicenses`. Anything else exits 7 before a file is written.
 - A pick treats `license` as a hand-off field. It applies the grant to the current profile when planning and writing so `{{profile.license}}` resolves to the same licence for the confirmed media path and the provenance directory. A profile edit during confirmation requires a fresh confirmation.
-- When adopting a hand edit from a run, use the card's declared licence in the run profile. The staged licence may predate the pick, and changing it back can move the media.
+- When adopting a hand edit from a run, use the licence from the current version’s provenance in the run profile. The staged licence can predate the pick, and someone can edit the card’s copy. Using either can change the licence or move the media.
 - Staging is unaffected, so free-credit trials that never reach a target still run.
 
 ## A third-party origin's terms
