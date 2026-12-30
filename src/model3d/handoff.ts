@@ -8,7 +8,13 @@ import type { TargetWrite } from "../handoff.ts";
 import type { TargetProfile } from "../types.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
-import { compressGlb, compressionSettings, compresses, uncompressedGlb } from "./compress.ts";
+import {
+  compressGlb,
+  compressionSettings,
+  compresses,
+  decodeModelFiles,
+  uncompressedGlb,
+} from "./compress.ts";
 import type { CompressionRecord, ModelCompression } from "./compress.ts";
 import { replaceImage } from "./lookdev/edit.ts";
 import { validatorCheck } from "./qa.ts";
@@ -174,13 +180,8 @@ export async function shapeModelHandoff(
 ): Promise<ModelHandoff> {
   const settings = handoffSettings(profile);
   const decoded: ModelHandoff = {
-    bytes: await uncompressedGlb(output.bytes),
+    ...(await decodeModelFiles(output.bytes, output.sidecars)),
     fields: output.fields,
-    sidecars: await Promise.all(
-      output.sidecars.map(async (s) =>
-        s.mediaType === GLB_MEDIA_TYPE ? { ...s, bytes: await uncompressedGlb(s.bytes) } : s,
-      ),
-    ),
   };
   const shaped =
     settings.sideImages === "embedded" &&

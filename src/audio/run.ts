@@ -9,6 +9,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import type { OriginRecord } from "../origin.ts";
 import { sourceRecords, type RecordInput } from "../transform/source.ts";
 import { protectInputs } from "../file-identity.ts";
+import { localMarkOf } from "../local-use.ts";
 import { InputError } from "../errors.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -108,6 +109,7 @@ export interface AudioSourceFile {
   mediaType: "audio/wav";
   samples: string;
   decodedBy: { name: string; version: string };
+  use?: "local";
 }
 
 export interface AudioOutputFile {
@@ -200,6 +202,7 @@ export async function transformAudioFiles(
       samples: sampleHash(item),
       digitalSourceType,
       decodedBy: { name: AUDIO_ENGINE.name, version: AUDIO_ENGINE.version },
+      ...(localMarkOf(path) && { use: "local" as const }),
     });
   }
 

@@ -41,6 +41,7 @@ import {
 import { decodeWav } from "../media.ts";
 import { decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
+import { recordLocalSources } from "../local-use.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { parseAddress } from "../tree/address.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -769,6 +770,10 @@ forecast, and needs no key.`,
       return { number: s.number, images };
     });
     await writeFile(join(dir, AUDIT_SHEET), encodePng(renderContact(rows, []).raster));
+    recordLocalSources(
+      join(dir, AUDIT_SHEET),
+      summary.sheet.map((s) => byAddress.get(s.address)?.image?.path),
+    );
     const made =
       loudnessResults.length > 0 ||
       audited.some((m) => m.style?.score !== undefined || m.identity?.score !== undefined);

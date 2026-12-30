@@ -235,7 +235,7 @@ export class Caller {
       this.provider.checkPrompt(prompt, operation);
     const served = this.serve(route, operation);
     const name = routeName(served.id, operation, route.model);
-    // The backstop for an image no plan step declared: refused before it is reserved.
+    // The backstop for an image or sound no plan step declared: refused before it is reserved.
     const local = new Map(
       [...references, ...(styleSent ?? [])].flatMap((r) => {
         // A reference named by its file, or as a frame of it (`walk.png#frame-2`), is looked up
@@ -244,6 +244,10 @@ export class Caller {
         return image ? [[`${image.sha256}\0${image.path}`, image] as const] : [];
       }),
     );
+    for (const { path } of audioInputs?.files ?? []) {
+      const sound = localImageNamed(path);
+      if (sound) local.set(`${sound.sha256}\0${sound.path}`, sound);
+    }
     refuseLocal(
       [...local.values()].map((image) => ({
         ...image,

@@ -11,7 +11,7 @@ import { findProvenance } from "../paths.ts";
 import { canonicalJson } from "../library/canonical.ts";
 import { recordLocation } from "../library/picked.ts";
 import { requireLicensable } from "../license.ts";
-import { localAssetMark, noteRead } from "../local-use.ts";
+import { localAssetMark, localMarkOf, noteRead } from "../local-use.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   combineDigitalSourceTypes,
@@ -33,7 +33,7 @@ export function speechAncestry(parameters: Record<string, unknown>) {
     : {};
 }
 
-async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfile) {
+async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfile, name?: string) {
   const asset = await loadAsset(locateAsset(path));
   const { assetId, card, record } = asset;
   const kind = card.data["kind"];
@@ -77,6 +77,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
   return {
     item,
     provenance,
+    local: (name === undefined ? localMarkOf(path) : noteRead(path, name, bytes)) !== undefined,
     info: {
       assetId,
       sha256: digest,
@@ -111,12 +112,9 @@ export async function prepareGroup(
     throw new InputError("Voice groups support sample rates up to 192 kHz");
   const picked = [await pickedTake(path, bytes, profile)];
   let samples = frameCount(picked[0]!.item) * picked[0]!.item.channels.length;
-  let local = false;
   for (const name of group.takes) {
     const full = resolve(dir, name);
-    const data = await readBytes(full, "group take");
-    const take = await pickedTake(full, data, profile);
-    if (noteRead(full, name, data)) local = true;
+    const take = await pickedTake(full, await readBytes(full, "group take"), profile, name);
     if (picked.some((t) => t.info.assetId === take.info.assetId))
       throw new InputError("List each picked take once");
     samples += frameCount(take.item) * take.item.channels.length;
@@ -147,7 +145,7 @@ export async function prepareGroup(
   );
   return {
     item,
-    local,
+    local: picked.some((t) => t.local),
     takes,
     voices,
     seed,

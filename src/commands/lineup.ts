@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { protectInputs } from "../file-identity.ts";
+import { recordLocalSources } from "../local-use.ts";
 import { encodePng } from "../image/raster.ts";
 import { writeAtomic } from "../library/write.ts";
 import { lineup } from "../lineup.ts";
@@ -55,6 +56,10 @@ the actual size. Each cell reports its file and rectangle in lineup.png. No prov
       [file],
     );
     await writeAtomic(file, encodePng(sheet));
+    recordLocalSources(
+      file,
+      rows.map((row) => row.file),
+    );
     return {
       exitCode: 0,
       fields: { runDir, contactSheet, cells },

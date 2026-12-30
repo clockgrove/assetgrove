@@ -44,7 +44,7 @@ A command that would send a local image's pixels to a provider, as a reference, 
 
 A frame, crop or thumbnail of a local image is local too: a library strip whose frames `fill-facings` or `animation-qa` would show a model, the renders `look-dev`, `card describe` and `library judge-stale` make or read of a model.
 
-A file made from a local image is local as well. Its record names the image (`sheet`, `sourceFile` or `sources`) with `use: local`: the provenance beside it, the record of the `op` or `transform` that wrote it, or the `import.json` or `run.json` of the folder that holds it. So a strip cut from a local sheet is refused with no mark of its own.
+A file made from a local image is local as well. Its record names the image (`sheet`, `sourceFile` or `sources`) with `use: local`: the provenance beside it, the record of the `op` or `transform` that wrote it, or the `import.json` or `run.json` of the folder that holds it. So a strip cut from a local sheet is refused with no mark of its own, and so is a strip rendered from a local model. A music track made from a local one can't guide or parent a new track.
 
 A direction `fill-facings` mirrors sends nothing, so a local strip can be mirrored.
 

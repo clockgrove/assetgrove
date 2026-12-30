@@ -182,6 +182,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     spec.value.kind === "sfx" && "voiceGroup" in spec.value
       ? await prepareGroup(spec.value, path, bytes, spec.dir, profile)
       : undefined;
+  local ||= group?.local === true;
   const origin = group ? group.origin : options.origin;
   const digitalSourceType =
     group?.digitalSourceType ??
@@ -202,7 +203,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     path,
     bytes,
     ...(region !== undefined && { region }),
-    ...((local || group?.local) && { local: true }),
+    ...(local && { local }),
     spec: spec.value,
     profile,
     digitalSourceType,

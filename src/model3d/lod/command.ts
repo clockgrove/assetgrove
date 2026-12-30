@@ -13,7 +13,7 @@ import { artifactPaths, checkWrites } from "../../paths.ts";
 import type { RunRecord } from "../../loop.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
-import { decodeSourceModel } from "../compress.ts";
+import { decodeModelFiles, decodeSourceModel } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { PROP_3D_KIND, model3dSettings, profileBudgets, tierClassOf } from "../profile.ts";
@@ -91,10 +91,11 @@ async function stagedSource(options: LodOptions): Promise<Source> {
       ...(s.extra !== undefined && { extra: s.extra }),
     });
   }
+  const decoded = await decodeModelFiles(await read(candidate.file, candidate.sha256), sides);
   return {
-    bytes: await read(candidate.file, candidate.sha256),
+    bytes: decoded.bytes,
     sourceSha256: candidate.sha256,
-    sides,
+    sides: decoded.sidecars,
     fields: candidate.fields,
     provenance: candidate.provenance,
     spec: options.spec ?? record.spec,
@@ -366,7 +367,7 @@ export async function lodChain(
       ...(sidecars.length > 0 && { sidecars }),
     });
   } else {
-    run.rejections = [{ candidate: 1, reasons, costUsd: 0, ...previews }];
+    run.rejections = [{ candidate: 1, reasons, costUsd: 0, provenance: record, ...previews }];
   }
   await writeRun(runDir, run);
   return { run, runDir, passed };

@@ -9,6 +9,7 @@ import {
   writeCompareSheet,
 } from "../compare.ts";
 import { InputError } from "../errors.ts";
+import { recordLocalSources } from "../local-use.ts";
 import { parseRegions } from "../regions.ts";
 import { defineCommand } from "./types.ts";
 
@@ -103,6 +104,7 @@ Free: no provider call.`,
     await protectInputs([...sources], [join(dir, COMPARE_SHEET_FILE)]);
     await mkdir(dir, { recursive: true });
     const sheet = await writeCompareSheet(dir, [{ number: 1, comparison }]);
+    recordLocalSources(sheet, [...sources]);
     const numbers = comparisonFields(comparison);
     return {
       exitCode: 0,
