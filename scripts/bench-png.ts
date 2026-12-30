@@ -35,7 +35,13 @@ for (let y = 0; y < 1024; y++) {
     disc.data.set([seed >>> 24, seed >>> 16, seed >>> 8, 255], (y * 1024 + x) * 4);
   }
 }
+const noise = createRaster(1024, 1024);
+for (let i = 0; i < noise.data.length; i += 4) {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  noise.data.set([seed >>> 24, seed >>> 16, seed >>> 8, 255], i);
+}
 const pictures = {
+  noise,
   sprite: decodePng(readFileSync("bench/best-vs-best/sprite/anchors/nb3-2.made.png")),
   key: decodePng(readFileSync("bench/best-vs-best/sprite/default-brass-key.made.png")),
   fox: decodePng(readFileSync("bench/nb3-lookdev-turnaround/lookdev/fox-2-default.png")),

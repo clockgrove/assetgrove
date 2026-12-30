@@ -40,3 +40,12 @@ for (const [kind, raster] of Object.entries({
     assert.deepEqual(encodePng(raster), bytes);
   });
 }
+
+test("regularly spaced dots retain the original dictionary compression", () => {
+  const raster = createRaster(256, 256);
+  for (let i = 0; i < 256 * 256; i += 12) raster.data.fill(i % 256, i * 4, i * 4 + 4);
+  const png = new PNG({ width: 256, height: 256 });
+  png.data.set(raster.data);
+  const original = PNG.sync.write(png, { deflateLevel: 9, deflateStrategy: 0 });
+  assert.equal(encodePng(raster).length, original.length);
+});

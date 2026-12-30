@@ -87,7 +87,7 @@ function filterRows({ width, height, data }: Raster) {
     const rows = Buffer.alloc(stride * height);
     rows.set(pair);
     rows.fill(pair.subarray(stride), pair.length);
-    return { rows, sparse: true, isolated: false };
+    return { rows, mode: "compare" } as const;
   }
   let count = 0;
   let isolated = true;
@@ -98,8 +98,7 @@ function filterRows({ width, height, data }: Raster) {
     if (++count > pixels.length / 8)
       return {
         rows: new Packer({}).filterData(data, width, height),
-        sparse: false,
-        isolated: false,
+        mode: "detail" as const,
       };
     const y = Math.floor(i / width);
     if (first === height) first = y;
@@ -115,7 +114,7 @@ function filterRows({ width, height, data }: Raster) {
       first * stride,
     );
   }
-  return { rows, sparse: true, isolated };
+  return { rows, mode: isolated ? "isolated" : "compare", start: first * stride } as const;
 }
 
 // Smooth gradients have many competing short matches. Search harder over
@@ -126,20 +125,46 @@ function compressDetail(rows: Buffer) {
     const byte = rows[i]!;
     if (byte <= 1 || byte === 255) small++;
   }
-  return rows.length >= 32768 && small >= 0.9 * Math.ceil(rows.length / 31)
-    ? deflateSync(rows, { level: 8, windowBits: 14, strategy: constants.Z_FILTERED })
-    : deflateSync(rows, { level: 6 });
+  const samples = Math.ceil(rows.length / 31);
+  if (rows.length >= 32768 && small >= 0.9 * samples)
+    return deflateSync(rows, { level: 8, windowBits: 14, strategy: constants.Z_FILTERED });
+  // Noise offers little for dictionary matching. Check several windows
+  // before using the faster run-length strategy across the whole picture.
+  if (rows.length >= 4 * 32768 && small < 0.3 * samples) {
+    for (let i = 0; i < 4; i++) {
+      const offset = Math.floor((i * (rows.length - 32768)) / 3);
+      const window = rows.subarray(offset, offset + 32768);
+      if (deflateSync(window, { level: 6 }).length < window.length * 0.8)
+        return deflateSync(rows, { level: 6 });
+    }
+    return deflateSync(rows, { strategy: constants.Z_RLE });
+  }
+  return deflateSync(rows, { level: 6 });
+}
+
+// Isolated dots can repeat regularly enough for long dictionary searches
+// to pay off. Probe four dictionary lengths starting at the first ink.
+function isolatedLevel(rows: Buffer, start: number) {
+  const sample = rows.subarray(start, start + 4 * 32768);
+  if (sample.length < 4 * 32768) return 9;
+  const best = deflateSync(sample, { level: 9 }).length;
+  if (best > 1.25 * deflateSync(sample, { strategy: constants.Z_RLE }).length) return 6;
+  return deflateSync(sample, { level: 6 }).length > best * 1.03 ? 9 : 6;
 }
 
 /** Use pngjs's packer directly so both sparse strategies share one filter pass. */
 export function encodePng(r: Raster): Uint8Array {
-  const { rows, sparse, isolated } = filterRows(r);
+  const filtered = filterRows(r);
+  const { rows } = filtered;
   const packer = new Packer({});
   const signature = Buffer.from(pngConstants.PNG_SIGNATURE);
   const header = packer.packIHDR(r.width, r.height);
   const end = packer.packIEND();
-  let compressed = sparse ? deflateSync(rows, { level: isolated ? 6 : 9 }) : compressDetail(rows);
-  if (sparse) {
+  let compressed: Buffer;
+  if (filtered.mode === "detail") compressed = compressDetail(rows);
+  else {
+    const level = filtered.mode === "isolated" ? isolatedLevel(rows, filtered.start) : 9;
+    compressed = deflateSync(rows, { level });
     const reference = deflateSync(rows, { level: 9, strategy: constants.Z_RLE });
     const overhead =
       signature.length + header.length + end.length + packer.packIDAT(Buffer.alloc(0)).length;
