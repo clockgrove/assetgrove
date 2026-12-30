@@ -20,7 +20,7 @@ async function loadRecognizer(modelsDir: string): Promise<Transcriber> {
     grove = await import("@clockgrove/groveconvert/media");
   } catch (cause) {
     throw new InputError(
-      "For local speech checks install @clockgrove/groveconvert@^1.5.0 and sherpa-onnx-node@^2.0.4",
+      "For local speech checks install @clockgrove/groveconvert@^1.11.3 and sherpa-onnx-node@^2.0.4",
       { cause },
     );
   }

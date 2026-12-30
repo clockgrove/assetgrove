@@ -110,7 +110,7 @@ test("extensions add installs a listed missing pack while another is absent", as
   await writeFile(join(cwd, "package-lock.json"), "{}");
   await writeFile(
     join(cwd, ".npmrc"),
-    `registry=${url}/\nlegacy-peer-deps=true\naudit=false\nfetch-retries=0\n`,
+    `registry=${url}/\n@clockgrove:registry=${url}/\nlegacy-peer-deps=true\naudit=false\nfetch-retries=0\n`,
   );
   const realFetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", (input: string, options?: RequestInit) =>

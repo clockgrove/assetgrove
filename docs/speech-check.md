@@ -24,7 +24,7 @@ Locally, English numbers expand to words before alignment. The CMU dictionary ma
 Local recognition is the default and costs $0. Install both optional peers and download Parakeet once (673 MB). Checks load the model on demand and keep the audio on your machine.
 
 ```sh
-npm install @clockgrove/groveconvert@^1.5.0 sherpa-onnx-node@^2.0.4
+npm install @clockgrove/groveconvert@^1.11.3 sherpa-onnx-node@^2.0.4
 node --input-type=module -e 'import { installSpeechModel } from "@clockgrove/groveconvert/media"; await installSpeechModel({ model: "parakeet-tdt-0.6b-v3", modelsDir: "models" })'
 ```
 
