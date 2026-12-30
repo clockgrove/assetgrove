@@ -1,14 +1,15 @@
 import "../fixtures/env.ts";
 import { SCRIPTED_LIMIT, approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
+import { Client } from "@modelcontextprotocol/client";
 import { gitTarget } from "../fixtures/git.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 import { withYes } from "../fixtures/yes.ts";
@@ -18,25 +19,10 @@ after(async () => {
   await Promise.all(temporaryRoots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const fixture = fileURLToPath(new URL("../fixtures/synthetic.ts", import.meta.url));
 const raster = fileURLToPath(new URL("../../src/image/raster.ts", import.meta.url));
 
-async function cli(args: string[], cwd = root) {
-  return new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), ...args],
-      { cwd, env, timeout: 20_000 },
-      (error, stdout, stderr) => {
-        resolve({ code: error ? Number(error.code) : 0, stdout, stderr });
-      },
-    );
-    child.stdin?.end();
-  });
-}
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-planning-cli-"));
@@ -309,13 +295,13 @@ test("plan again after its --out file is deleted returns the finished run and wr
   // A relative --out, repeated from another directory, replays the same run: the plan
   // must come back at the planPath the result reports.
   const args = f.args.map((arg) => (arg === f.plan ? "plan.json" : arg));
-  const first = await cli(["plan", ...args, "--runs", runs], f.dir);
+  const first = await cli(["plan", ...args, "--runs", runs], { cwd: f.dir });
   assert.equal(first.code, 0, first.stderr);
   const saved = JSON.parse(await readFile(f.plan, "utf8"));
   await rm(f.plan);
   const elsewhere = join(f.dir, "elsewhere");
   await mkdir(elsewhere);
-  const again = await cli(["plan", ...args, "--runs", runs], elsewhere);
+  const again = await cli(["plan", ...args, "--runs", runs], { cwd: elsewhere });
   assert.equal(again.code, 0, again.stderr);
   const result = JSON.parse(again.stdout);
   assert.equal(result.reused, true);
@@ -372,47 +358,15 @@ test("CLI preset switching changes subsequent plans and makes the prior plan sta
   assert.notEqual(after.prompts.generation, before.prompts.generation);
 });
 
-test("MCP exposes and runs the same plan/apply flow over stdio", async () => {
+test("MCP exposes and runs the same plan/apply flow", async () => {
   const f = await setup();
-  const child = spawn(process.execPath, ["src/cli.ts", "mcp", "--provider-script", f.script], {
-    cwd: root,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
-  let errors = "";
-  child.stderr.on("data", (chunk: Buffer) => {
-    errors += chunk.toString();
-  });
-  const responses = createInterface({ input: child.stdout });
-  const iterator = responses[Symbol.asyncIterator]();
-  let nextId = 0;
-  async function call(method: string, params: unknown = {}) {
-    const id = ++nextId;
-    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-    const response = await Promise.race([
-      iterator.next(),
-      new Promise<never>((_, reject) => {
-        const timer = setTimeout(() => reject(new Error(`MCP timed out: ${errors}`)), 15_000);
-        timer.unref();
-      }),
-    ]);
-    assert.equal(response.done, false, errors);
-    const doc = JSON.parse(response.value!) as {
-      id: number;
-      result: { tools?: { name: string }[]; isError?: boolean; content?: { text: string }[] };
-    };
-    assert.equal(doc.id, id);
-    return doc.result;
-  }
+  const client = new Client({ name: "test", version: "1" });
+  await connectMcp(client, { providerScript: f.script });
   try {
-    await call("initialize", {
-      protocolVersion: "2025-11-25",
-      capabilities: {},
-      clientInfo: { name: "test", version: "1" },
-    });
-    const listed = await call("tools/list");
-    const names = listed.tools?.map((t) => t.name) ?? [];
+    const listed = await client.listTools();
+    const names = listed.tools.map((t) => t.name);
     for (const name of ["bible", "plan", "apply"]) assert.ok(names.includes(name), name);
-    const planned = await call("tools/call", {
+    const planned = await client.callTool({
       name: "plan",
       arguments: {
         spec: f.spec,
@@ -422,34 +376,35 @@ test("MCP exposes and runs the same plan/apply flow over stdio", async () => {
         out: f.plan,
       },
     });
-    assert.equal(planned.isError, false, planned.content?.[0]?.text);
+    assert.equal(planned.isError, false, JSON.stringify(planned.content));
     // No tool approves spend: autoApprove is refused; headless settings confirm the spend.
-    const unapproved = await call("tools/call", {
+    const unapproved = await client.callTool({
       name: "apply",
       arguments: { plan: f.plan, autoApprove: true, out: join(f.dir, "mcp-runs") },
     });
+    assert.equal(unapproved.content[0]?.type, "text");
     assert.equal(unapproved.isError, true);
-    assert.match(unapproved.content![0]!.text, /invalid_input/);
-    const applied = await call("tools/call", {
+    assert.match(unapproved.content[0].text, /invalid_input/);
+    const applied = await client.callTool({
       name: "apply",
       arguments: { plan: f.plan, out: join(f.dir, "mcp-runs") },
     });
-    assert.equal(applied.isError, false, applied.content?.[0]?.text);
-    const result = JSON.parse(applied.content![0]!.text) as { run: { candidates: unknown[] } };
+    assert.equal(applied.content[0]?.type, "text");
+    assert.equal(applied.isError, false, JSON.stringify(applied.content));
+    const result = JSON.parse(applied.content[0].text) as { run: { candidates: unknown[] } };
     assert.equal(result.run.candidates.length, 1);
     const switched = await withYes(() =>
-      call("tools/call", {
+      client.callTool({
         name: "bible",
         arguments: { action: "preset", bible: f.biblePath, preset: "cozy-storybook" },
       }),
     );
-    assert.equal(switched.isError, false, switched.content?.[0]?.text);
-    const description = JSON.parse(switched.content![0]!.text) as { preset: string };
+    assert.equal(switched.content[0]?.type, "text");
+    assert.equal(switched.isError, false, JSON.stringify(switched.content));
+    const description = JSON.parse(switched.content[0].text) as { preset: string };
     assert.equal(description.preset, "cozy-storybook");
   } finally {
-    child.stdin.end();
-    responses.close();
-    child.kill();
+    await client.close();
   }
 });
 

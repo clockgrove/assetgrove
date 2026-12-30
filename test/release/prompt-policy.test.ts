@@ -1,13 +1,14 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, ledgerPath, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
+import type { CliCallResult } from "../../src/testing/cli.ts";
 import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { Budget } from "../../src/budget.ts";
@@ -39,7 +40,6 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 /** A two-word artist term from the package blocklist: names live in policy/ only. */
 const TERM = packageBlocklist().terms.find(
   (t) => t.kind === "artist" && t.term.includes(" "),
@@ -62,30 +62,11 @@ async function tempDir(prefix: string): Promise<string> {
   return dir;
 }
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-const doc = (r: Result): Doc => JSON.parse(r.stdout);
+const doc = (r: CliCallResult): Doc => JSON.parse(r.stdout);
 
 /** A provider script that logs every call to `events`, so a missing file proves no call. */
 async function recorder(dir: string): Promise<{ script: string; events: string }> {
