@@ -42,7 +42,7 @@ function publicSettings(): void {
 // answer for the next.
 beforeEach(() => rm(join(stateDir, "storage"), { recursive: true, force: true }));
 
-test("an asset is private when its terms withhold redistribution, Git ignores its media, and its level only gets stricter", async () => {
+test("raising a public asset to private also hides its binary sidecars from Git", async () => {
   const open = await target("yes");
   await open.handOff();
   assert.equal((await open.card())["storage"], undefined);
@@ -64,9 +64,9 @@ test("an asset is private when its terms withhold redistribution, Git ignores it
     ["fern-idle.png", "fern-idle.png.c2pa"],
   );
   assert.equal(git(open.root, ["check-ignore", `${MEDIA}.c2pa`]).trim(), `${MEDIA}.c2pa`);
+});
 
-  const t = await target("no");
-  await t.handOff();
+async function checkPrivateLevel(t: Awaited<ReturnType<typeof target>>) {
   const storage = (await t.card())["storage"] as StorageField;
   const media = await readFile(join(t.root, MEDIA));
   assert.equal(storage.level, "private");
@@ -86,22 +86,13 @@ test("an asset is private when its terms withhold redistribution, Git ignores it
   assert.equal(((await t.card())["storage"] as StorageField).level, "local");
   const state = await readLibrary(t.profile, t.root);
   assert.deepEqual([state.problems, state.needsRebuild], [[], []]);
-});
+}
 
-test("private media goes to a Git store on the local disk, and a checkout without it fetches and verifies it", async () => {
-  const t = await target("no");
-  const store = join(t.root, "..", `${t.root.split(/[\\/]/).at(-1)}-store.git`);
-  git(t.root, ["init", "-q", "--bare", store]);
-  writeSettings({ storage: { store } });
-  await t.handOff();
-  const bytes = await readFile(join(t.root, MEDIA));
-  const hex = createHash("sha256").update(bytes).digest("hex");
-  assert.ok(((await t.run(["storage", "push"]))["pushed"] as string[]).includes(hex));
-
-  await rm(join(t.root, MEDIA));
-  assert.ok(((await t.run(["storage", "fetch"]))["fetched"] as string[]).includes(MEDIA));
-  assert.deepEqual(await readFile(join(t.root, MEDIA)), bytes);
-
+async function checkCorruptGitStore(
+  t: Awaited<ReturnType<typeof target>>,
+  store: string,
+  hex: string,
+) {
   // A store copy that is not the card's bytes is refused and never written.
   const clone = `${store}-clone`;
   git(t.root, ["clone", "-q", "-b", "main", store, clone]);
@@ -112,7 +103,7 @@ test("private media goes to a Git store on the local disk, and a checkout withou
   await rm(join(stateDir, "storage", "cache"), { recursive: true, force: true });
   assert.equal((await t.run(["storage", "fetch"])).error?.code, "storage_checksum");
   assert.equal(existsSync(join(t.root, MEDIA)), false);
-});
+}
 
 test("a card's storage path that leaves the library is never fetched to", async () => {
   const t = await target("no");
@@ -256,6 +247,8 @@ test("private media round-trips through a file store and a Git-address store, wr
     assert.deepEqual(fetched, bytes);
     const files = ((await b.card())["storage"] as StorageField).files ?? [];
     assert.equal(files.find((f) => f.path === "fern-idle.png")?.sha256, sha(fetched));
+    if (kind === "git") await checkCorruptGitStore(b, store.dir, sha(bytes));
+    else await checkPrivateLevel(a);
   }
   assert.deepEqual(masked["file"], masked["git"]);
 });

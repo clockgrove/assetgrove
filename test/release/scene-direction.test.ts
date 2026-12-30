@@ -56,7 +56,14 @@ test("placement preserves original bytes and combines direction with pan and dis
 });
 
 // One master per source so mastering cannot hide a level change between placements.
-async function placements(bytes: Uint8Array, pan = 0) {
+// Mono, stereo and loudness inspect the same unmodified master.
+const masters = new Map<Uint8Array, ReturnType<typeof renderPlacements>>();
+function placements(bytes: Uint8Array, pan = 0) {
+  if (pan) return renderPlacements(bytes, pan);
+  if (!masters.has(bytes)) masters.set(bytes, renderPlacements(bytes));
+  return masters.get(bytes)!;
+}
+async function renderPlacements(bytes: Uint8Array, pan = 0) {
   const parts = [
     { ...part, pan },
     ...directions.map((direction, i) => ({ ...part, pan, id: direction, start: i + 1, direction })),
@@ -117,9 +124,9 @@ test("loudness stays within one dB of centre in a shared mix", async () => {
 });
 
 test("panned stereo placements stay within one dB of the same pan", async () => {
+  const vowel = decodeAudio(voice);
   for (const delay of [38, 29, 48]) {
-    const bytes = delay === 48 ? knock : voice;
-    const source = decodeAudio(bytes);
+    const source = delay === 48 ? decodeAudio(knock) : vowel;
     const left = source.channels[0]!;
     const right = new Float64Array(left.length);
     right.set(left.subarray(0, -delay), delay);

@@ -1,16 +1,14 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import {
@@ -25,8 +23,6 @@ import { buildRendition } from "../../src/transform/rendition.ts";
 import { transformFiles } from "../../src/transform/run.ts";
 import type { Provenance } from "../../src/types.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const temporary: string[] = [];
 after(async () => {
   await Promise.all(temporary.map((d) => rm(d, { recursive: true, force: true })));
@@ -315,50 +311,30 @@ test("transformFiles dryRun computes exact bytes while preserving existing write
 test("CLI and real MCP preview expose identical outputs and target paths without an output directory", async () => {
   const f = await fixture();
   const args = { ...f.options, preview: true };
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
-  delete env.VERCEL_AI_GATEWAY_API_KEY;
-  const cli = await exec(
-    process.execPath,
-    [
-      CLI,
-      "rendition",
-      "--recipes",
-      args.recipes,
-      "--recipe",
-      args.recipe,
-      "--source",
-      args.source,
-      "--source-sha256",
-      args.sourceSha256,
-      "--out",
-      args.out,
-      "--preview",
-      "--json",
-    ],
-    { env },
-  );
-  const doc = JSON.parse(cli.stdout);
+  const result = await cli([
+    "rendition",
+    "--recipes",
+    args.recipes,
+    "--recipe",
+    args.recipe,
+    "--source",
+    args.source,
+    "--source-sha256",
+    args.sourceSha256,
+    "--out",
+    args.out,
+    "--preview",
+    "--json",
+  ]);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const doc = JSON.parse(result.stdout);
   assert.equal(doc.preview, true);
   assert.equal(doc.outputs.length, 1);
   assert.ok(doc.outputs[0].path.startsWith(join(args.out, doc.digest)));
   assert.equal(existsSync(args.out), false);
   const client = new Client({ name: "rendition-test", version: "1" });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [CLI, "mcp"],
-    env,
-    stderr: "pipe",
-  });
+  await connectMcp(client);
   try {
-    await client.connect(transport);
     const tools = await client.listTools();
     assert.equal(
       tools.tools.find((t) => t.name === "rendition")!.inputSchema.properties!.preview !==

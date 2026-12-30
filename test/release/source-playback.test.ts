@@ -1,4 +1,6 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -52,7 +54,7 @@ test("stage-source and pick keep Aseprite frame times and ping-pong playback", a
       }),
     ),
   );
-  const staged = await project.cli([
+  const staged = await cli([
     "stage-source",
     "--source",
     source,
@@ -67,13 +69,13 @@ test("stage-source and pick keep Aseprite frame times and ping-pong playback", a
     "--json",
   ]);
   assert.equal(staged.code, 0, staged.stderr);
-  const run = staged.json?.["runDir"] as string;
+  const run = JSON.parse(staged.stdout)["runDir"] as string;
   const [candidate] = (await json(join(run, "run.json"))).candidates;
   assert.equal(
     candidate.reasons.some((r: { reason: string }) => r.reason.includes("as drawn")),
     false,
   );
-  const picked = await project.cli([
+  const picked = await cli([
     "pick",
     "--run",
     run,
@@ -87,7 +89,10 @@ test("stage-source and pick keep Aseprite frame times and ping-pong playback", a
   const layout = (await json(file("assets/fern-pingpong.review.json")))["ag:versions"][0]
     .frameLayout;
   assert.deepEqual([layout.durationsMs, layout.direction], [times, "pingpong"]);
-  const warnings = picked.json?.["handoff"] as { preset: string; warnings?: string[] }[];
+  const warnings = JSON.parse(picked.stdout)["handoff"] as {
+    preset: string;
+    warnings?: string[];
+  }[];
   assert.ok(warnings.find((w) => w.preset === "manifest")?.warnings?.length);
   const ase = await json(file("assets/fern.aseprite.json"));
   assert.equal(ase.meta.frameTags[0].direction, "pingpong");

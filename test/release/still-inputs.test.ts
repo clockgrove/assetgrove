@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,8 +9,6 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 test("still refusals collect missing fields and give the design route through stage, plan and estimate", async () => {
   const world = await syntheticWorld();
-  const script = join(import.meta.dirname, "../fixtures/script.ts");
-  approve(script);
   const spec = join(world.dir, "spec.json");
   const profile = join(world.dir, "profile.json");
   const out = join(world.dir, "plan.json");
@@ -45,7 +44,7 @@ test("still refusals collect missing fields and give the design route through st
       [command, ...flags, "--dry-run"],
       ["estimate", command, "--args", JSON.stringify(args)],
     ]) {
-      const result = await cli([...argv, "--provider-script", script, "--json"]);
+      const result = await cli([...argv, "--json"]);
       assert.equal(result.code, 2, result.stdout + result.stderr);
       const { error } = JSON.parse(result.stdout);
       assert.equal(error.code, "invalid_input");

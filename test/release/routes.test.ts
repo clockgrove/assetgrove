@@ -1,6 +1,7 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,7 +16,7 @@ import {
   resolveRoute,
   RouteUnavailableError,
 } from "../../src/routes.ts";
-import { SettingsError } from "../../src/env.ts";
+import { SettingsError, replaceEnv } from "../../src/env.ts";
 import { loadSettings } from "../../src/settings.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Provenance } from "../../src/types.ts";
@@ -33,29 +34,10 @@ async function syntheticWorld(): Promise<World> {
   return world;
 }
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], env: Record<string, string> = {}): Promise<Result> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: { ...process.env, ...env } },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
-
-async function stageArgs(): Promise<string[]> {
+async function stageInputs() {
   const world = await syntheticWorld();
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -63,9 +45,15 @@ async function stageArgs(): Promise<string[]> {
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
+  return ["stage", "--spec", spec, "--bible", bible, "--profile", profile];
+}
+let inputs: ReturnType<typeof stageInputs> | undefined;
+async function stageArgs() {
+  const runs = await mkdtemp(join(tmpdir(), "assetgrove-routes-"));
   return [
-    "stage",
-    ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
+    ...(await (inputs ??= stageInputs())),
+    "--runs",
+    runs,
     ...["--candidates", "1", "--provider-script", passingScript, "--json"],
   ];
 }
@@ -82,6 +70,7 @@ function settingsOf(
 
 test("a role no configured provider serves exits 2 route_unavailable with no ledger entry", async () => {
   // Tripo serves only the 3D roles; a sprite strip needs the edit and vision roles.
+  const args = await stageArgs();
   for (const settings of [
     { providers: { tripo: { limit: LIMIT } } },
     {
@@ -91,7 +80,7 @@ test("a role no configured provider serves exits 2 route_unavailable with no led
   ]) {
     const stateDir = await mkdtemp(join(tmpdir(), "assetgrove-routes-"));
     writeSettings({ stateDir, ...settings });
-    const r = await cli(await stageArgs());
+    const r = await cli(args);
     assert.equal(r.code, 2, r.stderr);
     const document = JSON.parse(r.stdout) as { error: { code: string; message: string } };
     assert.equal(document.error.code, "route_unavailable");
@@ -344,9 +333,12 @@ test("--provider-script with no route naming a scripted provider exits 2 invalid
     stateDir,
     providers: { gateway: { adapter: "vercel-ai-gateway", limit: LIMIT } },
   });
-  const r = await cli(await stageArgs(), {
+  const args = await stageArgs();
+  const restore = replaceEnv({
+    ...process.env,
     VERCEL_AI_GATEWAY_API_KEY: `synthetic-${process.pid}-${Date.now()}`,
   });
+  const r = await cli(args).finally(restore);
   assert.equal(r.code, 2, r.stderr);
   const document = JSON.parse(r.stdout) as { error: { code: string; message: string } };
   assert.equal(document.error.code, "invalid_input");

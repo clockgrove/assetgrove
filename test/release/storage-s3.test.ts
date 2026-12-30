@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -53,10 +54,16 @@ afterEach(() => {
 async function setup(
   uri: string,
   keys: Record<string, FakeKey>,
-  { env = ENV, adapter = (real: StoreAdapter) => real, redistribution = "no" as "yes" | "no" } = {},
+  {
+    env = ENV,
+    adapter = (real: StoreAdapter) => real,
+    redistribution = "no" as "yes" | "no",
+    library = undefined as Awaited<ReturnType<typeof target>> | undefined,
+    whoamiOnly = false,
+  } = {},
 ) {
-  const t = await target(redistribution);
-  await t.handOff();
+  const t = library ?? (await target(redistribution));
+  if (!library && !whoamiOnly) await t.handOff();
   const fake = fakeS3(keys);
   const restore = useStoreAdapters([adapter(createS3Adapter({ requestHandler: fake }))]);
   const set = (vars: Env) => {
@@ -118,17 +125,21 @@ test("an R2 store round-trips a push and a fetch with keys; dry runs move nothin
 });
 
 test("a write probe into a missing bucket fails; a read probe's forbidden answer may hide a missing object", async () => {
-  const missing = await setup(R2, { ID: { noBucket: true } });
+  const missing = await setup(R2, { ID: { noBucket: true } }, { whoamiOnly: true });
   const { error } = await missing.run("whoami", "--probe-write");
   assert.equal(error.code, "storage_missing");
   assert.equal(missing.fake.objects.size, 0);
-  const forbidden = await setup(R2, { ID: { forbid: ["HeadObject", "GetObject"] } });
+  const forbidden = await setup(
+    R2,
+    { ID: { forbid: ["HeadObject", "GetObject"] } },
+    { library: missing.t },
+  );
   const who = await forbidden.run("whoami", "--remote");
   assert.deepEqual(who.operations.has, { state: "denied", learnedBy: "probe", mayBeAbsent: true });
 });
 
 test("a read-only MCP server offers no write probe; elsewhere whoami is not annotated read-only", async () => {
-  const s = await setup(R2, { ID: {} });
+  const s = await setup(R2, { ID: {} }, { whoamiOnly: true });
   const tools = async (readOnly: boolean) => {
     const client = new Client({ name: "whoami-test", version: "0" });
     await connectMcp(client, { target: s.t.root, readOnly });
@@ -229,7 +240,11 @@ test("status and doctor --remote name the store and sizes, keep mayBeAbsent, and
   const human = (await cli(["storage", "status", "--remote", "--target", s.t.root])).stdout;
   assert.ok(human.includes("store m") && human.includes(`${object.size} bytes`), human);
 
-  const forbidden = await setup(AWS, { ID: { forbid: ["HeadObject", "GetObject"] } });
+  const forbidden = await setup(
+    AWS,
+    { ID: { forbid: ["HeadObject", "GetObject"] } },
+    { library: s.t },
+  );
   const denied = (await forbidden.run("status", "--remote")).assets[0].files[0];
   assert.deepEqual([denied.remote, denied.mayBeAbsent], ["denied", true]);
   const findings = (await forbidden.t.run(["doctor", "--remote"])).findings as Doc[];
@@ -241,7 +256,7 @@ test("status and doctor --remote name the store and sizes, keep mayBeAbsent, and
     [{ ...ENV, AWS_ACCESS_KEY_ID: "x" }, "AWS_ACCESS_KEY_ID"],
   ];
   for (const [env, name] of cases) {
-    const r = await setup(AWS, { ID: {} }, { env });
+    const r = await setup(AWS, { ID: {} }, { env, library: s.t });
     const { error } = await r.run("status", "--remote");
     assert.equal(error.code, "settings_invalid");
     assert.ok(error.message.includes(name), error.message);
@@ -251,7 +266,7 @@ test("status and doctor --remote name the store and sizes, keep mayBeAbsent, and
     assert.equal(r.fake.requests.length, 0);
   }
 
-  const offline = await setup(AWS, { ID: {} });
+  const offline = await setup(AWS, { ID: {} }, { library: s.t });
   const both = await offline.t.run(["doctor", "--offline", "--remote"]);
   assert.ok(both.error !== undefined && both.error.code !== undefined);
   assert.equal(offline.fake.requests.length, 0);
@@ -282,8 +297,10 @@ test("a store's refusals keep their codes and name the store, operation and iden
     [{ ID: { expired: true } }, "storage_expired", "has"],
     [{}, "storage_unauthenticated", "has"],
   ];
+  const library = await target("no");
+  await library.handOff();
   for (const [keys, code, operation, absent] of cases) {
-    const s = await setup(AWS, keys);
+    const s = await setup(AWS, keys, { library });
     const { error } = await s.run();
     assert.equal(error.code, code);
     assert.deepEqual(
@@ -292,7 +309,7 @@ test("a store's refusals keep their codes and name the store, operation and iden
     );
     if (absent) assert.equal(error.mayBeAbsent, true);
   }
-  const s = await setup(AWS, { ID: {} });
+  const s = await setup(AWS, { ID: {} }, { library });
   await rm(join(s.t.root, MEDIA));
   assert.equal((await s.run("fetch")).error.code, "storage_missing");
 });

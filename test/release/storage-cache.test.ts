@@ -11,7 +11,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { appendFile, chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { appendFile, chmod, cp, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
@@ -33,7 +33,10 @@ import {
 import { loadReference } from "../../src/request.ts";
 import { lfsMediaDir, lfsPullCommand, readMedia } from "../../src/library/lfs.ts";
 import { evictVerified } from "../../src/commands/storage.ts";
-import { fetchFromStore } from "../../src/storage.ts";
+import { readLibrary } from "../../src/library/maintain.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { storageStatus } from "../../src/storage-status.ts";
+import { EMPTY_STORAGE, fetchFromStore } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { git } from "../fixtures/git.ts";
 import {
@@ -47,29 +50,25 @@ const MEDIA = "assets/fern-idle.png";
 const cacheObject = (hex: string) => join(stateDir, "storage", "cache", "sha256", hex);
 
 type Run = Record<string, unknown> & { error?: { code: string } };
-interface FileRow {
-  state: string;
-  cached: boolean;
-  pinned: boolean;
-  remote?: string;
-  sha256: string;
-  size?: number;
-}
 
-/** A target with the synthetic asset handed off, or with only `card` written as its card. */
-async function target(redistribution: "yes" | "no", card?: string) {
+async function preparedAsset(redistribution: "yes" | "no") {
   const t = await storageTarget(redistribution, undefined, DIGITAL_SOURCE_TYPES.human);
-  if (card === undefined) await t.handOff();
-  else {
-    mkdirSync(join(t.root, "assets"));
-    await writeFile(join(t.root, "assets", "fern-idle.md"), card);
-  }
+  await t.handOff();
   return t;
 }
 
-/** A private asset and a `file` store for it; the second target is a clone of the first's card. */
+async function copyAsset(source: Awaited<ReturnType<typeof preparedAsset>>) {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-storage-")));
+  await cp(source.root, root, { recursive: true });
+  const run = async (args: string[]) =>
+    JSON.parse((await cli([...args, "--target", root, "--json"])).stdout) as Run;
+  return { root, run, profile: source.profile };
+}
+
+let privateTemplate: ReturnType<typeof preparedAsset> | undefined;
 async function privateAsset() {
-  const t = await target("no");
+  privateTemplate ??= preparedAsset("no");
+  const t = await copyAsset(await privateTemplate);
   const { dir, storage } = fileStore(t.root);
   writeSettings({ storage });
   const bytes = await readFile(join(t.root, MEDIA));
@@ -77,16 +76,19 @@ async function privateAsset() {
   return { ...t, dir, storage, bytes, hex, copy: join(dir, "sha256", hex) };
 }
 
-const status = async (t: { run: (a: string[]) => Promise<Run> }, ...args: string[]) => {
-  const r = await t.run(["storage", "status", ...args]);
-  assert.equal(r.error, undefined, JSON.stringify(r));
-  const assets = r["assets"] as Array<{ files: FileRow[] }>;
-  return { row: assets[0]!.files[0]!, cache: r["cache"] as Record<string, unknown> };
-};
+async function status(t: Awaited<ReturnType<typeof copyAsset>>, remote?: "--remote") {
+  const result = await storageStatus(await readLibrary(t.profile, t.root), {
+    targetDir: t.root,
+    stateDir,
+    settings: loadSettings().storage ?? EMPTY_STORAGE,
+    remote: remote !== undefined,
+  });
+  assert.equal(result.remoteError, undefined);
+  return { row: result.assets[0]!.files[0]!, cache: result.cache };
+}
 
-/** A public asset whose media is committed to a bare `file://` origin through LFS. */
-async function publicAsset() {
-  const t = await target("yes");
+async function preparePublic() {
+  const t = await preparedAsset("yes");
   const remote = `${t.root}-remote.git`;
   git(t.root, ["init", "-q", "--bare", remote]);
   git(t.root, ["remote", "add", "origin", pathToFileURL(remote).href]);
@@ -95,6 +97,17 @@ async function publicAsset() {
   git(t.root, ["add", "-A"]);
   git(t.root, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "x"]);
   git(t.root, ["push", "-q", "origin", "HEAD"]);
+  return { ...t, remote };
+}
+
+let publicTemplate: ReturnType<typeof preparePublic> | undefined;
+async function publicAsset() {
+  publicTemplate ??= preparePublic();
+  const source = await publicTemplate;
+  const t = await copyAsset(source);
+  const remote = `${t.root}-remote.git`;
+  await cp(source.remote, remote, { recursive: true });
+  git(t.root, ["remote", "set-url", "origin", pathToFileURL(remote).href]);
   const bytes = await readFile(join(t.root, MEDIA));
   const hex = sha(bytes);
   const toPointer = async () => {
@@ -161,7 +174,9 @@ test("a fetched private file lands in the machine cache, and a second clone fetc
   assert.deepEqual(await readFile(cacheObject(a.hex)), a.bytes);
   assert.equal((await status(a)).row.cached, true);
 
-  const b = await target("no", card);
+  const b = await storageTarget("no", undefined, DIGITAL_SOURCE_TYPES.human);
+  mkdirSync(join(b.root, "assets"));
+  await writeFile(join(b.root, "assets", "fern-idle.md"), card);
   await rm(a.dir, { recursive: true });
   assert.ok(((await b.run(["storage", "fetch"]))["fetched"] as string[]).includes(MEDIA));
   assert.deepEqual(await readFile(join(b.root, MEDIA)), a.bytes);
@@ -312,7 +327,7 @@ test("status gives the recorded object's state apart from the working file: a re
   const gone = (await status(p)).row;
   assert.deepEqual([gone.state, gone.cached, gone.sha256], ["missing", true, p.hex]);
   await writeFile(join(p.root, MEDIA), "other bytes");
-  const other = (await status(p)).row as FileRow & { matches?: boolean };
+  const other = (await status(p)).row;
   assert.deepEqual(
     [other.state, other.matches, other.cached, other.sha256],
     ["hydrated", false, true, p.hex],
@@ -453,7 +468,7 @@ test("storage pin refuses a pins.json it cannot read and leaves it as it was", a
 });
 
 /** A work tree with `assets/fern[1].png` and `assets/fern1.png` in LFS, pushed to a `file://` remote, and a pointer-only clone. */
-async function lfsClone(extra?: string) {
+async function lfsClone(...extras: string[]) {
   const base = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-lfs-literal-")));
   const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
     execFileSync("git", args, { cwd, encoding: "utf8", env });
@@ -468,8 +483,8 @@ async function lfsClone(extra?: string) {
   const other = new TextEncoder().encode("plain");
   await writeFile(join(work, "assets", "fern[1].png"), wanted);
   await writeFile(join(work, "assets", "fern1.png"), other);
-  if (extra) {
-    mkdirSync(join(work, "art"));
+  if (extras.length) mkdirSync(join(work, "art"));
+  for (const extra of extras) {
     await writeFile(join(work, "art", extra), extra);
   }
   run(work, ["add", "-A"]);
@@ -484,12 +499,12 @@ async function lfsClone(extra?: string) {
   return { remote, clone, wanted: sha(wanted), other: sha(other) };
 }
 
-for (const name of ["hero [final].png", "fern[1].png", "twig, bare.png"]) {
-  test(`intake pulls ${name} with the suggested LFS command`, async () => {
+test("intake pulls literal paths with the suggested LFS command", async () => {
+  const { clone, other } = await lfsClone("hero [final].png", "twig, bare.png");
+  const { root } = await storageTarget("yes");
+  for (const name of ["hero [final].png", "fern[1].png", "twig, bare.png"]) {
     const fern = name === "fern[1].png";
-    const { clone, other } = await lfsClone(fern ? undefined : name);
     const path = join(clone, fern ? "assets" : "art", name);
-    const { root } = await storageTarget("yes");
     const intake = () => cli(["intake", path, "--target", root, "--json"]);
     const refused = await intake();
     assert.equal(refused.code, 2);
@@ -503,8 +518,8 @@ for (const name of ["hero [final].png", "fern[1].png", "twig, bare.png"]) {
     const accepted = await intake();
     assert.equal(accepted.code, 0, accepted.stderr);
     assert.equal(JSON.parse(accepted.stdout).sha256, sha(Buffer.from(expected)));
-  });
-}
+  }
+});
 
 test("LFS advice for a reference escapes file syntax", async () => {
   const { clone } = await lfsClone("hero [1], bare.png");

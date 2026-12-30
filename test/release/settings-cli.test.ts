@@ -1,32 +1,15 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { settingsPath as defaultSettingsPath } from "../../src/settings.ts";
+import { failureOutcome } from "../../src/commands/result.ts";
+import { settingsPath as defaultSettingsPath, loadSettings } from "../../src/settings.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { settingsPath, stateDir, writeSettings } from "../fixtures/env.ts";
-
-const root = fileURLToPath(new URL("../..", import.meta.url));
-
-function cli(
-  args: string[],
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 test("`settings show --json` with a key value in the environment never contains that value", async () => {
   const gatewayKey = "sk-gateway-secret-value-0123456789";
@@ -46,18 +29,15 @@ test("`settings show --json` with a key value in the environment never contains 
     VERCEL_AI_GATEWAY_API_KEY: gatewayKey,
     ASSETGROVE_TEST_RELAY_KEY: ownKey,
   };
-  for (const args of [
-    ["settings", "show", "--json"],
-    ["settings", "show"],
-  ]) {
-    const r = await cli(args, env);
+  const json = await cli(["settings", "show", "--json"], { env });
+  for (const r of [json, await cli(["settings", "show"], { env })]) {
     assert.equal(r.code, 0, r.stderr);
     for (const value of [gatewayKey, ownKey]) {
-      assert.ok(!r.stdout.includes(value), `${args.join(" ")} printed a key`);
-      assert.ok(!r.stderr.includes(value), `${args.join(" ")} logged a key`);
+      assert.ok(!r.stdout.includes(value), "settings show printed a key");
+      assert.ok(!r.stderr.includes(value), "settings show logged a key");
     }
   }
-  const shown = JSON.parse((await cli(["settings", "show", "--json"], env)).stdout) as {
+  const shown = JSON.parse(json.stdout) as {
     settings: { providers: Record<string, { keyEnv: string; keyPresent: boolean }> };
   };
   assert.deepEqual(
@@ -86,19 +66,15 @@ test("HOME set to a project does not exempt it: the project's own settings file 
   );
   // The settings directory differs by platform; it exists and is inside the project on each.
   for (const cwd of [project, dirname(path)]) {
-    const r = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-      execFile(
-        process.execPath,
-        [join(root, "src", "cli.ts"), "settings", "show", "--json"],
-        { cwd, env },
-        (error, stdout, stderr) =>
-          resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-      );
-    });
-    assert.equal(r.code, 2, r.stdout);
-    const document = JSON.parse(r.stdout) as { error: { code: string; message: string } };
-    assert.equal(document.error.code, "settings_invalid");
-    assert.match(document.error.message, /inside the project/);
+    assert.throws(
+      () => loadSettings({ cwd, env }),
+      (error: unknown) => {
+        const failure = failureOutcome(error);
+        assert.equal(failure.exitCode, 2);
+        assert.equal(failure.error?.code, "settings_invalid");
+        return /inside the project/.test(failure.error!.message);
+      },
+    );
   }
 });
 
@@ -140,8 +116,7 @@ test("`spend status --json` reports caps, today's spend and the work item", asyn
 
   // The work item may come from ASSETGROVE_WORK_ITEM instead.
   const fromEnv = await cli(["spend", "status", "--json"], {
-    ...process.env,
-    ASSETGROVE_WORK_ITEM: "obj-1",
+    env: { ...process.env, ASSETGROVE_WORK_ITEM: "obj-1" },
   });
   assert.equal((JSON.parse(fromEnv.stdout) as { workItem: string }).workItem, "obj-1");
 });

@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -23,14 +24,20 @@ async function weather(rule: "full" | "profile" | "bible") {
   profile.style = {
     color: rule === "full" ? { rule } : { rule: "palette", ...(rule === "profile" && { palette }) },
   };
-  const { dir: target, card: address, runs } = await project(undefined, undefined, { profile });
+  const side = rule === "full" ? 24 : 40;
+  const {
+    dir: target,
+    card: address,
+    runs,
+  } = await project(undefined, flat(side, side), { profile });
   useAttended();
   const ctx = context({ method: "tty", confirm: async () => true });
   const { mediaPath } = locateAsset(address);
   const original = join(target, "original.png");
   await copyFile(mediaPath, original);
-  const edited = flat(40, 40);
-  setPixel(edited, 30, 30, [255, 0, 0, 255]);
+  const edited = flat(side, side);
+  const mark = rule === "full" ? 22 : 30;
+  setPixel(edited, mark, mark, [255, 0, 0, 255]);
   await writeFile(mediaPath, encodePng(edited));
   const adopt = await runCommand(libraryAdoptCommand, { address, target, original }, ctx);
   assert.equal(adopt.exitCode, 0, adopt.error?.message);
@@ -43,7 +50,7 @@ async function weather(rule: "full" | "profile" | "bible") {
       references: [],
     });
   }
-  const reply = Buffer.from(encodePng(flat(40, 40, [250, 10, 10]))).toString("base64");
+  const reply = Buffer.from(encodePng(flat(side, side, [250, 10, 10]))).toString("base64");
   const { path: providerScript } = await script(target, { reply });
   const change = await runCommand(
     requestChangeCommand,

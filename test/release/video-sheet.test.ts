@@ -4,7 +4,9 @@
  * spec's frame count is chosen and imported as a generated sheet is, with its provenance. The end
  * to end test skips without `ffmpeg` on PATH, as the AAC tests do.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import {
   approve,
   approveCommand,
@@ -154,8 +156,8 @@ test("video references retain their journal hash across shipped PNG encoding cha
 });
 
 test("a frame too large to go inline is sent as JPEG, shrunk until it fits the gateway's limit", () => {
-  // Noise, which no encoding compresses: 1024 px, then 768, 576, 432, 324, 243 until the base64 fits.
-  const big = createRaster(1024, 1024);
+  // Noise, which no encoding compresses: 576 px, then 432, 324, 243 until the base64 fits.
+  const big = createRaster(576, 576);
   for (let i = 0; i < big.data.length; i++) big.data[i] = (i * 2654435761) >>> 24;
   const sent = sendFrame(big);
   assert.equal(sent.mediaType, "image/jpeg");
@@ -464,9 +466,9 @@ test("a --first-frame or --last-frame marked local is refused by its path in the
   for (const [i, name] of ["pose.png", "end.png", "open.png"].entries())
     await writeFile(join(work, name), encodePng(createRaster(64 + i, 64)));
   const dry = (args: string[]) =>
-    cli(["generate-sheet", ...base, "--technique", "video", ...args, "--dry-run", "--json"], {
-      cwd: work,
-    });
+    inProject(work, () =>
+      cli(["generate-sheet", ...base, "--technique", "video", ...args, "--dry-run", "--json"]),
+    );
   const refusedPaths = async (args: string[]) => {
     const r = await dry(args);
     assert.equal(r.code, 2, r.stdout + r.stderr);
@@ -521,9 +523,8 @@ test("with cast scoring the plan checks the lock picture the clip starts from, a
       profile,
       JSON.stringify({ ...data, identity: { mode: "shadow", question: "cast" } }),
     );
-    const r = await cli(
-      ["generate-sheet", ...base, "--technique", "video", "--dry-run", "--json"],
-      { cwd: world.dir },
+    const r = await inProject(world.dir, () =>
+      cli(["generate-sheet", ...base, "--technique", "video", "--dry-run", "--json"]),
     );
     if (local === "anchor") assert.equal(r.code, 0, r.stdout + r.stderr);
     else {

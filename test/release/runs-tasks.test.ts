@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { settingsPath, stateDir } from "../fixtures/env.ts";
 import { answeredRunning } from "../fixtures/held-call.ts";
@@ -5,30 +6,44 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
-import { ANSWER_WITHIN_MS } from "../../src/runs/tasks.ts";
+import { test, type TestContext } from "node:test";
+import { Client } from "@modelcontextprotocol/client";
+import { connectMcp } from "../../src/testing/mcp.ts";
+import { ANSWER_WITHIN_MS, startTask } from "../../src/runs/tasks.ts";
 import { TreeServer } from "../../src/tree/serve.ts";
 
 type Fields = Record<string, unknown>;
 
+async function completedTask(t: TestContext) {
+  const client = new Client({ name: "tasks", version: "0" });
+  await connectMcp(client);
+  t.after(() => client.close());
+  const taskId = startTask(
+    () => stateDir,
+    "stage",
+    [],
+    Promise.resolve({ exitCode: 0, fields: {}, human: "" }),
+  );
+  const collected = await client.callTool({ name: "runs_result", arguments: { id: taskId } });
+  const result = collected.structuredContent as Fields;
+  assert.equal(result["ok"], true);
+  return { client, taskId, result };
+}
+
 test("an outcome that cannot be written under the state directory is answered with notKept", async (t) => {
   const tasks = join(stateDir, "tasks");
   t.after(() => rm(tasks, { recursive: true, force: true }));
-  const { client, taskId, result } = await answeredRunning(async () => {
-    await rm(tasks, { recursive: true, force: true });
-    await writeFile(tasks, "a file, not a directory");
-  });
-  t.after(() => client.close());
+  await rm(tasks, { recursive: true, force: true });
+  await writeFile(tasks, "a file, not a directory");
+  const { client, taskId, result } = await completedTask(t);
   const path = join(tasks, `${taskId}.json`);
-  assert.equal(result["ok"], true);
   assert.equal((result["notKept"] as Fields)["path"], path);
   const status = await client.callTool({ name: "runs_status", arguments: { id: taskId } });
   assert.equal(((status.structuredContent as Fields)["notKept"] as Fields)["path"], path);
 });
 
 test("a written outcome is read from its file, and a corrupt one is reported with its path", async (t) => {
-  const { client, taskId, result } = await answeredRunning();
-  t.after(() => client.close());
+  const { client, taskId, result } = await completedTask(t);
   assert.equal(result["notKept"], undefined);
   const path = join(stateDir, "tasks", `${taskId}.json`);
   await writeFile(path, "{ not json");
@@ -39,8 +54,7 @@ test("a written outcome is read from its file, and a corrupt one is reported wit
 });
 
 test("a stored record without the outcome its status names is reported corrupt with its path", async (t) => {
-  const { client, taskId } = await answeredRunning();
-  t.after(() => client.close());
+  const { client, taskId } = await completedTask(t);
   const path = join(stateDir, "tasks", `${taskId}.json`);
   const { outcome: _, ...rest } = JSON.parse(await readFile(path, "utf8")) as Fields;
   await writeFile(path, JSON.stringify({ ...rest, status: "completed" }));

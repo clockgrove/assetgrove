@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -102,7 +103,9 @@ test("CLI and MCP share the confirmed private version, capped by the credential 
   const log = await readFile(path, "utf8");
   assert.ok(!log.includes("X-Amz-") && !log.includes(process.env["LINK_TOKEN"]!));
   await writeFile(path, log.replaceAll("\n", "\r\n"));
-  const list = async () => (await library.run(["storage", "share", "--list"]))["links"];
+  const list = async () =>
+    (await storageShareCommand.run({ list: true }, { settings: loadSettings(), log: () => {} }))
+      .fields["links"];
   const records = log
     .trim()
     .split(/\r?\n/)
@@ -112,7 +115,7 @@ test("CLI and MCP share the confirmed private version, capped by the credential 
     records.map((r) => r["expiresAt"]),
     [link["expiresAt"], issued.expiresAt],
   );
-  assert.deepEqual(await list(), records);
+  assert.deepEqual((await library.run(["storage", "share", "--list"]))["links"], records);
   t.mock.timers.enable({ apis: ["Date"], now: expires });
   assert.deepEqual(await list(), []);
 

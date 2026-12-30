@@ -5,6 +5,7 @@
  * settings exit 8 and write nothing; without elicitation the request is saved as pending and
  * `confirm <id>` at a terminal writes it (method terminal).
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import {
   settingsPath,
@@ -17,7 +18,7 @@ import {
 } from "../fixtures/env.ts";
 import { terminalCli } from "../../src/confirm/command.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { appendFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,12 +27,12 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { digestOf } from "../../src/confirm/index.ts";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
+import { REFUSED_VARIABLES, replaceEnv } from "../../src/env.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { applySettingsChange } from "../../src/settings-write.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
@@ -41,7 +42,6 @@ type Doc = Record<string, any>;
 type Form = ElicitRequest["params"];
 type Answer = (form: Form) => Promise<ElicitResult> | ElicitResult;
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const freeScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const CLIENT = "assetgrove-settings-test";
 const GATEWAY = "vercel-ai-gateway";
@@ -81,7 +81,7 @@ function childEnv(): Record<string, string> {
 }
 
 /**
- * The official client over stdio; with `answer` it declares form elicitation and answers with it.
+ * The official client; with `answer` it declares form elicitation and answers with it.
  * With `manual` it declares forms and hands each back to the caller, who sends the answer itself.
  */
 async function connect(
@@ -103,15 +103,7 @@ async function connect(
       return answer(request.params);
     });
   }
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", freeScript],
-      cwd: root,
-      env: childEnv(),
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: freeScript, env: childEnv() });
   clients.push(client);
   return { client, forms };
 }
@@ -130,25 +122,6 @@ const acceptUnchanged: Answer = (form) => ({
   action: "accept",
   content: Object.fromEntries(Object.entries(properties(form)).map(([k, v]) => [k, v["default"]])),
 });
-
-interface Result {
-  code: number | null;
-  stdout: string;
-}
-
-/** The CLI in a child process with no TTY. */
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: childEnv(), maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout) =>
-        resolve({ code: error ? ((error.code as unknown as number | null) ?? null) : 0, stdout }),
-    );
-    child.stdin?.end();
-  });
-}
 
 function port(answer: boolean): ConfirmPort {
   return { method: "tty", confirm: async () => answer };
@@ -180,11 +153,12 @@ async function paidStage(script: string): Promise<Result> {
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   approveProfile(world.profile, { targetDir: world.targetDir });
+  const restore = replaceEnv(childEnv());
   return cli([
     "stage",
     ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
     ...["--candidates", "1", "--round", String(++rounds), "--json", "--provider-script", script],
-  ]);
+  ]).finally(restore);
 }
 
 const errorCode = (r: Result): string | undefined => (JSON.parse(r.stdout) as Doc)["error"]?.code;
@@ -481,7 +455,9 @@ test("unlimited without acceptUnlimited is not written and a paid call still exi
 
 test("headless settings exit 8 and write nothing; attended without elicitation saves a pending request that confirm writes", async () => {
   const headlessBytes = read();
-  const refused = await cli(["settings", "change", "--run-usd", "7", "--json"]);
+  const refused = await cli(["settings", "change", "--run-usd", "7", "--json"], {
+    env: childEnv(),
+  });
   assert.equal(refused.code, 8, refused.stdout);
   assert.equal(errorCode(refused), "confirmation_required");
   assert.equal(read(), headlessBytes);
@@ -492,7 +468,7 @@ test("headless settings exit 8 and write nothing; attended without elicitation s
 
   useAttended();
   const attendedBytes = read();
-  const asked = await cli(["settings", "change", "--run-usd", "7", "--json"]);
+  const asked = await cli(["settings", "change", "--run-usd", "7", "--json"], { env: childEnv() });
   assert.equal(asked.code, 8, asked.stdout);
   const confirmation = (JSON.parse(asked.stdout) as Doc)["error"].confirmation;
   assert.equal(confirmation.kind, "settings");

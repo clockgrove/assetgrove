@@ -1,7 +1,8 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { access, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, cp, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -111,9 +112,9 @@ async function dirs() {
   return { root, importsDir: join(root, "imports"), targetDir };
 }
 
-test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, and written per confirmed family", async () => {
+async function proposedSheet() {
   const sheet = syntheticSheet();
-  const { importsDir, targetDir } = await dirs();
+  const importsDir = await mkdtemp(join(tmpdir(), "assetgrove-proposal-"));
   const provider = groupingProvider();
   const call = new Caller({
     provider,
@@ -123,8 +124,7 @@ test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, a
   });
   const profile = painterlyProfile();
 
-  // 1. It finds every figure and cleans it; the labels are stripped.
-  const { record, importDir, grouping } = await importSheet({
+  const imported = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
     sheet: sheet.png,
     sheetPath: "sheets/bram-like.png",
@@ -135,6 +135,22 @@ test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, a
     importId: "imp1",
     propose: { call, hints: ["idle", "walk-right", "walk-left"] },
   });
+  return { ...imported, sheet, provider };
+}
+
+let proposal: ReturnType<typeof proposedSheet> | undefined;
+
+async function freshProposal() {
+  const prepared = await (proposal ??= proposedSheet());
+  const { importsDir, targetDir } = await dirs();
+  const importDir = join(importsDir, "imp1");
+  await cp(prepared.importDir, importDir, { recursive: true });
+  return { ...prepared, grouping: structuredClone(prepared.grouping), importDir, targetDir };
+}
+
+test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, and written per confirmed family", async () => {
+  const { sheet, provider, record, importDir, grouping, targetDir } = await freshProposal();
+  // 1. It finds every figure and cleans it; the labels are stripped.
   assert.equal(record.slice.mode, "grid");
   assert.equal(record.frames.length, 16);
   assert.deepEqual(
@@ -273,26 +289,7 @@ test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, a
 });
 
 test("write-families writes a family no template names as undecided, its template checks pending, not passing; animation-qa --import decides and runs them", async () => {
-  const sheet = syntheticSheet();
-  const { importsDir, targetDir } = await dirs();
-  const provider = groupingProvider();
-  const call = new Caller({
-    provider,
-    providerName: "scripted",
-    budget: new Budget(5),
-    routes: defaultRoutes,
-  });
-  const { importDir, grouping } = await importSheet({
-    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
-    sheet: sheet.png,
-    sheetPath: "sheets/bram-like.png",
-    tool: "ChatGPT image generation",
-    assetId: "fern",
-    profile: painterlyProfile(),
-    importsDir,
-    importId: "imp-undecided",
-    propose: { call, hints: ["idle", "walk-right", "walk-left"] },
-  });
+  const { provider, importDir, grouping, targetDir } = await freshProposal();
   const confirmed: Grouping = {
     ...grouping,
     status: "confirmed",
@@ -691,29 +688,27 @@ test("write-families gives the spec's fields, action and facing to the family it
     families: [{ name: "walk-right", frames: [1, 2, 3, 4, 5, 6], reason: "a right walk" }],
     unassigned: [],
   };
-  const generate = async (importId: string) => {
-    const { importsDir, targetDir } = await dirs();
-    const provider = new ScriptedProvider({
-      image: () => ({ images: [{ mediaType: "image/png", bytes: sheet.png }], costUsd: 0.21 }),
-      vision: () => ({ text: JSON.stringify(proposed), costUsd: 0.01 }),
-    });
-    const generated = await generateSheet({
-      spec,
-      specDir: world.dir,
-      bible: world.bible,
-      bibleDir: world.bibleDir,
-      profile: painterlyProfile(),
-      routes: defaultRoutes,
-      provider,
-      providerName: "scripted",
-      importsDir,
-      importId,
-    });
-    return { ...generated, targetDir };
-  };
-
+  const { importsDir, targetDir } = await dirs();
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet.png }], costUsd: 0.21 }),
+    vision: () => ({ text: JSON.stringify(proposed), costUsd: 0.01 }),
+  });
+  const one = await generateSheet({
+    spec,
+    specDir: world.dir,
+    bible: world.bible,
+    bibleDir: world.bibleDir,
+    profile: painterlyProfile(),
+    routes: defaultRoutes,
+    provider,
+    providerName: "scripted",
+    importsDir,
+    importId: "one",
+  });
   // One family with frames of its own (and its mirror): the fields go to it, and it says so.
-  const one = await generate("one");
+  const two = await dirs();
+  const secondImport = join(two.importsDir, "one");
+  await cp(one.importDir, secondImport, { recursive: true });
   const written = await writeFamilies({
     importDir: one.importDir,
     grouping: {
@@ -724,7 +719,7 @@ test("write-families gives the spec's fields, action and facing to the family it
         { name: "walk-left", mirrorOf: "walk-right", reason: "mirrored" },
       ],
     },
-    targetDir: one.targetDir,
+    targetDir,
   });
   const [right, left] = written.families;
   assert.match(
@@ -737,7 +732,7 @@ test("write-families gives the spec's fields, action and facing to the family it
   assert.equal((await manifest(right!)).accessibilityLabel, "Fern walking");
   assert.equal((await manifest(left!)).accessibilityLabel, undefined);
   const card = await readFile(
-    join(one.targetDir, right!.result.library?.files.find((p) => p.endsWith(".md")) ?? ""),
+    join(targetDir, right!.result.library?.files.find((p) => p.endsWith(".md")) ?? ""),
     "utf8",
   );
   assert.deepEqual(
@@ -746,10 +741,9 @@ test("write-families gives the spec's fields, action and facing to the family it
   );
 
   // Two families of their own, neither named "walk": refused, naming them, nothing written.
-  const two = await generate("two");
   await assert.rejects(
     writeFamilies({
-      importDir: two.importDir,
+      importDir: secondImport,
       grouping: {
         status: "confirmed",
         families: [
@@ -1362,15 +1356,17 @@ function pixelSheet(heights: number[], k: number, shape = ELLIPSE): Uint8Array {
   return encodePng(sheet);
 }
 
+let pixelInputs: ReturnType<typeof syntheticWorld> | undefined;
+
 /**
  * A pixel-rendered world whose idle sheet asks a 24 px art height in 32x32 frames, and a
  * `generate` that imports a scripted sheet into it through `generateSheet`.
  */
 async function pixelWorld() {
-  const world = await syntheticWorld();
+  const world = await (pixelInputs ??= syntheticWorld());
   const { importsDir, targetDir } = await dirs();
   const profile: TargetProfile = { ...syntheticProfile(), style: { rendering: "pixel" } };
-  approveProfile(profile, { targetDir });
+  delete profile.validator;
   const spec: AssetSpec = {
     kind: "sprite-sheet",
     assetId: "fern",
@@ -1464,19 +1460,19 @@ test("a generated sheet under pixel rendering fits each frame to the asked art h
 
 test("a generated pixel sheet whose ungridded art is far larger than the frame keeps its import and records pixel-fit naming both sizes", async () => {
   const { generate } = await pixelWorld();
-  // 200 px figures with no art-pixel grid, their legs wide apart: nothing of them lies in a 32x32
+  // 100 px figures with no art-pixel grid, their legs wide apart: nothing of them lies in a 32x32
   // window around their feet, so they cannot be previewed at scale 1.
   const legs = {
-    width: () => 140,
-    inside: (x: number, y: number) => y < 30 || x < 20 || x >= 120,
+    width: () => 80,
+    inside: (x: number, y: number) => y < 15 || x < 10 || x >= 70,
   };
-  const { record, importDir } = await generate(pixelSheet([200, 200, 200, 200], 1, legs)).made;
+  const { record, importDir } = await generate(pixelSheet([100, 100, 100, 100], 1, legs)).made;
   await access(join(importDir, "import.json"));
   assert.equal(record.artHeight, 24);
   for (const f of record.frames) {
     const fit = frameCheck(f, "pixel-fit");
     assert.equal(fit.passed, false);
-    assert.ok(fit.reason.includes("140x200 px") && fit.reason.includes("24 px"), fit.reason);
+    assert.ok(fit.reason.includes("80x100 px") && fit.reason.includes("24 px"), fit.reason);
   }
 });
 

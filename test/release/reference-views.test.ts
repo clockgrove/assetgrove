@@ -15,7 +15,13 @@ import type { Script } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { planStage, stage } from "../../src/loop.ts";
 import { character3dGenerator } from "../../src/model3d/generator.ts";
-import { REFERENCE_VIEWS, ReferenceViewCache, referenceViews } from "../../src/model3d/views.ts";
+import {
+  REFERENCE_VIEWS,
+  ReferenceViewCache,
+  referenceViews,
+  loadReferenceViews,
+  viewRecord,
+} from "../../src/model3d/views.ts";
 import { sha256 } from "../../src/request.ts";
 import { REFERENCE_VIEW_OPERATION, defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
@@ -48,6 +54,8 @@ const spec: AssetSpec = {
   clips: ["idle"],
 } as AssetSpec;
 
+const referenceImages = Array.from({ length: 4 }, (_, i) => encodePng(drawSubject(64, i * 5)));
+
 /** A bible of the given references (role and, when declared, view), each a distinct image. */
 async function world(refs: Array<{ role: string; view?: string }>) {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-views-")));
@@ -61,7 +69,7 @@ async function world(refs: Array<{ role: string; view?: string }>) {
   };
   for (const [i, ref] of refs.entries()) {
     const path = `refs/ref-${i}.png`;
-    await writeFile(join(dir, path), encodePng(drawSubject(64, i * 5)));
+    await writeFile(join(dir, path), referenceImages[i]!);
     bible.references.push({
       path,
       role: ref.role,
@@ -257,14 +265,18 @@ test("view calls are forecast once per request and judged once, then cached by s
 
   // A later request reads the cache and calls no view model.
   const again = provider({});
-  const second = await stage(stageOptions(w, again));
-  assert.equal(second.run.errors.length, 0, second.run.errors.join("\n"));
+  const caller = new Caller({
+    provider: again,
+    budget: new Budget(1),
+    routes: defaultRoutes,
+    index: 0,
+  });
+  const references = viewRecord(
+    await loadReferenceViews(caller, w.bible.references, w.dir, new ReferenceViewCache(w.state)),
+  );
   assert.equal(viewCalls(again).length, 0);
-  const references = second.run.candidates[0]!.provenance.parameters["references"] as Array<
-    Record<string, unknown>
-  >;
   assert.deepEqual(
-    references.map((r) => [r["view"], r["viewSource"]]),
+    references.map((r) => [r.view, r.viewSource]),
     [
       ["front", "declared"],
       ["back", "cached"],

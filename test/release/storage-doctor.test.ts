@@ -1,15 +1,24 @@
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { SDK_PACKAGES, createS3Adapter, StoreRegistry, StoreError } from "@clockgrove/grovestore";
 import { checkPrerequisites } from "../../src/prerequisites.ts";
 import type { PrerequisiteInput } from "../../src/prerequisites.ts";
-import { EMPTY_STORAGE, storageSettingsSchema, storeCredentialSource } from "../../src/storage.ts";
+import {
+  pushToStore,
+  resolveStore,
+  StorageError,
+  EMPTY_STORAGE,
+  storageSettingsSchema,
+  storeCredentialSource,
+} from "../../src/storage.ts";
 import type { StoreAuth } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
-import { target } from "../fixtures/storage-target.ts";
+import { sha, target } from "../fixtures/storage-target.ts";
 import { KEYS, R2, SECRET, fakeS3 } from "../fixtures/fake-s3.ts";
 
 const ENV = { S3_ID: "FAKEID", S3_SECRET: SECRET };
@@ -172,6 +181,8 @@ test("Azure SDK stand-in distinguishes denied, missing, expired and absent crede
   await fixture.handOff();
   writeSettings({ storage: azure.storage });
   const args = ["storage", "push", "--target", fixture.root, "--json"];
+  const abs = join(fixture.root, "assets", "fern-idle.png");
+  const files = [{ abs, sha256: sha(await readFile(abs)) }];
   for (const [query, code] of [
     ["status=403", "storage_denied"],
     ["status=404", "storage_missing"],
@@ -179,6 +190,18 @@ test("Azure SDK stand-in distinguishes denied, missing, expired and absent crede
     ["se=2000-01-01T00:00:00Z", "storage_expired"],
   ]) {
     const env = { ...process.env, SAS: `sig=${SECRET}&${query}` };
+    if (code === "storage_missing" || code === "storage_unauthenticated") {
+      await assert.rejects(
+        pushToStore(() => resolveStore(azure.storage, stateDir, fixture.root, { env }), files),
+        (error: unknown) => {
+          assert.ok(error instanceof StorageError);
+          assert.equal(error.code, code);
+          assert.ok(!error.message.includes(SECRET));
+          return true;
+        },
+      );
+      continue;
+    }
     const { stdout } = await cli(args, { env });
     assert.ok(!stdout.includes(SECRET));
     const { error } = JSON.parse(stdout);

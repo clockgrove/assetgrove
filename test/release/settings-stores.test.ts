@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { settingsPath, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

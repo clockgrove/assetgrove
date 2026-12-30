@@ -1,7 +1,10 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -10,7 +13,7 @@ import { PNG } from "pngjs";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { encodeAnimatedWebp } from "../../src/image/webp.ts";
 import { encodePngChunk, pngChunks, pngSignature } from "../../src/metadata.ts";
-import { sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { sampleProfile } from "../../src/testing/index.ts";
 
 const raster = createRaster(8, 8);
 raster.data.fill(255);
@@ -58,74 +61,67 @@ function profiled(name: string) {
 }
 
 test("stage-source refuses unsafe stills by depth, frame count or profile before creating a run", async () => {
-  const project = tempProject();
-  try {
-    const at = (file: string) => join(project.dir, file);
-    await writeFile(at("profile.json"), JSON.stringify(sampleProfile({ validator: undefined })));
-    await writeFile(at("spec.json"), JSON.stringify({ kind: "still", assetId: "badge" }));
-    const stage = async (bytes: Uint8Array, region = "") => {
-      await writeFile(at("image"), bytes);
-      return project.cli([
-        "stage-source",
-        "--digital-source-type",
-        "digitalCreation",
-        "--source",
-        at("image") + region,
-        "--spec",
-        at("spec.json"),
-        "--profile",
-        at("profile.json"),
-        "--runs",
-        at("runs"),
-        "--json",
-      ]);
-    };
-    const deep = new PNG({ width: 8, height: 8 });
-    deep.data = Buffer.alloc(8 * 8 * 8, 255);
-    deep.data.writeUInt16LE(65280);
-    // EXIF ColorSpace 65535, interoperability index R03.
-    const exifBuffer = Buffer.from(
-      "45786966000049492a0008000000010069870400010000001a00000000000000020001a0030001000000ffff000005a00400010000003800000000000000010001000200040000005230330000000000",
-      "hex",
-    );
-    const photo = { ...raster, exifBuffer };
-    for (const [bytes, fields] of [
-      [PNG.sync.write(deep, { bitDepth: 16 }), ["16-bit", "PNG"]],
-      [animated(), ["animated", "PNG", "2"]],
-      [
-        encodeAnimatedWebp([raster, raster, raster], { durationMs: 100 }),
-        ["animated", "WebP", "3"],
-      ],
-      [profiled("Display P3"), ["Display P3"]],
-      [profiled("sRGB-linear"), ["sRGB-linear"]],
-      [jpeg.encode(photo).data, ["Adobe RGB"]],
-      [Buffer.from("8BPS"), ["PSD"]],
-    ] as const) {
-      const result = await stage(bytes, "#xywh=0,0,8,8");
-      assert.equal(result.code, 2, result.stdout + result.stderr);
-      const error = result.json!["error"] as { message: string; code: string };
-      assert.equal(error.code, "invalid_input");
-      for (const field of [...fields, "8-bit", "sRGB", "PNG"])
-        assert.ok(error.message.includes(field), error.message);
-      assert.equal(existsSync(at("runs")), false);
-    }
-    const accepted = await stage(profiled("sRGB built-in"));
-    assert.equal(accepted.code, 0, accepted.stdout + accepted.stderr);
-    const run = JSON.parse(
-      await readFile(join(accepted.json!["runDir"] as string, "run.json"), "utf8"),
-    );
-    assert.equal(
-      run.candidates[0].reasons.some((r: { reason: string }) => r.reason.includes("as drawn")),
-      false,
-    );
-    await writeFile(
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-fidelity-"));
+  const at = (file: string) => join(dir, file);
+  await writeFile(at("profile.json"), JSON.stringify(sampleProfile({ validator: undefined })));
+  await writeFile(at("spec.json"), JSON.stringify({ kind: "still", assetId: "badge" }));
+  const stage = async (bytes: Uint8Array, region = "") => {
+    await writeFile(at("image"), bytes);
+    return cli([
+      "stage-source",
+      "--digital-source-type",
+      "digitalCreation",
+      "--source",
+      at("image") + region,
+      "--spec",
       at("spec.json"),
-      JSON.stringify({ kind: "sprite-strip", assetId: "badge", animationFamily: "idle" }),
-    );
-    const strip = await stage(Buffer.from("8BPS"));
-    assert.equal(strip.code, 2);
-    assert.ok((strip.json!["error"] as { message: string }).message.includes("PSD"));
-  } finally {
-    project.close();
+      "--profile",
+      at("profile.json"),
+      "--runs",
+      at("runs"),
+      "--json",
+    ]);
+  };
+  const deep = new PNG({ width: 8, height: 8 });
+  deep.data = Buffer.alloc(8 * 8 * 8, 255);
+  deep.data.writeUInt16LE(65280);
+  // EXIF ColorSpace 65535, interoperability index R03.
+  const exifBuffer = Buffer.from(
+    "45786966000049492a0008000000010069870400010000001a00000000000000020001a0030001000000ffff000005a00400010000003800000000000000010001000200040000005230330000000000",
+    "hex",
+  );
+  const photo = { ...raster, exifBuffer };
+  for (const [bytes, fields] of [
+    [PNG.sync.write(deep, { bitDepth: 16 }), ["16-bit", "PNG"]],
+    [animated(), ["animated", "PNG", "2"]],
+    [encodeAnimatedWebp([raster, raster, raster], { durationMs: 100 }), ["animated", "WebP", "3"]],
+    [profiled("Display P3"), ["Display P3"]],
+    [profiled("sRGB-linear"), ["sRGB-linear"]],
+    [jpeg.encode(photo).data, ["Adobe RGB"]],
+    [Buffer.from("8BPS"), ["PSD"]],
+  ] as const) {
+    const result = await stage(bytes, "#xywh=0,0,8,8");
+    assert.equal(result.code, 2, result.stdout + result.stderr);
+    const error = JSON.parse(result.stdout)["error"] as { message: string; code: string };
+    assert.equal(error.code, "invalid_input");
+    for (const field of [...fields, "8-bit", "sRGB", "PNG"])
+      assert.ok(error.message.includes(field), error.message);
+    assert.equal(existsSync(at("runs")), false);
   }
+  const accepted = await stage(profiled("sRGB built-in"));
+  assert.equal(accepted.code, 0, accepted.stdout + accepted.stderr);
+  const run = JSON.parse(
+    await readFile(join(JSON.parse(accepted.stdout)["runDir"] as string, "run.json"), "utf8"),
+  );
+  assert.equal(
+    run.candidates[0].reasons.some((r: { reason: string }) => r.reason.includes("as drawn")),
+    false,
+  );
+  await writeFile(
+    at("spec.json"),
+    JSON.stringify({ kind: "sprite-strip", assetId: "badge", animationFamily: "idle" }),
+  );
+  const strip = await stage(Buffer.from("8BPS"));
+  assert.equal(strip.code, 2);
+  assert.ok((JSON.parse(strip.stdout)["error"] as { message: string }).message.includes("PSD"));
 });

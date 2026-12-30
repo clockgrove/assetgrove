@@ -2,7 +2,9 @@
  * A source image's mask: `<file>#mask=<m.png>`, alone or after a region with `&`. Excluded
  * pixels turn transparent, records name the mask, a bad mask exits 2, a file named as written wins.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
@@ -85,12 +87,11 @@ test("stage-source with a mask stages alpha 0 exactly where the mask excludes an
     const spec = join(w.dir, `still-${size}.json`);
     const frames = { width: size, height: size };
     await writeFile(spec, JSON.stringify({ kind: "still", assetId: "crate", frames }));
-    const r = await cli(
-      [
+    const r = await inProject(w.dir, () =>
+      cli([
         ...["stage-source", "--source", source, "--spec", spec, "--profile", w.profile],
         ...["--runs", w.runs, "--digital-source-type", "digitalCreation", "--json"],
-      ],
-      { cwd: w.dir },
+      ]),
     );
     assert.equal(r.code, 0, r.stdout + r.stderr);
     const run = doc(r.stdout);
@@ -122,13 +123,12 @@ test("turnaround --photo with a mask sends the masked pixels and records the mas
   await writeFile(join(w.dir, "scene.png"), bytes);
   const mask = maskPng(160, 160);
   await writeFile(join(w.dir, "m.png"), mask);
-  const r = await cli(
-    [
+  const r = await inProject(w.dir, () =>
+    cli([
       ...["turnaround", "--subject", "fern", "--photo", "scene.png#mask=m.png"],
       ...["--bible", w.bible, "--profile", w.profile, "--runs", w.runs, "--candidates", "1"],
       ...["--provider-script", SCRIPT, "--json"],
-    ],
-    { cwd: w.dir },
+    ]),
   );
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const run = doc(r.stdout);
@@ -148,12 +148,11 @@ test("import --sheet with a mask records the mask's path and sha256 beside the s
   const mask = encodePng({ width, height, data: new Uint8Array(width * height * 4).fill(255) });
   await writeFile(join(w.dir, "sheet.png"), png);
   await writeFile(join(w.dir, "m.png"), mask);
-  const r = await cli(
-    [
+  const r = await inProject(w.dir, () =>
+    cli([
       ...["import", "--sheet", "sheet.png#mask=m.png", "--profile", w.profile, "--asset", "fern"],
       ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports"), "--json"],
-    ],
-    { cwd: w.dir },
+    ]),
   );
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.deepEqual(doc(r.stdout)["sheet"].mask, { path: "m.png", sha256: sha256(mask) });
@@ -185,9 +184,9 @@ test("a mask of the wrong size, including no pixel, unreadable, or a malformed s
   ];
   for (const [option, args] of cases) {
     const extra = option === "--photo" ? ["--bible", w.bible, "--provider-script", SCRIPT] : [];
-    const r = await cli([...args, ...extra, "--profile", w.profile, "--runs", w.runs, "--json"], {
-      cwd: w.dir,
-    });
+    const r = await inProject(w.dir, () =>
+      cli([...args, ...extra, "--profile", w.profile, "--runs", w.runs, "--json"]),
+    );
     assert.equal(r.code, 2, `${args.join(" ")}: ${r.stdout}${r.stderr}`);
     const error = doc(r.stdout)["error"];
     assert.equal(error.code, "invalid_input");

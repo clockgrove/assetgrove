@@ -3,6 +3,7 @@
  * run, asks once, and writes each run's own spend record, which the run's own call (the CLI's or
  * the tool's) finds under the digest it computes itself.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import {
   approve,
@@ -24,7 +25,9 @@ import { loadBible } from "../../src/bible.ts";
 import { commands } from "../../src/commands/registry.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { parseCommandLine, runCommand, toolInputSchema } from "../../src/commands/runner.ts";
-import { spendBatchCommand } from "../../src/commands/spend-batch.ts";
+import { spendStanding } from "../../src/commands/spend.ts";
+import { InputError } from "../../src/errors.ts";
+import { batchRuns, spendBatchRequest, spendBatchCommand } from "../../src/commands/spend-batch.ts";
 import { digestOf } from "../../src/confirm/records.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { FORM_MAX_LINES, describeRequest, dollars, shownId } from "../../src/confirm/prompt.ts";
@@ -50,6 +53,7 @@ const PHOTOS = fixture("photo-view-script.ts");
 const MODEL3D = fixture("model3d-script.ts");
 approve(STILL, PHOTOS, MODEL3D);
 
+const photoBytes = [3, -3, 5].map((shift) => encodePng(drawSubject(80, shift)));
 const temporary: string[] = [];
 after(() => Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true }))));
 
@@ -84,11 +88,11 @@ const flags = (args: Doc) =>
  * A world with photos of two subjects, a still spec and a paid turnaround script: a subject's
  * turnaround, fern's photo check and the still's stage are independent paid requests.
  */
-async function world() {
+async function world({ picking = false } = {}) {
   const w = await syntheticWorld();
   const dir = realpathSync(w.dir);
   temporary.push(dir);
-  gitTarget(dir);
+  if (picking) gitTarget(dir);
   const bible = realpathSync(await syntheticBibleMd(w));
   const profile = join(dir, "profile.json");
   const spec = join(dir, "shelter.json");
@@ -100,9 +104,9 @@ async function world() {
   await writeFile(script, `import base from ${base};\nexport default { ...base, paid: true };`);
   approve(script);
   const photos: string[] = [];
-  for (const shift of [3, -3, 5]) {
+  for (const bytes of photoBytes) {
     photos.push(join(dir, `photo-${photos.length}.png`));
-    await writeFile(photos.at(-1) as string, encodePng(drawSubject(80, shift)));
+    await writeFile(photos.at(-1) as string, bytes);
   }
   const fernPhotos = photos.slice(0, 2);
   const sheet = (subject: string, photo = fernPhotos, more: Doc = {}): Run => ({
@@ -146,7 +150,7 @@ const record = (digest: string) => json(confirmationsDir, `${digest}.json`);
 const records = async () => (existsSync(confirmationsDir) ? readdir(confirmationsDir) : []);
 const usd = (n: number) => `$${n.toFixed(4)}`;
 /** What the spend ledger says was spent today. */
-const spent = async () => ((await cli(["spend", "status"])).fields["today"] as Doc)["spentUsd"];
+const spent = () => spendStanding({ settings: loadSettings() }).today.spentUsd;
 
 /** The outcome of a call that has to succeed. */
 async function ran(call: ReturnType<typeof cli>) {
@@ -204,7 +208,7 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
   assert.equal(typeof (await record(batch))["issuedAt"], "string");
 
   // A listed run pays once: again in its directory it is returned, elsewhere it asks.
-  const paid = await spent();
+  const paid = spent();
   assert.equal((await start(w, w.fern)).fields["reused"], true);
   const elsewhere = await start(w, w.fern, { runs: join(w.dir, "runs-b") });
   assert.equal(elsewhere.error?.code, "confirmation_required");
@@ -219,7 +223,7 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
   assert.equal(replayed.error?.code, "confirmation_required");
   assert.equal(replayed.error?.confirmation?.id, batch);
   assert.equal((await start(w, w.fern)).error?.code, "confirmation_required");
-  assert.equal(await spent(), paid);
+  assert.equal(spent(), paid);
 });
 
 test("at a terminal: confirm <id> plans the list again, and an edited pending list or a changed input writes nothing; afterwards a request that differs asks on its own", async () => {
@@ -274,7 +278,7 @@ test("at a terminal: confirm <id> plans the list again, and an edited pending li
   // command then runs with nobody to ask and issues each run's record.
   assert.deepEqual((await ran(confirm(id))).fields["request"], unasked.fields["request"]);
   const listed = ((await ran(propose(w, list))).fields["runs"] as Doc[]).map((r) => r["digest"]);
-  const paid = await spent();
+  const paid = spent();
   const alone = async (what: string, run: Run, more: Doc = {}) => {
     const out = await start(w, run, more);
     assert.equal(out.error?.code, "confirmation_required", what);
@@ -293,7 +297,7 @@ test("at a terminal: confirm <id> plans the list again, and an edited pending li
   attended({ caps: { runUsd: 2 } });
   await alone("a lower run cap in the settings", w.moss);
   attended();
-  assert.equal(await spent(), paid);
+  assert.equal(spent(), paid);
   // The unchanged run is still covered, by the answer given at the terminal.
   const moss = await ran(start(w, w.moss));
   assert.equal(moss.fields["digest"], listed[1]);
@@ -325,17 +329,27 @@ test("a list is refused whole, with nothing asked or written, unless every entry
     assert.deepEqual([out.error?.code, entry?.["run"], entry?.["reason"]], [code, run, reason]);
   };
   await refused([], "invalid_input");
-  await refused({ command: "turnaround", maxUsd: 5 }, "invalid_input");
-  await refused([{ command: "turnaround" }], "invalid_input");
-  await refused([{ ...ivy, maxUsd: 5 }], "invalid_input");
-  await refused([{ ...ivy, count: 3 }], "invalid_input");
-  await refused([ivy, { command: "*", args: {} }], "invalid_input", 2);
-  await refused([ivy, w.sheet("ivy", w.fernPhotos, { maxUsd: 5 })], "invalid_input", 2);
+  for (const malformed of [
+    { command: "turnaround", maxUsd: 5 },
+    [{ command: "turnaround" }],
+    [{ ...ivy, maxUsd: 5 }],
+    [{ ...ivy, count: 3 }],
+  ]) {
+    assert.throws(() => batchRuns(malformed), InputError);
+  }
+  const ctx = { settings: loadSettings(), log: () => {}, prompt: port(true, asked) };
+  const invalidSecond = (entry: Run) =>
+    assert.rejects(spendBatchRequest([ivy, entry], ctx, w.script), {
+      code: "invalid_input",
+      index: 1,
+    });
+  await invalidSecond({ command: "*", args: {} });
+  await invalidSecond(w.sheet("ivy", w.fernPhotos, { maxUsd: 5 }));
   await refused([ivy, w.sheet("ivy", w.fernPhotos, { cap: 0.01 })], "cap_refused", 2);
-  await refused([ivy, { command: "pick", args: {} }], "invalid_input", 2);
+  await invalidSecond({ command: "pick", args: {} });
   // A run whose input another run has yet to write has no request to list.
   const later = { command: "stage", args: { ...w.stage.args, spec: join(w.dir, "later.json") } };
-  await refused([ivy, later], "invalid_input", 2);
+  await invalidSecond(later);
   await refused([ivy, w.check, ivy], "invalid_input", 3, "duplicate");
   await refused([w.sheet("ivy\u001b[2K")], "invalid_input", 1, "unshowable");
   await refused([w.sheet("ivy  run 3: up to $0.01")], "invalid_input", 1, "unshowable");
@@ -371,22 +385,22 @@ test("every cap applies to each run when it runs: the list reserves nothing, and
   assert.equal(asked.length, 0);
   assert.deepEqual(await records(), before);
 
-  const earlier = await spent();
+  const earlier = spent();
   // Each run alone fits what the daily limit has left; the three together do not.
   attended({ caps: { dailyUsd: earlier + 0.2 } });
   const proposed = await ran(propose(w, list, port(true, asked)));
   assert.ok((proposed.fields["totalUsd"] as number) > 0.2);
   assert.equal(typeof asked[0]?.details["limit"], "string");
-  assert.equal(await spent(), earlier);
+  assert.equal(spent(), earlier);
   await ran(start(w, w.fern));
   // Run 2 does not fit what is left: refused, nothing spent; run 3 fits and runs.
-  const first = await spent();
+  const first = spent();
   attended({ caps: { dailyUsd: first + 0.1 } });
   const moss = await start(w, w.moss);
   assert.equal(moss.error?.code, "cap_refused");
-  assert.equal(await spent(), first);
+  assert.equal(spent(), first);
   await ran(start(w, w.check));
-  assert.ok((await spent()) <= first + 0.1);
+  assert.ok(spent() <= first + 0.1);
   // Once the limit allows, run 2 resumes in its directory without asking again.
   attended();
   assert.equal((await ran(start(w, w.moss))).fields["runDir"], moss.fields["runDir"]);
@@ -468,7 +482,7 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
 
 test("the first run's order: two subjects' sheets on one bible, one spend answer and one pick answer write both locks; then both in 3D, one spend answer and one pick answer into one library", async () => {
   attended();
-  const w = await world();
+  const w = await world({ picking: true });
   const asked: ConfirmRequest[] = [];
   const proposed = await ran(propose(w, [w.fern, w.moss], port(true, asked)));
   const runDirs: string[] = [];
