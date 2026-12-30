@@ -1,5 +1,11 @@
 # Assetgrove Make
 
+[![npm](https://img.shields.io/npm/v/@clockgrove/assetgrove-make)](https://www.npmjs.com/package/@clockgrove/assetgrove-make)
+[![Downloads](https://img.shields.io/npm/dm/@clockgrove/assetgrove-make)](https://www.npmjs.com/package/@clockgrove/assetgrove-make)
+[![CI](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml/badge.svg)](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/node/v/@clockgrove/assetgrove-make)](https://www.npmjs.com/package/@clockgrove/assetgrove-make)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
+
 Make pictures, speech and sound from your own Node program while it runs, with a spend cap. Results come back in memory; your program checks, stores and shows them.
 
 **Use this** when a server or tool needs a picture or a spoken line on demand. **Use [`@clockgrove/assetgrove`](https://github.com/clockgrove/assetgrove#readme) instead** to make a game's art ahead of time: it adds sprites, animation, 3D models, checks against your game's spec, picking by a person, and files in your repository. You don't need both; `assetgrove` already includes this code.
