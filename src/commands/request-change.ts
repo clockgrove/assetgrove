@@ -51,7 +51,7 @@ import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/raster.ts";
 import { fullFrameOf } from "../full-frame.ts";
 import { alphaThreshold, resolveStyle, type ResolvedStyle } from "../style.ts";
-import { compositeMasked, sameShape } from "../image/masked-edit.ts";
+import { compositeMasked, sameShape, spliceMasked } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
@@ -104,6 +104,7 @@ import { estimateClause, estimatedUsd, ledgerFor } from "../spend.ts";
 import { projectDir } from "../tree/project.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import { planTemplateDecisions, TemplateChooser } from "../animation/template-choice.ts";
+import { runOperation } from "../transform/run.ts";
 import type { TransformStep } from "../transform/types.ts";
 import type {
   AssetSpec,
@@ -330,7 +331,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   let jobs: PlanJob[];
   /** Whether a frame fix sends its region as a mask: its edit route's model takes one. */
   let frameMasks = false;
-  let frameStyle: ResolvedStyle | undefined;
+  let editStyle: ResolvedStyle | undefined;
   // Text a prompt carries besides the region notes: a frame fix names the family and the subject
   // (the asset id when the spec has no subject) in its template decision and fix prompt, and a 3D
   // round names the subject on its prompt's Subject: line, so the plan step checks them, free,
@@ -489,17 +490,19 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       fit = stillFrameOf(source.spec, source.profile, bytes);
     }
     const color = source.profile.style?.color;
+    const paletteStill = source.spec.kind === stillGenerator.kind && color?.rule === "palette";
     const needsPalette =
-      kind === "frame"
-        ? color?.rule === "palette" && color.palette === undefined
-        : fit !== undefined && stillFitNeedsPalette(source.profile);
+      ((kind === "frame" || paletteStill) &&
+        color?.rule === "palette" &&
+        color.palette === undefined) ||
+      (fit !== undefined && stillFitNeedsPalette(source.profile));
     if (needsPalette && bible === undefined) {
       const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
       biblePath = args.bible ?? (existsSync(projectBible) ? projectBible : undefined);
       if (biblePath !== undefined) bible = await loadStyleBible(biblePath);
     }
-    // Every frame repair applies the style. A still only needs it if the reply changes size.
-    if (kind === "frame") frameStyle = resolveStyle(source.profile.style, bible?.value.palette);
+    if (kind === "frame" || paletteStill)
+      editStyle = resolveStyle(source.profile.style, bible?.value.palette);
   }
   const reads: Record<string, string> = {};
   if (picked) reads["provenance"] = picked.path;
@@ -613,7 +616,10 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     sourceProvenance,
     stripFrame,
     stripAnchor: geometry?.anchor,
-    adoptedSteps: made !== version ? sourceProvenance?.steps : undefined,
+    adoptedSteps:
+      made !== version
+        ? sourceProvenance?.steps
+        : sourceProvenance?.steps?.filter((step) => step.op === "human-edit"),
     providers,
     capUsd,
     bible,
@@ -622,7 +628,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     changeQa,
     fit,
     frameMasks,
-    frameStyle,
+    editStyle,
     generators,
     work,
   };
@@ -848,7 +854,8 @@ and model checks on the edited image, and a core image kind's free transparency,
 palette checks (palette with a style bible). A still edit that comes back at another size than its
 frame (the spec's frame size, else the profile's, when the version is one such frame) is fitted to it
 by the still's own matte, fit and style steps first, its reasons and provenance (parameters.fit) naming
-both sizes; with no frame size it is kept as it came back. Exact checks and model checks with qualified stability can
+both sizes. Palette-bound stills always map the requested region to the palette in place, even without
+a frame size or provider mask. Other unframed replies keep their size. Exact checks and model checks with qualified stability can
 filter candidates. The run lists their rejections and writes only passing candidates as c<n>.<ext>
 with provenance, contact.png and compare.png. With paintedWords the vision
 route reads each edit's lettering, and filtered edits are kept as filtered-c<n>.<ext> for review.
@@ -1064,6 +1071,12 @@ version is appended with answers naming the requests. The run that made the asse
           sha256: sha256(maskBytes),
         };
       }
+      // A route without mask support still supplies only the requested palette pixels.
+      const region = mask
+        ? decodeImage(mask.bytes)
+        : job === "edit" && prepared.editStyle
+          ? await regionMask(regions, original.width, original.height)
+          : undefined;
       const editType = modelEditSourceType(sourceProvenance?.digitalSourceType);
       const frames = [
         ...new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : []))),
@@ -1129,7 +1142,7 @@ version is appended with answers naming the requests. The run that made the asse
                     subject,
                     index: f,
                     from: { neighbour: f > 1 ? f - 1 : Math.min(2, count) },
-                    style: prepared.frameStyle!,
+                    style: prepared.editStyle!,
                     call: caller,
                     // The decision chose the pin of every candidate's fix, so each candidate's
                     // provenance records it once, with its first fixed frame.
@@ -1243,8 +1256,7 @@ version is appended with answers naming the requests. The run that made the asse
             step = "edit fitting";
             let { image, decoded } = done;
             const seed = seedOf(`${runId}:${index}`);
-            // An edit of a framed still that came back at another size is fitted to the frame as a
-            // still is; one at the frame's size, or with no frame size, keeps its bytes.
+            // A resized framed still already gets its style during fitting.
             const fit = prepared.fit;
             let fitted:
               | { record: Record<string, unknown>; steps: TransformStep[]; bounds: Box }
@@ -1283,11 +1295,20 @@ version is appended with answers naming the requests. The run that made the asse
                 source: "deterministic",
               });
             }
-            // A masked edit is delivered in place: only the masked pixels are the result's,
-            // every other pixel the version's own, after any fit to the frame. A result of another
-            // shape is delivered as it came, so its checks (tiles:grid, frame-count) refuse it.
-            if (mask !== undefined && sameShape(original, decoded)) {
-              decoded = compositeMasked(original, decoded, decodeImage(mask.bytes));
+            let styleStep: TransformStep | undefined;
+            // Keep the raw backdrop for matte detection. Restore outside pixels after styling
+            // so even an earlier hand edit there survives byte for byte.
+            if (region && (prepared.editStyle || sameShape(original, decoded))) {
+              decoded = compositeMasked(original, decoded, region);
+              if (!fitted && prepared.editStyle) {
+                const styled = runOperation(
+                  [{ name: "edit", raster: decoded, mediaType: "image/png", meta: {} }],
+                  { op: "apply-style" },
+                  { style: prepared.editStyle },
+                );
+                styleStep = styled.step;
+                decoded = spliceMasked(original, styled.items[0]!.raster, region);
+              }
               image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
               // The staged bounds are the composite's own visible figure, not the fitted raster's
               // (docs/handoff.md); a full frame keeps the whole frame, as its fit gives.
@@ -1373,8 +1394,8 @@ version is appended with answers naming the requests. The run that made the asse
               prompt,
               parameters: {
                 changeOf: { asset: asset.assetId, version: version.sha256, answers },
-                ...(mask !== undefined && {
-                  mask: { path: mask.path, sha256: mask.sha256 },
+                ...(region !== undefined && {
+                  ...(mask && { mask: { path: mask.path, sha256: mask.sha256 } }),
                   composite: "masked pixels from the edit, every other pixel the version's own",
                 }),
                 ...(fitted !== undefined && { fit: fitted.record }),
@@ -1396,6 +1417,7 @@ version is appended with answers naming the requests. The run that made the asse
             };
             delete provenance.steps;
             const steps = [...(adoptedSteps ?? []), ...(fitted?.steps ?? [])];
+            if (styleStep) steps.push(styleStep);
             if (steps.length > 0) provenance.steps = steps;
             step = "edit comparison";
             made = {
