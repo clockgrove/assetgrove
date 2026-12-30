@@ -1,17 +1,11 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
-import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { encodePng } from "../../src/image/raster.ts";
 import { planStage } from "../../src/loop.ts";
 import { character3dGenerator } from "../../src/model3d/generator.ts";
 import { MODEL3D_FACING_OPERATION, defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
-import { PALETTE, drawSubject } from "../fixtures/synthetic.ts";
+import { PALETTE } from "../fixtures/synthetic.ts";
 
 const profile: TargetProfile = {
   name: "synthetic-grove-3d",
@@ -39,36 +33,22 @@ const spec: AssetSpec = {
   clips: ["idle"],
 } as AssetSpec;
 
-/** One reference of the subject, with its front view declared. */
-async function world() {
-  const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-facing-")));
-  await mkdir(join(dir, "refs"));
-  await writeFile(join(dir, "refs", "front.png"), encodePng(drawSubject(64, 0)));
-  const bible: StyleBible = {
-    version: "2026-11-15",
-    palette: PALETTE,
-    references: [{ path: "refs/front.png", role: "front", subject: "fern", view: "front" }],
-    perspective: "refs/perspective.png",
-    subjects: { fern: { description: "a lean grey fox" } },
-  };
-  return { dir, bible };
-}
-
-test("the facing decision is forecast for every candidate", async () => {
-  const w = await world();
+const bible: StyleBible = {
+  version: "2026-11-15",
+  palette: PALETTE,
+  references: [{ path: "refs/front.png", role: "front", subject: "fern", view: "front" }],
+  perspective: "refs/perspective.png",
+  subjects: { fern: { description: "a lean grey fox" } },
+};
+test("the facing decision is forecast for every candidate", () => {
   const plan = planStage({
     spec,
-    specDir: w.dir,
-    bible: w.bible,
-    bibleDir: w.dir,
+    bible,
     profile,
     routes: defaultRoutes,
-    provider: new ScriptedProvider({}),
     generators: [character3dGenerator],
-    runsDir: join(w.dir, "runs"),
     candidates: 2,
     capUsd: 5,
-    stateDir: join(w.dir, "state"),
   });
   const facing = plan.perCandidate.filter((c) => c.operation === MODEL3D_FACING_OPERATION);
   assert.equal(facing.length, 1);

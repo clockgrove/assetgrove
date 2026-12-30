@@ -96,8 +96,8 @@ function settlesOf(ledger: SpendLedger) {
     .filter((l) => l.op === "settle");
 }
 
-async function replay(usdPerCredit?: number) {
-  const { ledger, budget, caller } = setup(usdPerCredit === undefined ? {} : { usdPerCredit });
+async function replay() {
+  const { ledger, budget, caller } = setup();
   const records = [];
   for (let i = 0; i < CREDITS.length; i++)
     records.push(await call(caller, runDir(), `r-000000000000000${i}`, `lantern ${i}`));

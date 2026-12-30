@@ -66,7 +66,8 @@ test("a candidate left as a Git LFS pointer stops the eval before any provider c
     join(f.root, "b.png"),
     `version https://git-lfs.github.com/spec/v1\noid sha256:${"a".repeat(64)}\nsize 42\n`,
   );
-  const scripted = new ScriptedProvider({});
+  const unexpected = (): never => assert.fail("evaluation called a provider");
+  const scripted = new ScriptedProvider({ image: unexpected, vision: unexpected });
   await assert.rejects(
     evaluateIdentity({
       biblePath: f.woodland,
