@@ -2,6 +2,12 @@
 
 # @clockgrove/assetgrove-godot
 
+[![npm](https://img.shields.io/npm/v/@clockgrove/assetgrove-godot)](https://www.npmjs.com/package/@clockgrove/assetgrove-godot)
+[![Downloads](https://img.shields.io/npm/dm/@clockgrove/assetgrove-godot)](https://www.npmjs.com/package/@clockgrove/assetgrove-godot)
+[![CI](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml/badge.svg)](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/node/v/@clockgrove/assetgrove-godot)](https://www.npmjs.com/package/@clockgrove/assetgrove-godot)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
+
 After settings approval, `extensions add godot` copies the installed pack’s `assetgrove-godot` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add godot` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
 
 Hand generated assets to a Godot 4 project as real Godot resources: SpriteFrames, TileSets, imported `.glb` models and sound settings, built by a pinned headless Godot.

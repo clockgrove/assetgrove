@@ -2,6 +2,12 @@
 
 # @clockgrove/assetgrove-tiles
 
+[![npm](https://img.shields.io/npm/v/@clockgrove/assetgrove-tiles)](https://www.npmjs.com/package/@clockgrove/assetgrove-tiles)
+[![Downloads](https://img.shields.io/npm/dm/@clockgrove/assetgrove-tiles)](https://www.npmjs.com/package/@clockgrove/assetgrove-tiles)
+[![CI](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml/badge.svg)](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/node/v/@clockgrove/assetgrove-tiles)](https://www.npmjs.com/package/@clockgrove/assetgrove-tiles)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
+
 After settings approval, `extensions add tiles` copies the installed pack’s `assetgrove-tiles` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add tiles` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
 
 Tile sheets as assets: generated autotile terrain sets, object tiles, and imported bought or hand-drawn sheets.

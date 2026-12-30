@@ -2,6 +2,12 @@
 
 # @clockgrove/assetgrove-icons
 
+[![npm](https://img.shields.io/npm/v/@clockgrove/assetgrove-icons)](https://www.npmjs.com/package/@clockgrove/assetgrove-icons)
+[![Downloads](https://img.shields.io/npm/dm/@clockgrove/assetgrove-icons)](https://www.npmjs.com/package/@clockgrove/assetgrove-icons)
+[![CI](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml/badge.svg)](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/node/v/@clockgrove/assetgrove-icons)](https://www.npmjs.com/package/@clockgrove/assetgrove-icons)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
+
 After settings approval, `extensions add icons` copies the installed pack’s `assetgrove-icons` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add icons` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
 
 One icon per asset, at one size, checked for contrast against the backgrounds it will sit on.
