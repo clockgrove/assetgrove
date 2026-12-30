@@ -19,7 +19,8 @@ import { encodeOgg } from "../../src/audio/ogg.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { sha256 } from "../../src/request.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import type { TempProject } from "../../src/testing/index.ts";
 import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
@@ -94,7 +95,7 @@ async function pickAll(project: TempProject, runs: Record<string, string>) {
 }
 
 test("the default init profile picks a hand-made WAV with only loudness declared", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const init = await project.cli(["init", "--directory", project.dir, "--json"]);
     assert.equal(init.code, 0, init.stdout + init.stderr);
@@ -134,7 +135,7 @@ test("the default init profile picks a hand-made WAV with only loudness declared
 });
 
 test("a WAV sfx and ambience stage with no key, pass their exact checks, pick with one pick --batch confirmation into the audio hand-off and are credited with their declared origin", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const stage = await setup(project);
     const origin = join(project.dir, "origin.json");
@@ -200,7 +201,7 @@ test("a WAV sfx and ambience stage with no key, pass their exact checks, pick wi
 });
 
 test("a silent sfx fails its exact checks, and a truncated WAV or M4A is refused, each exiting 2 with nothing staged", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const stage = await setup(project);
     const r = await stage("blip", "blip.wav", encodeWav(tone(0.6, 0)));
@@ -226,7 +227,7 @@ test("a silent sfx fails its exact checks, and a truncated WAV or M4A is refused
 test("an Ogg music loop and an M4A sfx decode through the approved FFmpeg, stage with no key and pick into the audio hand-off", {
   skip: executable === undefined && "no ffmpeg on PATH, which decodes an Ogg or M4A",
 }, async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const decode = decodeToolIdentity(executable!, project.dir);
     const encode = aacToolIdentity(executable!, project.dir);

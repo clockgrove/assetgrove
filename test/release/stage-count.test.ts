@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { audioProject, cleanAudioProjects, cli, doc } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
+import { cli } from "../../src/testing/cli.ts";
 
 const script = fileURLToPath(new URL("../fixtures/speech-script.ts", import.meta.url));
 approve(script);
@@ -40,7 +41,7 @@ async function command(spec: Record<string, unknown>) {
 async function stage(args: string[]) {
   const result = await cli(args);
   assert.equal(result.code, 0, result.stdout + result.stderr);
-  return doc(result);
+  return JSON.parse(result.stdout);
 }
 
 test("audition reuses the finished run without spending again", async () => {
@@ -90,7 +91,7 @@ test("single candidate is implicit for a conversation", async () => {
 test("invalid speech count is refused for two voices", async () => {
   const result = await cli([...(await command(audition)), "--candidates", "3"]);
   assert.equal(result.code, 2);
-  assert.equal(doc(result)["error"].code, "invalid_input");
+  assert.equal(JSON.parse(result.stdout)["error"].code, "invalid_input");
 });
 
 test("ordinary stage requests still default to four candidates", async () => {

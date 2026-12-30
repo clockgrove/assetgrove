@@ -10,7 +10,8 @@ import { replaceImage } from "../../src/model3d/lookdev/edit.ts";
 import { renderTurntable, renderView } from "../../src/model3d/render.ts";
 import { boundsOf, posedPrimitives } from "../../src/model3d/scene.ts";
 import { usdzOf } from "../../src/model3d/usdz.ts";
-import { sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 
 const red = [1, 0, 0];
@@ -30,7 +31,7 @@ function lamp(factor?: number[], mapped = false) {
 }
 
 test("sprite matches white-mapped emission pixel for pixel", async (t) => {
-  const project = tempProject();
+  const project = sourceProject();
   t.after(() => project.close());
   const dir = await realpath(await mkdtemp(join(tmpdir(), "glow-")));
   const spec = join(dir, "spec.json");

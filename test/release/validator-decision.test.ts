@@ -148,7 +148,7 @@ async function validate(mode: Parameters<typeof stageValidator>[0]) {
 
 for (const mode of ["embedded", "sidecar"] as const) {
   test(`validator receives one key-free judgement and records it in ${mode} provenance`, async () => {
-    const { result, observed, requests, run, latest } = await validate(mode);
+    const { result, observed, requests, run, latest, runDir, targetDir } = await validate(mode);
     assert.deepEqual(observed, {
       reply: { answer },
       second: { refusal: "limit_reached" },
@@ -167,6 +167,7 @@ for (const mode of ["embedded", "sidecar"] as const) {
     assert.equal(decision.call.model, route.model);
     assert.deepEqual(decision.call.referenceHashes, [sha256(written)]);
     assert.equal(decision.call.costUsd, route.estimatedCostUsd);
+    if (mode === "sidecar") await checkRepeatPick(runDir, targetDir);
   });
 }
 
@@ -191,8 +192,8 @@ test("validator decisions respect the invocation's work item limit", async () =>
   assert.equal(requests.length, 0);
 });
 
-test("an accepted validator refusal on repeat pick keeps the current sidecar bound", async () => {
-  const { runDir, targetDir } = await validate("sidecar");
+// An accepted refusal on repeat pick must keep the current sidecar bound.
+async function checkRepeatPick(runDir: string, targetDir: string) {
   const fail = () => assert.fail();
   const result = await pick({
     runDir,
@@ -210,7 +211,7 @@ test("an accepted validator refusal on repeat pick keeps the current sidecar bou
     mediaType: "image/png",
   });
   assert.equal(record.validatorDecision, undefined);
-});
+}
 
 test("an atlas-only pick records the validator decision beside the media and preserves the atlas", async () => {
   const { result } = await validate("atlas");

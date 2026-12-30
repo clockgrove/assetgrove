@@ -8,14 +8,15 @@ import { BLOCK } from "../../src/gitlfs.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { parseCard } from "../../src/library/card.ts";
 import { DIGITAL_SOURCE_TYPES as types, readDigitalSourceType } from "../../src/metadata.ts";
-import { sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import { flat, script, walkStrip } from "../fixtures/request-change.ts";
 
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 const mark = async (path: string) => readDigitalSourceType(await readFile(path), "image/png");
 
 async function stage(t: TestContext, mode: string, type = "digitalCreation") {
-  const project = tempProject();
+  const project = sourceProject();
   t.after(() => project.close());
   const file = (name: string) => join(project.dir, name);
   const cli = async (...args: string[]) => {

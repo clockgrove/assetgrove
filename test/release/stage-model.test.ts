@@ -1,6 +1,6 @@
 import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,12 +21,12 @@ approve(script);
 const pro = "google/gemini-3-pro-image";
 const gpt = "openai/gpt-image-2.6-sunburst";
 
-async function fixture() {
+async function inputs() {
   const world = await syntheticWorld();
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  const runs = join(world.dir, "comparisons");
+
   await writeFile(
     spec,
     JSON.stringify({
@@ -39,7 +39,14 @@ async function fixture() {
   await writeStyleBible(bible, world.bible);
   configureStill(world.profile, "props");
   await writeFile(profile, JSON.stringify(world.profile));
-  const args = { spec, bible, profile, runs, candidates: 1 };
+  return { spec, bible, profile, dir: world.dir };
+}
+
+let shared: ReturnType<typeof inputs> | undefined;
+async function fixture() {
+  const { spec, bible, profile, dir } = await (shared ??= inputs());
+  const target = realpathSync(await mkdtemp(join(dir, "target-")));
+  const args = { spec, bible, profile, runs: target + "-runs", candidates: 1 };
   const stage = (...flags: string[]) =>
     cli([
       "stage",
@@ -49,7 +56,7 @@ async function fixture() {
       "--json",
       ...flags,
     ]);
-  return { args, stage, target: realpathSync(world.targetDir) };
+  return { args, stage, target };
 }
 
 const pick = (dir: string, id: string, target: string) =>

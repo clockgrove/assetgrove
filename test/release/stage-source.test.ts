@@ -10,7 +10,8 @@ import { test } from "node:test";
 import { BLOCK } from "../../src/gitlfs.ts";
 import { decodeImage } from "../../src/image/raster.ts";
 import { readAseprite } from "../../src/source/aseprite.ts";
-import { asepriteFile, fernAseprite, sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { asepriteFile, fernAseprite, sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import type { CliResult } from "../../src/testing/index.ts";
 
 const fixture = join(import.meta.dirname, "..", "fixtures", "aseprite", "fern.aseprite");
@@ -74,7 +75,7 @@ test("stage-source automatically archives its candidate for runs fetch", async (
 });
 
 test("stage-source renders a tag of the fixture as a strip with its editable source recorded", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const s = await setup();
     const { runDir, candidate } = await candidateOf(await project.cli(stageArgs(s, fixture)));
@@ -111,7 +112,7 @@ test("stage-source renders a tag of the fixture as a strip with its editable sou
 });
 
 test("a file with no tags stages every frame", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const s = await setup({ animationFamily: "anything" });
     const file = join(s.dir, "plain.aseprite");
@@ -139,7 +140,7 @@ test("a file with no tags stages every frame", async () => {
 });
 
 test("a spec's frames take precedence over the profile's frame size for a strip, and a count that differs from the tag exits 2", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const frames = { count: 3, width: 16, height: 16, durationMs: 250 };
     const s = await setup({ animationFamily: "anything", frames });
@@ -170,7 +171,7 @@ test("a spec's frames take precedence over the profile's frame size for a strip,
 });
 
 test("a missing tag, a size mismatch and a non-strip spec exit 2", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const missing = await setup({ animationFamily: "run" });
     const r = await project.cli(stageArgs(missing, fixture));
@@ -190,7 +191,7 @@ test("a missing tag, a size mismatch and a non-strip spec exit 2", async () => {
 });
 
 test("a staged source is pickable, and an edited source picks as a new version whose lineage names it", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     project.writeSettings();
     await writeFile(join(project.dir, ".gitattributes"), BLOCK);

@@ -87,7 +87,9 @@ const still: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle
 test("cutout: one decision per candidate on the source and the cut-out over a contrasting colour; a yes filters the candidate", async () => {
   const w = await world();
   const p = provider([1]);
-  const { run } = await stage(options(w, p, [...VISION, CUTOUT], still));
+  const paid = options(w, p, [...VISION, CUTOUT], still);
+  const forecast = planStage(paid);
+  const { run } = await stage(paid);
   const asked = p.calls.filter((c) => c.kind === "decide" && c.request.operation === "cutout");
   assert.equal(asked.length, 4, "one call per candidate");
   for (const c of asked) {
@@ -103,20 +105,15 @@ test("cutout: one decision per candidate on the source and the cut-out over a co
     const r = c.reasons.find((x) => x.check === "cutout");
     assert.ok(r && r.passed && r.source === "decision" && !r.shadow);
   }
-});
 
-test("cutout: each call counts against the run's spend and is forecast with the candidate", async () => {
-  const w = await world();
-  const p = provider([]);
-  const forecast = planStage(options(w, p, [...VISION, CUTOUT], still));
+  // Compare the forecast and actual charge against the same decisions made for free.
   assert.equal(forecast.perCandidate.filter((c) => c.operation === CUTOUT_OPERATION).length, 1);
   const planned = forecast.perCandidate.filter((c) => c.operation === CUTOUT_OPERATION);
   assert.equal(forecast.requested, 4);
   assert.equal(planned[0]!.estimatedCostUsd, 0.001);
-  const { run } = await stage(options(w, p, [...VISION, CUTOUT], still));
   const freeProvider = scriptedProvider({
     drawFrame: () => withShadow(),
-    cutout: () => 0.1,
+    cutout: (i) => (i === 1 ? 0.9 : 0.1),
     cutoutCostUsd: 0,
   });
   const free = await stage(options(w, freeProvider, [...VISION, CUTOUT], still));
