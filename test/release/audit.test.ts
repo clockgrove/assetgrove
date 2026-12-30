@@ -7,14 +7,14 @@ import "../fixtures/env.ts";
 import { ledger as spendLog, paidScript, promptTarget } from "../fixtures/project-spend.ts";
 import { approve, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { replaceEnv } from "../../src/env.ts";
 import {
   SET_CONSISTENCY_BAR,
   judgeScores,
@@ -32,7 +32,7 @@ import {
   MIN_REPEATS,
 } from "../../src/qa/stability.ts";
 import { defaultRoutes } from "../../src/routes.ts";
-import { cli as inProcess } from "../../src/testing/cli.ts";
+import { cli, type CliCallResult } from "../../src/testing/cli.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { overlap } from "../fixtures/overlap.ts";
 import { drawSubject, withComment } from "../fixtures/synthetic.ts";
@@ -40,7 +40,14 @@ import { drawSubject, withComment } from "../fixtures/synthetic.ts";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const lib = fixtureLibrary({ bulk: 6 });
 const work = await mkdtemp(join(tmpdir(), "assetgrove-audit-"));
+const cwd = process.cwd();
+const restoreEnv = replaceEnv({ ...process.env, VERCEL_AI_GATEWAY_API_KEY: undefined });
+before(() => {
+  process.chdir(lib.dir);
+});
 after(async () => {
+  restoreEnv();
+  process.chdir(cwd);
   await rm(lib.dir, { recursive: true, force: true });
   await rm(work, { recursive: true, force: true });
 });
@@ -109,29 +116,8 @@ const calls = () =>
         .map((l) => JSON.parse(l) as { kind: string; operation?: string })
     : [];
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((done) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), ...args],
-      { cwd: lib.dir, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
+const doc = (r: CliCallResult): Record<string, any> => JSON.parse(r.stdout);
 
 /** Every file under `dir` with its sha256, so a test can tell nothing was written there. */
 function snapshot(dir: string): Record<string, string> {
@@ -359,7 +345,7 @@ test("an audit sends every member's style and identity calls at once, with the s
   approve(held);
   const flags = ["--target", lib.dir, "--json", "--provider-script"];
   const run = async (runs: string, p: string) =>
-    doc(await inProcess(["audit", SET, "--runs", join(work, runs), ...flags, p]));
+    doc(await cli(["audit", SET, "--runs", join(work, runs), ...flags, p]));
   const serial = await run("runs-serial", script);
   overlap.expect(12);
   const together = await run("runs-held", held);
@@ -378,13 +364,13 @@ test("audit preview and prompt target use the project profile", async (t) => {
   );
   const flags = paidScript(join(work, "paid.mjs"), script);
   const args = ["audit", SET, "--target", lib.dir, "--runs", join(work, "paid"), ...flags];
-  const dry = await inProcess([...args, "--dry-run"]);
+  const dry = await cli([...args, "--dry-run"]);
   assert.equal(dry.code, 3, dry.stdout);
   assert.equal(doc(dry).error.code, "cap_refused");
   assert.equal(doc(dry).spend.project.remainingUsd, 0.001);
   writeFileSync(target, original);
   const before = spendLog();
-  await inProcess(args);
+  await cli(args);
   promptTarget(before, target);
 });
 
@@ -399,7 +385,7 @@ test("exempt commands ignore a project limit", async () => {
     ["library", "judge-stale", ...target],
     ["identity-check", "--bible", join(art, "BIBLE.md")],
   ]) {
-    const dry = await inProcess([...args, ...flags, "--dry-run"]);
+    const dry = await cli([...args, ...flags, "--dry-run"]);
     assert.equal(dry.code, 0, dry.stdout);
     assert.equal(doc(dry).spend.target, null);
     assert.equal(doc(dry).spend.project, null);

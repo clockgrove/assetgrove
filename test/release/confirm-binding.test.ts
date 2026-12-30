@@ -5,6 +5,7 @@
  * a plan's confirmation covers one apply run of the plan file its run saved; a declined request
  * stays pending for `assetgrove confirm <id>`; and a write's digest covers its frame files.
  */
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import {
@@ -27,13 +28,15 @@ import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { planDigest } from "../../src/planning.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 import {
   shelterSpec,
   syntheticProfile,
   syntheticWorld,
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
+
+isolatedCli();
 
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const synthetic = fileURLToPath(new URL("../fixtures/synthetic.ts", import.meta.url));
@@ -107,7 +110,7 @@ async function stageArgs(round: number) {
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeFile(spec, JSON.stringify({ ...shelterSpec, frames: { count: 2 } }));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   const provider = await paidScript(world.dir);
@@ -301,7 +304,10 @@ async function confirmedWrite(profile = syntheticProfile()) {
   const target = join(root, "target");
   gitTarget(target);
   approveProfile(profile, { targetDir: target });
-  await writeFile(join(root, "sheet.png"), syntheticSheet().png);
+  await writeFile(
+    join(root, "sheet.png"),
+    syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 2), columns: 5 }).png,
+  );
   await writeFile(join(root, "profile.json"), JSON.stringify(profile));
   const imported = await inProcess([
     ...["import", "--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],

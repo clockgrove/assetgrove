@@ -1,12 +1,11 @@
 import "../fixtures/env.ts";
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
+import { cli } from "../../src/testing/cli.ts";
 import { importSheet, readImport, writeFamilies } from "../../src/sheet/import.ts";
 import { parseCard, rewriteMachineFields, writeCard } from "../../src/library/card.ts";
 import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
@@ -132,7 +131,7 @@ test("origin input rejects empty evidence, third-party records without their sou
   assert.deepEqual(originOf({}), { kind: "unknown" });
 });
 
-test("import CLI reads origin evidence and binds the file bytes into its plan", async () => {
+test("import CLI reads origin evidence and binds the file bytes into its plan", async (t) => {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-origin-cli-")));
   await writeFile(join(root, "sheet.png"), syntheticSheet().png);
   await writeFile(join(root, "profile.json"), JSON.stringify(libraryProfile()));
@@ -145,7 +144,6 @@ test("import CLI reads origin evidence and binds the file bytes into its plan", 
   const originPath = join(root, "origin.json");
   await writeFile(originPath, JSON.stringify(record));
   const flags = [
-    fileURLToPath(new URL("../../src/cli.ts", import.meta.url)),
     "import",
     "--sheet",
     join(root, "sheet.png"),
@@ -162,22 +160,23 @@ test("import CLI reads origin evidence and binds the file bytes into its plan", 
     join(root, "imports"),
     "--json",
   ];
-  const cli = (extra: string[]) =>
-    JSON.parse(
-      execFileSync(process.execPath, [...flags, ...extra], {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 60000,
-        env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" },
-      }),
-    );
-  const first = cli(["--dry-run"]);
+  const cwd = process.cwd();
+  process.chdir(root);
+  t.after(() => process.chdir(cwd));
+  const runImport = async (extra: string[]) => {
+    const result = await cli([...flags, ...extra], {
+      env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" },
+    });
+    assert.equal(result.code, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const first = await runImport(["--dry-run"]);
   assert.ok(first.inputs.origin);
   await writeFile(originPath, JSON.stringify({ ...record, evidence: "Revised grant text." }));
-  const second = cli(["--dry-run"]);
+  const second = await runImport(["--dry-run"]);
   assert.notEqual(second.inputs.origin, first.inputs.origin);
   assert.notEqual(second.digest, first.digest);
-  const imported = cli([]);
+  const imported = await runImport([]);
   assert.deepEqual(imported.origin, { ...record, evidence: "Revised grant text." });
 });
 

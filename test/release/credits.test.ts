@@ -2,7 +2,7 @@ import { writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,13 +15,13 @@ import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { fixtureLibrary, libraryProfile } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 
 const CREDIT = "Fern sprites by Example Artist";
 const FAMILIES = { idle: [1, 2, 3, 4], "walk-right": [5, 6, 7, 8, 9, 10] };
 
 /** A Git target with a synthetic third-party sheet imported, and a hand-off of some of its families. */
-async function target(redistribution: "yes" | "no" = "yes") {
+async function project() {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
   gitTarget(root);
   const profile = libraryProfile();
@@ -29,8 +29,13 @@ async function target(redistribution: "yes" | "no" = "yes") {
   profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
   mkdirSync(join(root, ".assetgrove"), { recursive: true });
   await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
+  return { root, profile };
+}
+
+async function target(redistribution: "yes" | "no" = "yes") {
+  const { root, profile } = await project();
   const { importDir, grouping } = await importSheet({
-    sheet: syntheticSheet().png,
+    sheet: syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 2), columns: 5 }).png,
     sheetPath: "synthetic.png",
     tool: "synthetic-editor",
     assetId: "fern",
@@ -67,6 +72,10 @@ async function target(redistribution: "yes" | "no" = "yes") {
         unassigned: [],
       },
     });
+  return { ...reports(root), handOff };
+}
+
+function reports(root: string) {
   const read = async () => ({
     json: JSON.parse(
       await readFile(join(root, "assets", "credits.report.json"), "utf8"),
@@ -80,7 +89,20 @@ async function target(redistribution: "yes" | "no" = "yes") {
     > & {
       error?: { code: string; problems?: unknown[] };
     };
-  return { root, handOff, read, run };
+  return { root, read, run };
+}
+
+let populated: Promise<string> | undefined;
+async function twoAssets() {
+  populated ??= target().then(async (t) => {
+    await t.handOff("idle", "walk-right");
+    return t.root;
+  });
+  const source = await populated;
+  const { root } = await project();
+  for (const name of ["assets", "manifests"])
+    await cp(join(source, name), join(root, name), { recursive: true });
+  return reports(root);
 }
 
 const sha256Of = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -89,7 +111,7 @@ const entry = (report: CreditsReport, asset: string) =>
   report.assets.find((a) => a.asset === asset);
 
 /** The credits report's problems and rewrites that `library check` names. */
-async function check(t: Awaited<ReturnType<typeof target>>) {
+async function check(t: ReturnType<typeof reports>) {
   const out = await t.run(["library", "check"]);
   return {
     problems: ((out.error?.problems ?? []) as { file: string; reference?: string }[])
@@ -185,8 +207,7 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
 });
 
 test("each credit line is listed once, however many assets require it", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
+  const t = await twoAssets();
   const { json, md } = await t.read();
   assert.deepEqual(
     json.assets.map((a) => [a.asset, a.attribution]),
@@ -232,8 +253,7 @@ test("a hand-off adds its asset to the report and storage set updates its level"
 });
 
 test("library check names an asset removed by hand, and rebuild drops it from the report", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
+  const t = await twoAssets();
   const assets = join(t.root, "assets");
   for (const name of await readdir(assets)) {
     if (name.startsWith("fern-walk-right")) await rm(join(assets, name), { recursive: true });
@@ -274,8 +294,7 @@ test("an AI source type outranks a human-made declaration: the asset is generate
 });
 
 test("library check ignores line endings, names a changed Markdown row and rejects a JSON that is not a report", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
+  const t = await twoAssets();
   const json = join(t.root, "assets", "credits.report.json");
   const md = join(t.root, "assets", "credits.report.md");
   const { md: text } = await t.read();
@@ -350,16 +369,14 @@ test("a delegated confirmation is listed with who delegated it, apart from Asset
 });
 
 test("the report counts assets per licence, in JSON and Markdown", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
+  const t = await twoAssets();
   const { json, md } = await t.read();
   assert.deepEqual(json.licenses, [{ license: "MIT", assets: 2 }]);
   assert.ok(md.split("\n").includes("- MIT: 2 assets"));
 });
 
 test("library check names an asset whose new field changed in the JSON report", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
+  const t = await twoAssets();
   const { json } = await t.read();
   const changed = structuredClone(json);
   changed.assets[0]!.animationFamily = "run";
@@ -368,8 +385,7 @@ test("library check names an asset whose new field changed in the JSON report", 
 });
 
 test("library check rewrites per-licence counts a merge left short", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
+  const t = await twoAssets();
   const { json, md } = await t.read();
   await writeFile(
     join(t.root, "assets", "credits.report.json"),

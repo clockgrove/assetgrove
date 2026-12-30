@@ -3,6 +3,7 @@
  * from the real commands (stage, pick, pick --batch, approve, settings change and an unapproved
  * validator), each asked of an injected port that records it and answers yes.
  */
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approve, settingsPath, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -32,6 +33,8 @@ import { editedChange, plainBinding, settingsRequest, shortIds } from "../../src
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
+isolatedCli();
+
 const free = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 
 /** A port that answers yes and the first choice, keeping each request it is asked. */
@@ -57,7 +60,7 @@ async function stage(round: number, port: ConfirmPort, candidates = 1) {
   const [spec, bible, profile] = ["spec.json", "BIBLE.md", "profile.json"].map((n) =>
     join(n === "BIBLE.md" ? world.bibleDir : world.dir, n),
   ) as [string, string, string];
-  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeFile(spec, JSON.stringify({ ...shelterSpec, frames: { count: 2 } }));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   const staged = await cli(

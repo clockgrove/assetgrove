@@ -186,7 +186,7 @@ test("headless, a tool runs only with a settings approval; it runs in scratch wi
 
 test("with ownConfig, a tool's config directories are its run's own, outside scratch and removed after it", async () => {
   const { script } = await packScript();
-  const dir = await project();
+  const dir = await temp("assetgrove-tools-");
   const runner = (): ToolRunner =>
     toolRunner({ pack: "tooler", tools: tools(process.execPath), gate: gate(), projectDir: dir });
   const id = await askedId(runner()("tooler:node", { args: [script] }));
@@ -325,7 +325,7 @@ test("a script named after an option's = or under a named directory is hashed, t
 test("a person's approval holds while the bytes hold and lapses when the script changes", async () => {
   useAttended();
   const { script, marker } = await packScript();
-  const dir = await project();
+  const dir = await temp("assetgrove-tools-");
   let asked = 0;
   const prompt: ConfirmPort = {
     method: "tty",
@@ -476,11 +476,10 @@ test("pick checks a required tool setting only for an applicable preset without 
 
 test("a preset's tool output reaches the target only through the hand-off's path checks", async () => {
   const { script } = await packScript();
-  const probe = await toolHandoff("engine/seen.json", script);
-  const id = await askedId(writeToTarget(probe));
+  const write = await toolHandoff("engine/seen.json", script);
+  const id = await askedId(writeToTarget(write));
   approveCommand({ hash: id, kind: "tool", argv: [process.execPath, script] });
 
-  const write = await toolHandoff("engine/seen.json", script);
   const result = await writeToTarget(write);
   const built = result.handoff.find((h) => h.preset === "tooler:build");
   assert.deepEqual(built?.files, ["engine/seen.json"]);

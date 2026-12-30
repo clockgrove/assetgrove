@@ -14,7 +14,7 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { TargetProfile } from "../../src/types.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
 function profile(): TargetProfile {
@@ -26,7 +26,7 @@ test("animation-qa on an import asks the holes decision on every frame, before a
   const targetDir = join(root, "target");
   await mkdir(targetDir);
   approveProfile(syntheticProfile(), { targetDir });
-  const sheet = syntheticSheet();
+  const sheet = syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 2) });
   const { record, importDir } = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
     sheet: sheet.png,

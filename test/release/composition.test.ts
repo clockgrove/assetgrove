@@ -3,6 +3,7 @@
  * landmarks in the plan and the request digest, the reference in the image request on both
  * layouts, and the landmark check's results in the candidate's QA reasons and provenance.
  */
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -29,6 +30,8 @@ import {
   resolveRoute,
 } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
+import { planStaged, runStage } from "../../src/commands/stage.ts";
+import { context } from "../fixtures/request-change.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, Landmark } from "../../src/types.ts";
 import {
@@ -39,6 +42,8 @@ import {
   syntheticWorld,
 } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
+
+isolatedCli();
 
 const LANDMARKS: Landmark[] = [
   { name: "gate", x: 20, y: 160, tolerance: 20 },
@@ -75,28 +80,42 @@ test("stage --dry-run lists the composition reference and its landmarks, plans t
   const bible = await syntheticBibleMd(w);
   const profile = join(w.dir, "profile.json");
   await writeFile(profile, JSON.stringify(syntheticProfile()));
-  const dry = async (s: AssetSpec, json = true) => {
-    await writeFile(join(w.dir, "spec.json"), JSON.stringify(s));
-    const flags = ["--spec", join(w.dir, "spec.json"), "--bible", bible, "--profile", profile];
-    return cli(["stage", ...flags, "--dry-run", ...(json ? ["--json"] : [])]);
+  const specPath = join(w.dir, "spec.json");
+  const args = { spec: specPath, bible, profile, dryRun: true };
+  const ctx = context();
+  await writeFile(specPath, JSON.stringify(spec()));
+  const out = await runStage(args, ctx);
+  assert.equal(out.exitCode, 0, out.human);
+  const stripRun = async (strip: AssetSpec) => {
+    await writeFile(specPath, JSON.stringify(strip));
+    return cli([
+      "stage",
+      "--spec",
+      specPath,
+      "--bible",
+      bible,
+      "--profile",
+      profile,
+      "--dry-run",
+      "--json",
+    ]);
   };
-  const out = await dry(spec());
-  assert.equal(out.code, 0, out.stdout + out.stderr);
-  const doc = JSON.parse(out.stdout);
+  const doc = out.fields as {
+    plan: { composition: unknown; perCandidate: { operation: string }[] };
+    inputs: object;
+    digest: string;
+  };
   assert.deepEqual(doc.plan.composition, { image: "layout.png", landmarks: LANDMARKS });
-  const ops = doc.plan.perCandidate.map((c: { operation: string }) => c.operation);
-  assert.equal(ops.filter((o: string) => o === LANDMARK_OPERATION).length, 4);
+  assert.equal(doc.plan.perCandidate.filter((c) => c.operation === LANDMARK_OPERATION).length, 4);
   assert.ok(Object.keys(doc.inputs).includes("spec/composition.image"));
-  const human = await dry(spec(), false);
-  assert.equal(human.code, 0, human.stdout + human.stderr);
-  assert.ok(human.stdout.includes("layout.png"));
-  // A moved landmark, or another layout image, is another request.
-  const moved = JSON.parse((await dry(spec([LANDMARKS[0]!, { ...LANDMARKS[1]!, x: 151 }]))).stdout);
-  assert.notEqual(moved.digest, doc.digest);
+  assert.ok(out.human.includes("layout.png"));
+  await writeFile(specPath, JSON.stringify(spec([LANDMARKS[0]!, { ...LANDMARKS[1]!, x: 151 }])));
+  assert.notEqual((await planStaged(args, ctx)).digest, doc.digest);
+  await writeFile(specPath, JSON.stringify(spec()));
   await writeFile(join(w.dir, "layout.png"), layoutPng(2));
-  assert.notEqual(JSON.parse((await dry(spec())).stdout).digest, doc.digest);
+  assert.notEqual((await planStaged(args, ctx)).digest, doc.digest);
   // Only a still takes one.
-  const strip = await dry({
+  const strip = await stripRun({
     ...spec(),
     kind: "sprite-strip",
     animationFamily: "idle",

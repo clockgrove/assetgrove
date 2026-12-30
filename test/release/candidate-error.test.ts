@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
@@ -15,7 +16,9 @@ import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { inProject, project } from "../fixtures/request-change.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-async function still() {
+isolatedCli();
+
+async function stillFixture() {
   const world = await syntheticWorld();
   const args = await stageArgs(world, {
     kind: "still",
@@ -29,9 +32,19 @@ async function still() {
     `import script from "${pathToFileURL(passingScript).href}";
 export default {...script, paid:true};`,
   );
-  approve(script);
   args[args.indexOf(passingScript)] = script;
-  return args;
+  return { script, args, world };
+}
+
+// Share read-only inputs, never a retry directory or an approval.
+let fixture: ReturnType<typeof stillFixture> | undefined;
+let runNumber = 0;
+async function still() {
+  const { script, args, world } = await (fixture ??= stillFixture());
+  approve(script);
+  return args.map((arg) =>
+    arg === world.runsDir ? join(world.runsDir, String(++runNumber)) : arg,
+  );
 }
 
 async function crash(t: TestContext, args: string[]) {

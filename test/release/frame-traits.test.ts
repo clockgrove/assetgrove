@@ -36,7 +36,7 @@ import type { Generator, GeneratedCandidate } from "../../src/generators/generat
 import type { AssetSpec, Provenance } from "../../src/types.ts";
 import { spriteStripGenerator } from "../../src/generators/image.ts";
 import { stateDir } from "../fixtures/env.ts";
-import { GAME, fixtureLibrary } from "../fixtures/library.ts";
+import { GAME, LIBRARY_ROOT, libraryProfile } from "../fixtures/library.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
 import { scriptedProvider, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -45,10 +45,10 @@ const H = 8;
 const COUNT = 3;
 
 /** Distinct opaque frames side by side, so a key-frame cut differs from the whole image. */
-function strip(count: number): Uint8Array {
-  const image = createRaster(W * count, H);
+function strip(count: number, height = H): Uint8Array {
+  const image = createRaster(W * count, height);
   for (let f = 0; f < count; f++)
-    for (let y = 0; y < H; y++)
+    for (let y = 0; y < height; y++)
       for (let x = 0; x < W; x++) setPixel(image, f * W + x, y, [40 + 60 * f, 90, 120, 255]);
   return encodePng(image);
 }
@@ -318,10 +318,12 @@ test("thumbnails: stripShape reads the trait, and a run candidate or library ass
   assert.equal(stripShape("fx:single", parameters, registry), "image");
   assert.equal(stripShape("fx:strip", parameters, CORE_REGISTRY), "image");
 
-  const l = fixtureLibrary();
-  temporary.push(l.dir);
-  const runDir = join(l.runsDir, "r-00000000000000bb");
+  const dir = scratch();
+  const root = join(dir, LIBRARY_ROOT);
+  mkdirSync(root);
+  const runDir = join(dir, ".assetgrove/runs/r-00000000000000bb");
   mkdirSync(runDir, { recursive: true });
+  writeFileSync(join(dir, ".assetgrove/profile.json"), JSON.stringify(libraryProfile()));
   writeFileSync(join(runDir, "c1.png"), strip(8));
   writeFileSync(
     join(runDir, "run.json"),
@@ -339,7 +341,7 @@ test("thumbnails: stripShape reads the trait, and a run candidate or library ass
     }),
   );
   const widthOf = async (address: string, traits: ExtensionRegistry) => {
-    const open = await openProject(l.dir, stateDir);
+    const open = await openProject(dir, stateDir);
     const read = await readTree(open, `asset://${GAME}/${address}`, traits);
     const blob = read.contents.find((c): c is Extract<Content, { blob: string }> => "blob" in c)!;
     return decodeImage(new Uint8Array(Buffer.from(blob.blob, "base64"))).width;
@@ -357,7 +359,7 @@ test("thumbnails: stripShape reads the trait, and a run candidate or library ass
           void handlers.set(method, handler),
       },
     };
-    new TreeServer(l.dir, stateDir, traits).attach(fake as unknown as McpServer, "modern");
+    new TreeServer(dir, stateDir, traits).attach(fake as unknown as McpServer, "modern");
     const uri = `asset://${GAME}/runs/r-00000000000000bb/c1`;
     const read = (await handlers.get("resources/read")!({ params: { uri } })) as {
       contents: Content[];
@@ -368,14 +370,14 @@ test("thumbnails: stripShape reads the trait, and a run candidate or library ass
   assert.equal(await served(), whole);
   assert.equal(await served(registry), keyed);
 
-  // The same walk asset of the fixture library, its card naming the pack's kind.
-  const card = join(l.root, "walk.md");
-  writeFileSync(card, readFileSync(card, "utf8").replaceAll("sprite-strip", "fx:strip"));
-  const record = join(l.root, "walk.png.provenance.json");
   writeFileSync(
-    record,
+    join(root, "walk.md"),
+    "---\nformat: assetgrove-card/1\ntype: Game Asset\ntitle: Fox walk\nkind: fx:strip\nresource: walk.png\n---\n",
+  );
+  writeFileSync(join(root, "walk.png"), strip(8, 32));
+  writeFileSync(
+    join(root, "walk.png.provenance.json"),
     JSON.stringify({
-      ...JSON.parse(readFileSync(record, "utf8")),
       generator: "fx:strip",
       parameters: { frame: { width: 16, height: 32 }, frameCount: 8 },
     }),

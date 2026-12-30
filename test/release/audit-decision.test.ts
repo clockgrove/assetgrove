@@ -6,13 +6,13 @@
 import "../fixtures/env.ts";
 import { approve, writeSettings, SCRIPTED_LIMIT } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { replaceEnv } from "../../src/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { after, before, test } from "node:test";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { STYLE_LEVELS, checkStyleImages } from "../../src/commands/audit.ts";
 import type { DecisionModel } from "../../src/decision-models.ts";
@@ -21,10 +21,16 @@ import type { Route } from "../../src/routes.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { drawSubject } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const lib = fixtureLibrary({ bulk: 6 });
 const work = await mkdtemp(join(tmpdir(), "assetgrove-audit-decision-"));
+const cwd = process.cwd();
+const restoreEnv = replaceEnv({ ...process.env, VERCEL_AI_GATEWAY_API_KEY: undefined });
+before(() => {
+  process.chdir(lib.dir);
+});
 after(async () => {
+  restoreEnv();
+  process.chdir(cwd);
   await rm(lib.dir, { recursive: true, force: true });
   await rm(work, { recursive: true, force: true });
 });
@@ -73,21 +79,6 @@ const calls = () =>
         // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON line
         .map((l) => JSON.parse(l) as Record<string, any>)
     : [];
-
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((done) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), ...args],
-      { cwd: lib.dir, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 async function audit(runs: string) {
   const r = await cli([
