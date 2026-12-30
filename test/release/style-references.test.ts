@@ -15,7 +15,7 @@ import { encodePng } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
 import { loadReference } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
-import { chooseStyleReferences } from "../../src/style-references.ts";
+import { chooseStyleReferences, resolveStyleReferences } from "../../src/style-references.ts";
 import type { AssetSpec, StyleBible, StyleReference } from "../../src/types.ts";
 import { fixtureLibrary, sha256 } from "../fixtures/library.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -134,15 +134,7 @@ test("choose: an asset must be approved and, when third-party, carry reference t
   const card = join(lib.root, "lantern.md");
   const original = readFileSync(card, "utf8");
   const bible = bibleOf([{ source: "asset", ref: "lantern", rights: "own" }]);
-  const run = () =>
-    chooseStyleReferences({
-      bible,
-      bibleDir,
-      spec,
-      operations: ["still"],
-      routes: still(1),
-      stateDir,
-    });
+  const run = () => resolveStyleReferences(bible, bibleDir, stateDir);
   const edit = (state: string, origin: string) =>
     writeFileSync(
       card,
@@ -152,11 +144,11 @@ test("choose: an asset must be approved and, when third-party, carry reference t
     );
   await assert.rejects(run, InputError);
   edit("approved", "{ kind: unknown }");
-  assert.equal((await run()).references.length, 1);
+  assert.equal((await run()).length, 1);
   edit("approved", "{ kind: third-party }");
   await assert.rejects(run, InputError);
   edit("approved", "{ kind: third-party, terms: { reference: yes } }");
-  assert.equal((await run()).references.length, 1);
+  assert.equal((await run()).length, 1);
 });
 
 test("caller: style references follow the call's own, skip a duplicate, and only new-image operations send them", async () => {

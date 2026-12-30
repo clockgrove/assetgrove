@@ -81,8 +81,8 @@ export default {
   return path;
 }
 
-/** A stage request on a fresh synthetic world, and a directory for its script. */
-async function stageArgs(candidates = 1): Promise<{ args: string[]; dir: string }> {
+// Only the input files are shared. Scripts, flags, ledgers and runs belong to each case.
+async function stageInputs() {
   const world = await syntheticWorld();
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -90,13 +90,19 @@ async function stageArgs(candidates = 1): Promise<{ args: string[]; dir: string 
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
+  return { world, spec, bible, profile };
+}
+let inputs: ReturnType<typeof stageInputs> | undefined;
+async function stageArgs(candidates = 1) {
+  const { world, spec, bible, profile } = await (inputs ??= stageInputs());
   approveProfile(world.profile, { targetDir: world.targetDir });
+  const dir = await freshState();
   const args = [
     "stage",
-    ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
+    ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", join(dir, "runs")],
     ...["--candidates", String(candidates), "--json"],
   ];
-  return { args, dir: world.dir };
+  return { args, dir };
 }
 
 async function freshState(): Promise<string> {

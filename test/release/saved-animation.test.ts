@@ -13,6 +13,19 @@ import { cli } from "../../src/testing/cli.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
+const frame = { width: 32, height: 32 };
+const count = 12;
+function walkStrip(playback: boolean) {
+  const { strip } = syntheticStrip({ count, frame, style: "flat", motion: "walk" });
+  if (playback) {
+    const shift = 4 * strip.width * 4;
+    strip.data.copyWithin(0, shift);
+    strip.data.fill(0, -shift);
+  }
+  return encodePng(strip);
+}
+const raised = walkStrip(true),
+  grounded = walkStrip(false);
 async function walk(playback: object | undefined, override?: number) {
   const w = await syntheticWorld();
   const cycle = playback && !override ? 1200 : 3000;
@@ -27,15 +40,7 @@ async function walk(playback: object | undefined, override?: number) {
   };
   const root = libraryConfig(profile, w.targetDir).root;
   await mkdir(root, { recursive: true });
-  const frame = { width: 32, height: 32 };
-  const count = 12;
-  const { strip } = syntheticStrip({ count, frame, style: "flat", motion: "walk" });
-  if (playback) {
-    const shift = 4 * strip.width * 4;
-    strip.data.copyWithin(0, shift);
-    strip.data.fill(0, -shift);
-  }
-  const bytes = encodePng(strip);
+  const bytes = playback ? raised : grounded;
   for (const facing of ["east", "north", "south"]) {
     const id = "fern-walk-" + facing;
     const file = join(root, id + ".png");

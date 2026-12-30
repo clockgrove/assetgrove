@@ -12,7 +12,7 @@ for (const format of ["png", "jpeg"])
     test(`stage excludes ${format} ${source} before filling 1 and 4 style slots`, async () => {
       const { w, base, provider, hashes, stage } = await setup(format, 1, copy);
       await stage();
-      const route = loadSettings().routes!.still!;
+      const route = loadSettings().routes.still!;
       writeSettings({ routes: { still: { ...route, styleReferences: 4 } } });
       const args = [
         "stage",

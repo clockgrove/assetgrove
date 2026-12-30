@@ -54,6 +54,8 @@ const spec: AssetSpec = {
   clips: ["idle"],
 } as AssetSpec;
 
+const referenceImages = Array.from({ length: 4 }, (_, i) => encodePng(drawSubject(64, i * 5)));
+
 /** A bible of the given references (role and, when declared, view), each a distinct image. */
 async function world(refs: Array<{ role: string; view?: string }>) {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-views-")));
@@ -67,7 +69,7 @@ async function world(refs: Array<{ role: string; view?: string }>) {
   };
   for (const [i, ref] of refs.entries()) {
     const path = `refs/ref-${i}.png`;
-    await writeFile(join(dir, path), encodePng(drawSubject(64, i * 5)));
+    await writeFile(join(dir, path), referenceImages[i]!);
     bible.references.push({
       path,
       role: ref.role,

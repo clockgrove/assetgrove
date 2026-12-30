@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { exposedObject } from "../../src/storage-exposure.ts";
+import { doctorCommand } from "../../src/commands/doctor.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { sha, target } from "../fixtures/storage-target.ts";
 
 async function exposureServer(t: TestContext, allowSigned: boolean) {
@@ -40,23 +41,28 @@ async function exposureServer(t: TestContext, allowSigned: boolean) {
   });
   const check = async (allowUnsigned: boolean) => {
     exposed = allowUnsigned;
-    const { findings } = await library.run(["doctor", "--remote"]);
+    const {
+      fields: { findings },
+    } = await doctorCommand.run(
+      { target: library.root, remote: true },
+      { settings: loadSettings(), log: () => {} },
+    );
+
     const codes = (findings as { code: string }[]).map((f) => f.code);
     assert.deepEqual(anonymous.splice(0), [key]);
     return codes;
   };
-  return { check, uri, hash, anonymous, key };
+  return check;
 }
 
 test("private exposure is reported only when an unsigned request succeeds", async (t) => {
-  const { check, uri, hash, anonymous, key } = await exposureServer(t, true);
-  assert.equal(await exposedObject(uri, hash, true), true);
-  assert.deepEqual(anonymous.splice(0), [key]);
+  const check = await exposureServer(t, true);
+  assert.equal((await check(true)).includes("storage-exposure:media"), true);
   assert.equal((await check(false)).includes("storage-exposure:media"), false);
 });
 
 test("signed denial does not hide public access to a private object", async (t) => {
-  const { check } = await exposureServer(t, false);
+  const check = await exposureServer(t, false);
   const codes = await check(true);
   assert.ok(codes.includes("storage-denied"));
   assert.ok(codes.includes("storage-exposure:media"));

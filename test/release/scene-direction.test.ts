@@ -124,9 +124,9 @@ test("loudness stays within one dB of centre in a shared mix", async () => {
 });
 
 test("panned stereo placements stay within one dB of the same pan", async () => {
+  const vowel = decodeAudio(voice);
   for (const delay of [38, 29, 48]) {
-    const bytes = delay === 48 ? knock : voice;
-    const source = decodeAudio(bytes);
+    const source = delay === 48 ? decodeAudio(knock) : vowel;
     const left = source.channels[0]!;
     const right = new Float64Array(left.length);
     right.set(left.subarray(0, -delay), delay);

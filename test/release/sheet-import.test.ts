@@ -1355,15 +1355,17 @@ function pixelSheet(heights: number[], k: number, shape = ELLIPSE): Uint8Array {
   return encodePng(sheet);
 }
 
+let pixelInputs: ReturnType<typeof syntheticWorld> | undefined;
+
 /**
  * A pixel-rendered world whose idle sheet asks a 24 px art height in 32x32 frames, and a
  * `generate` that imports a scripted sheet into it through `generateSheet`.
  */
 async function pixelWorld() {
-  const world = await syntheticWorld();
+  const world = await (pixelInputs ??= syntheticWorld());
   const { importsDir, targetDir } = await dirs();
   const profile: TargetProfile = { ...syntheticProfile(), style: { rendering: "pixel" } };
-  approveProfile(profile, { targetDir });
+  delete profile.validator;
   const spec: AssetSpec = {
     kind: "sprite-sheet",
     assetId: "fern",
@@ -1407,8 +1409,8 @@ test("a generated sheet under pixel rendering fits each frame to the asked art h
   const { targetDir, generate } = await pixelWorld();
   const check = frameCheck;
 
-  // Drawn finer than asked (40 art pixels, 3 image pixels each): one factor from the tallest frame.
-  const fine = generate(pixelSheet([40, 39, 38, 36], 3));
+  // Drawn finer than asked (40 art pixels, 4 image pixels each): one factor from the tallest frame.
+  const fine = generate(pixelSheet([40, 39, 38, 36], 4));
   const { record, importDir, grouping } = await fine.made;
   const prompt = (fine.provider.calls.find((c) => c.kind === "image")!.request as ImageRequest)
     .prompt;
@@ -1481,7 +1483,7 @@ test("write-families refuses a fitted pixel frame that its pin's placement at sc
     width: () => 32,
     inside: (x: number, y: number) => y < 20 || x < 4,
   };
-  const { record, importDir, grouping } = await generate(pixelSheet([24, 24, 24, 24], 3, boot))
+  const { record, importDir, grouping } = await generate(pixelSheet([24, 24, 24, 24], 4, boot))
     .made;
   for (const f of record.frames)
     for (const name of ["pixel-grid", "pixel-fit"])

@@ -36,7 +36,7 @@ async function syntheticWorld(): Promise<World> {
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
-async function stageArgs(): Promise<string[]> {
+async function stageInputs() {
   const world = await syntheticWorld();
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -44,9 +44,15 @@ async function stageArgs(): Promise<string[]> {
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
+  return ["stage", "--spec", spec, "--bible", bible, "--profile", profile];
+}
+let inputs: ReturnType<typeof stageInputs> | undefined;
+async function stageArgs() {
+  const runs = await mkdtemp(join(tmpdir(), "assetgrove-routes-"));
   return [
-    "stage",
-    ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
+    ...(await (inputs ??= stageInputs())),
+    "--runs",
+    runs,
     ...["--candidates", "1", "--provider-script", passingScript, "--json"],
   ];
 }
