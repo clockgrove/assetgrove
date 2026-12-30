@@ -8,9 +8,8 @@ import { approve, ledgerPath, useAttended } from "../fixtures/env.ts";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SUMMARY } from "../fixtures/describe-script.ts";
 import { overlap } from "../fixtures/overlap.ts";
@@ -38,10 +37,8 @@ const visionCalls = () =>
         .filter((l) => l.includes(":vision:") && l.includes('"reserve"')).length
     : 0;
 
-const libs: string[] = [];
 function library(provider = script) {
   const lib = fixtureLibrary();
-  libs.push(lib.dir);
   const run = (...args: string[]) =>
     cli([
       "card",
@@ -57,7 +54,6 @@ function library(provider = script) {
     ]);
   return { lib, run, card: (id: string) => join(lib.root, `${id}.md`) };
 }
-after(() => Promise.all(libs.map((d) => rm(d, { recursive: true, force: true }))));
 
 test("card describe <address> writes the description, tags and a machine-written verified entry", async () => {
   const { run, card } = library();

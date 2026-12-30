@@ -5,18 +5,14 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { reviewCommand } from "../../src/commands/review.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import { parseReview, placeholderMarks } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { fixtureLibrary } from "../fixtures/release-library.ts";
-
-const libs: string[] = [];
-after(() => Promise.all(libs.map((d) => rm(d, { recursive: true, force: true }))));
 
 async function reviewAt(address: string, ...argv: string[]) {
   const { args } = parseCommandLine(reviewCommand, [address, ...argv]);
@@ -29,7 +25,6 @@ const read = (root: string) => readFileSync(join(root, "lantern.review.json"), "
 
 test("--placeholder marks exactly the named version and leaves earlier lines unchanged", async () => {
   const lib = fixtureLibrary();
-  libs.push(lib.dir);
   const [v1, v2] = lib.versions["lantern"]!;
   assert.ok(v1 && v2, "the fixture's lantern has two versions");
   const before = read(lib.root);
@@ -65,7 +60,6 @@ test("--placeholder marks exactly the named version and leaves earlier lines unc
 
 test("--placeholder with --reject, --reply, --resolve, --candidate or an anchor is refused and writes nothing", async () => {
   const lib = fixtureLibrary();
-  libs.push(lib.dir);
   const before = read(lib.root);
   const versionCases: [string[], RegExp][] = [
     [["--reject", "bad"], /--placeholder marks a version; it does not go with/],
@@ -83,7 +77,6 @@ test("--placeholder with --reject, --reply, --resolve, --candidate or an anchor 
   // A real run directory with a QA-passing candidate c1: without --placeholder the same
   // address and candidate are reviewed, so the refusal below is --placeholder's own.
   const runDir = mkdtempSync(join(tmpdir(), "placeholder-run-"));
-  libs.push(runDir);
   mkdirSync(join(runDir, "candidates"));
   writeFileSync(join(runDir, "candidates", "c1.png"), "c1");
   writeFileSync(

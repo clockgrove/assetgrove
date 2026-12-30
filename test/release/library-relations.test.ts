@@ -9,6 +9,9 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { appendVersion, parseReview, writeReview } from "../../src/library/review.ts";
+import { readLibrary } from "../../src/library/maintain.ts";
+import { relationshipGraph } from "../../src/library/relations.ts";
+import { libraryProfile } from "../fixtures/library.ts";
 import { fixtureLibrary } from "../fixtures/release-library.ts";
 import type { FixtureLibrary } from "../fixtures/release-library.ts";
 import type { Relationship, VersionReference } from "../../src/library/relations.ts";
@@ -251,16 +254,18 @@ test("a file source is a valid edge, listed as changed only when the file's byte
     );
 
     writeFileSync(join(lib.root, "art.ase"), "two");
-    const changed = await cli(lib, "relations");
-    assert.deepEqual(changed.value.changedSources, [
+    const graph = async () =>
+      relationshipGraph(lib.root, (await readLibrary(libraryProfile(), lib.dir)).assets);
+    const changed = await graph();
+    assert.deepEqual(changed.changedSources, [
       { ...valid.value.edges[0], currentSha256: sha("two") },
     ]);
-    assert.deepEqual(changed.value.affected, [
+    assert.deepEqual(changed.affected, [
       { ...ref(lib, "lantern"), recordedSources: [valid.value.edges[0]] },
     ]);
 
     unlinkSync(join(lib.root, "art.ase"));
-    assert.equal((await cli(lib, "relations")).value.changedSources[0]!.currentSha256, null);
+    assert.equal((await graph()).changedSources[0]!.currentSha256, null);
 
     const oid = sha("large bytes");
     writeFileSync(
@@ -268,7 +273,7 @@ test("a file source is a valid edge, listed as changed only when the file's byte
       `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize 11\n`,
     );
     lineage(lib, "lantern", 0, [{ ...edge, sha256: oid }]);
-    assert.deepEqual((await cli(lib, "relations")).value.changedSources, []);
+    assert.deepEqual((await graph()).changedSources, []);
   } finally {
     await rm(lib.dir, { recursive: true, force: true });
   }

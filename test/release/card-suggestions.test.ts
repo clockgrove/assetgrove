@@ -3,9 +3,8 @@ import { approve, ledgerPath, useAttended, useHeadless } from "../fixtures/env.t
 import { cli as runCli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cardAcceptCommand } from "../../src/commands/card.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
@@ -23,8 +22,6 @@ delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
 approve(script);
-const dirs: string[] = [];
-after(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 async function cli(...args: string[]): Promise<Doc> {
@@ -39,7 +36,6 @@ const calls = () =>
     : 0;
 function library(vocabulary = true) {
   const lib = fixtureLibrary();
-  dirs.push(lib.dir);
   unlinkSync(join(lib.root, "escape.md"));
   unlinkSync(join(lib.root, "escape.review.json"));
   writeFileSync(

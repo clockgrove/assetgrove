@@ -62,23 +62,22 @@ test("library diff compares fixture commits, reports absent LFS, and leaves repo
     git("commit", "-m", "head");
     const head = git("rev-parse", "HEAD").trim();
     const status = git("status", "--porcelain=v1");
-    const run = async (from = base, to = head) => {
+    const run = async () => {
       const result = await cli([
         "library",
         "diff",
         "--target",
         root,
         "--base",
-        from,
+        base,
         "--head",
-        to,
+        head,
         "--json",
       ]);
       assert.equal(result.code, 0, result.stderr);
       return result.stdout;
     };
-    const added = await run(empty, base);
-    assert.equal(JSON.parse(added).changes[0].change, "added");
+    assert.equal(libraryDiff(root, empty, base).changes[0]!.change, "added");
     const output = await run();
     assert.equal(await run(), output);
     const result = JSON.parse(output);

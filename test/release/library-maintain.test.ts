@@ -21,6 +21,7 @@ import {
   writeReview,
 } from "../../src/library/review.ts";
 import type { AssetSpec } from "../../src/types.ts";
+import { configureStill } from "../fixtures/library-stage.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import {
@@ -68,18 +69,7 @@ async function build(assets: string[], gitattributes: string) {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
   await writeFile(join(world.targetDir, ".gitattributes"), gitattributes);
-  Object.assign(world.profile, {
-    layout: {
-      media: `${FOLDER}/{{spec.assetId}}.{{output.extension}}`,
-      manifest: "manifests/{{spec.assetId}}.json",
-    },
-    manifest: {
-      assetId: "{{spec.assetId}}",
-      review: { status: "pending" },
-      contentHash: "{{output.sha256}}",
-    },
-  });
-  delete world.profile.validator;
+  configureStill(world.profile, FOLDER);
   for (const id of assets) await pickStill(world, id);
   return { world };
 }

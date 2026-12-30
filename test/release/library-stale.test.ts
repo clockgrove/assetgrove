@@ -56,6 +56,18 @@ git(lib.dir, "commit", "-q", "-am", "bible 3");
 
 const target = ["--target", lib.dir];
 const runs = ["--runs", join(lib.dir, ".assetgrove", "runs")];
+const judge = (...more: string[]) =>
+  cli([
+    "library",
+    "judge-stale",
+    ...target,
+    ...runs,
+    "--provider-script",
+    script,
+    ...more,
+    "--json",
+  ]);
+
 const judgeCalls = () =>
   existsSync(ledgerPath)
     ? readFileSync(ledgerPath, "utf8")
@@ -113,18 +125,7 @@ test("a bump marks nothing stale by itself; judge-stale asks per asset and drift
   assert.equal(judgeCalls(), before, "a read makes no call");
 
   // The forecast: one $0.001 call per asset not judged yet.
-  const dry = doc(
-    await cli([
-      "library",
-      "judge-stale",
-      ...target,
-      ...runs,
-      "--provider-script",
-      script,
-      "--dry-run",
-      "--json",
-    ]),
-  );
+  const dry = doc(await judge("--dry-run"));
   assert.deepEqual(
     dry["jobs"].map((j: Doc) => [j.operation, j.count]),
     [["bible-staleness", 6]],
@@ -132,15 +133,7 @@ test("a bump marks nothing stale by itself; judge-stale asks per asset and drift
 
   // A person must confirm the spend: attended settings with no TTY exit 8 and make no call.
   useAttended();
-  const refused = await cli([
-    "library",
-    "judge-stale",
-    ...target,
-    ...runs,
-    "--provider-script",
-    script,
-    "--json",
-  ]);
+  const refused = await judge();
   assert.equal(refused.code, 8, refused.stdout + refused.stderr);
   assert.equal(judgeCalls(), before);
 });
@@ -201,18 +194,6 @@ test("judge-stale judges each asset once, given the diff, its subject and thumbn
   assert.deepEqual(rolled["stale"], []);
 });
 
-const judge = (...more: string[]) =>
-  cli([
-    "library",
-    "judge-stale",
-    ...target,
-    ...runs,
-    "--provider-script",
-    script,
-    ...more,
-    "--json",
-  ]);
-
 test("--asset narrows what is judged, not the count of assets made under another version", async () => {
   writeBible("4", "blue");
   const one = doc(await judge("--asset", "lantern", "--round", "6"));
@@ -270,18 +251,7 @@ test("an asset whose version the bible's history does not hold is left unjudged:
 
 test("--asset naming a card with no lock.sha256 is refused for that reason, not as current", async () => {
   writeBible("4", "blue");
-  const find = (dir: string): string | undefined => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (e.name === ".git" || e.name === ".assetgrove") continue;
-      const p = join(dir, e.name);
-      if (e.isDirectory()) {
-        const hit = find(p);
-        if (hit) return hit;
-      } else if (e.name === "rock.md") return p;
-    }
-    return undefined;
-  };
-  const card = find(lib.dir)!;
+  const card = join(lib.root, "rock.md");
   const text = readFileSync(card, "utf8");
   assert.match(text, /^lock: .*\n/m);
   writeFileSync(card, text.replace(/^lock: .*\n/m, ""));

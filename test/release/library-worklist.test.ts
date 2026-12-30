@@ -2,7 +2,9 @@
  * `library worklist`: review notes with their source version and recorded resolution, read from
  * a review record, through the real CLI.
  */
-import "../fixtures/env.ts";
+import { stateDir } from "../fixtures/env.ts";
+import { openProject } from "../../src/tree/project.ts";
+import { readTree } from "../../src/tree/read.ts";
 import { cli as runCli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -128,9 +130,10 @@ test("the work list links each note to its source version and its recorded resol
   assert.match(closed["resolution"].annotation, /^#[0-9a-f]{16}$/);
   // Every link the work list writes is an address the tree reads.
   const links = walk(all).flatMap((n) => [n["source"].link, n["resolution"]?.link]);
-  for (const link of links.filter((l): l is string => typeof l === "string")) {
-    const read = await cli(["cat", link, "--target", lib.dir]);
-    assert.equal(read["error"], undefined, `${link}: ${JSON.stringify(read["error"])}`);
+  const project = await openProject(lib.dir, stateDir);
+  for (const link of new Set(links.filter((l): l is string => typeof l === "string"))) {
+    const read = await readTree(project, link);
+    assert.ok(read.contents.length > 0, link);
   }
   const reviewDoc = await cli(["cat", "asset://test-grove/walk/review", "--target", lib.dir]);
   assert.ok(JSON.stringify(reviewDoc).includes(closed["resolution"].annotation));
