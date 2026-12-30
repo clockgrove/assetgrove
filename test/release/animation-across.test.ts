@@ -10,8 +10,7 @@ import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-/** A library holding fern's walk in four facings (south taller by `southExtra` px) and the command's arguments. */
-async function actionWorld(southExtra = 8) {
+async function actionWorld() {
   const w = await syntheticWorld();
   const profile = { ...w.profile, animation: { facings: { set: "four" } } };
   const root = libraryConfig(profile, w.targetDir).root;
@@ -35,7 +34,7 @@ async function actionWorld(southExtra = 8) {
     );
   };
   for (const facing of ["north", "east", "south", "west"])
-    await put(`fern-walk-${facing}`, facing, facing === "south" ? 12 + southExtra : 12);
+    await put(`fern-walk-${facing}`, facing, 12);
   const files = { spec: join(w.dir, "spec.json"), profile: join(w.dir, "profile.json") };
   await writeFile(
     files.spec,
@@ -48,11 +47,11 @@ async function actionWorld(southExtra = 8) {
     ...["animation-qa", "--target", w.targetDir, "--subject", "fern", "--action", "walk"],
     ...["--profile", files.profile, "--spec", files.spec, "--out", out, "--runs", w.runsDir],
   ];
-  return { w, put, out, args };
+  return { args };
 }
 
 test("across-total refuses when only the across-direction calls exceed the cap", async () => {
-  const { args } = await actionWorld(0);
+  const { args } = await actionWorld();
   const dry = [...args, "--dry-run", "--json"];
   const first = await cli(dry);
   assert.equal(first.code, 0, first.stdout + first.stderr);

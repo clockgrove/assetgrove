@@ -17,25 +17,15 @@ import { cli } from "../../src/testing/cli.ts";
 import { approve, HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import { OVERLAP_TIMEOUT, overlap } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
-import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
-/**
- * A library holding fern's walk in the given facings (each strip 4 frames of 32px, its provenance
- * beside it unless `provenance` is false), a profile that sets four facings and the command's arguments.
- */
-async function world(facings = ["east"], provenance = true, oneShot = false) {
+async function world(facings = ["east"]) {
   const w = await syntheticWorld();
   const profile = {
     ...w.profile,
     animation: {
       facings: { set: "four" },
-      ...(oneShot && {
-        templates: [
-          { ...BUILTIN_TEMPLATES.find((t) => t.name === "idle")!, name: "settle", loop: false },
-        ],
-      }),
     },
   };
   const root = libraryConfig(profile, w.targetDir).root;
@@ -47,14 +37,13 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
   for (const facing of facings) {
     const id = `fern-walk-${facing}`;
     await writeFile(join(root, `${id}.png`), encodePng(strip));
-    if (provenance)
-      await writeFile(
-        join(root, `${id}.png.provenance.json`),
-        JSON.stringify({
-          digitalSourceType: DIGITAL_SOURCE_TYPES.human,
-          parameters: { frame: { width: 32, height: 32 }, frameCount: 4 },
-        }),
-      );
+    await writeFile(
+      join(root, `${id}.png.provenance.json`),
+      JSON.stringify({
+        digitalSourceType: DIGITAL_SOURCE_TYPES.human,
+        parameters: { frame: { width: 32, height: 32 }, frameCount: 4 },
+      }),
+    );
     await writeFile(
       join(root, `${id}.md`),
       `---\nformat: assetgrove-card/1\ntype: Game Asset\ntitle: Fern walk ${facing}\nkind: sprite-strip\nsubject: fern\nanimationFamily: walk-${facing}\naction: walk\nfacing: ${facing}\nresource: ${id}.png\n---\n`,
@@ -71,7 +60,7 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
       kind: "sprite-strip",
       assetId: "fern",
       action: "walk",
-      template: oneShot ? "settle" : "none",
+      template: "none",
       frames: { count: 6 },
     }),
   );
@@ -131,25 +120,17 @@ test("fill-facings directions share one Budget", OVERLAP_TIMEOUT, async () => {
 const CAMERA = { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 };
 
 /**
- * An empty four-facing library and fern as a rigged box (2.1 x 3 x 1 units unless `extents` says)
+ * An empty four-facing library and fern as a rigged box (2.1 x 3 x 1 units)
  * with a block on its front (+z), rendered into 32x40 frames at `camera`; the spec names the model.
  */
-async function renderWorld(
-  options: {
-    extents?: [number, number, number];
-    generateFacings?: string[];
-    camera?: Record<string, unknown> | null;
-    clip?: string;
-    declared?: boolean;
-  } = {},
-) {
+async function renderWorld(options: { generateFacings?: string[]; declared?: boolean } = {}) {
   const { w, args } = await world([]);
   const specPath = args[args.indexOf("--spec") + 1] as string;
   const profilePath = args[args.indexOf("--profile") + 1] as string;
   const model = syntheticCharacter({
-    extents: options.extents ?? [2.1, 3, 1],
+    extents: [2.1, 3, 1],
     marker: { centre: [0.3, 2, 0.65], extents: [0.4, 0.4, 0.3] },
-    clips: [{ name: options.clip ?? "walk", durationS: 0.4, loopClosed: true }],
+    clips: [{ name: "walk", durationS: 0.4, loopClosed: true }],
   });
   // The model is the families' editable source, so it lives in the library.
   const modelPath = join(libraryConfig(w.profile, w.targetDir).root, "fern.glb");
@@ -167,21 +148,19 @@ async function renderWorld(
   await writeFile(specPath, JSON.stringify(spec));
   // The synthetic validator's binary-alpha and palette rules are a 2D sheet's; a render is antialiased.
   const { validator: _, ...base } = JSON.parse(await readFile(profilePath, "utf8"));
-  const camera = options.camera === undefined ? CAMERA : options.camera;
   const profile = {
     ...base,
     frames: { ...base.frames, width: 32, height: 40 },
-    ...(camera && { camera }),
+    camera: CAMERA,
   };
   await writeFile(profilePath, JSON.stringify(profile));
   approveProfile(profile, { targetDir: w.targetDir });
-  const imports = args[args.indexOf("--imports") + 1] as string;
   const full = [
     ...args,
     ...(options.declared === false ? [] : ["--digital-source-type", "digitalCreation"]),
     "--json",
   ];
-  return { w, args: full, spec, profile, model, modelPath, imports };
+  return { w, args: full, model, modelPath };
 }
 
 /** Confirms an import's proposed grouping and writes it into the target, returning each family's files. */

@@ -7,6 +7,7 @@ import { planFrameFix, runFixFrame, stripTarget } from "../../src/animation/comm
 import { DEFAULT_FIX_CAP_USD, fixFrame, provenanceProblems } from "../../src/animation/fix.ts";
 import type { FixFrameOptions } from "../../src/animation/fix.ts";
 import { matteBackground } from "../../src/animation/halo.ts";
+import { splitStrip } from "../../src/animation/strip.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
@@ -40,18 +41,18 @@ function makeStrip(count: number): Raster {
   return strip;
 }
 
-/** A figure at a larger size and off-centre; opaque on a flat light background, or transparent. */
-function figureImage(transparent: boolean): Uint8Array {
+/** A figure at a larger size and off-centre; opaque on a flat light background. */
+function figureImage(): Uint8Array {
   const r = createRaster(80, 80);
-  if (!transparent) rect(r, 0, 0, 80, 80, [245, 243, 238]);
+  rect(r, 0, 0, 80, 80, [245, 243, 238]);
   rect(r, 10, 20, 24, 50, [200, 60, 50]);
   return encodePng(r);
 }
 
-function setup(options: { transparent?: boolean; cap?: number; seeded?: boolean } = {}) {
+function setup(options: { seeded?: boolean } = {}) {
   const provider = new ScriptedProvider({
     image: () => ({
-      images: [{ mediaType: "image/png", bytes: figureImage(!!options.transparent) }],
+      images: [{ mediaType: "image/png", bytes: figureImage() }],
     }),
     vision: () => ({ text: "" }),
     decide: () => AREA,
@@ -59,7 +60,7 @@ function setup(options: { transparent?: boolean; cap?: number; seeded?: boolean 
   const call = new Caller({
     provider,
     providerName: "scripted",
-    budget: new Budget(options.cap ?? DEFAULT_FIX_CAP_USD),
+    budget: new Budget(DEFAULT_FIX_CAP_USD),
     // Nano Banana 3 takes no seed; a seeded edit route is what records one.
     routes: options.seeded
       ? { ...defaultRoutes, edit: { ...defaultRoutes.edit, supportsSeed: true } }
@@ -84,7 +85,7 @@ function base(call: Caller, over: Partial<FixFrameOptions> = {}): FixFrameOption
   };
 }
 
-test("provenance records the call, the fix and the frame transform", async () => {
+test("a repair preserves untouched frames and records the call and transform", async () => {
   const { call } = setup({ seeded: true });
   const prior: Provenance = {
     generator: "sheet",
@@ -112,7 +113,14 @@ test("provenance records the call, the fix and the frame transform", async () =>
       transforms: [],
     })),
   };
-  const result = await fixFrame(base(call, { provenance: prior }));
+  const options = base(call, { provenance: prior });
+  const before = splitStrip(options.strip, frame);
+  const result = await fixFrame(options);
+  const after = splitStrip(result.strip, frame);
+  assert.equal(after.length, before.length);
+  for (const [i, original] of before.entries()) {
+    if (i !== options.index - 1) assert.deepEqual(after[i]?.data, original.data);
+  }
   const record = call.records[0];
   assert.ok(record);
   const p = result.provenance;
