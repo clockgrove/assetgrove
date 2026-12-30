@@ -16,6 +16,7 @@ import {
   LIGHT_HEAD_LUMINANCE,
   LOCATE_DARK_BACKGROUND,
   lookDev,
+  prepareLookdevModel,
 } from "../../src/model3d/lookdev/command.ts";
 import { readProvenance, rerig } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -1526,6 +1527,48 @@ for (const [kind, subject, expected] of [
     }
   });
 }
+
+test("look-dev budgets for the eye material before any provider call", async () => {
+  const w = await world({ groom: { sizePx: 256 } });
+  const input = await riggedModel(w);
+  const model = await readModel(input.model);
+  assert.equal(parseGlb(model.bytes).json.materials?.length, 1);
+  const profile = JSON.parse(await readFile(w.files.profile, "utf8"));
+  const options = {
+    model,
+    provenance: await readProvenance(input.provenance, model),
+    routes: defaultRoutes,
+    spec: (await readJson<AssetSpec>(w.files.spec)).value,
+    bible: (await loadStyleBible(w.files.bible)).value,
+    specDir: w.dir,
+    bibleDir: w.dir,
+    profileDir: w.dir,
+    runsDir: join(w.dir, "lookdev"),
+  };
+  async function run(materials: number, provider: ScriptedProvider) {
+    profile.model3d.budgets.materials = materials;
+    await writeFile(w.files.profile, JSON.stringify(profile));
+    return lookDev({ ...options, provider, profile: (await loadProfile(w.files.profile)).value });
+  }
+
+  const allowed = await run(2, new ScriptedProvider(script as never));
+  const candidate = allowed.run.candidates[0]!;
+  const staged = await readModel(join(allowed.runDir, candidate.file));
+  const finished = parseGlb(staged.bytes);
+  assert.equal(finished.json.materials?.length, 2);
+  assert.equal(finished.json.materials?.[1]?.name, "eyes");
+  // A second pass can reuse this split at the same limit.
+  await prepareLookdevModel({
+    ...options,
+    model: staged,
+    provenance: candidate.provenance!,
+    profile: (await loadProfile(w.files.profile)).value,
+  });
+
+  const provider = new ScriptedProvider(script as never);
+  await assert.rejects(run(1, provider), { name: "InputError" });
+  assert.equal(provider.calls.length, 0);
+});
 
 test("preview-preflight refuses colliding side files before prompt policy", async () => {
   const w = await world({ groom: { sizePx: 256, seasons: ["summer", "Summer"] } });
