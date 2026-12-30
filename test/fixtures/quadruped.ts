@@ -674,17 +674,3 @@ export const quadrupedIdle = (): MotionProfile => ({
     { at: 0.5, pose: { backArchDeg: 3, headPitchDeg: 6, tailPitchDeg: 8, tailYawDeg: 6 } },
   ],
 });
-
-/** A quadruped's one-shot: a fore paw lifted, the head lowered, then back to the idle. */
-export const quadrupedPaw = (): MotionProfile => ({
-  loop: false,
-  idle: "idle",
-  entryS: 0.3,
-  exitS: 0.3,
-  durationS: 1,
-  keys: [
-    { at: 0, pose: {} },
-    { at: 0.5, pose: { headPitchDeg: 10, feet: { fore_l: { liftBodyLengths: 0.04 } } } },
-    { at: 1, pose: {} },
-  ],
-});
