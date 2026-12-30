@@ -16,6 +16,7 @@ import {
   LIGHT_HEAD_LUMINANCE,
   LOCATE_DARK_BACKGROUND,
   lookDev,
+  prepareLookdevModel,
 } from "../../src/model3d/lookdev/command.ts";
 import { readProvenance, rerig } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -1552,9 +1553,17 @@ test("look-dev budgets for the eye material before any provider call", async () 
 
   const allowed = await run(2, new ScriptedProvider(script as never));
   const candidate = allowed.run.candidates[0]!;
-  const finished = parseGlb(await readFile(join(allowed.runDir, candidate.file)));
+  const staged = await readModel(join(allowed.runDir, candidate.file));
+  const finished = parseGlb(staged.bytes);
   assert.equal(finished.json.materials?.length, 2);
   assert.equal(finished.json.materials?.[1]?.name, "eyes");
+  // A second pass can reuse this split at the same limit.
+  await prepareLookdevModel({
+    ...options,
+    model: staged,
+    provenance: candidate.provenance!,
+    profile: (await loadProfile(w.files.profile)).value,
+  });
 
   const provider = new ScriptedProvider(script as never);
   await assert.rejects(run(1, provider), { name: "InputError" });

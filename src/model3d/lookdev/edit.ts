@@ -219,6 +219,19 @@ function previousSplit(json: GltfDocument, body: number) {
   if (triangles) return { triangles, index, name };
 }
 
+/** Reserve one preview slot if splitEyes could create a material after the paid locate call. */
+export function reserveEyeMaterial(json: GltfDocument, body: number) {
+  if (previousSplit(json, body)) return;
+  for (const node of worldMatrices(json).keys()) {
+    const mesh = json.nodes?.[node]?.mesh;
+    if (mesh === undefined) continue;
+    if (json.meshes?.[mesh]?.primitives.some((p) => p.material === body && (p.mode ?? 4) === 4)) {
+      json.materials!.push({});
+      return;
+    }
+  }
+}
+
 /**
  * Moves every triangle of the textured material's primitives whose three corners lie inside an
  * eye marker into a new primitive with the eye material: the same textures, low roughness, no

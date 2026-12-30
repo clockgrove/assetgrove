@@ -101,6 +101,7 @@ import {
   nodePositions,
   paintCanvas,
   repaint,
+  reserveEyeMaterial,
   setEmissiveAt,
   splitEyes,
 } from "./edit.ts";
@@ -1365,6 +1366,7 @@ export async function prepareLookdevModel(options: ModelInputs) {
   const preview = parseGlb(modelBytes);
   const png = encodePng(createRaster(1, 1));
   repaint(preview, textured.image, png);
+  reserveEyeMaterial(preview.json, textured.material);
   const inherited = await lookdevSides(preview, options.model.path, sourceSha256);
   paths.checkInherited(inherited);
   const resources = Object.fromEntries(inherited.map((s) => [s.name, s.bytes]));
