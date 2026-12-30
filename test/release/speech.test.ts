@@ -119,7 +119,7 @@ test("audition the same lines, pick a stock voice and reuse the manifest cast on
   assert.equal(line.provenance.models[0], model);
 });
 
-test("plan prices the full audition and refuses a short cap before spend", async () => {
+test("JSON and terminal plans price both voices and prompt policy and refuse a short cap before spend", async () => {
   const { args } = await project();
   const price = (Buffer.byteLength(transcript) * 60) / 1e6;
   const total = price + 0.001; // One prompt-policy decision for the request.
@@ -129,6 +129,11 @@ test("plan prices the full audition and refuses a short cap before spend", async
   assert.equal(dry.code, 0, dry.stdout + dry.stderr);
   assert.equal(doc(dry)["plan"].estimateUsd, total);
   assert.equal(doc(dry)["forecastUsd"], total);
+  const terminal = await cli([...command.filter((arg) => arg !== "--json"), "--dry-run"]);
+  assert.equal(terminal.code, 0, terminal.stdout + terminal.stderr);
+  assert.ok(terminal.stdout.includes(`$${total.toFixed(4)}`), terminal.stdout);
+  assert.ok(terminal.stdout.includes("prompt-policy"));
+  assert.equal(terminal.stdout.split(",")[1]?.trim().split(" ")[0], "3");
   const low = await cli([...command, "--cap", String(total - 0.00001)]);
   assert.equal(low.code, 3, low.stdout + low.stderr);
   assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
@@ -196,17 +201,6 @@ test("short speech reaches integrated loudness and remains selectable", async ()
   assert.equal(wav.channels[0]!.length, wav.sampleRate * 0.4);
   assert.ok(Math.abs(line.fields.audio.loudness.integrated + 19) < 1);
   await pickAudio(p, run["runDir"]);
-});
-
-test("terminal audition forecast counts prompt policy and both voices", async () => {
-  const { args } = await project();
-  const command = (await args(spec)).filter((arg) => arg !== "--json");
-  const dry = await cli([...command, "--dry-run"]);
-  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-  const total = 0.001 + (Buffer.byteLength(transcript) * 60) / 1e6;
-  assert.ok(dry.stdout.includes(`$${total.toFixed(4)}`), dry.stdout);
-  assert.ok(dry.stdout.includes("prompt-policy"));
-  assert.equal(dry.stdout.split(",")[1]?.trim().split(" ")[0], "3");
 });
 
 test("stage directs cast lines under one cap and times the mastered conversation", async () => {

@@ -316,7 +316,7 @@ test("missing Codex is distinct", async (t) => {
   }
 });
 test("Sound stand-in resumes a failed download without another take", async (t) => {
-  const { stage, requests } = await setup(t);
+  const { stage, requests } = await setup(t, undefined, 8000);
   let downloads = 0;
   t.mock.method(globalThis, "fetch", async () =>
     ++downloads <= 3 ? new Response(null, { status: 503 }) : new Response(Buffer.from(wav)),
@@ -567,22 +567,7 @@ test("Sound needs the installed plugin", async (t) => {
   assert.deepEqual(await requests(), []);
 });
 
-test("Sound audio guidance reaches effects, ambience and music", async (t) => {
-  const { stage, requests } = await setup(t, undefined, 8000);
-  for (const spec of [
-    { kind: "sfx", maxDurationS: 1.1, audioGuidance: 0 },
-    { kind: "ambience", loopS: 1.1, audioGuidance: 2.5 },
-    { kind: "music", form: "track", durationS: 1.1, audioGuidance: 5 },
-  ]) {
-    const r = await stage(spec);
-    assert.equal(r.code, 0, r.stdout + r.stderr);
-    assert.deepEqual((await requests()).at(-1).data.sampling, {
-      audio_guidance: spec.audioGuidance,
-    });
-  }
-});
-
-test("Sound guidance keys distinguish zero from omission and record the value", async (t) => {
+test("Sound forwards guidance for all audio kinds and distinguishes zero from omission in call keys", async (t) => {
   const { stage, requests } = await setup(t, undefined, 8000);
   const spec = { kind: "sfx", maxDurationS: 1.1 };
   for (const audioGuidance of [-0.1, 5.1])
@@ -592,6 +577,8 @@ test("Sound guidance keys distinguish zero from omission and record the value", 
   for (const audioGuidance of [undefined, 0, 3]) {
     const r = await stage({ ...spec, audioGuidance });
     assert.equal(r.code, 0, r.stdout + r.stderr);
+    if (audioGuidance !== undefined)
+      assert.deepEqual((await requests()).at(-1).data.sampling, { audio_guidance: audioGuidance });
     const run = JSON.parse(r.stdout);
     assert.equal(run.candidates[0].provenance.calls[0].parameters.audioGuidance, audioGuidance);
     const dir = join(run.runDir, "calls");
@@ -610,6 +597,16 @@ test("Sound guidance keys distinguish zero from omission and record the value", 
     keys.add(entry.callKey);
   }
   assert.equal(keys.size, 3);
+  for (const other of [
+    { kind: "ambience", loopS: 1.1, audioGuidance: 2.5 },
+    { kind: "music", form: "track", durationS: 1.1, audioGuidance: 5 },
+  ]) {
+    const r = await stage(other);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.deepEqual((await requests()).at(-1).data.sampling, {
+      audio_guidance: other.audioGuidance,
+    });
+  }
 });
 
 test("Sound cast guidance survives pick and directs later lines", async (t) => {
