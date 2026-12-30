@@ -1,6 +1,8 @@
 import { checkPixelCount, rasterSize, MAX_IMAGE_PIXELS } from "./size.ts";
 import jpeg from "jpeg-js";
-import { constants } from "node:zlib";
+import Packer from "pngjs/lib/packer.js";
+import pngConstants from "pngjs/lib/constants.js";
+import { constants, deflateSync } from "node:zlib";
 import { PNG } from "pngjs";
 import type { Box, Rgb, Size } from "../types.ts";
 
@@ -72,33 +74,79 @@ function rgbaPng(r: Raster): PNG {
   return png;
 }
 
-/** Isolated nonzero pixels have no left or upper neighbour to predict them.
- * In that case pngjs's adaptive scoring always picks the first filter (None). */
-function sparseFilter(png: PNG): number | undefined {
-  const pixels = new Uint32Array(png.data.buffer, png.data.byteOffset, png.width * png.height);
+/** Ignore empty margins when scoring filters. One blank row after the last
+ * pixel still has an upper neighbour, so include it in the adaptive pass. */
+function filterRows({ width, height, data }: Raster) {
+  const aligned = data.byteOffset % 4 === 0 ? data : Uint8Array.from(data);
+  const pixels = new Uint32Array(aligned.buffer, aligned.byteOffset, width * height);
+  const stride = width * 4 + 1;
+  // Once a scanline repeats, all subsequent copies have the same predictors.
+  const raw = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  if (height > 2 && raw.subarray(width * 4).equals(raw.subarray(0, -width * 4))) {
+    const pair = new Packer({}).filterData(data, width, 2);
+    const rows = Buffer.alloc(stride * height);
+    rows.set(pair);
+    rows.fill(pair.subarray(stride), pair.length);
+    return { rows, sparse: true, isolated: false };
+  }
   let count = 0;
   let isolated = true;
+  let first = height;
+  let last = -1;
   for (let i = 0; i < pixels.length; i++) {
-    if (pixels[i] === 0) continue;
-    if (++count > pixels.length / 8) return undefined;
-    if ((i % png.width && pixels[i - 1]) || pixels[i - png.width]) isolated = false;
+    if (!pixels[i]) continue;
+    if (++count > pixels.length / 8)
+      return {
+        rows: new Packer({}).filterData(data, width, height),
+        sparse: false,
+        isolated: false,
+      };
+    const y = Math.floor(i / width);
+    if (first === height) first = y;
+    last = y;
+    if ((i % width && pixels[i - 1]) || pixels[i - width]) isolated = false;
   }
-  return isolated ? 0 : -1;
+  const rows = Buffer.alloc(stride * height);
+  if (last >= 0) {
+    const end = Math.min(last + 2, height);
+    const packer = new Packer({ filterType: isolated ? 0 : -1 });
+    rows.set(
+      packer.filterData(data.subarray(first * width * 4), width, end - first),
+      first * stride,
+    );
+  }
+  return { rows, sparse: true, isolated };
 }
 
-/** Deterministic 8-bit RGBA with pngjs's adaptive row filters. */
+// Smooth gradients have many competing short matches. Search harder over
+// nearby rows, keeping the full dictionary for less predictable detail.
+function compressDetail(rows: Buffer) {
+  let small = 0;
+  for (let i = 0; i < rows.length; i += 31) {
+    const byte = rows[i]!;
+    if (byte <= 1 || byte === 255) small++;
+  }
+  return rows.length >= 32768 && small >= 0.9 * Math.ceil(rows.length / 31)
+    ? deflateSync(rows, { level: 8, windowBits: 14, strategy: constants.Z_FILTERED })
+    : deflateSync(rows, { level: 6 });
+}
+
+/** Use pngjs's packer directly so both sparse strategies share one filter pass. */
 export function encodePng(r: Raster): Uint8Array {
-  const png = rgbaPng(r);
-  const filterType = sparseFilter(png);
-  const compressed = PNG.sync.write(png, {
-    filterType: filterType ?? -1,
-    deflateLevel: filterType === undefined ? 6 : 9,
-    deflateStrategy: constants.Z_DEFAULT_STRATEGY,
-  });
-  if (filterType === undefined) return new Uint8Array(compressed);
-  // Sparse pixels can compress much better with pngjs's default run-length strategy.
-  const reference = PNG.sync.write(png, { filterType });
-  return new Uint8Array(compressed.length <= 1.25 * reference.length ? compressed : reference);
+  const { rows, sparse, isolated } = filterRows(r);
+  const packer = new Packer({});
+  const signature = Buffer.from(pngConstants.PNG_SIGNATURE);
+  const header = packer.packIHDR(r.width, r.height);
+  const end = packer.packIEND();
+  let compressed = sparse ? deflateSync(rows, { level: isolated ? 6 : 9 }) : compressDetail(rows);
+  if (sparse) {
+    const reference = deflateSync(rows, { level: 9, strategy: constants.Z_RLE });
+    const overhead =
+      signature.length + header.length + end.length + packer.packIDAT(Buffer.alloc(0)).length;
+    if (compressed.length + overhead > 1.25 * (reference.length + overhead)) compressed = reference;
+  }
+  const bytes = Buffer.concat([signature, header, packer.packIDAT(compressed), end]);
+  return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length);
 }
 
 /** Preserve the original unfiltered PNG bytes hashed into paid reference call keys. */

@@ -12,7 +12,7 @@ Operations are declared once, by name and parameter schema, in `src/transform/op
 ## Raster size and compression
 
 - Before decoding, reject images declaring more than 67,108,864 pixels. Even a tiny compressed file can require hundreds of megabytes as RGBA. Before any provider call, `stage`, `plan` and `apply` check the entire strip against the same cap. Rechecking saved plans prevents paying for frames that cannot be assembled.
-- Shipped PNGs use one adaptive `pngjs` pass at level 6 for speed. With at most one nonzero RGBA pixel in eight, keep level 9 and fall back to run-length coding if level 9 exceeds 1.25 times its size. Isolated pixels need no filtering. Model inputs keep their own encoding because the call journal hashes the bytes.
+- Shipped PNGs keep RGBA and filter once with the pinned `pngjs` packer. Smooth rows need a deeper zlib search (level 8) over a smaller window (16 KiB) to preserve sprite detail within the size budget. Other detailed pictures use level 6. Sparse and repeating rows share filtered bytes between regular and run-length compression because either can win. Model and reference inputs keep their own encoding because the call journal hashes the bytes.
 
 ## The image XMP writer stays hand-written
 

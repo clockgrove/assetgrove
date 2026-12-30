@@ -26,7 +26,20 @@ function measure(encode: typeof encodePng, raster: Raster) {
 const sparse = createRaster(1024, 1024);
 for (let i = 0; i < sparse.width * sparse.height; i += 97)
   sparse.data.fill(i % 256, i * 4, i * 4 + 4);
+const disc = createRaster(1024, 1024);
+let seed = 42;
+for (let y = 0; y < 1024; y++) {
+  for (let x = 0; x < 1024; x++) {
+    if ((x - 512) ** 2 + (y - 512) ** 2 >= 180 ** 2) continue;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    disc.data.set([seed >>> 24, seed >>> 16, seed >>> 8, 255], (y * 1024 + x) * 4);
+  }
+}
 const pictures = {
+  sprite: decodePng(readFileSync("bench/best-vs-best/sprite/anchors/nb3-2.made.png")),
+  key: decodePng(readFileSync("bench/best-vs-best/sprite/default-brass-key.made.png")),
+  fox: decodePng(readFileSync("bench/nb3-lookdev-turnaround/lookdev/fox-2-default.png")),
+  chick: decodePng(readFileSync("bench/best-vs-best/edit/sources/default-yellow-chick.png")),
   photo: decodePng(readFileSync("docs/img/nugget-video-to-3d.png")),
   normal: decodePng(
     readFileSync(
@@ -34,9 +47,9 @@ const pictures = {
     ),
   ),
   sparse,
+  disc,
 };
 
-let halved = false;
 for (const [name, raster] of Object.entries(pictures)) {
   before(raster);
   const bytes = encodePng(raster);
@@ -52,7 +65,6 @@ for (const [name, raster] of Object.entries(pictures)) {
   const result = median(current);
   console.log(name, raster.width, raster.height, { baseline, result });
   assert.ok(result.size <= baseline.size * 1.05);
-  if (raster === sparse) assert.ok(result.size >= baseline.size * 0.95);
-  if (raster.width * raster.height >= 1_000_000 && result.ms <= baseline.ms / 2) halved = true;
+  if (raster === sparse || raster === disc) assert.ok(result.size >= baseline.size * 0.95);
+  if (raster.width * raster.height >= 1_000_000) assert.ok(result.ms <= baseline.ms / 2, name);
 }
-assert.ok(halved, "No megapixel picture encoded in half the time");
