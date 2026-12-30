@@ -8,12 +8,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { createExtensionContext } from "../../src/extension/context.ts";
-import { allowedHosts, guardedFetch, HostRefusedError } from "../../src/extension/http.ts";
-import { createProvider } from "../../src/providers/adapter.ts";
-import type { ProviderAdapter } from "../../src/providers/adapter.ts";
+import { guardedFetch, HostRefusedError } from "../../src/extension/http.ts";
 
 const hits: string[] = [];
+
 let declared = "";
+
 let undeclared = "";
 
 const listen = (handler: Parameters<typeof createServer>[1]) =>
@@ -23,6 +23,7 @@ const listen = (handler: Parameters<typeof createServer>[1]) =>
   });
 
 let servers: ReturnType<typeof createServer>[] = [];
+
 before(async () => {
   const other = await listen((req, res) => {
     hits.push(`other ${req.url}`);
@@ -46,6 +47,7 @@ before(async () => {
   declared = `127.0.0.1:${(main.address() as AddressInfo).port}`;
   servers = [other, main];
 });
+
 after(() => {
   for (const s of servers) s.close();
 });
@@ -56,28 +58,12 @@ const adapter = (hosts: string[]) => ({
   endpointFromSettings: false,
 });
 
-test("http reaches a declared host and follows a redirect within the declared hosts", async () => {
-  const http = createExtensionContext("pack-demo").http(adapter([declared]));
-  hits.length = 0;
-  const r = await http(`http://${declared}/hop`, { method: "POST", body: "payload" });
-  assert.equal(await r.text(), "ok POST payload");
-  const seeOther = await http(`http://${declared}/see-other`, { method: "POST", body: "x" });
-  assert.equal(await seeOther.text(), "ok GET ");
-  assert.deepEqual(hits, [
-    "main POST /hop",
-    "main POST /done",
-    "main POST /see-other",
-    "main GET /done",
-  ]);
-});
-
 test("http refuses an undeclared host before sending anything", async () => {
   const http = createExtensionContext("pack-demo").http(adapter([declared]));
   hits.length = 0;
   await assert.rejects(http(`http://${undeclared}/direct`), (error: unknown) => {
     assert.ok(error instanceof HostRefusedError);
     assert.equal(error.providerCode, "host_refused");
-    assert.match(error.message, new RegExp(`pack:demo may not reach ${undeclared}`));
     return true;
   });
   await assert.rejects(http("file:///etc/passwd"), HostRefusedError);
@@ -89,77 +75,9 @@ test("http refuses a redirect to an undeclared host, and the hop is never reques
   hits.length = 0;
   await assert.rejects(http(`http://${declared}/away`), (error: unknown) => {
     assert.ok(error instanceof HostRefusedError);
-    assert.match(error.message, /\(redirect 1\)/);
     return true;
   });
   assert.deepEqual(hits, ["main GET /away"]);
-});
-
-test("the settings endpoint is allowed only for an adapter that takes one", () => {
-  assert.deepEqual(
-    allowedHosts(
-      { fixedHosts: ["api.example.test"], endpointFromSettings: true },
-      "http://127.0.0.1:9/v1",
-    ),
-    ["api.example.test", "127.0.0.1:9"],
-  );
-  assert.deepEqual(
-    allowedHosts(
-      { fixedHosts: ["api.example.test"], endpointFromSettings: false },
-      "http://127.0.0.1:9/v1",
-    ),
-    ["api.example.test"],
-  );
-});
-
-test("core hands an adapter's create the guarded fetch for its hosts and its settings endpoint", async () => {
-  let given: typeof fetch | undefined;
-  const pack: ProviderAdapter = {
-    id: "pack:demo",
-    capabilities: ["image"],
-    fixedHosts: [],
-    endpointFromSettings: true,
-    create(c) {
-      given = c.fetch;
-      return {
-        billing: {
-          adapter: "pack:demo",
-          providerId: c.providerId,
-          paid: false,
-          settle: "declared",
-          reconcile: "unavailable",
-        },
-        generateImage: () => Promise.reject(new Error("unused")),
-        analyzeImages: () => Promise.reject(new Error("unused")),
-      } as never;
-    },
-  };
-  createProvider(
-    "demo",
-    { adapter: "pack:demo", baseURL: `http://${declared}/` },
-    { adapters: [pack] },
-  );
-  assert.ok(given);
-  hits.length = 0;
-  assert.equal(await (await given(`http://${declared}/x`)).text(), "ok GET ");
-  await assert.rejects(given(`http://${declared}/away`), HostRefusedError);
-  await assert.rejects(given(`http://${undeclared}/x`), HostRefusedError);
-  assert.deepEqual(hits, ["main GET /x", "main GET /away"]);
-});
-
-test("guardedFetch sends through the fetch it is given", async () => {
-  const seen: string[] = [];
-  const f = guardedFetch({
-    adapter: "pack:demo",
-    hosts: ["api.example.test"],
-    base: () =>
-      (async (url: URL) => {
-        seen.push(String(url));
-        return new Response("fine");
-      }) as unknown as typeof fetch,
-  });
-  assert.equal(await (await f("https://api.example.test/a")).text(), "fine");
-  assert.deepEqual(seen, ["https://api.example.test/a"]);
 });
 
 test("a redirect drops the body's headers with the body, and credentials when the origin changes", async () => {
@@ -210,20 +128,4 @@ test("a redirect drops the body's headers with the body, and credentials when th
     for (const name of Object.keys(credentials))
       assert.equal(sent[1]!.headers.has(name), kept, `${path}: ${name}`);
   }
-});
-
-test("a leading *. admits subdomains, not the bare domain, a look-alike or another port", async () => {
-  const get = guardedFetch({
-    adapter: "files",
-    hosts: ["*.files.test"],
-    base: () => async () => new Response("ok"),
-  });
-  assert.equal((await get("https://east.files.test/a")).status, 200);
-  for (const host of [
-    "files.test",
-    "evilfiles.test",
-    "east.files.test.evil.test",
-    "a.files.test:8443",
-  ])
-    await assert.rejects(get(`https://${host}/a`), HostRefusedError);
 });

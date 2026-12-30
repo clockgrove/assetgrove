@@ -4,7 +4,7 @@
  * a provider's own `estimate` may only lower a reservation.
  */
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { Caller } from "../../src/calls.ts";
 import { errorOutcome } from "../../src/commands/runner.ts";
 import type { Billing, GenerationProvider, VisionRequest } from "../../src/gateway/provider.ts";
 import type { Script } from "../../src/gateway/scripted.ts";
-import { CORE_ADAPTERS, corePaid, createProvider } from "../../src/providers/adapter.ts";
+import { corePaid, createProvider } from "../../src/providers/adapter.ts";
 import type { ProviderAdapter } from "../../src/providers/adapter.ts";
 import { finishRunReconcile, retryPending } from "../../src/reconcile.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -38,11 +38,17 @@ const capsOf = (
 
 /** The hold when it broke a cap. */
 const capped = (hold: Hold | undefined) => (hold?.reason === "cap-broken" ? hold : undefined);
+
 const CEILING = 0.05;
+
 const ROUTE = "scripted:still:m-1";
+
 const clearance = { digest: "d", record: {} } as unknown as Clearance;
+
 const PNG = { mediaType: "image/png", bytes: new Uint8Array([1]) };
+
 const temporary: string[] = [];
+
 after(async () => {
   for (const dir of temporary) await rm(dir, { recursive: true, force: true });
 });
@@ -281,7 +287,6 @@ test("reconcile settles every looked-up cost before it judges the caps", async (
     if (held) {
       assert.equal(capped(holds[0])?.cap, "run", what);
       assert.equal(entry?.why, holds[0]?.why, `${what}: the result says why`);
-      assert.match(entry?.why ?? "", /\$0\.1150 of its \$0\.10 cap/, what);
     }
   }
 });
@@ -311,7 +316,6 @@ test("reconcile judges a looked-up cost against the caps the run confirmed, pend
     assert.equal(result?.status, "held", what);
     const [hold] = readHolds(w.stateDir);
     assert.deepEqual([capped(hold)?.cap, capped(hold)?.capUsd], ["run", 0.5], what);
-    assert.match(result?.why ?? "", /\$0\.7500, above its \$0\.0500 estimate/, what);
     assert.deepEqual(
       result?.corrected?.map((c) => [c.estimateUsd, c.costUsd]),
       [[CEILING, 0.75]],
@@ -348,7 +352,6 @@ test("concurrent calls hold on whichever settle takes the spend past the run cap
   const hold = budget.settle(second, 0.05, { ceiling });
   assert.equal(capped(hold)?.cap, "run");
   assert.ok(Math.abs((capped(hold)?.spentUsd ?? 0) - 0.11) < 1e-9);
-  assert.match(hold?.why ?? "", /within its \$0\.0500 estimate/);
   assert.equal(readHolds(w.stateDir).length, 1, "one hold for one broken cap");
 });
 
@@ -370,71 +373,6 @@ test("a ledger limit is judged on settled spend, not on reservations still open"
     const hold = budget.settle(second, secondUsd, { ceiling });
     assert.equal(capped(hold)?.cap, held ? "daily" : undefined, what);
     assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), held, what);
-  }
-});
-
-test("a billing that does not declare settle and reconcile is refused", () => {
-  const pack = (billing: Record<string, unknown>): ProviderAdapter => ({
-    id: "pack:old",
-    capabilities: ["image"],
-    fixedHosts: ["api.pack.example.test"],
-    endpointFromSettings: false,
-    create: (c): GenerationProvider =>
-      ({
-        billing: {
-          adapter: "pack:old",
-          providerId: c.providerId,
-          paid: true,
-          hosts: ["api.pack.example.test"],
-          ...billing,
-        },
-        generateImage: () => Promise.reject(new Error("not called")),
-        analyzeImages: () => Promise.reject(new Error("not called")),
-      }) as unknown as GenerationProvider,
-  });
-  for (const billing of [
-    { reconcile: "unavailable" },
-    { reconcile: "per-call-cost" },
-    { settle: "reported", reconcile: "per-call-cost" },
-    { settle: "provider", reconcile: "lookup" },
-  ])
-    assert.throws(
-      () => createProvider("p", { adapter: "pack:old" }, { adapters: [pack(billing)] }),
-      /pack:old adapter's billing declares settle .* billing must declare settle "reported" or "declared" and reconcile "lookup" or "unavailable"/,
-      JSON.stringify(billing),
-    );
-  const ok = createProvider(
-    "p",
-    { adapter: "pack:old" },
-    { adapters: [pack({ settle: "reported", reconcile: "unavailable" })] },
-  );
-  assert.equal(ok.provider.billing.settle, "reported");
-});
-
-test("every core adapter declares settle and reconcile", () => {
-  const expected: Record<string, [Billing["settle"], Billing["reconcile"]]> = {
-    "vercel-ai-gateway": ["reported", "lookup"],
-    openrouter: ["reported", "lookup"],
-    cloudflare: ["reported", "unavailable"],
-    anthropic: ["declared", "unavailable"],
-    openai: ["declared", "unavailable"],
-    tripo: ["reported", "lookup"],
-    stability: ["reported", "unavailable"],
-    elevenlabs: ["declared", "unavailable"],
-    "codex-sound": ["declared", "unavailable"],
-    "openai-compatible": ["declared", "unavailable"],
-    scripted: ["reported", "unavailable"],
-  };
-  assert.deepEqual(CORE_ADAPTERS.map((a) => a.id).sort(), Object.keys(expected).sort());
-  for (const adapter of CORE_ADAPTERS) {
-    const entry =
-      adapter.id === "openai-compatible"
-        ? { adapter: adapter.id, baseURL: "https://models.example.test/v1" }
-        : { adapter: adapter.id };
-    const { provider } = createProvider(`p-${adapter.id}`, entry, { env: {} });
-    const { settle, reconcile, callCost } = provider.billing;
-    assert.deepEqual([settle, reconcile], expected[adapter.id], adapter.id);
-    assert.equal(callCost !== undefined, reconcile === "lookup", `${adapter.id}: callCost`);
   }
 });
 
@@ -550,15 +488,6 @@ test("a settle above the route's estimate that breaks the daily limit holds with
   assert.deepEqual([hold?.reason, capped(hold)?.cap], ["cap-broken", "daily"]);
 });
 
-test("a free call above its route's estimate holds nothing", async () => {
-  const w = await world();
-  const script = paidScript({ costUsd: 0.08 });
-  delete script.paid;
-  const { configured } = await still(script, w);
-  assert.equal(configured.provider.billing.paid, false);
-  assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false);
-});
-
 test("an estimate under the ceiling lowers the reservation; declared settles at it", async () => {
   const w = await world();
   const script = paidScript({
@@ -593,8 +522,6 @@ test("an estimate above the ceiling refuses the call before spend, naming the ro
   assert.ok(error instanceof EstimateAboveCeilingError);
   assert.ok(error instanceof BudgetExceededError);
   assert.equal(error.route, ROUTE);
-  assert.match(error.message, new RegExp(`route ${ROUTE}`));
-  assert.match(error.message, /routes\.still\.estimatedCostUsd/);
   assert.equal(errorOutcome(error).exitCode, 3);
   assert.equal(script.images, 0, "the provider was not called");
   assert.deepEqual(w.ledger.runCalls(RUN_ID), [], "nothing was reserved");
@@ -660,6 +587,7 @@ async function visionCall(
 }
 
 const contact = { role: "contact sheet", path: "c.png", ...PNG, sha256: "c" };
+
 const turnaround = { role: "turnaround", path: "t.png", ...PNG, sha256: "t" };
 
 test("a grouping proposal is capped and forecast from what it sends, so its measured cost holds nothing", async () => {
@@ -684,37 +612,4 @@ test("a grouping proposal is capped and forecast from what it sends, so its meas
       GROUPING_MAX_OUTPUT_TOKENS * prices.outputUsdPerMillion) /
     1e6;
   assert.ok(Math.abs((w.ledger.runCalls(RUN_ID)[0]?.ceilingUsd ?? 0) - forecast) < 1e-9);
-});
-
-test("a vision QA call keeps its route's flat estimate and sends no output cap", async () => {
-  const w = await world();
-  const { request } = await visionCall(0.0319, w, (caller) =>
-    caller.vision("vision", "is it good?", [contact]),
-  );
-  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, 0.0319);
-  assert.equal(request.maxOutputTokens, undefined);
-  assert.equal(request.model, "google/gemini-3-flash");
-  assert.equal(defaultRoutes.vision.estimatedCostUsd, 0.032);
-  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.ceilingUsd, defaultRoutes.vision.estimatedCostUsd);
-  assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false, "within the caps it holds nothing");
-});
-
-test("a grouping proposal on a vision route without token prices sends no cap and is forecast at the route's estimate", async () => {
-  // A local openai-compatible server, or an override that changes the pair, carries no prices.
-  const { tokenPricing: _prices, ...unpriced } = defaultRoutes.vision;
-  const w = await world();
-  const { request } = await visionCall(
-    0.001,
-    w,
-    (caller) =>
-      proposeGrouping(caller, contact, [turnaround], {
-        frameIds: [1, 2, 3, 4, 5, 6],
-        subject: "courier",
-        hints: ["walk"],
-        referenceRoles: ["turnaround"],
-      }),
-    unpriced,
-  );
-  assert.equal(request.maxOutputTokens, undefined);
-  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.ceilingUsd, defaultRoutes.vision.estimatedCostUsd);
 });

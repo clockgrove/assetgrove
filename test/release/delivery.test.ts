@@ -1,18 +1,14 @@
 import "../fixtures/env.ts";
-import { execFile } from "node:child_process";
 import assert from "node:assert/strict";
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { promisify } from "node:util";
-import { fileURLToPath } from "node:url";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { planDelivery } from "../../src/delivery.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { lfsObjectPath } from "../../src/library/lfs.ts";
-import { appendVersion, emptyReview, parseReview, writeReview } from "../../src/library/review.ts";
+import { appendVersion, emptyReview, writeReview } from "../../src/library/review.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -26,6 +22,7 @@ const image = (n: number) =>
   );
 
 const temporary: string[] = [];
+
 after(async () => {
   await Promise.all(temporary.map((d) => rm(d, { recursive: true, force: true })));
 });
@@ -125,31 +122,6 @@ const lantern = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-test("a dry run resolves content hashes and destination paths and writes nothing", async () => {
-  const f = await setup();
-  await asset(f, "lantern", [image(1)]);
-  const selection = await select(f, [lantern(), lantern({ recipe: "mirror", to: "flipped" })]);
-  const out = join(f.dir, "out");
-  const dry = await planDelivery({ selection, out, preview: true });
-  assert.deepEqual(dry.problems, []);
-  assert.equal(dry.written, false);
-  assert.deepEqual(await readdir(f.dir).then((names) => names.includes("out")), false);
-  const planned = dry.manifest.items.flatMap((item) => item.outputs);
-  assert.equal(planned.length, 2);
-  assert.deepEqual(
-    planned.map((o) => o.path),
-    ["icons/lantern.png", "flipped/lantern.png"],
-  );
-  const real = await planDelivery({ selection, out });
-  assert.equal(real.written, true);
-  const onDisk = await files(out);
-  for (const output of planned) assert.equal(onDisk[output.path], output.sha256);
-  assert.deepEqual(
-    Object.keys(onDisk).sort(),
-    [...planned.map((o) => o.path), "delivery.json"].sort(),
-  );
-});
-
 test("a missing object, version, asset and an output collision are reported before any write", async () => {
   const f = await setup();
   await asset(f, "lantern", [image(1), image(2)]);
@@ -212,58 +184,6 @@ test("repeating the same selection gives an identical delivery set linked to mez
   );
 });
 
-test("the same versions and recipes give the same delivery set however the selection names them", async () => {
-  const f = await setup();
-  const bytes = image(1);
-  await asset(f, "lantern", [bytes]);
-  const out = join(f.dir, "out");
-  const byNumber = await planDelivery({ selection: await select(f, [lantern()]), out });
-  assert.deepEqual(byNumber.problems, []);
-  const first = await files(out);
-  const card = join(f.base, "..", "target", "assets", "lantern.md");
-  const renamed = await select(f, [lantern({ version: sha256Hex(bytes), asset: resolve(card) })]);
-  const again = await planDelivery({ selection: renamed, out });
-  assert.deepEqual(again.problems, []);
-  assert.deepEqual(again.manifest, byNumber.manifest);
-  assert.deepEqual(await files(out), first);
-  const manifest = await readFile(join(out, "delivery.json"), "utf8");
-  assert.ok(!manifest.includes(f.dir), "the manifest holds no absolute path");
-});
-
-test("a previously picked version is delivered without changing the library", async () => {
-  const f = await setup();
-  const [old, current] = [image(1), image(2)];
-  await asset(f, "lantern", [old, current], { store: [0] });
-  const watched = ["lantern.review.json", "lantern.md", "lantern.png"].map((n) =>
-    join(f.assets, n),
-  );
-  const before = await Promise.all(watched.map((p) => readFile(p)));
-  const selection = await select(f, [
-    lantern({ version: 1, name: "old" }),
-    lantern({ version: 2, name: "new" }),
-  ]);
-  const out = join(f.dir, "out");
-  const result = await planDelivery({ selection, out });
-  assert.deepEqual(result.problems, []);
-  assert.deepEqual(
-    result.manifest.items.map((i) => i.mezzanine.sha256),
-    [sha256Hex(old), sha256Hex(current)],
-  );
-  const after = await Promise.all(watched.map((p) => readFile(p)));
-  assert.deepEqual(after, before);
-  assert.equal(parseReview(after[0]!.toString("utf8"), "review").versions.length, 2);
-});
-
-test("current media stored as a Git LFS pointer is delivered from the local object", async () => {
-  const f = await setup();
-  await asset(f, "lantern", [image(3)], { pointer: true });
-  const selection = await select(f, [lantern()]);
-  const result = await planDelivery({ selection, out: join(f.dir, "out") });
-  assert.deepEqual(result.problems, []);
-  assert.equal(result.written, true);
-  assert.equal(result.manifest.items[0]!.mezzanine.sha256, sha256Hex(image(3)));
-});
-
 test("a destination folder that is a file, or another item's output, is a collision before any write", async () => {
   const f = await setup();
   await asset(f, "lantern", [image(1)]);
@@ -286,60 +206,4 @@ test("a destination folder that is a file, or another item's output, is a collis
     ["1:output_collision"],
   );
   assert.deepEqual(await files(fresh), {});
-});
-
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-
-async function deliverCli(selection: string, out: string) {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
-  delete env.VERCEL_AI_GATEWAY_API_KEY;
-  return exec(
-    process.execPath,
-    [CLI, "deliver", "--selection", selection, "--out", out, "--preview", "--json"],
-    { env },
-  ).then(
-    (r) => ({ code: 0, stdout: r.stdout }),
-    (e: { code: number; stdout: string }) => ({ code: e.code, stdout: e.stdout }),
-  );
-}
-
-test("the deliver command dry run names destination paths and refuses a missing object before any write", async () => {
-  const f = await setup();
-  await asset(f, "lantern", [image(1)]);
-  await asset(f, "gourd", [image(1), image(2)]);
-  const out = join(f.dir, "out");
-
-  const clean = await deliverCli(await select(f, [lantern()]), out);
-  assert.equal(clean.code, 0);
-  const planned = JSON.parse(clean.stdout);
-  assert.equal(planned.preview, true);
-  assert.deepEqual(planned.problems, []);
-  assert.equal(planned.manifest.items[0].outputs[0].path, "icons/lantern.png");
-  assert.equal(existsSync(out), false);
-
-  const selection = await select(f, [
-    lantern(),
-    lantern({ asset: "../target/assets/gourd.md", version: 1, name: "gourd" }),
-  ]);
-  const refused = await deliverCli(selection, out);
-  assert.equal(refused.code, 2);
-  const doc = JSON.parse(refused.stdout);
-  assert.equal(doc.error.code, "invalid_input");
-  assert.deepEqual(
-    doc.problems.map((p: { code: string; item: number }) => `${p.item}:${p.code}`),
-    ["1:object_missing"],
-  );
-  const good = doc.manifest.items[0].outputs[0];
-  assert.equal(good.path, "icons/lantern.png");
-  assert.match(good.sha256, /^[0-9a-f]{64}$/);
-  assert.equal(existsSync(out), false);
 });

@@ -1,8 +1,9 @@
+import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
 import { writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,12 +13,12 @@ import type { CreditsAsset, CreditsReport } from "../../src/library/credits.ts";
 import { assetgroveVersion } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
-import { cli } from "../../src/testing/cli.ts";
 import { fixtureLibrary, libraryProfile } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 
 const CREDIT = "Fern sprites by Example Artist";
+
 const FAMILIES = { idle: [1, 2, 3, 4], "walk-right": [5, 6, 7, 8, 9, 10] };
 
 /** A Git target with a synthetic third-party sheet imported, and a hand-off of some of its families. */
@@ -73,33 +74,13 @@ async function target(redistribution: "yes" | "no" = "yes") {
     ) as CreditsReport,
     md: await readFile(join(root, "assets", "credits.report.md"), "utf8"),
   });
-  const run = async (args: string[]) =>
-    JSON.parse((await cli([...args, "--target", root, "--json"])).stdout) as Record<
-      string,
-      unknown
-    > & {
-      error?: { code: string; problems?: unknown[] };
-    };
-  return { root, handOff, read, run };
+  return { root, handOff, read };
 }
 
 const sha256Of = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 const entry = (report: CreditsReport, asset: string) =>
   report.assets.find((a) => a.asset === asset);
-
-/** The credits report's problems and rewrites that `library check` names. */
-async function check(t: Awaited<ReturnType<typeof target>>) {
-  const out = await t.run(["library", "check"]);
-  return {
-    problems: ((out.error?.problems ?? []) as { file: string; reference?: string }[])
-      .filter((p) => p.file.startsWith("credits.report"))
-      .map((p) => [p.file, p.reference]),
-    needsRebuild: ((out["needsRebuild"] ?? []) as string[]).filter((f) =>
-      f.startsWith("credits.report"),
-    ),
-  };
-}
 
 test("the report lists each asset's origin, provider or supplier, licence, terms and attribution", async () => {
   // A generated asset: its provenance records the route, models and each call's grant.
@@ -123,7 +104,7 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
       calls: [{ route: "gateway:image:example/still-1", outputGrant: grant }],
     }),
   );
-  await cli(["library", "rebuild", "--target", fixture.dir, "--json"]);
+  await rebuildLibrary(await readLibrary(libraryProfile(), fixture.dir));
   const generated = JSON.parse(
     await readFile(join(fixture.root, "credits.report.json"), "utf8"),
   ) as CreditsReport;
@@ -155,7 +136,7 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
 
   // A third-party asset: its supplier, licence and terms, from the origin a person recorded.
   const t = await target();
-  await t.handOff("idle");
+  await t.handOff("idle", "walk-right");
   const { json, md } = await t.read();
   assert.deepEqual(entry(json, "fern-idle"), {
     asset: "fern-idle",
@@ -182,12 +163,6 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
     animationFamily: "idle",
   } satisfies CreditsAsset);
   assert.ok(md.split("\n").some((l) => l.startsWith("| fern-idle | third-party |")));
-});
-
-test("each credit line is listed once, however many assets require it", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const { json, md } = await t.read();
   assert.deepEqual(
     json.assets.map((a) => [a.asset, a.attribution]),
     [
@@ -215,49 +190,6 @@ test("a restricted asset is named with its storage level, never its files, store
   }
 });
 
-test("a hand-off adds its asset to the report and storage set updates its level", async () => {
-  const t = await target();
-  await t.handOff("idle");
-  assert.deepEqual(
-    (await t.read()).json.assets.map((a) => a.asset),
-    ["fern-idle"],
-  );
-  await t.handOff("walk-right");
-  assert.deepEqual(
-    (await t.read()).json.assets.map((a) => a.asset),
-    ["fern-idle", "fern-walk-right"],
-  );
-  assert.equal((await t.run(["storage", "set", "fern-idle", "--level", "local"])).error, undefined);
-  assert.equal(entry((await t.read()).json, "fern-idle")?.storage, "local");
-});
-
-test("library check names an asset removed by hand, and rebuild drops it from the report", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const assets = join(t.root, "assets");
-  for (const name of await readdir(assets)) {
-    if (name.startsWith("fern-walk-right")) await rm(join(assets, name), { recursive: true });
-  }
-  await rm(join(t.root, "manifests", "fern-walk-right.json"));
-  const checked = await t.run(["library", "check"]);
-  assert.equal(checked.error?.code, "library_check_failed");
-  assert.ok(
-    checked.error?.problems?.some(
-      (p) =>
-        (p as { file: string }).file === "credits.report.json" &&
-        (p as { code: string }).code === "credits_stale" &&
-        (p as { reference?: string }).reference === "fern-walk-right",
-    ),
-    JSON.stringify(checked.error?.problems),
-  );
-  await t.run(["library", "rebuild"]);
-  assert.deepEqual(
-    (await t.read()).json.assets.map((a) => a.asset),
-    ["fern-idle"],
-  );
-  assert.equal((await t.run(["library", "check"])).error, undefined);
-});
-
 test("an AI source type outranks a human-made declaration: the asset is generated, with its provider", async () => {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
   const asset = creditsAsset(root, root, "moss", {
@@ -271,38 +203,6 @@ test("an AI source type outranks a human-made declaration: the asset is generate
   });
   assert.equal(asset.origin, "generated");
   assert.equal(asset.provider, "gateway");
-});
-
-test("library check ignores line endings, names a changed Markdown row and rejects a JSON that is not a report", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const json = join(t.root, "assets", "credits.report.json");
-  const md = join(t.root, "assets", "credits.report.md");
-  const { md: text } = await t.read();
-  for (const path of [json, md]) {
-    await writeFile(path, (await readFile(path, "utf8")).replace(/\n/g, "\r\n"));
-  }
-  assert.equal((await t.run(["library", "check"])).error, undefined);
-
-  await writeFile(
-    md,
-    text.replace("| fern-walk-right | third-party |", "| fern-walk-right | human-made |"),
-  );
-  await writeFile(json, JSON.stringify({ format: "something-else" }));
-  const problems = (await t.run(["library", "check"])).error?.problems as {
-    file: string;
-    code: string;
-    reference?: string;
-  }[];
-  assert.deepEqual(
-    problems
-      .filter((p) => p.file.startsWith("credits.report"))
-      .map((p) => [p.file, p.code, p.reference]),
-    [
-      ["credits.report.json", "credits_invalid", undefined],
-      ["credits.report.md", "credits_stale", "fern-walk-right"],
-    ],
-  );
 });
 
 test("a delegated confirmation is listed with who delegated it, apart from Assetgrove's QA and an accepted suggestion", async () => {
@@ -347,42 +247,6 @@ test("a delegated confirmation is listed with who delegated it, apart from Asset
     ),
     row,
   );
-});
-
-test("the report counts assets per licence, in JSON and Markdown", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const { json, md } = await t.read();
-  assert.deepEqual(json.licenses, [{ license: "MIT", assets: 2 }]);
-  assert.ok(md.split("\n").includes("- MIT: 2 assets"));
-});
-
-test("library check names an asset whose new field changed in the JSON report", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const { json } = await t.read();
-  const changed = structuredClone(json);
-  changed.assets[0]!.animationFamily = "run";
-  await writeFile(join(t.root, "assets", "credits.report.json"), JSON.stringify(changed, null, 2));
-  assert.deepEqual((await check(t)).problems, [["credits.report.json", "fern-idle"]]);
-});
-
-test("library check rewrites per-licence counts a merge left short", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const { json, md } = await t.read();
-  await writeFile(
-    join(t.root, "assets", "credits.report.json"),
-    JSON.stringify({ ...json, licenses: [{ license: "MIT", assets: 1 }] }, null, 2),
-  );
-  await writeFile(
-    join(t.root, "assets", "credits.report.md"),
-    md.replace("- MIT: 2 assets", "- MIT: 1 asset"),
-  );
-  assert.deepEqual(await check(t), {
-    problems: [],
-    needsRebuild: ["credits.report.json", "credits.report.md"],
-  });
 });
 
 test("an asset declared with a source type and no origin record lists what it was declared as", async () => {

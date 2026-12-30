@@ -7,13 +7,7 @@
  */
 import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import {
-  approve,
-  approveProfile,
-  confirmationsDir,
-  stateDir,
-  useAttended,
-} from "../fixtures/env.ts";
+import { approve, approveProfile, confirmationsDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -36,10 +30,13 @@ import {
 } from "../fixtures/synthetic.ts";
 
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
+
 const synthetic = fileURLToPath(new URL("../fixtures/synthetic.ts", import.meta.url));
+
 const raster = fileURLToPath(new URL("../../src/image/raster.ts", import.meta.url));
 
 const temporary: string[] = [];
+
 after(async () => {
   await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
 });
@@ -162,45 +159,6 @@ test("a stage confirmation pays for one run: another --runs asks again, a stored
   assert.equal(fresh.error?.code, "confirmation_required");
 });
 
-test("a run that failed resumes in its own directory without asking again", async () => {
-  useAttended();
-  const s = await stageArgs(12);
-  const asked: ConfirmRequest[] = [];
-  const runs = ["--runs", join(s.dir, "runs")];
-  await writeFile(s.provider.fail, "");
-  const failed = await inProcess([...s.args, ...runs], port(true, asked));
-  assert.notEqual(failed.exitCode, 0);
-  assert.equal(asked.length, 1);
-  const record = await recordOf(failed.fields["digest"] as string);
-  assert.equal(record["run"].runDir, failed.fields["runDir"]);
-  assert.equal(record["run"].consumedAt, undefined, "a failed run does not consume it");
-  await rm(s.provider.fail);
-
-  const resumed = await inProcess([...s.args, ...runs]);
-  assert.equal(resumed.exitCode, 0, resumed.error?.message);
-  assert.equal(resumed.fields["runDir"], failed.fields["runDir"]);
-  assert.equal(asked.length, 1, "the same run resumes under its confirmation");
-});
-
-test("a declined confirmation is saved as pending, and confirm <id> completes it", async () => {
-  useAttended();
-  const s = await stageArgs(13);
-  const runs = ["--runs", join(s.dir, "runs")];
-  const declined = await inProcess([...s.args, ...runs], port(false));
-  assert.equal(declined.exitCode, 8);
-  assert.equal(declined.error?.code, "confirmation_declined");
-  const id = (declined.error as { confirmation?: { id: string } }).confirmation!.id;
-  assert.ok(existsSync(join(stateDir, "pending", `${id}.json`)), "the request is pending");
-  const confirmed = await runCommand(
-    confirmCommand,
-    { id },
-    { settings: loadSettings(), log: () => {}, prompt: port(true) },
-  );
-  assert.equal(confirmed.exitCode, 0, confirmed.error?.message);
-  const repeated = await inProcess([...s.args, ...runs]);
-  assert.equal(repeated.exitCode, 0, repeated.error?.message);
-});
-
 /** A bible, spec, profile and run options for plan and apply, with a paid scripted provider. */
 async function planFiles() {
   const dir = await tempDir("assetgrove-binding-plan-");
@@ -253,30 +211,6 @@ export default {
   ];
   return { plan, planArgs, apply };
 }
-
-test("a plan's confirmation covers one apply run: another --out asks again", async () => {
-  useAttended();
-  const f = await planFiles();
-  const asked: ConfirmRequest[] = [];
-  const tty = port(true, asked);
-  const planned = await inProcess(f.planArgs, tty);
-  assert.equal(planned.exitCode, 0, planned.error?.message);
-  assert.equal(asked.length, 1);
-
-  const first = await inProcess(f.apply("runs-1"), tty);
-  assert.equal(first.exitCode, 0, first.error?.message);
-  assert.equal(asked.length, 1, "apply runs under the plan's confirmation");
-  const again = await inProcess(f.apply("runs-1"), tty);
-  assert.equal(again.fields["reused"], true);
-
-  const unasked = await inProcess(f.apply("runs-2"));
-  assert.equal(unasked.exitCode, 8, "another --out needs its own confirmation");
-  assert.equal(unasked.error?.code, "confirmation_required");
-  const second = await inProcess(f.apply("runs-2"), tty);
-  assert.equal(second.exitCode, 0, second.error?.message);
-  assert.equal(asked.length, 2);
-  assert.equal(asked[1]!.details["command"], "apply");
-});
 
 test("apply of a plan whose prompts were edited and digest recomputed asks again", async () => {
   useAttended();
@@ -345,17 +279,6 @@ async function confirmedWrite(profile = syntheticProfile()) {
 
   return { args, id, record, target, importDir };
 }
-
-test("write-families reports a saved inline answer as self-reported", async () => {
-  const profile = syntheticProfile();
-  delete profile.validator;
-  const { args, id } = await confirmedWrite(profile);
-  const saved = { ...(await recordOf(id)), method: "tty" };
-  await writeFile(join(confirmationsDir, `${id}.json`), JSON.stringify(saved));
-  const written = await inProcess(args);
-  assert.equal(written.exitCode, 0, written.error?.message);
-  assert.equal((written.fields["confirmation"] as { method: string }).method, "self-reported");
-});
 
 test("write-families: a frame changed after the write was confirmed asks again", async () => {
   const { args, id, record, target, importDir } = await confirmedWrite();

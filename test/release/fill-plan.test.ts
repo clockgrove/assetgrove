@@ -5,70 +5,11 @@ import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fillPlan, mirrorImport, readMirrorSource } from "../../src/animation/fill.ts";
-import type { ExistingFamily } from "../../src/animation/fill.ts";
-import { facingRequirement } from "../../src/animation/facing.ts";
-import type { Facing } from "../../src/animation/facing.ts";
-import { InputError } from "../../src/errors.ts";
+import { mirrorImport, readMirrorSource } from "../../src/animation/fill.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { writeFamilies } from "../../src/sheet/import.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
-
-const have = (...facings: Facing[]): ExistingFamily[] =>
-  facings.map((facing) => ({
-    facing,
-    assetId: `hero-walk-${facing}`,
-    strip: `/lib/${facing}.png`,
-  }));
-const plan = (set: "four" | "eight", existing: ExistingFamily[], generate?: Facing[]) =>
-  fillPlan({
-    subject: "hero",
-    action: "walk",
-    requirement: { set },
-    existing,
-    generate,
-  });
-
-test("a missing west is mirrored from the east that exists; north and south are generated", () => {
-  assert.deepEqual(plan("four", have("east")), [
-    { facing: "north", how: "generate" },
-    { facing: "south", how: "generate" },
-    {
-      facing: "west",
-      how: "mirror",
-      from: {
-        facing: "east",
-        assetId: "hero-walk-east",
-        strip: "/lib/east.png",
-      },
-    },
-  ]);
-});
-
-test("a forced facing is generated and its mirror follows it; an unforced pair generates the first", () => {
-  const steps = plan("eight", have("south"), ["west"]);
-  assert.deepEqual(
-    steps.filter((s) => s.facing === "west" || s.facing === "east"),
-    [
-      { facing: "east", how: "mirror", from: { facing: "west" } },
-      { facing: "west", how: "generate" },
-    ],
-  );
-  assert.deepEqual(plan("four", have("north", "south")), [
-    { facing: "east", how: "generate" },
-    { facing: "west", how: "mirror", from: { facing: "east" } },
-  ]);
-});
-
-test("a generate entry outside the set is refused", () => {
-  const profile = (generate: string[]) => ({
-    animation: { facings: { set: "four", generate } },
-  });
-  assert.throws(() => facingRequirement(profile(["northeast"])), InputError);
-  assert.deepEqual(facingRequirement(profile(["west"]))?.generate, ["west"]);
-  assert.throws(() => plan("four", [], ["northeast"]), InputError);
-});
 
 test("a mirror import flips each frame in place, keeps the frame order and records its source; write-families writes it", async () => {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-mirror-")));

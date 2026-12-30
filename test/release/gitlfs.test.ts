@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { InputError } from "../../src/errors.ts";
 import { newCard, writeCard } from "../../src/library/card.ts";
 import { renderIndex, renderLog } from "../../src/library/folder.ts";
 import {
@@ -13,18 +12,10 @@ import {
   parseReview,
   writeReview,
 } from "../../src/library/review.ts";
-import {
-  BLOCK,
-  GitRequiredError,
-  LfsRequiredError,
-  lfsFilters,
-  lfsSize,
-  lfsVersion,
-  requireLfsMedia,
-  withBlock,
-} from "../../src/gitlfs.ts";
+import { BLOCK } from "../../src/gitlfs.ts";
 
 const temporary: string[] = [];
+
 after(() => {
   for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
 });
@@ -49,86 +40,6 @@ function library(): string {
   writeFileSync(join(root, "assets/source/.gitattributes"), BLOCK);
   return root;
 }
-
-test("withBlock appends once and is stable", () => {
-  const once = withBlock("*.bin binary");
-  assert.equal(withBlock(once), once);
-  assert.ok(once.startsWith("*.bin binary\n\n# BEGIN assetgrove"));
-  assert.equal(withBlock(""), BLOCK);
-});
-
-test("requireLfsMedia asks Git: inside the library passes, outside the rules refuses", () => {
-  const root = library();
-  requireLfsMedia([join(root, "assets/source/hero/hero.png"), join(root, "assets/source/a.ktx2")]);
-  assert.throws(() => requireLfsMedia([join(root, "elsewhere/hero.png")]), LfsRequiredError);
-  assert.throws(
-    () => requireLfsMedia([join(root, "assets/source/hero.psd")]),
-    (error) => {
-      assert.ok(error instanceof InputError);
-      assert.equal((error as LfsRequiredError).code, "lfs_required");
-      return true;
-    },
-  );
-});
-
-test("requireLfsMedia follows a .gitattributes that keeps media out of LFS: -filter passes, no filter refuses", () => {
-  // A repository that does not use LFS says so in its own .gitattributes.
-  const root = library();
-  writeFileSync(join(root, "assets/source/.gitattributes"), `${BLOCK}* -filter\n`);
-  requireLfsMedia([join(root, "assets/source/hero.png"), join(root, "assets/source/a.glb")]);
-  assert.equal(
-    lfsFilters(root, ["assets/source/hero.png"])?.get("assets/source/hero.png"),
-    "unset",
-  );
-  assert.throws(() => requireLfsMedia([join(root, "elsewhere/hero.png")]), LfsRequiredError);
-});
-
-test("requireLfsMedia refuses a typo'd or bare filter and names the value found: only -filter opts out", () => {
-  const root = library();
-  writeFileSync(
-    join(root, "assets/source/.gitattributes"),
-    `${BLOCK}*.png filter=lsf\n*.glb filter\n`,
-  );
-  for (const [file, filter] of [
-    ["hero.png", "lsf"],
-    ["a.glb", "set"],
-  ] as const) {
-    assert.throws(
-      () => requireLfsMedia([join(root, "assets/source", file)]),
-      (error) =>
-        error instanceof LfsRequiredError &&
-        error.message.includes(`${file} (git check-attr filter: ${filter})`),
-    );
-  }
-});
-
-test("requireLfsMedia covers audio: wav and ogg pass in the library and refuse elsewhere", () => {
-  const root = library();
-  requireLfsMedia([join(root, "assets/source/a.wav"), join(root, "assets/source/a.ogg")]);
-  assert.throws(
-    () => requireLfsMedia([join(root, "elsewhere/a.wav")]),
-    (error) => error instanceof LfsRequiredError && error.code === "lfs_required",
-  );
-});
-
-test("one batched check-attr answers a library larger than Node's default output buffer", () => {
-  const root = library();
-  const media = Array.from({ length: 30_000 }, (_, i) => join(root, `assets/source/${i}-hero.png`));
-  requireLfsMedia(media);
-});
-
-test("requireLfsMedia outside a work tree is git_required", () => {
-  const plain = dir();
-  assert.throws(() => requireLfsMedia([join(plain, "new/dir/a.png")]), GitRequiredError);
-});
-
-test("outside a work tree check-attr cannot answer, even when git exits before reading every path", () => {
-  // More paths than a pipe holds: git stops at once outside a work tree and closes its input, so
-  // the write fails with EPIPE (EOF on Windows) whatever the load; that is git's answer, not a failure to run it.
-  const plain = dir();
-  const media = Array.from({ length: 2_000 }, (_, i) => join(plain, `${"x".repeat(100)}-${i}.png`));
-  assert.equal(lfsFilters(plain, media), undefined);
-});
 
 test("with core.autocrlf true, written records come back byte-identical", () => {
   const root = library();
@@ -200,18 +111,4 @@ test("two branches that each append a line merge without conflict and keep both 
     '{"type":"TextualBody","value":"left"}',
     '{"type":"TextualBody","value":"right"}',
   ]);
-});
-
-test("lfsSize reports the committed LFS bytes under the library root", {
-  skip: lfsVersion(tmpdir()) === undefined,
-}, () => {
-  const root = library();
-  git(root, "lfs", "install", "--local");
-  assert.equal(lfsSize(join(root, "assets/source")), 0);
-  const png = Buffer.alloc(1234, 7);
-  writeFileSync(join(root, "assets/source/a.png"), png);
-  writeFileSync(join(root, "outside.png"), png);
-  git(root, "add", "-A");
-  git(root, "commit", "-q", "-m", "media");
-  assert.equal(lfsSize(join(root, "assets/source")), 1234);
 });

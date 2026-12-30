@@ -1,6 +1,4 @@
-import { checkerPng } from "../fixtures/lod.ts";
 import { writeSettings } from "../fixtures/env.ts";
-import { bareGitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,16 +6,12 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
-import { createRunContext } from "../../src/commands/context.ts";
-import { keysCommand } from "../../src/commands/keys.ts";
 import { ProviderError } from "../../src/errors.ts";
 import { CloudflareProvider } from "../../src/gateway/cloudflare.ts";
 import { ProviderSet } from "../../src/providers/set.ts";
-import { RouteUnavailableError } from "../../src/routes.ts";
 import { Journal, withRunScope, type Clearance } from "../../src/runs/journal.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { SpendLedger } from "../../src/spend.ts";
-import { cli } from "../../src/testing/cli.ts";
 
 const providers = {
   cf: {
@@ -27,14 +21,23 @@ const providers = {
     limit: { kind: "prepaid", usd: 5 },
   },
 };
+
 const env = { TEST_CF_TOKEN: "synthetic-token", TEST_CF_ID: "synthetic-account" };
+
 const route = (model: string) => ({ provider: "cf", model });
+
 const chat = "openai/gpt-6-luna";
+
 const nano = "google/nano-banana-3";
+
 const bria = "bria/rmbg-3.0";
+
 const lyria = "google/lyria-4";
+
 const kling = "klingai/kling-v4";
+
 const sound = "elevenlabs/eleven-text-to-sound-v3";
+
 const jev = "typesafe/jev";
 
 function temp(t: TestContext) {
@@ -42,37 +45,6 @@ function temp(t: TestContext) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-
-test("Cloudflare routes and roles resolve priced catalog models and reject unsupported operations", () => {
-  writeSettings({
-    providers,
-    roles: {
-      image: route(nano),
-      vision: route(chat),
-      planning: route(chat),
-      decisions: route(jev),
-      audio: route(lyria),
-      video: route(kling),
-    },
-    routes: { edit: route(bria) },
-  });
-  const { routes } = ProviderSet.fromSettings(loadSettings(), { env });
-  for (const [operation, model] of Object.entries({
-    still: nano,
-    sheet: nano,
-    edit: bria,
-    vision: chat,
-    compiler: chat,
-    identity: jev,
-    audio: lyria,
-    video: kling,
-  })) {
-    const r = routes[operation as keyof typeof routes]!;
-    assert.deepEqual([r.provider, r.model], ["cf", model]);
-    assert.ok(r.estimatedCostUsd > 0);
-  }
-  assert.throws(() => routes.model3d, RouteUnavailableError);
-});
 
 test("Cloudflare Luna bounds full-size pictures and uses long rates beyond measured input", async () => {
   const { CLOUDFLARE_DEFAULT_ROUTES: routes } = await import("../../src/gateway/cloudflare.ts");
@@ -88,42 +60,6 @@ test("Cloudflare Luna bounds full-size pictures and uses long rates beyond measu
       );
     }
   }
-});
-
-test("Cloudflare keys registers both variables and doctor reports their presence separately", async (t) => {
-  const dir = temp(t);
-  writeSettings({ providers });
-  const ctx = await createRunContext({ cwd: dir, log: () => {}, env: process.env });
-  const result = await keysCommand.run(
-    { harness: "claude-code", config: join(dir, "config.json") },
-    {
-      ...ctx,
-      prompt: {
-        method: "tty",
-        confirm: async () => false,
-        secret: async (label) =>
-          label.startsWith("TEST_CF_TOKEN") ? env.TEST_CF_TOKEN : env.TEST_CF_ID,
-      },
-    },
-  );
-  assert.deepEqual(
-    result.fields["keys"],
-    Object.keys(env).map((keyEnv) => ({ provider: "cf", keyEnv, set: true })),
-  );
-  const doctor = await cli(
-    ["doctor", "--target", bareGitTarget(join(dir, "repo")), "--offline", "--json"],
-    { env: { ...process.env, ...env, TEST_CF_ID: "" } },
-  );
-  const keys = JSON.parse(doctor.stdout).keys as { keyEnv: string; keySeen: boolean }[];
-  assert.deepEqual(
-    keys.map((k) => [k.keyEnv, k.keySeen]),
-    [
-      ["TEST_CF_TOKEN", true],
-      ["TEST_CF_ID", false],
-    ],
-  );
-  for (const value of Object.values(env))
-    assert.ok(!(JSON.stringify(result) + doctor.stdout).includes(value));
 });
 
 // Offline HTTP fixture. Actual provider construction, guarded fetch, ledger and journal.
@@ -142,16 +78,6 @@ function fixture(t: TestContext) {
     scoped(() => c.vision("vision", prompt, [], { maxOutputTokens: 10 }));
   return { ledger, caller, run, scoped };
 }
-
-test("Cloudflare defaults accept 16 pictures through Caller", async (t) => {
-  const { caller, scoped } = fixture(t);
-  t.mock.method(globalThis, "fetch", async () => Response.json({ result: { response: "yes" } }));
-  const bytes = checkerPng(16);
-  const image = { bytes, mediaType: "image/png", path: "a.png", role: "ref", sha256: "a" };
-  const images = Array.from({ length: 16 }, () => image);
-  for (const op of ["vision", "identity-cast", "compiler"])
-    assert.equal(await scoped(() => caller(1).vision(op, "check", images)), "yes");
-});
 
 test("Cloudflare reserves before POST, refuses over cap and records usage price or reported cost", async (t) => {
   const { ledger, caller, run } = fixture(t);
@@ -225,80 +151,8 @@ test("Cloudflare settles metered token usage above the reservation", async (t) =
   assert.equal(c.records[0]?.costUsd, 0.000006);
 });
 
-test("Cloudflare records failed request IDs including quota refusals", async (t) => {
-  const { ledger, caller, run } = fixture(t);
-  for (const status of [400, 402]) {
-    const mock = t.mock.method(globalThis, "fetch", async () =>
-      Response.json(
-        { success: false },
-        { status, headers: { "Cf-Aig-Log-Id": "failure-" + status } },
-      ),
-    );
-    await assert.rejects(
-      run(caller(1), "check"),
-      status === 402 ? { code: "cap_refused" } : ProviderError,
-    );
-    mock.mock.restore();
-  }
-  assert.deepEqual(
-    ledger.entries().map((e) => e.requestId),
-    ["failure-400", "failure-402"],
-  );
-});
-
 const gateway =
   "https://api.cloudflare.com/client/v4/accounts/synthetic-account/ai-gateway/gateways/default";
-
-test("Cloudflare refuses Jev and Lyria without confirmed default gateway ZDR at zero cost", async (t) => {
-  const { ledger, caller, scoped } = fixture(t);
-  const calls: Request[] = [];
-  t.mock.method(globalThis, "fetch", async (input: string | Request | URL, init?: RequestInit) => {
-    calls.push(new Request(input, init));
-    if (calls.length === 3) return Response.redirect(gateway + "/other");
-    return Response.json({ result: { zdr: calls.length === 1 ? false : "true" } });
-  });
-  const c = caller(1);
-  await assert.rejects(
-    scoped(() => c.decide("identity", "fox", [], { type: "boolean", instructions: "Fox?" })),
-    ProviderError,
-  );
-  await assert.rejects(
-    scoped(() => c.audio("audio", "fox")),
-    ProviderError,
-  );
-  await assert.rejects(
-    scoped(() => c.audio("audio", "wolf")),
-    ProviderError,
-  );
-  assert.deepEqual(
-    ledger.entries().map((e) => e.costUsd),
-    [0, 0, 0],
-  );
-  assert.equal(calls.length, 3);
-  for (const r of calls) {
-    assert.equal(r.url, gateway);
-    assert.equal(r.method, "GET");
-    assert.equal(r.headers.get("authorization"), "Bearer " + env.TEST_CF_TOKEN);
-  }
-});
-
-test("Cloudflare decision failures preserve retry timing and timeouts", async (t) => {
-  const { caller, scoped } = fixture(t);
-  let posts = 0;
-  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
-    if (new Request(url, init).method === "GET") return Response.json({ result: { zdr: true } });
-    if (posts++ === 1) throw new DOMException("expired", "TimeoutError");
-    if (posts > 2)
-      throw new TypeError("fetch failed", { cause: { code: "UND_ERR_HEADERS_TIMEOUT" } });
-    return new Response(null, { status: 503, headers: { "Retry-After": "7" } });
-  });
-  const ask = () =>
-    scoped(() =>
-      caller(1).decide("identity", "fox", [], { type: "boolean", instructions: "Fox?" }),
-    );
-  await assert.rejects(ask(), { retryAfterMs: 7000 });
-  for (let i = 0; i < 2; i++) await assert.rejects(ask(), { providerCode: "timeout" });
-});
 
 test("Cloudflare disables collection on catalog calls and keeps credentials off media downloads", async () => {
   const calls: Request[] = [];

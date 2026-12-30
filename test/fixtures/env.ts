@@ -213,16 +213,6 @@ export function approveProfile(
   return approve(...commands);
 }
 
-export function declareLimit(
-  providerId: string,
-  limit: { kind: string; usd?: number; period?: string; acceptUnlimited?: boolean },
-): Settings {
-  const settings = load();
-  const providers = child(settings, "providers");
-  providers[providerId] = { ...child(providers, providerId), limit };
-  return save(settings);
-}
-
 resetSettings();
 
 // Root hooks run for subtests too; the depth keeps a subtest from resetting what its parent set.

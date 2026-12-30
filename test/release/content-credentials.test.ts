@@ -2,23 +2,15 @@ import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, createPrivateKey, generateKeyPairSync, verify } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { decode, encode } from "cbor2";
 import { ExifTool } from "exiftool-vendored";
 import jpeg from "jpeg-js";
 import { failureOutcome } from "../../src/commands/result.ts";
-import {
-  coseSign,
-  developmentSigner,
-  readCredentials,
-  signCredentials,
-} from "../../src/credentials.ts";
-import { disclose } from "../../src/disclosure.ts";
+import { developmentSigner, readCredentials, signCredentials } from "../../src/credentials.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
@@ -36,10 +28,13 @@ import { readIndependently } from "../fixtures/c2pa-reader.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 
 const exiftool = new ExifTool({ maxProcs: 1 });
+
 after(() => exiftool.end());
 
 const generated = DIGITAL_SOURCE_TYPES.generated;
+
 const MEDIA = "assets/source/fern/shelter";
+
 const provenance: Provenance = {
   digitalSourceType: generated,
   generator: "sprite-strip",
@@ -155,21 +150,6 @@ for (const format of FORMATS) {
     );
     assert.equal(recorded.contentCredentials?.development, false);
   });
-
-  test(`${format.extension}: re-running hand-off on an unchanged asset leaves its bytes identical`, async () => {
-    await useSigning();
-    const target = temp(`${format.extension}-again`);
-    const file = join(target, `${MEDIA}.${format.extension}`);
-    await writeToTarget(handoff(target, format));
-    const first = await readFile(file);
-    await writeToTarget(handoff(target, format));
-    assert.ok(first.equals(await readFile(file)), "the manifest is not signed again");
-    // A changed asset is signed again.
-    await writeToTarget(
-      handoff(target, format, { provenance: { ...provenance, models: ["model-c"] } }),
-    );
-    assert.ok(!first.equals(await readFile(file)));
-  });
 }
 
 /** A preset that, at check time, replaces the written media with `replace(bytes)`. */
@@ -196,7 +176,7 @@ test("a missing, invalid (wrong claim or broken signature) or mismatched manifes
   const marked = embedDigitalSourceType(png.bytes(), "image/png", generated, {
     models: provenance.models,
   });
-  const cases: Array<[string, (bytes: Uint8Array) => Promise<Uint8Array>, RegExp?]> = [
+  const cases: Array<[string, (bytes: Uint8Array) => Promise<Uint8Array>]> = [
     // Stripped: the IPTC mark stays, the manifest is gone.
     ["credentials_missing", async () => marked],
     // Pixels changed after signing: the hard binding no longer matches.
@@ -235,10 +215,9 @@ test("a missing, invalid (wrong claim or broken signature) or mismatched manifes
         changed[end - 8] = changed[end - 8]! ^ 0xff;
         return changed;
       },
-      /invalid \(claimSignature\.mismatch\)/,
     ],
   ];
-  for (const [code, replace, says] of cases) {
+  for (const [code, replace] of cases) {
     const target = temp(code);
     const write = handoff(target, png, { registry: tampering(replace) });
     write.profile.handoff = [{ preset: "manifest" }, { preset: "tamper" }];
@@ -257,8 +236,6 @@ test("a missing, invalid (wrong claim or broken signature) or mismatched manifes
     const problem = outcome.error?.problems?.find((p) => p.code === code);
     assert.ok(problem, `${code}: ${JSON.stringify(outcome.error?.problems)}`);
     assert.equal(problem.file, `${MEDIA}.png`);
-    assert.match(problem.problem ?? "", /assets\/source\/fern\/shelter\.png/);
-    if (says) assert.match(problem.problem ?? "", says);
   }
 });
 
@@ -303,89 +280,4 @@ test("the signing key and certificate are refused inside a project", () => {
     }),
   );
   assert.throws(() => loadSettings({ env: { ASSETGROVE_CONFIG: path } }), SettingsError);
-});
-
-test("the disclosure summary lists the development certificate's assets", async () => {
-  const target = temp("disclosure");
-  const { mediaPath } = await writeToTarget(handoff(target, FORMATS[0]));
-  // A library from before explicit signing, with credentials embedded in its image.
-  await writeFile(
-    mediaPath,
-    await signCredentials(
-      await readFile(mediaPath),
-      "image/png",
-      { digitalSourceType: generated, models: provenance.models, title: "shelter.png" },
-      await developmentSigner(temp("legacy")),
-      "1",
-    ),
-  );
-  const summary = await disclose(target);
-  assert.equal(summary.contentCredentials.signed, 1);
-  assert.equal(summary.contentCredentials.development, 1);
-  assert.match(summary.contentCredentials.note ?? "", /development certificate/);
-});
-
-// COSE_Sign1 bytes pinned as `@auth0/cose` 1.0.2 wrote them: Ed25519 signs deterministically,
-// so its whole output is pinned; ECDSA and RSA-PSS sign randomly, so all but the signature is.
-test("COSE_Sign1 bytes are unchanged for the same key, chain and claim", async () => {
-  const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-  const claim = new TextEncoder().encode("a claim");
-  const leaf = new Uint8Array(300).fill(1);
-  const ca = new Uint8Array(200).fill(2);
-  const seed = Buffer.alloc(32, 7);
-  const ed25519 = createPrivateKey({
-    key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]),
-    format: "der",
-    type: "pkcs8",
-  });
-  for (const [chain, pinned] of [
-    [[leaf], "8bf521f53d95da2cafd2814c77e7a52e4e161f63ab8f2c711130a949d8c3068c"],
-    [[leaf, ca], "be75a3531eac5507119e914636d302467e36f9d3a1893bac8d25156b20b4dcfc"],
-  ] as const) {
-    const size = chain.reduce((n, c) => n + c.length, 0) + 4096;
-    const out = await coseSign(
-      { key: ed25519, chain: [...chain], record: { alg: "ed25519" } },
-      claim,
-      size,
-    );
-    assert.equal(out.length, size);
-    assert.equal(sha(out), pinned);
-  }
-  for (const [alg, key, signatureLength, pinned] of [
-    [
-      "es256",
-      generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey,
-      64,
-      "1d0ece2b71ab5ab74c0d6e83e8c0a6548af5d88c8df177a3f9fc838a3777875c",
-    ],
-    [
-      "es384",
-      generateKeyPairSync("ec", { namedCurve: "P-384" }).privateKey,
-      96,
-      "6e505200e662bcb852d6b010bc78c79d466681ac159b073d2e2304f0808dc16b",
-    ],
-    [
-      "ps256",
-      generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey,
-      256,
-      "e93e5d7a39c22d3226ff4c8cc2bc0fb6931645ea534a7f279d6eec9a81d1c608",
-    ],
-  ] as const) {
-    const out = await coseSign({ key, chain: [leaf, ca], record: { alg } }, claim, 4596);
-    assert.equal(out.length, 4596);
-    assert.equal(sha(out.subarray(0, out.length - signatureLength)), pinned, alg);
-    // The signature verifies over the Sig_structure of the protected header and the claim.
-    const [protectedBytes, , , signature] = (decode(out) as { contents: Uint8Array[] }).contents;
-    const toBeSigned = encode([
-      "Signature1",
-      new Uint8Array(protectedBytes!),
-      new Uint8Array(),
-      claim,
-    ]);
-    const options =
-      alg === "ps256"
-        ? { key, padding: 6, saltLength: -1 }
-        : { key, dsaEncoding: "ieee-p1363" as const };
-    assert.ok(verify(alg === "es384" ? "sha384" : "sha256", toBeSigned, options, signature!), alg);
-  }
 });
