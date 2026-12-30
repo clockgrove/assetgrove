@@ -1,3 +1,8 @@
+import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import type { TestContext } from "node:test";
+import { classify } from "../../src/commands/result.ts";
+import { EXIT } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { AudioRequest } from "../../src/gateway/provider.ts";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
@@ -6,7 +11,7 @@ import { defaultRoutes, OPENROUTER_MODEL_ROUTES } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import { LOUDNESS } from "./audio-project.ts";
 import tone, { sampleRate } from "./long-tone.ts";
-import { syntheticProfile, type World } from "./synthetic.ts";
+import { syntheticWorld, syntheticProfile, type World } from "./synthetic.ts";
 
 export function audioProfile() {
   return syntheticProfile({
@@ -21,6 +26,35 @@ export function audioProfile() {
       review: { status: "pending" },
     },
   });
+}
+
+export function invalidAudioInput(check?: (message: string) => void) {
+  return (error: unknown) => {
+    const failure = classify(error);
+    assert.deepEqual([EXIT[failure.code], failure.code], [2, "invalid_input"], failure.message);
+    check?.(failure.message);
+    return true;
+  };
+}
+
+export async function audioStageOptions(
+  t: TestContext,
+  spec: AssetSpec,
+  provider: ScriptedProvider,
+) {
+  const world = await syntheticWorld();
+  t.after(() => rm(world.dir, { recursive: true, force: true }));
+  return {
+    spec,
+    specDir: world.dir,
+    bible: world.bible,
+    bibleDir: world.bibleDir,
+    profile: audioProfile(),
+    provider,
+    routes: defaultRoutes,
+    generators: [...CORE_REGISTRY.kinds],
+    runsDir: world.runsDir,
+  };
 }
 
 // Exercise the actual planner, model input loading, mastering and QA. Only

@@ -26,6 +26,7 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { planStage, stage, type RunRecord } from "../../src/loop.ts";
 import { mediaOf } from "../../src/media.ts";
 import { planJobs } from "../../src/planning.ts";
+import { invalidAudioInput } from "../fixtures/audio-stage.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import { syntheticBibleMd, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -396,17 +397,14 @@ async function files(spec: Record<string, unknown>) {
   const profilePath = join(world.dir, "profile.json");
   await writeFile(specPath, JSON.stringify(spec));
   // No audio.loudness: the profile as a game that never answered the question has it.
-  await writeFile(
-    profilePath,
-    JSON.stringify({
-      ...syntheticProfile({
-        layout: AUDIO_PROFILE.layout,
-        manifest: AUDIO_PROFILE.manifest,
-      } as never),
-    }),
-  );
+  const profile = syntheticProfile({
+    layout: AUDIO_PROFILE.layout,
+    manifest: AUDIO_PROFILE.manifest,
+  } as never);
+  await writeFile(profilePath, JSON.stringify(profile));
   return {
     world,
+    profile,
     base: ["--spec", specPath, "--bible", bible, "--profile", profilePath],
     runs: join(world.dir, "runs"),
   };
@@ -414,10 +412,17 @@ async function files(spec: Record<string, unknown>) {
 
 test("a profile without audio.loudness is refused at stage and plan, naming the block", async () => {
   const w = await files(SPECS["sfx"]!);
-  const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
-  assert.equal(dry.code, 2, dry.stdout + dry.stderr);
-  assert.equal(JSON.parse(dry.stdout)["error"].code, "invalid_input");
-  assert.match(JSON.parse(dry.stdout)["error"].message, /audio\.loudness/);
+  assert.throws(
+    () =>
+      planStage({
+        spec: SPECS["sfx"] as unknown as AssetSpec,
+        profile: w.profile,
+        bible: w.world.bible,
+        routes: defaultRoutes,
+        generators: [...CORE_REGISTRY.kinds],
+      }),
+    invalidAudioInput((message) => assert.match(message, /audio\.loudness/)),
+  );
 
   // Plan makes images, so it refuses an audio kind; on a profile without the block it names the block.
   const dir = join(w.world.dir, ".assetgrove/art-direction");

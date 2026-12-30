@@ -4,6 +4,10 @@
  * CLI in a temporary Git repository on the scripted audio provider.
  */
 import "../fixtures/env.ts";
+import { audioStageOptions, invalidAudioInput } from "../fixtures/audio-stage.ts";
+import tone from "../fixtures/audio-script.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { planStage, stage } from "../../src/loop.ts";
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
@@ -78,19 +82,12 @@ test("a variant's assetId must be <subject>-NN, and the refusal names it", () =>
   assert.equal(parse(spec(100, { assetId: "footstep-100" })).success, false);
 });
 
-test("a variant spec with the wrong id is refused at stage and stage --dry-run with exit 2", async () => {
-  useAttended();
-  const p = await audioProject();
-  const path = await p.spec({ ...spec(2), assetId: "footstep-2" });
-  for (const extra of [[], ["--dry-run"]]) {
-    const run = await cli([
-      ...["stage", "--spec", path, "--bible", p.bible, "--profile", p.profilePath],
-      ...["--runs", p.runs, "--candidates", "1", "--provider-script", AUDIO_SCRIPT, "--json"],
-      ...extra,
-    ]);
-    assert.equal(run.code, 2, run.stdout + run.stderr);
-    assert.match(run.stdout + run.stderr, /footstep-02/);
-  }
+test("a variant spec with the wrong id is refused at stage and planning with exit 2", async (t) => {
+  const bad = spec(2, { assetId: "footstep-2" });
+  const options = await audioStageOptions(t, bad, new ScriptedProvider(tone));
+  const refused = invalidAudioInput((message) => assert.match(message, /footstep-02/));
+  assert.throws(() => planStage(options), refused);
+  await assert.rejects(stage(options), refused);
 });
 
 test("the profile's set spread needs no loudness block", () => {

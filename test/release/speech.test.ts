@@ -1,4 +1,4 @@
-import { approve, useAttended, writeSettings, ledgerPath } from "../fixtures/env.ts";
+import { approve, stateDir, useAttended, writeSettings, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,8 +14,14 @@ import {
   pickAudio,
   LOUDNESS,
 } from "../fixtures/audio-cli.ts";
-import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
-import { resolveRoute } from "../../src/routes.ts";
+import { audioProfile, audioStageOptions, invalidAudioInput } from "../fixtures/audio-stage.ts";
+import speechScript from "../fixtures/speech-script.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { SpendLedger } from "../../src/spend.ts";
+import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
+import { planStage, stage as stageRun } from "../../src/loop.ts";
+import { CORE_ADAPTERS, scriptedAdapter } from "../../src/providers/adapter.ts";
+import { defaultRoutes, resolveRoute } from "../../src/routes.ts";
 import { speechPrice } from "../../src/audio/speech-price.ts";
 import { CloudflareProvider } from "../../src/gateway/cloudflare.ts";
 import { useSigning } from "../fixtures/signing.ts";
@@ -139,17 +145,36 @@ test("JSON and terminal plans price both voices and prompt policy and refuse a s
   assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
 });
 
-test("retired casts list current voices during planning", async () => {
-  const { args } = await project();
+function speechPlan() {
+  const speech = resolveRoute(
+    { roles: {}, routes: { speech: { provider: "scripted", model, estimatedCostUsd: 0.07 } } },
+    "speech",
+    [{ id: "scripted", adapter: scriptedAdapter }],
+  );
+  return {
+    profile: audioProfile(),
+    routes: { ...defaultRoutes, speech },
+    generators: [...CORE_REGISTRY.kinds],
+  };
+}
+
+test("retired casts list current voices during planning", () => {
+  const options = speechPlan();
   const voice = { id: "nova", settings: {} };
   const cast = { providerId: "scripted", gateway: "vercel", modelId: "openai/tts-1", voice };
-  const result = await cli([...(await args({ ...spec, voices: undefined, cast })), "--dry-run"]);
-  const offered = doc(result)["error"].message.split(": ").at(-1);
-  assert.deepEqual(offered.split(", "), ["luna", "thalia", "orion", "apollo"]);
+  const retired = { ...spec, voices: undefined, cast };
+  assert.throws(
+    () => planStage({ ...options, spec: retired }),
+    invalidAudioInput((message) => {
+      const offered = message.split(": ").at(-1)!;
+      assert.deepEqual(offered.split(", "), ["luna", "thalia", "orion", "apollo"]);
+    }),
+  );
 });
 
-test("speech rejects samples, unknown voices and a changed cast route at planning", async () => {
-  const { args } = await project();
+test("speech rejects samples, unknown voices and a changed cast route at planning", () => {
+  const options = speechPlan();
+  planStage({ ...options, spec });
   for (const change of [
     { sample: "me.wav" },
     { voices: [voices[0], { id: "clone", settings: {} }] },
@@ -158,9 +183,10 @@ test("speech rejects samples, unknown voices and a changed cast route at plannin
       cast: { providerId: "other", gateway: "vercel", modelId: model, voice: voices[0] },
     },
   ]) {
-    const result = await cli([...(await args({ ...spec, ...change })), "--dry-run"]);
-    assert.equal(result.code, 2, result.stdout + result.stderr);
-    assert.equal(doc(result)["error"].code, "invalid_input");
+    assert.throws(
+      () => planStage({ ...options, spec: { ...spec, ...change } }),
+      invalidAudioInput(),
+    );
   }
 });
 
@@ -240,8 +266,7 @@ test("stage directs cast lines under one cap and times the mastered conversation
   assert.equal(candidate.fields.audio.frames, 13230 + 66150);
 });
 
-test("stage refuses a later unsupported delivery before any spend", async () => {
-  const { args } = await project();
+test("stage refuses a later unsupported delivery before any spend", async (t) => {
   const lines = voices.map((voice, i) => ({
     speaker: String(i),
     transcript,
@@ -249,9 +274,16 @@ test("stage refuses a later unsupported delivery before any spend", async () => 
     ...(i && { delivery: "afraid" }),
   }));
   const before = await readFile(ledgerPath, "utf8").catch(() => "");
-  const result = await cli(await args({ kind: "speech", assetId: "dialogue", lines }));
-  assert.equal(result.code, 2, result.stdout + result.stderr);
-  assert.equal(doc(result)["error"].code, "invalid_input");
+  const scripted = new ScriptedProvider(speechScript);
+  const dialogue = { kind: "speech", assetId: "dialogue", lines };
+  const options = {
+    ...(await audioStageOptions(t, dialogue, scripted)),
+    ...speechPlan(),
+    ledger: SpendLedger.fromSettings({ stateDir }),
+  };
+  assert.throws(() => planStage(options), invalidAudioInput());
+  await assert.rejects(stageRun(options), invalidAudioInput());
+  assert.deepEqual(scripted.calls, []);
   assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
 });
 
