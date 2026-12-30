@@ -16,7 +16,7 @@ import { RUN_FILE, readRun } from "./loop.ts";
 import type { RunRecord, StagedCandidate } from "./loop.ts";
 import { MP4_MEDIA_TYPE } from "./image/mp4.ts";
 import { GLB_MEDIA_TYPE } from "./model3d/glb.ts";
-import { LOOP_PREVIEW_CHECK, TURNTABLE_VIEWS } from "./model3d/render.ts";
+import { LOOP_PREVIEW_CHECK, turntableFiles } from "./model3d/render.ts";
 import { imageSize } from "./model3d/scene.ts";
 import { USDZ_MEDIA_TYPE } from "./model3d/usdz.ts";
 import { readRecordPath } from "./paths.ts";
@@ -132,7 +132,7 @@ function comparison(
 /**
  * The previews of a staged run's `candidates` of `asset`, in order, but those `verified` does not
  * hold (their staged bytes changed, so a picture of them may be stale), each one's: its comparison
- * picture, its audio master, its supplied model’s turntable views, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
+ * picture, its audio master, its model’s turntable views, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
  * or a prop's turn, and each loop's frames sheet (`<loop>-frames.png`); a look-dev run's
  * (`runKind` is `look-dev`) also each `compare-<view>.png` before/after picture.
  */
@@ -178,16 +178,21 @@ export function stagedPreviews(
         path: join(runDir, readRecordPath(a, "preview")),
       }))
       .filter(({ path }) => runFile(runDir, path));
+    const paths = artifacts.map((a) => a.path);
+    // Generated models already show the views together on the comparison preview.
+    if (
+      c.mediaType === GLB_MEDIA_TYPE &&
+      runKind !== "look-dev" &&
+      !out.some((p) => p.shows === "comparison")
+    ) {
+      for (const { file, camera } of turntableFiles(paths)) {
+        if (camera)
+          out.push(imagePreview(file, "turntable", `${name} ${camera}`, { candidate: c.id }));
+      }
+    }
     for (const { name, path } of artifacts) {
       if (name === SOURCE_PREVIEW)
         out.push(imagePreview(path, "image", `${asset} ${c.id}`, { candidate: c.id }));
-      if (c.mediaType === GLB_MEDIA_TYPE && c.provenance.sourceFile?.sha256 === c.sha256) {
-        const view = TURNTABLE_VIEWS.find((v) => name === `${v.name}.png`);
-        if (view)
-          out.push(
-            imagePreview(path, "turntable", `${asset} ${c.id} ${view.name}`, { candidate: c.id }),
-          );
-      }
       if (name.endsWith(".usdz"))
         out.push(
           preview(
@@ -199,17 +204,20 @@ export function stagedPreviews(
           ),
         );
     }
-    for (const { name: file, path } of artifacts) {
-      const view = runKind === "look-dev" ? /^compare-(.+)\.png$/.exec(file)?.[1] : undefined;
-      if (view === undefined) continue;
-      out.push(
-        imagePreview(
-          path,
-          "before-after",
-          `${name} ${view}: left to right the approved reference, before the repaint, then after it, one per season`,
-          { candidate: c.id },
-        ),
-      );
+    if (runKind === "look-dev") {
+      const comparisons = turntableFiles(paths, "comparison");
+      const close = artifacts.find((a) => a.name === "compare-close-up.png");
+      if (close) comparisons.push({ file: close.path, camera: "close-up" });
+      for (const { file: path, camera: view } of comparisons) {
+        out.push(
+          imagePreview(
+            path,
+            "before-after",
+            `${name} ${view}: left to right the approved reference, before the repaint, then after it, one per season`,
+            { candidate: c.id },
+          ),
+        );
+      }
     }
     for (const { name: file, path } of artifacts) {
       if (!LOOP_PREVIEW.test(file)) continue;

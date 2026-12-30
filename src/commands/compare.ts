@@ -58,7 +58,7 @@ Free: no provider call.`,
       view: {
         type: "integer",
         minimum: 1,
-        description: "the view of a 3D asset to compare, counted from 1",
+        description: "3D view to compare (1 front, 2 three-quarter, 3 side, 4 back)",
         placeholder: "<n>",
       },
       frameWidth: {

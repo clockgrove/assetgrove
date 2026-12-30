@@ -9,7 +9,7 @@
  * `compare-c<n>.png`: its images larger, the references on the row below, to read on a phone.
  */
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { animationQa } from "./animation/qa.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
@@ -428,7 +428,7 @@ async function candidateImages(
   if (media === "model") {
     const views = turntableFiles(candidate.artifacts ?? []);
     const images = await Promise.all(
-      views.map(async (a) => tryDecode(new Uint8Array(await readFile(join(runDir, a))))),
+      views.map(async ({ file }) => tryDecode(new Uint8Array(await readFile(join(runDir, file))))),
     );
     return images.filter((i): i is Raster => i !== undefined);
   }
@@ -483,9 +483,10 @@ async function writeViewsComparison(runDir: string, candidates: ContactCandidate
     candidates
       .filter((c) => c.filteredBy === undefined)
       .map(async (c, index) => {
+        const cameras = turntableFiles(c.artifacts ?? []);
         const views = await Promise.all(
           TURNTABLE_VIEWS.map(async (view) => {
-            const artifact = (c.artifacts ?? []).find((a) => basename(a) === `${view.name}.png`);
+            const artifact = cameras.find((a) => a.camera === view.name)?.file;
             return artifact
               ? tryDecode(new Uint8Array(await readFile(join(runDir, artifact))))
               : undefined;

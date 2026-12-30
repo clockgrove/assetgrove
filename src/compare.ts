@@ -4,7 +4,6 @@
  * Numbers only: no text from any request input is drawn, so the sheet changes only when an image
  * does. It reuses the raster code of the contact sheet.
  */
-import { TURNTABLE_VIEWS } from "./model3d/render.ts";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -14,7 +13,7 @@ import { InputError } from "./errors.ts";
 import { drawDigits, textWidth } from "./image/digits.ts";
 import { createRaster, decodeImage, encodePng, setPixel, sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
-import { turntableFiles } from "./model3d/render.ts";
+import { TURNTABLE_VIEWS, turntableFiles } from "./model3d/render.ts";
 import { boxRect, maskInside } from "./regions.ts";
 import type { Region } from "./regions.ts";
 import type { Reason } from "./types.ts";
@@ -55,21 +54,32 @@ export interface ViewSelector {
   frameWidth?: number;
 }
 
-/** The turntable view renders of a 3D asset: a directory's, or those beside a `.glb`. */
+function renderFolders(address: string): string[] {
+  if (existsSync(address) && statSync(address).isDirectory()) return [address];
+  const stem = basename(address, extname(address));
+  const entries = readdirSync(dirname(address), { withFileTypes: true });
+  const others = entries
+    .filter((e) => extname(e.name).toLowerCase() === ".glb" && e.name.startsWith(`${stem}-`))
+    .map((e) => `${basename(e.name, extname(e.name))}-`);
+  return entries
+    .filter(
+      (e) =>
+        e.isDirectory() &&
+        e.name.startsWith(`${stem}-`) &&
+        e.name !== `${stem}-refs` &&
+        e.name !== `${stem}-turnaround` &&
+        !others.some((other) => e.name.startsWith(other)),
+    )
+    .map((e) => join(dirname(address), e.name))
+    .sort();
+}
+
+/** Select cameras across the whole model so an auxiliary folder cannot take view 1. */
 export function turntableViews(address: string): string[] {
-  const dir = existsSync(address) && statSync(address).isDirectory() ? address : undefined;
-  const folders =
-    dir !== undefined
-      ? [dir]
-      : readdirSync(dirname(address), { withFileTypes: true })
-          .filter(
-            (e) => e.isDirectory() && e.name.startsWith(`${basename(address, extname(address))}-`),
-          )
-          .map((e) => join(dirname(address), e.name))
-          .sort();
-  return folders.flatMap((folder) =>
-    turntableFiles(readdirSync(folder)).map((f) => join(folder, f)),
+  const files = renderFolders(address).flatMap((folder) =>
+    readdirSync(folder).map((file) => join(folder, file)),
   );
+  return turntableFiles(files).map(({ file }) => file);
 }
 
 /**
@@ -81,19 +91,9 @@ export function turntableViews(address: string): string[] {
 export function rendersOf(media: string): string[] {
   if (extname(media).toLowerCase() !== ".glb") return [];
   try {
-    const stem = basename(media, extname(media));
-    const others = readdirSync(dirname(media))
-      .filter((f) => extname(f).toLowerCase() === ".glb" && f.startsWith(`${stem}-`))
-      .map((f) => `${basename(f, extname(f))}-`);
     return turntableViews(media).filter((f) => {
-      const folder = basename(dirname(f));
       const name = basename(f, ".png");
-      return (
-        (TURNTABLE_VIEWS.some((v) => v.name === name) || /^view-\d+$/.test(name)) &&
-        folder !== `${stem}-refs` &&
-        folder !== `${stem}-turnaround` &&
-        !others.some((other) => folder.startsWith(other))
-      );
+      return TURNTABLE_VIEWS.some((v) => v.name === name) || /^view-\d+$/.test(name);
     });
   } catch {
     return [];

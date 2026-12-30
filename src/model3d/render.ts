@@ -71,13 +71,32 @@ export const TURNTABLE_VIEWS = [
   { name: "back", yawDeg: 180 },
 ] as const;
 
-/** Number the available cameras in render order. Custom sets use filename order. */
-export function turntableFiles(files: readonly string[]): string[] {
-  const views = TURNTABLE_VIEWS.flatMap(({ name }) =>
-    files.filter((file) => basename(file) === `${name}.png`),
-  );
-  if (views.length > 0) return views;
+/** The same named cameras drive numbered views and labelled sheet rows. */
+export function turntableFiles(
+  files: readonly string[],
+  kind: "render" | "comparison" = "render",
+): { file: string; camera?: string }[] {
+  const named = (prefix: string) =>
+    TURNTABLE_VIEWS.flatMap(({ name }) => {
+      const file = files.find((path) => basename(path) === `${prefix}${name}.png`);
+      return file === undefined ? [] : [{ file, camera: name }];
+    });
+  if (kind === "comparison") return named("compare-");
+  const plain = named("");
+  if (plain.length) return plain;
 
+  // A directory has no staging order. Pick the same season from it and the run record.
+  const seasons = files.flatMap((file) => {
+    const name = basename(file);
+    if (!name.startsWith("after-")) return [];
+    const view = TURNTABLE_VIEWS.find((v) => name.endsWith(`-${v.name}.png`));
+    return view ? [name.slice(0, -`${view.name}.png`.length)] : [];
+  });
+  const season = seasons.sort()[0];
+  const derived = [...(season ? named(season) : []), ...named("lod0-")];
+  if (derived.length) return derived;
+
+  // Custom sets without camera names retain their existing numbering.
   return files
     .filter((file) => {
       const name = basename(file);
@@ -88,7 +107,8 @@ export function turntableFiles(files: readonly string[]): string[] {
         !name.endsWith("-vs-reference.png")
       );
     })
-    .sort();
+    .sort()
+    .map((file) => ({ file }));
 }
 
 const BACKGROUND = 0xd8;

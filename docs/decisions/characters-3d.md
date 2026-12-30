@@ -20,7 +20,7 @@ The [phone writer](handoff.md) folds the factor into vertex colour and opacity a
 
 ## Turntable view numbers
 
-Contact sheets, comparisons and change requests count the available cameras from one in render order (front, three-quarter, side, back). This keeps the same number on the same picture even when a clip sheet sorts first. For sets without plain camera names, compare uses filename order and keeps prefixed side views. Change requests match the new camera to the full-detail render or the first staged season so both sides show the same angle.
+Comparisons, change requests, previews and contact sheets use the same camera numbers so a change reaches the side the reviewer saw. View 1 is front, 2 three-quarter, 3 side and 4 back. Use the full-detail renders for detail levels and the first season by filename for repainted models, so a directory and its run record agree. Clip frames, close-ups and comparison sheets do not take view numbers.
 
 ## A supplied model keeps its original bytes
 
