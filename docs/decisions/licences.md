@@ -17,7 +17,7 @@ Provider terms differ on who owns an output, so each route declares its `outputG
 - To keep a take without regenerating it, a person can use `runs declare-grant` to fill missing grants on staged calls from the exact provider, operation and model in developer settings. Each such call records `outputGrantDeclaration` with the settings field, self-reported name, UTC time and `afterCall: true`. Existing grants and the call journal stay untouched.
 - **No grant, no hand-off.** A provenance with a call that records no grant is refused at `pick` and `write-families` with exit 7 `license_refused`. The message names the call's route and the settings field that declares it (`routes.<operation>.outputGrant` or `roles.<role>.outputGrant`).
 - The provenance's `license` is the target's licence only when the grant allows relabelling. Otherwise it is the granted licence, when that licence is commercial and the target lists it in `acceptedLicenses`. Anything else exits 7 before a file is written.
-- A pick treats `license` as a hand-off field. It applies the grant to the current profile when planning and writing so a path containing `{{profile.license}}` names the file the person confirmed. A profile edit during confirmation requires a fresh confirmation.
+- A pick treats `license` as a hand-off field. It applies the grant to the current profile when planning and writing so `{{profile.license}}` resolves to the same licence for the confirmed media path and the provenance directory. A profile edit during confirmation requires a fresh confirmation.
 - Staging is unaffected, so free-credit trials that never reach a target still run.
 
 ## A third-party origin's terms

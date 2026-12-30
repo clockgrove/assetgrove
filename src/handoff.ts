@@ -1374,10 +1374,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // the target by its name and sha256, before the mark's calls sha256 and the binding are
   // taken of it, so both describe the record as written.
   const embedsRecord = embedsRecordInManifest(profile, presets);
-  const recordDir = handoffRecordDir(write, embedsRecord);
-  const portable = targetPaths(write.provenance, recordDir, resolve(write.targetDir));
-  // Before anything is written: the output must be declarable under a licence the target takes.
-  const licensed = declaredOutput(profile, portable, write.registry);
+  const licensed = declaredOutput(profile, write.provenance, write.registry);
+  const recordDir = handoffRecordDir({ ...write, provenance: licensed }, embedsRecord);
+  const portable = targetPaths(licensed, recordDir, resolve(write.targetDir));
   const known = [
     write.provenance.digitalSourceType,
     readDigitalSourceType(write.output.bytes, write.output.mediaType),
@@ -1412,7 +1411,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // "Made outside Assetgrove" means no call, so it is read from the final calls: a step that added
   // a call to outside media (look-dev, fix-frame) leaves it behind.
   // modelMadeOutsideAssetgrove stays: a call a later step added says nothing of the source's grant.
-  const { binding: _stale, madeOutsideAssetgrove: _outside, ...unbound } = licensed;
+  const { binding: _stale, madeOutsideAssetgrove: _outside, ...unbound } = portable;
   void _stale;
   void _outside;
   const provenance: Provenance = {
