@@ -10,7 +10,7 @@ test("recorded boards count both cohorts and score an incorrect answer as a miss
   // instead of sending the entire layout through metadata stamping again.
   const media = {
     mediaType: "image/png",
-    bytes: encodePng(createRaster(8, 8, [100, 120, 140, 255])),
+    bytes: encodePng(createRaster(8, 8)),
   };
   let calls = 0;
   await boards(
