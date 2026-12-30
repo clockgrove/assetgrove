@@ -347,20 +347,23 @@ export async function adoptSource(
     });
   }
   const extension = asset.resource.includes(".") ? asset.resource.split(".").pop()! : "";
+  // Pick may have applied a newer target license without changing the staged run.
+  const license = asset.card.data["license"];
+  const profile = typeof license === "string" ? { ...run.profile, license } : run.profile;
   return {
     kind: "run",
     run: id,
     candidate: candidate.id,
     record: join(runDir, RUN_FILE),
-    profile: run.profile,
-    profileSha256: digestOf(run.profile),
+    profile,
+    profileSha256: digestOf(profile),
     spec: run.spec,
     bibleVersion: run.bibleVersion,
     mediaType:
       candidate.mediaType ?? markableMediaType(asset.resource) ?? "application/octet-stream",
     extension: candidate.extension ?? extension,
     fields: Array.isArray(candidate.fields?.["palette"])
-      ? editedFields(candidate, run.profile, rasterOf(edited)).fields
+      ? editedFields(candidate, profile, rasterOf(edited)).fields
       : (candidate.fields ?? {}),
     ...(sidecars.length > 0 && { sidecars }),
     ...(candidate.provenance !== undefined && { provenance: candidate.provenance }),
