@@ -2,6 +2,7 @@
  * A source image's mask: `<file>#mask=<m.png>`, alone or after a region with `&`. Excluded
  * pixels turn transparent, records name the mask, a bad mask exits 2, a file named as written wins.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { inProject } from "../fixtures/request-change.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";

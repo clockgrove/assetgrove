@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

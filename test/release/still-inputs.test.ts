@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";

@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import assert from "node:assert/strict";
@@ -128,14 +129,18 @@ async function mirror(args: string[], durationMs: number) {
   return west.importDir as string;
 }
 
+test("saved walk passes at exactly 1200 ms on row 27", async () => {
+  const { qa } = await walk({ durationMs: 100 });
+  await check(qa);
+});
+
 test("direct strip QA uses the matching card time and picked ground point", async () => {
   const { direct } = await walk({ durationMs: 100 });
   await check(direct);
 });
 
-test("saved walk passes at exactly 1200 ms on row 27 and its mirror preserves east timing in the import and written west card", async () => {
-  const { qa, fill, target, root } = await walk({ durationMs: 100 });
-  await check(qa);
+test("mirror preserves east timing in the import and written west card", async () => {
+  const { fill, target, root } = await walk({ durationMs: 100 });
   const dir = await mirror(fill, 100);
   const path = join(dir, "grouping.json");
   const grouping = JSON.parse(await readFile(path, "utf8"));

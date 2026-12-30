@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -74,14 +75,11 @@ async function setup(t: TestContext, keyPose = "key-pose.png") {
   };
 }
 
-test("PNG subject with Software survives plan and apply and sprite stage records the key pose file", async (t) => {
+test("PNG subject with Software survives plan and apply", async (t) => {
   const f = await setup(t);
   await writeFile(f.subject, tagged(await readFile(f.subject)));
   await f.save();
   await run(...f.apply);
-  await writeFile(f.pose, tagged(await readFile(f.pose)));
-  const { path, sha256: hash } = (await f.stage()).candidates[0].provenance.parameters.keyPose;
-  assert.equal(hash, sha256(await readFile(join(f.dir, path))));
 });
 
 for (const orientation of [1, 6, "HEIC"]) {
@@ -120,6 +118,13 @@ test("edits to metadata alone or pixels invalidate the plan", async (t) => {
     assert.equal(result.code, 2);
     assert.equal(JSON.parse(result.stdout).error.code, "invalid_input");
   }
+});
+
+test("sprite stage records the key pose file", async (t) => {
+  const f = await setup(t);
+  await writeFile(f.pose, tagged(await readFile(f.pose)));
+  const { path, sha256: hash } = (await f.stage()).candidates[0].provenance.parameters.keyPose;
+  assert.equal(hash, sha256(await readFile(join(f.dir, path))));
 });
 
 test("sprite generate-sheet records the key pose file", async (t) => {

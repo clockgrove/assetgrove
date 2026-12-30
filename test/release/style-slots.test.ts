@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

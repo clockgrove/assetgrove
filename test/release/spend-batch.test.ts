@@ -3,6 +3,7 @@
  * run, asks once, and writes each run's own spend record, which the run's own call (the CLI's or
  * the tool's) finds under the digest it computes itself.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import {
   approve,

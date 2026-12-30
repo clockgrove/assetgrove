@@ -4,6 +4,7 @@
  * spec's frame count is chosen and imported as a generated sheet is, with its provenance. The end
  * to end test skips without `ffmpeg` on PATH, as the AAC tests do.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { inProject } from "../fixtures/request-change.ts";
 import {

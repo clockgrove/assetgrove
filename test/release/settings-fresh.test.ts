@@ -5,6 +5,7 @@
  * sibling worktree is refused; settings change never writes a file a run context would refuse;
  * Ctrl+D at the inline prompt declines; and a confirmation form stays answerable for hours.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { settingsPath, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

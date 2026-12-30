@@ -3,6 +3,7 @@
  * sees only the box, records name the file's sha256 with the region, a bad region exits 2 naming
  * the option before anything is spent or written, and a file named exactly as written wins.
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { inProject } from "../fixtures/request-change.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";

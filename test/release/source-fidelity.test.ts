@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import { cli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";

@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";

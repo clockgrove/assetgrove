@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

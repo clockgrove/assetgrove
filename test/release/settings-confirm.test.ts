@@ -5,6 +5,7 @@
  * settings exit 8 and write nothing; without elicitation the request is saved as pending and
  * `confirm <id>` at a terminal writes it (method terminal).
  */
+import "../fixtures/temporary-cwd.ts";
 import "../fixtures/env.ts";
 import {
   settingsPath,

@@ -1,3 +1,4 @@
+import "../fixtures/temporary-cwd.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, writeFile } from "node:fs/promises";
