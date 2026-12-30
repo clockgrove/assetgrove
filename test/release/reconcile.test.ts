@@ -1,6 +1,5 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,28 +7,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SCRIPTED_LIMIT, approve, approveProfile, writeSettings } from "../fixtures/env.ts";
-import { cli as inProcess } from "../../src/testing/cli.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { overlap } from "../fixtures/overlap.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const heldScript = fileURLToPath(new URL("../fixtures/reconcile-held-script.ts", import.meta.url));
 const LOOKUPS = 3;
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, ["src/cli.ts", ...args], { cwd: root }, (error, stdout, stderr) =>
-      resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 interface ReconcileEntry {
   provider: string;
@@ -519,7 +503,7 @@ test("a resume reconciles the interrupted attempt's calls too", async () => {
   const crashFlag = join(dir, "crashed");
   const script = await paidScript(dir, { costUsd: 1 }, crashFlag);
 
-  const crashed = await cli([...args, "--provider-script", script]);
+  const crashed = await cli([...args, "--provider-script", script], { process: true });
   assert.equal(crashed.code, 9, "the first attempt dies before its end");
   const resumed = await cli([...args, "--provider-script", script]);
   assert.equal(resumed.code, 0, resumed.stderr);
@@ -738,7 +722,7 @@ test("the first pass looks every call's cost up at once and reconciles as a seri
   const { args } = await stageArgs();
   approve(heldScript);
   overlap.expect(LOOKUPS);
-  const r = await inProcess([...args, "--provider-script", heldScript]);
+  const r = await cli([...args, "--provider-script", heldScript]);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(overlap.peak, LOOKUPS, "every lookup was in flight together");
   const [entry] = await runReconcile(r);

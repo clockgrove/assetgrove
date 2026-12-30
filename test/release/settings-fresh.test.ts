@@ -8,7 +8,7 @@
 import "../fixtures/env.ts";
 import { settingsPath, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,7 +18,7 @@ import { after, mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import type { ServerContext } from "@modelcontextprotocol/server";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
@@ -79,15 +79,7 @@ async function connect(): Promise<Client> {
   client.setRequestHandler("elicitation/create", async (request) =>
     acceptUnchanged(request.params),
   );
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", freeScript],
-      cwd: root,
-      env: childEnv(),
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: freeScript, env: childEnv() });
   clients.push(client);
   return client;
 }
@@ -97,16 +89,9 @@ async function call(client: Client, name: string, args: Record<string, unknown>)
   return result.structuredContent as Doc;
 }
 
-function cli(args: string[], env: Record<string, string>): Promise<Doc> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args, "--json"],
-      { cwd: root, env: childEnv(env) },
-      (_error, stdout) => resolve(JSON.parse(stdout) as Doc),
-    );
-    child.stdin?.end();
-  });
+async function cli(args: string[], env: Record<string, string>): Promise<Doc> {
+  const result = await runCli([...args, "--json"], { env: childEnv(env) });
+  return JSON.parse(result.stdout) as Doc;
 }
 
 async function inProcess(argv: string[], prompt?: ConfirmPort) {
