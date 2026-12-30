@@ -111,7 +111,7 @@ test("--dry-run plans one sheet per candidate and one subject decision per view,
   const plan = doc(r)["plan"];
   assert.deepEqual(plan.shots, shotList());
   assert.equal(plan.photoCheck.flag, "--check-photos");
-  assert.equal(plan.photoCheck.calls, 2);
+  assert.equal(plan.photoCheck.calls, 3);
   assert.ok(plan.photoCheck.estimateUsd > 0);
 });
 
@@ -128,7 +128,7 @@ test("the help and docs/turnaround.md give the shot list the dry run returns", a
 test("--check-photos reports each wanted view as covered or missing, with its cost, and makes no sheet", async () => {
   const w = await world();
   const args = ["turnaround", ...w.base, "--check-photos", "--provider-script", SCRIPT_PHOTOS];
-  // Its forecast is the check's alone: one decision per photo, no sheet call.
+  // Its forecast is the check's alone: policy and one decision per photo, no sheet call.
   const planned = await cli([...args, "--dry-run", "--json"]);
   assert.equal(planned.code, 0, planned.stdout + planned.stderr);
   const jobs = doc(planned)["jobs"] as { operation: string; count: number }[];
@@ -139,9 +139,15 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   );
   const forecast = doc(planned)["plan"].photoCheck;
   assert.equal(forecast.paid, true);
-  assert.equal(forecast.estimateUsd + 0.001, doc(planned)["plan"].estimateUsd);
+  assert.equal(forecast.estimateUsd, doc(planned)["plan"].estimateUsd);
   assert.equal(doc(planned)["plan"].estimateUsd, doc(planned)["forecastUsd"]);
-  const low = await cli([...args, "--dry-run", "--json", "--cap", String(forecast.estimateUsd)]);
+  const low = await cli([
+    ...args,
+    "--dry-run",
+    "--json",
+    "--cap",
+    String(forecast.estimateUsd - 0.0005),
+  ]);
   assert.equal(low.code, 3);
   assert.equal(doc(low)["plan"].withinCap, false);
 
@@ -201,6 +207,25 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   const journal = await Promise.all(
     (await readdir(join(runDir, "calls"))).map((f) => json("calls", f)),
   );
+  const operations = journal.map((c) => c.operation).sort();
+  assert.deepEqual(operations, ["prompt-policy", "reference-view", "reference-view"]);
+  assert.equal(forecast.calls, operations.length);
+  const lines: { operation: string; estimatedCostUsd: number }[] = doc(planned)["plan"].perCall;
+  assert.deepEqual(lines.map((line) => line.operation).sort(), operations);
+  assert.equal(
+    lines.reduce((sum, line) => sum + line.estimatedCostUsd, 0),
+    forecast.estimateUsd,
+  );
+  const sheet = await cli([
+    "turnaround",
+    ...w.base,
+    "--provider-script",
+    SCRIPT_PHOTOS,
+    "--dry-run",
+    "--json",
+  ]);
+  assert.equal(sheet.code, 0, sheet.stderr);
+  assert.deepEqual(doc(sheet)["plan"].photoCheck, { ...forecast, planned: false });
   assert.deepEqual(
     journal
       .filter((c) => c.operation === "reference-view")

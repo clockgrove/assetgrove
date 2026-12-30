@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import { checkStyles, json, run, styles } from "../fixtures/style-slots.ts";
 import { approveProfile, declareLimit, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
@@ -213,20 +213,28 @@ test("fill-facings generates each missing direction and imports the west as a mi
 });
 
 for (const command of ["fill-facings", "generate-sheet"]) {
-  test(`${command} excludes the subject before filling style slots`, async () => {
-    const { w, args, files, sheetArgs } = await world(["north", "south"]);
-    const { hashes } = await styles(w, "png", true);
-    const spec = await json(files.spec);
-    if (command === "generate-sheet")
-      await writeFile(files.spec, JSON.stringify({ ...spec, animationFamily: "walk" }));
-    const base = command === "generate-sheet" ? sheetArgs : args;
-    const flags = [...base, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
-    const dry = await run(...flags, "--dry-run");
-    const result = await run(...flags);
-    const dir = result.importDir ?? result.imports[0].importDir;
-    const { generation } = await json(join(dir, "import.json"));
-    checkStyles(dry.styleReferences, generation.calls, "sheet", hashes);
-  });
+  for (const perspective of [false, true])
+    test(`${command} excludes the subject${perspective ? " and perspective" : ""} before filling style slots`, async () => {
+      const { w, args, files, sheetArgs } = await world(["north", "south"]);
+      const { hashes } = await styles(w, "png", true);
+      if (perspective)
+        await copyFile(join(w.bibleDir, "a.png"), join(w.bibleDir, "refs/perspective.png"));
+      const spec = await json(files.spec);
+      if (command === "generate-sheet")
+        await writeFile(files.spec, JSON.stringify({ ...spec, animationFamily: "walk" }));
+      const base = command === "generate-sheet" ? sheetArgs : args;
+      const flags = [...base, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
+      const dry = await run(...flags, "--dry-run");
+      const result = await run(...flags);
+      const dir = result.importDir ?? result.imports[0].importDir;
+      const { generation } = await json(join(dir, "import.json"));
+      checkStyles(
+        dry.styleReferences,
+        generation.calls,
+        "sheet",
+        perspective ? hashes.slice(1) : hashes,
+      );
+    });
 }
 
 test("fill-facings mirrors a direction it generates in the same request, and sends the existing directions and the style references", async () => {
