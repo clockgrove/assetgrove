@@ -18,6 +18,7 @@ import {
   parseAnchor,
   planAnimationQa,
   runAnimationQa,
+  directStripTarget,
   stripTarget,
   TEMPLATE_LOG,
 } from "../animation/commands.ts";
@@ -156,7 +157,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     const profile = await loadProfile(args.profile as string);
     const anchor = parseAnchor(args.anchor);
     targets = [
-      stripTarget({
+      await directStripTarget({
         path: args.strip as string,
         family: args.family as string,
         profile: profile.value,
@@ -246,6 +247,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     ...(args.strip && {
       reads: {
         provenance: recordLocation(args.strip).path,
+        ...(targets[0]?.timingPath && { timing: targets[0].timingPath }),
         ...(targets[0]?.cardPath && { card: targets[0].cardPath }),
       },
     }),

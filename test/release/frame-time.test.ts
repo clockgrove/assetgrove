@@ -1,7 +1,7 @@
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -101,6 +101,25 @@ test("write records fractional import and its WebP", async () => {
 test("qa follows the checks for a fractional strip", async () => {
   const { dir, profile } = await sheet(83.333);
   await qa(dir, 83, profile);
+});
+test("a direct import preview keeps its layout without profile frames", async () => {
+  const { dir, profile } = await sheet(83);
+  const changed = await json(profile);
+  delete changed.frames;
+  await writeFile(profile, JSON.stringify(changed));
+  await qa(dir, 83, profile);
+});
+
+test("a direct import preview uses its recorded time and a loose copy uses the profile", async () => {
+  const { dir, profile } = await sheet(83);
+  const changed = await json(profile);
+  changed.frames.durationMs = 250;
+  await writeFile(profile, JSON.stringify(changed));
+  await qa(dir, 83, profile);
+  const loose = join(dir, "loose");
+  await mkdir(join(loose, "preview"), { recursive: true });
+  await copyFile(join(dir, "preview", "idle.png"), join(loose, "preview", "idle.png"));
+  await qa(loose, 250, profile);
 });
 test("atlases round 83.333 to 83", async () => {
   await atlases((await sheet(83.333)).target, 83);

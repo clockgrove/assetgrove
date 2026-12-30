@@ -9,7 +9,7 @@ import {
   parseAnchor,
   planFrameFix,
   runFixFrame,
-  stripTarget,
+  directStripTarget,
 } from "../animation/commands.ts";
 import { formatReport } from "../animation/run.ts";
 import { InputError } from "../errors.ts";
@@ -66,7 +66,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   const anchor = parseAnchor(args.anchor);
   const spec = await specForQa(args.spec);
   const subject = args.subject ?? spec.subject;
-  const target = stripTarget({
+  const target = await directStripTarget({
     path: args.strip,
     family: args.family,
     profile: profile.value,
@@ -116,6 +116,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     // Without --provenance the fix follows the picked record, then a loose sidecar.
     reads: {
       ...choice.reads,
+      ...(target.timingPath && { timing: target.timingPath }),
       ...(target.cardPath && { card: target.cardPath }),
       provenance: recordLocation(args.strip).path,
     },
@@ -261,6 +262,7 @@ limits, and needs no key.`,
         args.bible,
         args.providerScript,
         target.cardPath,
+        target.timingPath,
         ...Object.values(choice.reads ?? {}),
       ].filter((x) => x !== undefined),
       styleReferences: choice.references,

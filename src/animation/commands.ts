@@ -35,10 +35,12 @@ import type { DigitalSourceType } from "../metadata.ts";
 import { requireInsideProject } from "../bible.ts";
 import { loadSourceReference, splitImageArg } from "../image/region.ts";
 import type { LoadedReference } from "../types.ts";
-import { sniffMediaType } from "../request.ts";
+import { sha256, sniffMediaType } from "../request.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import { familyLayout, readImport } from "../sheet/import.ts";
+import { libraryPath } from "../library/paths.ts";
+import { readRun, RUN_FILE } from "../loop.ts";
+import { familyLayout, IMPORT_FILE, readImport } from "../sheet/import.ts";
 import { resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { CallRecord, Point, Provenance, Size, TargetProfile } from "../types.ts";
@@ -101,6 +103,7 @@ export function fixedBackgrounds(
 /** One strip to check: where it is and how to read it. */
 export interface StripTarget extends FrameTiming {
   cardPath?: string;
+  timingPath?: string;
   family: string;
   /** An explicit QA spec can still refer to a renamed strip by its requested name. */
   originalFamily?: string;
@@ -244,6 +247,50 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
   });
 }
 
+/** Resolve --strip against the record that owns the file, independently of the supplied family label. */
+export async function directStripTarget(
+  options: Omit<Parameters<typeof stripTarget>[0], "saved">,
+): Promise<StripTarget> {
+  const { path } = options;
+  if (!existsSync(path)) return stripTarget(options);
+  const dir = dirname(resolve(path));
+  const file = basename(path);
+  const card = matchingCard(dir, file);
+  if (card) return buildStripTarget(options, card);
+
+  if (existsSync(join(dir, RUN_FILE))) {
+    const timingPath = libraryPath(dir, dir, RUN_FILE, path);
+    const run = await readRun(dir).catch(() => undefined);
+    const candidate = Array.isArray(run?.candidates)
+      ? run.candidates.find((c) => c?.file === file)
+      : undefined;
+    const layout = frameLayoutOf(candidate?.fields);
+    if (layout && candidate?.sha256 === sha256(await readFile(path))) {
+      const { width, height, durationMs, durationsMs } = layout;
+      const frame = { width, height };
+      const { anchor } = stripGeometry(candidate.provenance?.parameters, () => frame);
+      const saved = { frame, anchor, durationMs, durationsMs };
+      return { ...stripTarget({ ...options, saved }), timingPath };
+    }
+  }
+
+  const root = dirname(dir);
+  if (basename(dir) === "preview" && existsSync(join(root, IMPORT_FILE))) {
+    const timingPath = libraryPath(root, root, IMPORT_FILE, path);
+    const record = await readImport(root).catch(() => undefined);
+    const family = basename(file, ".png");
+    if (
+      file === `${family}.png` &&
+      Array.isArray(record?.written) &&
+      record.written.some((w) => w?.families?.includes(family))
+    ) {
+      const saved = familyLayout(record, family);
+      return { ...stripTarget({ ...options, saved }), timingPath };
+    }
+  }
+  return buildStripTarget(options, undefined);
+}
+
 /** One strip given on the command line. */
 export function stripTarget(options: {
   path: string;
@@ -259,6 +306,13 @@ export function stripTarget(options: {
     !options.saved && existsSync(options.path)
       ? matchingCard(dirname(resolve(options.path)), basename(options.path))
       : undefined;
+  return buildStripTarget(options, card);
+}
+
+function buildStripTarget(
+  options: Parameters<typeof stripTarget>[0],
+  card: ReturnType<typeof matchingCard>,
+): StripTarget {
   const geometry =
     options.saved ??
     stripGeometry(pickedRecord(options.path, card?.id).record?.parameters, () =>
@@ -413,6 +467,7 @@ export async function runAnimationQa(options: {
     t.path,
     recordLocation(t.path).path,
     ...(t.cardPath ? [t.cardPath] : []),
+    ...(t.timingPath ? [t.timingPath] : []),
   ]);
   await protectInputs(
     [...sources, ...(options.inputFiles ?? [])],
