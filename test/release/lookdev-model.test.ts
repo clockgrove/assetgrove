@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { decodeImage } from "../../src/image/raster.ts";
 import type { StagedCandidate } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { lookdevModel } from "../fixtures/lookdev-model.ts";
@@ -35,11 +36,26 @@ test("lod and rig preserve look-dev side files from staged and picked models", a
   }
   const expected = images(candidate);
   assert.ok(expected["kit.groom.summer.length.png"]);
-  async function run(command: string, args: string[]) {
+  async function run(command: string, args: string[], afterPick = false) {
     const result = await cli([command, ...args, "--profile", profile, "--runs", runs, "--json"]);
     assert.equal(result.code, 0, result.stdout + result.stderr);
-    const c: StagedCandidate = JSON.parse(result.stdout).candidates[0];
-    assert.deepEqual(images(c), expected);
+    const output = JSON.parse(result.stdout);
+    const c: StagedCandidate = output.candidates[0];
+    if (afterPick) {
+      // Pick stamps the images, so compare their pixels with the original run.
+      assert.deepEqual(Object.keys(images(c)).sort(), Object.keys(expected).sort());
+      for (const side of c.sidecars ?? []) {
+        const original = (candidate as StagedCandidate).sidecars!.find(
+          (s) => s.name === side.name,
+        )!;
+        assert.deepEqual(
+          decodeImage(await readFile(join(output.runDir, side.file))),
+          decodeImage(await readFile(join(runDir, original.file))),
+        );
+      }
+    } else {
+      assert.deepEqual(images(c), expected);
+    }
     return c.sha256;
   }
   target.model3d.budgets.lods = 2;
@@ -50,11 +66,11 @@ test("lod and rig preserve look-dev side files from staged and picked models", a
   await writeFile(profile, JSON.stringify(target));
   const baseline = await run("lod", ["--run", runDir, "--candidate", candidate.id]);
   assert.equal(await run("lod", stagedArgs), baseline);
-  assert.equal(await run("lod", pickedArgs), baseline);
+  assert.equal(await run("lod", pickedArgs, true), baseline);
 
   delete target.model3d.lods;
   await writeFile(join(dir, "rig.json"), JSON.stringify(quadrupedTemplate()));
   target.model3d.rig = { template: "rig.json", kind: "synthetic-quadruped" };
   await writeFile(profile, JSON.stringify(target));
-  assert.equal(await run("rig", stagedArgs), await run("rig", pickedArgs));
+  assert.equal(await run("rig", stagedArgs), await run("rig", pickedArgs, true));
 });
