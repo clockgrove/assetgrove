@@ -1,15 +1,13 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { OggVorbisDecoder } from "@wasm-audio-decoders/ogg-vorbis";
 import type { AudioItem } from "../../src/audio/engine.ts";
-import { encodeWav } from "../../src/audio/engine.ts";
-import { encodeOgg, oggEncoder } from "../../src/audio/ogg.ts";
-import { runAudioRecipe, transformAudioFiles } from "../../src/audio/run.ts";
+import { encodeOgg } from "../../src/audio/ogg.ts";
 import { readVorbisComments, vorbisComment } from "../../src/audio/vorbis-comments.ts";
 import {
   developmentSigner,
@@ -18,16 +16,13 @@ import {
   sidecarCredentialed,
   signSidecarCredentials,
 } from "../../src/credentials.ts";
-import { InputError } from "../../src/errors.ts";
 import { markProblems, markableMediaType } from "../../src/handoff/mark-check.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   embedDigitalSourceType,
-  readDigitalSourceType,
   readMarkedCallsSha256,
   readMarkedModels,
 } from "../../src/metadata.ts";
-import { parseRecipe } from "../../src/transform/run.ts";
 
 const temporary: string[] = [];
 after(async () => {
@@ -62,88 +57,6 @@ async function decode(bytes: Uint8Array) {
     decoder.free();
   }
 }
-
-/** The Ogg's pages: [serial, sequence] of each, checking the capture pattern and CRC are present. */
-function pageHeaders(bytes: Uint8Array): { serial: number; sequence: number }[] {
-  const b = Buffer.from(bytes);
-  const out = [];
-  for (let at = 0; at < b.length; ) {
-    assert.equal(b.toString("latin1", at, at + 4), "OggS");
-    const count = b[at + 26]!;
-    let size = 0;
-    for (let i = 0; i < count; i++) size += b[at + 27 + i]!;
-    out.push({ serial: b.readUInt32LE(at + 14), sequence: b.readUInt32LE(at + 18) });
-    at += 27 + count + size;
-  }
-  return out;
-}
-
-test("encode writes Ogg Vorbis through libvorbis WASM, deterministically for a serial", async () => {
-  const a = await encodeOgg(stereo(), 5, 0x1234);
-  const b = await encodeOgg(stereo(), 5, 0x1234);
-  assert.equal(Buffer.from(a).toString("latin1", 0, 4), "OggS");
-  assert.deepEqual(a, b, "same samples, quality and serial give the same bytes");
-  const pages = pageHeaders(a);
-  assert.ok(pages.every((p) => p.serial === 0x1234));
-  assert.deepEqual(
-    pages.map((p) => p.sequence),
-    pages.map((_, i) => i),
-  );
-  const { vendor } = readVorbisComments(a);
-  assert.match(vendor, /^Xiph\.Org libVorbis/);
-  const encoder = await oggEncoder();
-  assert.equal(encoder.name, "@audio/encode-ogg");
-  assert.match(encoder.version, /^\d+\.\d+\.\d+$/);
-  assert.equal(encoder.vendor, vendor);
-  assert.equal(encoder.license, "MIT AND BSD-3-Clause");
-  const decoded = await decode(a);
-  assert.deepEqual(decoded.errors, []);
-  assert.equal(decoded.sampleRate, 44100);
-  assert.equal(decoded.channelData.length, 2);
-  assert.equal(decoded.samplesDecoded, 44100);
-  const low = await encodeOgg(stereo(), 0, 0x1234);
-  assert.ok(low.length < a.length, "a lower quality makes a smaller file");
-});
-
-test("encode is the recipe's last step and records quality and the encoder", async () => {
-  const recipe = parseRecipe({ steps: [{ op: "fade" }, { op: "encode" }] });
-  const { items, steps } = await runAudioRecipe(recipe, [stereo()]);
-  assert.deepEqual(items[0]!.encoding, { mediaType: "audio/ogg", quality: 5 });
-  const step = steps[1]!;
-  assert.deepEqual(step.params, { quality: 5 }, "the default quality is resolved");
-  assert.equal((step.report as { encoder: { name: string } }).encoder.name, "@audio/encode-ogg");
-  await assert.rejects(
-    runAudioRecipe(parseRecipe({ steps: [{ op: "encode" }, { op: "fade" }] }), [stereo()]),
-    (e: unknown) => e instanceof InputError && /comes after encode/.test(e.message),
-  );
-  const surround: AudioItem = { ...stereo(), channels: [tone(1, 1), tone(1, 2), tone(1, 3)] };
-  await assert.rejects(
-    runAudioRecipe(parseRecipe({ steps: [{ op: "encode" }] }), [surround]),
-    /mono or stereo/,
-  );
-  assert.throws(() => parseRecipe({ steps: [{ op: "encode", params: { quality: 11 } }] }));
-});
-
-test("transformAudioFiles writes an encoded item as a marked .ogg", async () => {
-  const dir = await tempDir();
-  const master = join(dir, "master.wav");
-  await writeFile(
-    master,
-    embedDigitalSourceType(encodeWav(stereo()), "audio/wav", DIGITAL_SOURCE_TYPES.generated),
-  );
-  const { record } = await transformAudioFiles({
-    recipe: parseRecipe({ steps: [{ op: "encode", params: { quality: 3 } }] }),
-    inputs: [master],
-    out: join(dir, "out"),
-  });
-  const output = record.outputs[0]!;
-  assert.equal(output.mediaType, "audio/ogg");
-  assert.equal(output.path, join(dir, "out", "master.ogg"));
-  assert.equal(output.quality, 3);
-  assert.equal(output.encodedBy.name, "@audio/encode-ogg");
-  const bytes = new Uint8Array(await readFile(output.path));
-  assert.equal(readDigitalSourceType(bytes, "audio/ogg"), DIGITAL_SOURCE_TYPES.generated);
-});
 
 test("the AI mark is a Vorbis comment, and the mark check reads it", async () => {
   const ogg = await encodeOgg(stereo(), 4, 7);

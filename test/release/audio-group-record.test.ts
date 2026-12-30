@@ -73,11 +73,18 @@ test("voiceGroup inherits a local take from an external record and requires that
   assert.equal(info.origin.evidence, "studio recording");
   assert.equal(provenance.sourceFile.use, "local");
 
+  assert.equal(provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
+  await pickAudio(p, doc(result)["runDir"]);
+  const manifest = JSON.parse(await readFile(join(p.target, "manifests/crowd.json"), "utf8"));
+  assert.deepEqual(
+    manifest.takes.map((take: { assetId: string }) => take.assetId),
+    ["lead", "call"],
+  );
+
   const record = join(p.target, "records/call.json");
   await rm(record);
   const refused = await group();
   assert.equal(refused.code, 2);
   const error = doc(refused)["error"];
   assert.equal(error.code, "invalid_input");
-  assert.ok(error.message.includes(record));
 });

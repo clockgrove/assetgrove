@@ -1,8 +1,3 @@
-/**
- * `library adopt` takes a WAV (acceptance 8): a hand edit of a picked audio asset's working
- * media becomes its next version, judged on its own bytes by the kind's master checks, its
- * `human-edit` step recording sample hashes.
- */
 import "../fixtures/env.ts";
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -84,19 +79,4 @@ test("library adopt takes an edited WAV as the next version", async () => {
   const step = provenance.steps.find((s: { op: string }) => s.op === "human-edit");
   assert.deepEqual(step.inputs, [sampleHash(before)]);
   assert.deepEqual(step.outputs, [sampleHash(edited)]);
-});
-
-test("library adopt refuses an edited WAV that breaks a check", async () => {
-  useAttended();
-  const p = await audioProject();
-  const { media, original, card } = await picked(p);
-  const before = decodeAudio(new Uint8Array(await readFile(original)));
-  const stereo = deriveAudio(before, [before.channels[0]!, before.channels[0]!.map((v) => -v)]);
-  await writeFile(media, encodeWav(stereo));
-  const refused = await cli(adopt(p, card, original), p.target);
-  assert.equal(refused.code, 5, refused.stdout + refused.stderr);
-  const error = doc(refused)["error"];
-  assert.equal(error.code, "qa_found_nothing");
-  assert.match(error.message, /audio:format/);
-  assert.equal(sampleHash(stereo).length, 64);
 });

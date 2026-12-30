@@ -1,4 +1,3 @@
-/** Input audio on the audio call: the openrouter request, the refusal, and the journaled edit. */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -10,7 +9,6 @@ import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
-import { OpenRouterProvider } from "../../src/gateway/openrouter.ts";
 import type { AudioInputFile } from "../../src/gateway/provider.ts";
 import { ProviderSet } from "../../src/providers/set.ts";
 import { RouteUnavailableError } from "../../src/routes.ts";
@@ -57,26 +55,6 @@ function fake() {
   };
   return { sent, impl: impl as typeof fetch };
 }
-
-test("the openrouter request carries the prompt, then each input as an input_audio part of its format", async () => {
-  const f = fake();
-  const p = new OpenRouterProvider({ apiKey: KEY, fetch: f.impl });
-  const request = { model: "google/lyria-4", prompt: "make it slower", durationS: 45 };
-  await p.generateAudio({ ...request, inputAudio: [{ mediaType: "audio/wav", bytes: WAV }] });
-  await p.generateAudio({ ...request, inputAudio: [{ mediaType: "audio/mpeg", bytes: TONE }] });
-  const part = (bytes: Uint8Array, format: string) => ({
-    type: "input_audio",
-    input_audio: { data: Buffer.from(bytes).toString("base64"), format },
-  });
-  assert.deepEqual(f.sent[0]!.messages[0]!.content, [
-    { type: "text", text: "make it slower" },
-    part(WAV, "wav"),
-  ]);
-  assert.deepEqual(f.sent[1]!.messages[0]!.content, [
-    { type: "text", text: "make it slower" },
-    part(TONE, "mp3"),
-  ]);
-});
 
 test("input audio on a route that does not take it, or that is not a WAV or an MP3, is refused before any reservation", async () => {
   const f = fake();

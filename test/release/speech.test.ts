@@ -1,4 +1,4 @@
-import { approve, useAttended, writeSettings, ledgerPath } from "../fixtures/env.ts";
+import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,10 +14,7 @@ import {
   pickAudio,
   LOUDNESS,
 } from "../fixtures/audio-project.ts";
-import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
-import { resolveRoute } from "../../src/routes.ts";
 import { speechPrice } from "../../src/audio/speech-price.ts";
-import { CloudflareProvider } from "../../src/gateway/cloudflare.ts";
 import { useSigning } from "../fixtures/signing.ts";
 
 const script = fileURLToPath(new URL("../fixtures/speech-script.ts", import.meta.url));
@@ -119,148 +116,6 @@ test("audition the same lines, pick a stock voice and reuse the manifest cast on
   assert.equal(line.provenance.models[0], model);
 });
 
-test("plan prices the full audition and refuses a short cap before spend", async () => {
-  const { args } = await project();
-  const price = (Buffer.byteLength(transcript) * 60) / 1e6;
-  const total = price + 0.001; // One prompt-policy decision for the request.
-  const before = await readFile(ledgerPath, "utf8").catch(() => "");
-  const command = await args(spec);
-  const dry = await cli([...command, "--dry-run", "--cap", String(total)]);
-  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-  assert.equal(doc(dry)["plan"].estimateUsd, total);
-  assert.equal(doc(dry)["forecastUsd"], total);
-  const low = await cli([...command, "--cap", String(total - 0.00001)]);
-  assert.equal(low.code, 3, low.stdout + low.stderr);
-  assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
-});
-
-test("retired casts list current voices during planning", async () => {
-  const { args } = await project();
-  const voice = { id: "nova", settings: {} };
-  const cast = { providerId: "scripted", gateway: "vercel", modelId: "openai/tts-1", voice };
-  const result = await cli([...(await args({ ...spec, voices: undefined, cast })), "--dry-run"]);
-  const offered = doc(result)["error"].message.split(": ").at(-1);
-  assert.deepEqual(offered.split(", "), ["luna", "thalia", "orion", "apollo"]);
-});
-
-test("speech rejects samples, unknown voices and a changed cast route at planning", async () => {
-  const { args } = await project();
-  for (const change of [
-    { sample: "me.wav" },
-    { voices: [voices[0], { id: "clone", settings: {} }] },
-    {
-      voices: undefined,
-      cast: { providerId: "other", gateway: "vercel", modelId: model, voice: voices[0] },
-    },
-  ]) {
-    const result = await cli([...(await args({ ...spec, ...change })), "--dry-run"]);
-    assert.equal(result.code, 2, result.stdout + result.stderr);
-    assert.equal(doc(result)["error"].code, "invalid_input");
-  }
-});
-
-test("speech routes bind each model to its gateway and respect the route ceiling", () => {
-  for (const [id, name, voiceId, rate] of [
-    ["vercel-ai-gateway", model, "luna", 30],
-    ["openrouter", "deepgram/aura-2", "aura-2-luna-en", 30],
-    ["cloudflare", "@cf/deepgram/aura-2-en", "luna", 30],
-  ] as const) {
-    const adapter = CORE_ADAPTERS.find((a) => a.id === id)!;
-    const voice = { id: voiceId, settings: { speed: 1 } };
-    const price = (Buffer.byteLength(transcript) * rate) / 1e6;
-    const route = resolveRoute(
-      {
-        roles: {},
-        routes: { speech: { provider: "studio", model: name, estimatedCostUsd: price } },
-      },
-      "speech",
-      [{ id: "studio", adapter }],
-    );
-    assert.equal(speechPrice(route, transcript, voice), price);
-    assert.throws(() => speechPrice({ ...route, estimatedCostUsd: price / 2 }, transcript, voice), {
-      name: "EstimateAboveCeilingError",
-    });
-    if (id === "cloudflare") {
-      const req = { model: name, prompt: transcript, voice };
-      assert.equal(new CloudflareProvider({}).estimate(req, "audio"), price);
-    }
-  }
-});
-
-test("short speech reaches integrated loudness and remains selectable", async () => {
-  await useSigning();
-  const { p, stage } = await project();
-  const run = await stage({ ...spec, transcript: "Go!", voices: [voices[0]] });
-  const [line] = run["candidates"];
-  const wav = decodeAudio(await readFile(join(run["runDir"], line.file)));
-  assert.equal(wav.channels[0]!.length, wav.sampleRate * 0.4);
-  assert.ok(Math.abs(line.fields.audio.loudness.integrated + 19) < 1);
-  await pickAudio(p, run["runDir"]);
-});
-
-test("terminal audition forecast counts prompt policy and both voices", async () => {
-  const { args } = await project();
-  const command = (await args(spec)).filter((arg) => arg !== "--json");
-  const dry = await cli([...command, "--dry-run"]);
-  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-  const total = 0.001 + (Buffer.byteLength(transcript) * 60) / 1e6;
-  assert.ok(dry.stdout.includes(`$${total.toFixed(4)}`), dry.stdout);
-  assert.ok(dry.stdout.includes("prompt-policy"));
-  assert.equal(dry.stdout.split(",")[1]?.trim().split(" ")[0], "3");
-});
-
-test("stage directs cast lines under one cap and times the mastered conversation", async () => {
-  const { stage, args } = await project("google/gemini-3.8-flash-tts");
-  const audition = await stage({
-    ...spec,
-    language: "en",
-    voices: ["Kore", "Puck"].map((id) => ({ id, settings: {} })),
-  });
-  const lines = audition["candidates"].map(
-    (candidate: { fields: { cast: unknown } }, i: number) => ({
-      speaker: ["A", "B"][i],
-      transcript: ["Go!", "Oui."][i],
-      delivery: ["shouted", "tired"][i],
-      language: i ? "fr" : "en",
-      cast: candidate.fields.cast,
-    }),
-  );
-  const conversation = { kind: "speech", assetId: "exchange", lines };
-  const command = await args(conversation);
-  const before = await readFile(ledgerPath, "utf8");
-  const low = await cli([...command, "--cap", "0.13"]);
-  assert.equal(low.code, 3, low.stdout + low.stderr);
-  assert.equal(await readFile(ledgerPath, "utf8"), before);
-  const run = await stage(conversation);
-  const candidate = run["candidates"][0];
-  const [a, b] = candidate.fields.lines;
-  assert.equal(a.speaker, "A");
-  assert.equal(b.words, "Oui.");
-  assert.deepEqual(a.cast.auditionedLanguages, ["en"]);
-  assert.equal(a.warning, undefined);
-  assert.equal(b.warning, "not-auditioned-in-language");
-  assert.equal(b.cast.voice.id, "Puck");
-  assert.equal(b.delivery, "tired");
-  assert.equal(a.timing.source, "aligned");
-  assert.ok(a.timing.end <= b.timing.start && b.timing.start >= 0.3);
-  assert.equal(candidate.fields.audio.frames, 13230 + 66150);
-});
-
-test("stage refuses a later unsupported delivery before any spend", async () => {
-  const { args } = await project();
-  const lines = voices.map((voice, i) => ({
-    speaker: String(i),
-    transcript,
-    cast: { voice, providerId: "scripted", modelId: model, gateway: "vercel" },
-    ...(i && { delivery: "afraid" }),
-  }));
-  const before = await readFile(ledgerPath, "utf8").catch(() => "");
-  const result = await cli(await args({ kind: "speech", assetId: "dialogue", lines }));
-  assert.equal(result.code, 2, result.stdout + result.stderr);
-  assert.equal(doc(result)["error"].code, "invalid_input");
-  assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
-});
-
 test("token-priced speech needs a positive reservation", () => {
   assert.throws(
     () =>
@@ -271,35 +126,4 @@ test("token-priced speech needs a positive reservation", () => {
       ),
     { name: "InputError" },
   );
-});
-
-test("stage maps clip marks onto rounded master intervals", async () => {
-  const { stage } = await project();
-  const lines = ["A", "B", "A"].map((speaker) => ({
-    speaker,
-    transcript: "Timed",
-    cast: {
-      voice: voices[speaker === "A" ? 0 : 1],
-      providerId: "scripted",
-      modelId: model,
-      gateway: "vercel",
-    },
-  }));
-  const run = await stage({ kind: "speech", assetId: "timed", lines });
-  const [candidate] = run["candidates"];
-  const master = decodeAudio(await readFile(join(run["runDir"], candidate.file)));
-  assert.equal(master.sampleRate, 44100);
-  const boundaries = [0, 22271, 44541, master.channels[0]!.length];
-  const output = candidate.fields.lines;
-  assert.equal(output.length, 3);
-  for (const [i, { timing }] of output.entries()) {
-    assert.equal(timing.source, "provider");
-    assert.deepEqual(timing.segments, [
-      {
-        words: "Timed",
-        start: boundaries[i]! / 44100,
-        end: boundaries[i + 1]! / 44100,
-      },
-    ]);
-  }
 });

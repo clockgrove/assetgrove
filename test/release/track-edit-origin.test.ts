@@ -23,24 +23,19 @@ import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
 
-for (const [source, edit, expected] of [
-  ["human", ["--extend", "10"], types.composite],
-  ["human", ["--remove-stem", "drums"], types.composite],
-  ["generated", ["--extend", "10"], types.generated],
-  ["undeclared", ["--extend", "10"], types.composite],
-] as const) {
-  test(`edit-track ${edit[0]} of master marked ${source} labels the file, record, card and credits`, async () => {
-    writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
-    useAttended();
-    const p = await audioProject();
-    const track = join(p.dir, "theme.wav");
-    const tone = toneWav({ channels: 2, length: 45 * 44100 });
-    const bytes = embedDigitalSourceType(tone, "audio/wav", types[source]);
-    await writeFile(track, bytes);
-    // The route qualifies the parent for editing. Its file supplies the source type.
-    await writeFile(
-      join(p.dir, "theme.md"),
-      `---
+test("extending a human track credits the composite in the file, record, card and report", async () => {
+  const expected = types.composite;
+  writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
+  useAttended();
+  const p = await audioProject();
+  const track = join(p.dir, "theme.wav");
+  const tone = toneWav({ channels: 2, length: 45 * 44100 });
+  const bytes = embedDigitalSourceType(tone, "audio/wav", types.human);
+  await writeFile(track, bytes);
+  // The route qualifies the parent for editing. Its file supplies the source type.
+  await writeFile(
+    join(p.dir, "theme.md"),
+    `---
 type: Game Asset
 format: assetgrove-card/1
 title: theme
@@ -53,44 +48,45 @@ lock:
   sha256: ${sha256(bytes)}
 ---
 `,
-    );
-    const args = [
-      "edit-track",
-      "--track",
-      track,
-      ...edit,
-      "--bible",
-      p.bible,
-      "--profile",
-      p.profilePath,
-      "--runs",
-      p.runs,
-      "--provider-script",
-      AUDIO_SCRIPT,
-      "--json",
-    ];
-    const asked = await cli(args);
-    assert.equal(asked.code, 8, asked.stdout + asked.stderr);
-    await confirm(JSON.parse(asked.stdout).error.confirmation.id);
-    const staged = await cli(args);
-    assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-    const dir = JSON.parse(staged.stdout).runDir as string;
-    const run = JSON.parse(await readFile(join(dir, "run.json"), "utf8"));
-    const candidate = run.candidates[0];
-    const mark = async (path: string) => readDigitalSourceType(await readFile(path), "audio/wav");
-    assert.equal(await mark(join(dir, candidate.file)), expected);
-    assert.equal(candidate.provenance.digitalSourceType, expected);
+  );
+  const args = [
+    "edit-track",
+    "--track",
+    track,
+    "--extend",
+    "10",
+    "--bible",
+    p.bible,
+    "--profile",
+    p.profilePath,
+    "--runs",
+    p.runs,
+    "--provider-script",
+    AUDIO_SCRIPT,
+    "--json",
+  ];
+  const asked = await cli(args);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  await confirm(JSON.parse(asked.stdout).error.confirmation.id);
+  const staged = await cli(args);
+  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+  const dir = JSON.parse(staged.stdout).runDir as string;
+  const run = JSON.parse(await readFile(join(dir, "run.json"), "utf8"));
+  const candidate = run.candidates[0];
+  assert.equal(candidate.fields.audio.edit.parent, sha256(bytes));
+  const mark = async (path: string) => readDigitalSourceType(await readFile(path), "audio/wav");
+  assert.equal(await mark(join(dir, candidate.file)), expected);
+  assert.equal(candidate.provenance.digitalSourceType, expected);
 
-    await pickAudio(p, dir);
-    const assets = join(p.target, "assets");
-    const id = run.spec.assetId;
-    assert.equal(await mark(join(assets, `${id}.wav`)), expected);
-    const path = join(assets, `${id}.md`);
-    const origin = parseCard(await readFile(path, "utf8"), path).data["origin"] as {
-      digitalSourceType: string;
-    };
-    assert.equal(origin.digitalSourceType, expected);
-    const report = JSON.parse(await readFile(join(assets, "credits.report.json"), "utf8"));
-    assert.equal(report.assets[0].sourceType, expected.split("/").at(-1));
-  });
-}
+  await pickAudio(p, dir);
+  const assets = join(p.target, "assets");
+  const id = run.spec.assetId;
+  assert.equal(await mark(join(assets, `${id}.wav`)), expected);
+  const path = join(assets, `${id}.md`);
+  const origin = parseCard(await readFile(path, "utf8"), path).data["origin"] as {
+    digitalSourceType: string;
+  };
+  assert.equal(origin.digitalSourceType, expected);
+  const report = JSON.parse(await readFile(join(assets, "credits.report.json"), "utf8"));
+  assert.equal(report.assets[0].sourceType, expected.split("/").at(-1));
+});

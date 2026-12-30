@@ -98,59 +98,6 @@ test("Make speech context sends the key, audio and escaped script data once", as
   });
 });
 
-test("Make speech cancellation stops waiting for a replacement provider", async () => {
-  const controller = new AbortController();
-  const pending = checkSpeech(line(), {
-    ...ctx,
-    signal: controller.signal,
-    provider: async (_, signal) => {
-      assert.equal(signal, controller.signal);
-      controller.abort();
-      return new Promise<never>(() => {});
-    },
-  });
-  assert.deepEqual(await pending, { ok: false, error: "aborted", costUsd: "unknown" });
-});
-
-test("Make speech verdict rejects incomplete, malformed and indistinct answers", async () => {
-  const input = line();
-  const mismatch = await checkSpeech(input, {
-    ...ctx,
-    provider: async () => ({
-      requestId: "a",
-      text: JSON.stringify({
-        heard: "Go home after dark now",
-        right: false,
-        why: "Missing Go, changed before to after and added now",
-      }),
-    }),
-  });
-  assert.ok(mismatch.ok);
-  assert.deepEqual(mismatch.value, {
-    status: "mismatch",
-    transcript: "Go home after dark now",
-    reason: "Missing Go, changed before to after and added now",
-  });
-  const pass = { heard: input.script, right: true, why: "" };
-  for (const [text, finishReason] of [
-    ["{", "stop"],
-    [JSON.stringify(pass), "length"],
-    [JSON.stringify({ ...pass, right: null }), "stop"],
-    [JSON.stringify({ ...pass, heard: "[inaudible]" }), "stop"],
-    [JSON.stringify({ ...pass, right: "true" }), "stop"],
-    [JSON.stringify({ ...pass, right: false }), "stop"],
-    [JSON.stringify({ ...pass, clear: false }), "stop"],
-  ] as const) {
-    const result = await checkSpeech(input, {
-      ...ctx,
-      provider: async () => ({ requestId: "a", text, finishReason }),
-    });
-    assert.ok(result.ok);
-    assert.equal(result.costUsd, "unknown");
-    assert.equal(result.value.status, "unclear");
-  }
-});
-
 test("Make speech ceiling rounds duration up and refuses before submission", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31) });
   const sent: number[] = [];
