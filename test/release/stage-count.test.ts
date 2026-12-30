@@ -44,25 +44,22 @@ async function stage(args: string[]) {
   return JSON.parse(result.stdout);
 }
 
-test("audition reuses the finished run without spending again", async () => {
-  const args = await command(audition);
-  const first = await stage(args);
-  assert.equal(first["candidates"].length, 2);
-  const spent = await readFile(ledgerPath, "utf8");
-  const again = await stage([...args, "--candidates", "2"]);
-  assert.equal(again["digest"], first["digest"]);
-  assert.equal(again["runDir"], first["runDir"]);
-  assert.equal(again["reused"], true);
-  assert.equal(await readFile(ledgerPath, "utf8"), spent);
-});
-
-test("recorded audition options match the two planned candidates", async () => {
+test("audition records two candidates with either spelling and reuses the implicit run without spending again", async () => {
   for (const flags of [[], ["--candidates", "2"]]) {
     const args = await command(audition);
     const run = await stage([...args, ...flags]);
     const request = JSON.parse(await readFile(join(run["runDir"], "request.json"), "utf8"));
     assert.equal(request.candidates, 2);
     assert.equal(request.options.candidates, 2);
+    assert.equal(run["candidates"].length, 2);
+    if (flags.length === 0) {
+      const spent = await readFile(ledgerPath, "utf8");
+      const again = await stage([...args, "--candidates", "2"]);
+      assert.equal(again["digest"], run["digest"]);
+      assert.equal(again["runDir"], run["runDir"]);
+      assert.equal(again["reused"], true);
+      assert.equal(await readFile(ledgerPath, "utf8"), spent);
+    }
   }
 });
 

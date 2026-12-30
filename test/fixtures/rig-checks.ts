@@ -22,7 +22,7 @@ export function rigChecks(
   source: Glb,
   rig: LoadedRig,
   families: string[],
-  tolerance?: { rotationDeg: number; translationFraction: number },
+  options?: { rotationDeg: number; translationFraction: number } | { onlyJointLimits: true },
 ) {
   const mesh = bakeMesh(source, 0);
   const skeleton = fitSkeleton(rig.template, mesh);
@@ -59,6 +59,8 @@ export function rigChecks(
         ? Math.max(QA_SAMPLES, clip.times.length - 1)
         : qaSampleCount(clip.dutyFactor),
     );
+    if (options && "onlyJointLimits" in options)
+      return [jointLimitCheck(clip.family, samples, clip, skeleton)];
     return [
       contactCheck(clip.family, samples, clip, skeleton, sole, ends, rig.qa),
       jointLimitCheck(clip.family, samples, clip, skeleton),
@@ -66,12 +68,12 @@ export function rigChecks(
       stretchCheck(clip.family, samples, skeleton, mesh, skin, rig.qa),
     ];
   });
-  if (tolerance) {
+  if (options && "rotationDeg" in options) {
     const bounds = measure(glb).bounds!;
     clips.forEach((clip, index) => {
       const reason = endsCheck(glb, index, clip, skeleton, {
-        rotationDeg: tolerance.rotationDeg,
-        translationM: tolerance.translationFraction * (bounds.max[1] - bounds.min[1]),
+        rotationDeg: options.rotationDeg,
+        translationM: options.translationFraction * (bounds.max[1] - bounds.min[1]),
       });
       if (reason) reasons.push(reason);
     });

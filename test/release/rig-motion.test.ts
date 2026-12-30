@@ -524,7 +524,17 @@ async function world() {
     }),
   );
   const model = join(dir, "c3.glb");
-  const modelBytes = syntheticQuadruped();
+  // As look-dev leaves a model: an external groom map beside the .glb, and its record in extras.
+  const glb = parseGlb(syntheticQuadruped());
+  const map = encodePng(createRaster(64, 32));
+  glb.json.images = [
+    ...(glb.json.images ?? []),
+    { uri: "kit.groom.length.png", mimeType: "image/png" },
+  ];
+  glb.json.textures = [...(glb.json.textures ?? []), { source: glb.json.images.length - 1 }];
+  glb.json.asset.extras = { lookdev: { groom: { maxLengthM: 0.03 } } };
+  const modelBytes = writeGlb(glb);
+  await writeFile(join(dir, "kit.groom.length.png"), map);
   await writeFile(model, modelBytes);
   const provenance = join(dir, "c3.provenance.json");
   await writeFile(
@@ -550,7 +560,7 @@ async function world() {
   return { dir, spec, profile, model, modelBytes, provenance, runs: join(dir, "runs") };
 }
 
-test("assetgrove rig stages a re-rigged model with its motions, hashes and previews", async () => {
+test("assetgrove rig keeps external maps and extras and stages motions, hashes and previews", async () => {
   const w = await world();
   const r = await cli([
     "rig",
@@ -612,33 +622,21 @@ test("assetgrove rig stages a re-rigged model with its motions, hashes and previ
   assert.ok(renders.includes("paw-preview.mp4"));
   const preview = await readFile(join(run["runDir"], "c1-character-3d", "paw-preview.mp4"));
   assert.ok(mp4Frames(preview) > 1);
-});
 
-test("assetgrove rig resolves a look-dev'd model's external maps beside it and keeps its asset extras", async () => {
-  const w = await world();
-  // As look-dev leaves a model: an external groom map beside the .glb, and its record in extras.
-  const glb = parseGlb(syntheticQuadruped());
-  const map = encodePng(createRaster(64, 32));
-  glb.json.images = [
-    ...(glb.json.images ?? []),
-    { uri: "kit.groom.length.png", mimeType: "image/png" },
-  ];
-  glb.json.textures = [...(glb.json.textures ?? []), { source: glb.json.images.length - 1 }];
-  glb.json.asset.extras = { lookdev: { groom: { maxLengthM: 0.03 } } };
-  await writeFile(w.model, writeGlb(glb));
-  await writeFile(join(w.dir, "kit.groom.length.png"), map);
-  const r = await cli([
-    "rig",
-    ...["--model", w.model, "--provenance", w.provenance, "--spec", w.spec],
-    ...["--profile", w.profile, "--runs", w.runs, "--json"],
-  ]);
-  assert.equal(r.code, 0, r.stdout + r.stderr);
   const [runId] = await readdir(w.runs);
-  const run = JSON.parse(await readFile(join(w.runs, runId!, "run.json"), "utf8"));
-  const c = run["candidates"][0];
-  const checks = Object.fromEntries(c.reasons.map((x: { check: string }) => [x.check, x]));
-  assert.equal(checks["gltf-validator"].passed, true, checks["gltf-validator"].reason);
-  assert.equal(checks["budget-textureMaxPx"].passed, true, checks["budget-textureMaxPx"].reason);
+  const record = JSON.parse(await readFile(join(w.runs, runId!, "run.json"), "utf8"));
+  const c = record["candidates"][0];
+  const recordedChecks = Object.fromEntries(c.reasons.map((x: { check: string }) => [x.check, x]));
+  assert.equal(
+    recordedChecks["gltf-validator"].passed,
+    true,
+    recordedChecks["gltf-validator"].reason,
+  );
+  assert.equal(
+    recordedChecks["budget-textureMaxPx"].passed,
+    true,
+    recordedChecks["budget-textureMaxPx"].reason,
+  );
   assert.ok(c.fields.textureMaxPx >= 64);
   const written = parseGlb(new Uint8Array(await readFile(join(w.runs, runId!, c.file))));
   const extras = written.json.asset.extras as Record<string, unknown>;

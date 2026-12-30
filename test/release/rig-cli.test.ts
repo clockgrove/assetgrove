@@ -12,6 +12,8 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, decodePng, encodePng, getPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { replaceEnv } from "../../src/env.ts";
+import { planStaged } from "../../src/commands/stage.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { cli, type CliCallResult } from "../../src/testing/cli.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { appendBufferView } from "../../src/model3d/lookdev/edit.ts";
@@ -152,13 +154,16 @@ async function world(
     }),
   );
   const runs = join(dir, "runs");
-  const target = gitTarget(join(dir, "target"));
-  approveProfile(
-    { validator: { command: [process.execPath, VALIDATOR, "{{manifest}}"] } },
-    { targetDir: target },
-  );
+  const target = join(dir, "target");
+  function prepareTarget() {
+    gitTarget(target);
+    approveProfile(
+      { validator: { command: [process.execPath, VALIDATOR, "{{manifest}}"] } },
+      { targetDir: target },
+    );
+  }
   const base = ["--spec", files.spec, "--bible", files.bible, "--profile", files.profile];
-  return { dir, files, base, runs, target };
+  return { dir, files, base, runs, target, prepareTarget };
 }
 
 async function referenceWorld(expectedCode = 0) {
@@ -183,9 +188,13 @@ async function referenceWorld(expectedCode = 0) {
 }
 
 test("gait-reference-membership includes image names and ignores notes", async () => {
-  const { dir, stage } = await referenceWorld();
+  const w = await world({ reference: true });
+  const dir = join(w.dir, "gait-reference");
   const frame = join(dir, "01.JPEG");
-  const digest = async () => (await stage("--dry-run"))["digest"];
+  const ctx = { settings: loadSettings(), log: () => {} };
+  const digest = async () =>
+    (await planStaged({ ...w.files, candidates: 1, providerScript: SCRIPT, runs: w.runs }, ctx))
+      .digest;
   const initial = await digest();
   await writeFile(join(dir, "note.txt"), "note");
   assert.equal(await digest(), initial);
@@ -206,6 +215,12 @@ test("gait-reference-reuse, rendered replacements and look-dev digests", async (
   const decide = t.mock.method(ScriptedProvider.prototype, "decide");
   const calls = () => [model.mock.callCount(), decide.mock.callCount()];
   const { stage, frame, run } = await referenceWorld();
+  async function setFrame(value: number) {
+    const raster = createRaster(64, 64);
+    raster.data.fill(value);
+    await writeFile(frame, encodePng(raster));
+  }
+  await setFrame(255);
   const first = await stage();
   const ledger = () => (existsSync(ledgerPath) ? readFile(ledgerPath) : undefined);
   const spent = await ledger();
@@ -217,19 +232,17 @@ test("gait-reference-reuse, rendered replacements and look-dev digests", async (
   assert.deepEqual(calls(), before);
   assert.deepEqual(await ledger(), spent);
   await t.test("gait-reference-replacement renders the changed frame in a new run", async () => {
-    async function render(value: number) {
-      const raster = createRaster(64, 64);
-      raster.data.fill(value);
-      await writeFile(frame, encodePng(raster));
-      const run = await stage();
+    async function checkFrame(runDir: string, value: number) {
       const image = decodePng(
-        await readFile(join(run["runDir"], "c1-character-3d", "walk-vs-reference.png")),
+        await readFile(join(runDir, "c1-character-3d", "walk-vs-reference.png")),
       );
       assert.deepEqual(getPixel(image, 32, image.height - 32), [value, value, value, 255]);
-      return run["runId"];
     }
-    const first = await render(255);
-    assert.notEqual(await render(42), first);
+    await checkFrame(first["runDir"], 255);
+    await setFrame(42);
+    const changed = await stage();
+    assert.notEqual(changed["runId"], first["runId"]);
+    await checkFrame(changed["runDir"], 42);
   });
 
   await t.test("gait-reference-look-dev keeps its digest when a frame changes", async () => {
@@ -461,6 +474,7 @@ test("stage fits the shared rig, generates the walk, checks every clip, and pick
     assert.ok(renders.includes(name), name);
   }
 
+  w.prepareTarget();
   const picked = await cli([
     "pick",
     "--run",
@@ -688,6 +702,7 @@ test("rig re-rigs a picked model with raised heels; the walk plants them and pic
   const renders = await readdir(join(run["runDir"], "c1-character-3d"));
   assert.ok(renders.includes("walk-vs-reference.png"), renders.join(", "));
 
+  w.prepareTarget();
   const picked = await cli([
     "pick",
     "--run",

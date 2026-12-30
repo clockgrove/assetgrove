@@ -177,15 +177,7 @@ const INVALID: Array<[string, Record<string, unknown>, RegExp]> = [
   ["an undeclared class", { tierClass: "vehicle" }, /"vehicle" is not declared/],
 ];
 
-test("stage validates a prop-3d spec before any spend: size, references, class, no rig fields", async () => {
-  await Promise.all(
-    INVALID.map(async ([label, spec, message]) => {
-      const w = await world(spec);
-      const r = await cli(["stage", ...w.base, "--dry-run", "--json"]);
-      assert.equal(r.code, 2, `${label}: ${r.stdout}${r.stderr}`);
-      assert.match(doc(r)["error"].message, message, label);
-    }),
-  );
+test("stage rejects missing prop references and unsupported notes before spend", async () => {
   const orphan = await world({}, {}, { subject: "lamp" });
   const r = await cli(["stage", ...orphan.base, "--dry-run", "--json"]);
   assert.equal(r.code, 2, r.stdout + r.stderr);
@@ -197,7 +189,7 @@ test("stage validates a prop-3d spec before any spend: size, references, class, 
   assert.match(doc(n)["error"].message, /a prop-3d spec takes no note/);
 });
 
-test("the MCP stage tool validates a prop-3d spec as the CLI does", async (t) => {
+test("CLI and MCP validate the same prop sizes, classes and rig fields before spend", async (t) => {
   const client = new Client({ name: "assetgrove-prop-test", version: "0.0.0" });
   await connectMcp(client, { providerScript: SCRIPT });
   t.after(() => client.close());
@@ -223,6 +215,9 @@ test("the MCP stage tool validates a prop-3d spec as the CLI does", async (t) =>
   );
   for (const [label, spec, message] of INVALID) {
     const w = await world(spec);
+    const r = await cli(["stage", ...w.base, "--dry-run", "--json"]);
+    assert.equal(r.code, 2, `${label}: ${r.stdout}${r.stderr}`);
+    assert.match(doc(r)["error"].message, message, label);
     const refused = await call(w);
     assert.equal(refused["ok"], false, label);
     assert.equal(refused["exitCode"], 2, label);
