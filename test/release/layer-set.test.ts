@@ -40,7 +40,7 @@ after(() => {
 });
 
 function musicLibrary() {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "layer-set-")));
+  const dir = gitTarget(realpathSync(mkdtempSync(join(tmpdir(), "layer-set-"))));
   temporary.push(dir);
   mkdirSync(join(dir, ".assetgrove"));
   writeFileSync(join(dir, ".assetgrove", "profile.json"), JSON.stringify(libraryProfile()));
@@ -213,6 +213,7 @@ test("a picked stem edit's hand-off names its layer set with each member's path 
   // Exercise real master processing and stem edits without a commercial route's 45 s minimum.
   const bounds = { minDurationS: 1, maxDurationS: 5 };
   const audio = {
+    ...defaultRoutes["audio"],
     model: "test/stems",
     estimatedCostUsd: 0.1,
     audioModel: { kinds: ["music"] as const, ...bounds, inputAudio: bounds },

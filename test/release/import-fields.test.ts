@@ -1,5 +1,4 @@
 import "../fixtures/env.ts";
-import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,8 +15,8 @@ test("an imported strip's manifest reads the spec's fields and its family's own,
   const root = await mkdtemp(join(tmpdir(), "assetgrove-fields-"));
   const target = join(root, "target");
   await mkdir(target);
-  approveProfile(syntheticProfile(), { targetDir: target });
   const base = syntheticProfile();
+  delete base.validator;
   const profile = {
     ...base,
     style: { alpha: { mode: "soft" }, color: { rule: "full" } },

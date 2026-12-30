@@ -20,7 +20,7 @@ async function command(args: string[]) {
   return JSON.parse(result.stdout);
 }
 
-test("lineup labels mixed run, candidate, pick and local rows on both backgrounds", async () => {
+test("lineup labels mixed run, candidate, pick and local rows on both backgrounds and returns the saved lineup through MCP", async (t) => {
   const world = await syntheticWorld();
   const target = realpathSync(world.targetDir);
   gitTarget(target);
@@ -66,6 +66,7 @@ test("lineup labels mixed run, candidate, pick and local rows on both background
       ],
     );
   }
+  await checkMcp(t, local, world.dir);
 });
 
 test("lineup enlarges the actual thumbnail in solid pixel blocks", async () => {
@@ -102,17 +103,15 @@ test("lineup enlarges the actual thumbnail in solid pixel blocks", async () => {
   assert.deepEqual(getPixel(sheet, big.x + 6, big.y), background);
 });
 
-test("lineup returns the saved image and cell file through MCP", async (t) => {
-  const world = await syntheticWorld();
-  const file = join(world.bibleDir, "refs", "den.png");
+async function checkMcp(t: import("node:test").TestContext, file: string, dir: string) {
   const client = new Client({ name: "lineup-test", version: "1" });
   await connectMcp(client);
   t.after(() => client.close());
   const result = await client.callTool({
     name: "lineup",
-    arguments: { input: [file], size: ["96"], on: ["light"], out: world.dir },
+    arguments: { input: [file], size: ["96"], on: ["light"], out: dir },
   });
-  const saved = await readFile(join(world.dir, "lineup.png"));
+  const saved = await readFile(join(dir, "lineup.png"));
   assert.deepEqual(
     result.content.find((c) => c.type === "image"),
     { type: "image", mimeType: "image/png", data: saved.toString("base64") },
@@ -120,4 +119,4 @@ test("lineup returns the saved image and cell file through MCP", async (t) => {
   const { cells } = result.structuredContent as { cells: { file: string }[] };
   assert.equal(cells.length, 1);
   assert.equal(realpathSync(cells[0]!.file), realpathSync(file));
-});
+}

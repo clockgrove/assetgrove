@@ -3,7 +3,6 @@
  * it is named by its file name and sha256, and `library check` flags a record that climbs out.
  */
 import "../fixtures/env.ts";
-import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -30,10 +29,10 @@ async function importFromOutside() {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-802-")));
   const target = join(root, "target");
   await mkdir(target);
-  approveProfile(syntheticProfile(), { targetDir: target });
   const sheet = syntheticSheet().png;
   await writeFile(join(root, "sheet.png"), sheet);
   const base = syntheticProfile();
+  delete base.validator;
   const style = { alpha: { mode: "soft" }, color: { rule: "full" } };
   const manifest = { ...(base.manifest as Record<string, unknown>), style: "{{profile.style?}}" };
   const profile = join(root, "profile.json");
