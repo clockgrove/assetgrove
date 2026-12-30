@@ -8,7 +8,7 @@ export interface Call {
   body: unknown;
 }
 
-export function reply(json: unknown, status = 200): Response {
+function reply(json: unknown, status = 200): Response {
   return new Response(JSON.stringify(json), { status });
 }
 
@@ -17,14 +17,12 @@ const consumedOf = (credits: Array<number | undefined>, n: number) =>
 
 export function fake(options: {
   statuses?: string[];
-  output?: Record<string, unknown>;
+
   credit?: number;
   /** Consumed credits per task, `undefined` for a task that reports none; each create opens a new task. */
   credits?: Array<number | undefined>;
-  createReply?: unknown;
+
   errorCode?: number;
-  expired?: boolean;
-  glb?: Uint8Array;
 }) {
   const calls: Call[] = [];
   const statuses = [...(options.statuses ?? ["success"])];
@@ -50,12 +48,10 @@ export function fake(options: {
         "/animations/retarget",
       ].some((path) => url.endsWith(path))
     ) {
-      return reply(
-        options.createReply ?? {
-          code: 0,
-          data: { task_id: options.credits ? `task-${++tasks}` : "task-1" },
-        },
-      );
+      return reply({
+        code: 0,
+        data: { task_id: options.credits ? `task-${++tasks}` : "task-1" },
+      });
     }
     const task = /\/tasks\/(task-(\d+))/.exec(url);
     if (task) {
@@ -70,18 +66,11 @@ export function fake(options: {
           status,
           ...(consumed !== undefined && { credits_consumed: consumed }),
           ...(options.errorCode !== undefined && { error_code: options.errorCode }),
-          ...(options.expired
-            ? { files_expired: true }
-            : {
-                output: options.output ?? {
-                  model_url: "https://openapi-dl.data.tripo3d.com/m.glb?sig=1",
-                },
-              }),
+          output: { model_url: "https://openapi-dl.data.tripo3d.com/m.glb?sig=1" },
         },
       });
     }
-    if (url.startsWith("https://openapi-dl.data.tripo3d.com/"))
-      return new Response(options.glb ?? GLB);
+    if (url.startsWith("https://openapi-dl.data.tripo3d.com/")) return new Response(GLB);
     return reply({ code: 2001, message: "unexpected" }, 404);
   };
   return { calls, fetch: impl as typeof fetch };

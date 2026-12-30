@@ -32,12 +32,12 @@ function setup(t: TestContext) {
       ...["stage-source", "--batch", save("list.json", list), ...shared],
       ...["--target", target, "--digital-source-type", "digitalCreation"],
     ]);
-  async function ready(list: unknown = entries) {
-    const r = await stage(list);
+  async function ready() {
+    const r = await stage(entries);
     assert.equal(r.code, 0, r.stdout + r.stderr);
     return r.json!["entries"] as Pick[];
   }
-  return { project, target, profile, runs, entries, shared, stage, ready, save };
+  return { entries, ready };
 }
 
 test("batch replay leaves both runs untouched and replaces only a changed source", async (t) => {

@@ -64,7 +64,7 @@ async function setup(project: TempProject) {
       ...["--runs", join(project.dir, "runs"), "--json", ...extra],
     ]);
   };
-  return { profilePath, stage };
+  return { stage };
 }
 
 /** Stages `ids` as stills and writes a batch of them into the project's atlas-pack target. */
@@ -82,7 +82,7 @@ async function stillBatch(
   }
   const batch = join(project.dir, `batch-${ids.join("-")}.json`);
   await writeFile(batch, JSON.stringify(entries));
-  return { batch, entries };
+  return { batch };
 }
 
 test("a batch whose restricted entry shares atlas-pack pages with a later entry exits 2 before anything is written", async () => {

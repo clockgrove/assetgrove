@@ -26,7 +26,7 @@ const GROOM = {
 };
 
 /** A target with a rig template, a groom declaration and a manifest that carries the look-dev fields. */
-export async function world(groom: Doc = GROOM) {
+export async function world() {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-lookdev-")));
   await mkdir(join(dir, "refs"));
   const subject = "kit";
@@ -84,7 +84,7 @@ export async function world(groom: Doc = GROOM) {
         turntable: { sizePx: 64 },
         rig: { template: "rig/quadruped.json", kind: "synthetic-quadruped" },
         gaits: { walk: walkGait() },
-        groom,
+        groom: GROOM,
       },
       layout: {
         media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",

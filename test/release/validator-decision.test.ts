@@ -1,6 +1,3 @@
-import { EXTENSION_API } from "../../src/extension/api.ts";
-import { CORE_ENTRY, ExtensionRegistry } from "../../src/extensions/registry.ts";
-import { scriptedAdapter } from "../../src/providers/adapter.ts";
 import { approveProfile, writeSettings, useAttended, SCRIPTED_LIMIT } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, rm, realpath } from "node:fs/promises";
@@ -36,59 +33,16 @@ process.exitCode = reply.refusal === "provider_error" ? 1 : 0;
 process.stdin.destroy();
 `;
 
-async function stageValidator(
-  mode:
-    | "atlas"
-    | "pack"
-    | "workItem"
-    | "embedded"
-    | "sidecar"
-    | "cap_reached"
-    | "provider_error"
-    | "no_provider",
-) {
+async function stageValidator(mode: "embedded" | "sidecar") {
   const world = await syntheticWorld();
   const { profile, targetDir } = world;
   await writeFile(join(targetDir, "check.mjs"), validator);
   profile.validator = { command: [process.execPath, "check.mjs", "{{decide}}"] };
-  if (mode === "atlas") {
-    profile.handoff = [{ preset: "atlas-json" }];
-    profile.layout.manifest = "assets/source/fern/shelter.atlas.json";
-  }
   if (mode === "sidecar") profile.manifest = { media: "{{output.path}}" };
-  const registry = new ExtensionRegistry([
-    CORE_ENTRY,
-    {
-      extension: {
-        api: EXTENSION_API,
-        name: "example",
-        adapters: [
-          {
-            ...scriptedAdapter,
-            id: "example",
-            create(config) {
-              assert.ok(config.run);
-              return scriptedAdapter.create(config);
-            },
-          },
-        ],
-      },
-      info: { package: "example", version: "1.0.0", entry: null },
-    },
-  ]);
-  writeSettings(
-    mode === "no_provider"
-      ? { providers: {} }
-      : {
-          roles: { decisions: route },
-          providers: {
-            scripted: { limit: SCRIPTED_LIMIT },
-            elevenlabs: {},
-            ...(mode === "pack" && { example: {} }),
-          },
-          ...(mode === "workItem" && { caps: { workItemUsd: 0.001 } }),
-        },
-  );
+  writeSettings({
+    roles: { decisions: route },
+    providers: { scripted: { limit: SCRIPTED_LIMIT }, elevenlabs: {} },
+  });
   approveProfile(profile, { targetDir });
   const { runDir, run } = await stage({
     spec: shelterSpec,
@@ -103,13 +57,13 @@ async function stageValidator(
     runsDir: world.runsDir,
     candidates: 1,
   });
-  run.capUsd = run.spentUsd + (mode === "cap_reached" ? 0 : route.estimatedCostUsd);
+  run.capUsd = run.spentUsd + route.estimatedCostUsd;
   await writeRun(runDir, run);
-  return { runDir, run, targetDir, registry, candidateId: "c1" };
+  return { runDir, run, targetDir, candidateId: "c1" };
 }
 
 async function validate(mode: Parameters<typeof stageValidator>[0]) {
-  const { runDir, run, targetDir, registry } = await stageValidator(mode);
+  const { runDir, run, targetDir } = await stageValidator(mode);
   const requests: DecisionRequest[] = [];
   const eleven = process.env["ELEVENLABS_API_KEY"];
   process.env["ELEVENLABS_API_KEY"] = "synthetic-eleven-test";
@@ -120,15 +74,13 @@ async function validate(mode: Parameters<typeof stageValidator>[0]) {
       runDir,
       candidateId: "c1",
       targetDir,
-      ...(mode === "pack" && { registry }),
-      ...(mode === "workItem" && { validatorContext: { workItem: "halo" } }),
       validatorScript: {
         paid: true,
         image: () => assert.fail(),
         vision: () => assert.fail(),
         decide(request) {
           requests.push(request);
-          if (mode === "provider_error") throw new Error("synthetic failure");
+
           return { answer, costUsd: route.estimatedCostUsd };
         },
       },
@@ -136,7 +88,7 @@ async function validate(mode: Parameters<typeof stageValidator>[0]) {
     const { validator } = result;
     assert.ok(validator);
     const observed = JSON.parse(validator.output.split(/\r?\n/).at(-1)!);
-    assert.equal(validator.accepted, mode !== "provider_error");
+    assert.equal(validator.accepted, true);
     return { result, observed, requests, run, runDir, targetDir, latest: await readRun(runDir) };
   } finally {
     if (eleven === undefined) delete process.env["ELEVENLABS_API_KEY"];

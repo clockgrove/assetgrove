@@ -10,19 +10,19 @@ import type { CliResult } from "../../src/testing/index.ts";
 const fixture = join(import.meta.dirname, "..", "fixtures", "aseprite", "fern.aseprite");
 const DECLARED = "digitalCreation";
 
-async function setup(spec: Record<string, unknown> = {}, size = { width: 32, height: 40 }) {
+async function setup() {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "assetgrove-stage-source-")));
   const specPath = join(dir, "spec.json");
   const profilePath = join(dir, "profile.json");
   await writeFile(
     specPath,
-    JSON.stringify({ kind: "sprite-strip", assetId: "fern", animationFamily: "idle", ...spec }),
+    JSON.stringify({ kind: "sprite-strip", assetId: "fern", animationFamily: "idle" }),
   );
   await writeFile(
     profilePath,
     JSON.stringify(
       sampleProfile({
-        frames: { ...size, maxEdge: 256, durationMs: 100 },
+        frames: { width: 32, height: 40, maxEdge: 256, durationMs: 100 },
         validator: undefined,
       }),
     ),
@@ -30,14 +30,10 @@ async function setup(spec: Record<string, unknown> = {}, size = { width: 32, hei
   return { dir, specPath, profilePath };
 }
 
-function stageArgs(
-  s: { dir: string; specPath: string; profilePath: string },
-  source: string,
-  extra: string[] = [],
-) {
+function stageArgs(s: { dir: string; specPath: string; profilePath: string }, source: string) {
   return [
     ...["stage-source", "--source", source, "--spec", s.specPath, "--profile", s.profilePath],
-    ...["--runs", join(s.dir, "runs"), "--digital-source-type", DECLARED, "--json", ...extra],
+    ...["--runs", join(s.dir, "runs"), "--digital-source-type", DECLARED, "--json"],
   ];
 }
 
@@ -45,7 +41,7 @@ async function candidateOf(result: CliResult) {
   assert.equal(result.code, 0, result.stderr);
   const runDir = result.json?.["runDir"] as string;
   const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
-  return { runDir, run, candidate: run.candidates[0] };
+  return { runDir, candidate: run.candidates[0] };
 }
 
 test("a staged source is pickable, and an edited source picks as a new version whose lineage names it", async () => {

@@ -46,12 +46,11 @@ function withShadow() {
   return r;
 }
 
-/** The fixture's scripted provider with a `cutout` answer: yes for the candidates listed. */
-function provider(faults: number[]): ScriptedProvider {
+function provider(cutoutCostUsd: number): ScriptedProvider {
   return scriptedProvider({
     drawFrame: () => withShadow(),
-    cutout: (i) => (faults.includes(i) ? 0.9 : 0.1),
-    cutoutCostUsd: 0.0004,
+    cutout: () => 0.1,
+    cutoutCostUsd,
   });
 }
 
@@ -86,18 +85,15 @@ const still: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle
 
 test("cutout: each call counts against the run's spend and is forecast with the candidate", async () => {
   const w = await world();
-  const p = provider([]);
+  const p = provider(0.0004);
   const forecast = planStage(options(w, p, [...VISION, CUTOUT], still));
-  assert.equal(forecast.perCandidate.filter((c) => c.operation === CUTOUT_OPERATION).length, 1);
+
   const planned = forecast.perCandidate.filter((c) => c.operation === CUTOUT_OPERATION);
+  assert.equal(planned.length, 1);
   assert.equal(forecast.requested, 4);
   assert.equal(planned[0]!.estimatedCostUsd, 0.001);
   const { run } = await stage(options(w, p, [...VISION, CUTOUT], still));
-  const freeProvider = scriptedProvider({
-    drawFrame: () => withShadow(),
-    cutout: () => 0.1,
-    cutoutCostUsd: 0,
-  });
+  const freeProvider = provider(0);
   const free = await stage(options(w, freeProvider, [...VISION, CUTOUT], still));
   // The same run with free cutout answers: the difference is $0.0004 per candidate.
   assert.ok(Math.abs(run.spentUsd - free.run.spentUsd - 4 * 0.0004) < 1e-9);
