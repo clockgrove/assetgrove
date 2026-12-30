@@ -69,7 +69,7 @@ test("attack clip artifacts leave front at view one", async (t) => {
   assert.equal(JSON.parse(result.stdout).rows[0].identical, true);
 });
 
-test("custom side renders retain their filename positions", async (t) => {
+test("prefixed side renders follow three-quarter in their camera set", async (t) => {
   const { compare } = await character(t, "walk", [
     "lod0-side",
     "after-summer-three-quarter",
@@ -78,8 +78,8 @@ test("custom side renders retain their filename positions", async (t) => {
   ]);
   for (const [n, name] of [
     "after-summer-front",
-    "after-summer-side",
     "after-summer-three-quarter",
+    "after-summer-side",
     "lod0-side",
   ].entries()) {
     const result = await compare(n + 1, name);

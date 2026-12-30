@@ -9,7 +9,9 @@ import { approve, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { compareRasters, renderCompare } from "../src/compare.ts";
+import { renderContact, renderViewsComparison, writeContact } from "../src/contact.ts";
+import { stagedPreviews } from "../src/previews.ts";
+import { compareRasters, loadView, renderCompare } from "../src/compare.ts";
 import { parseRegion } from "../src/regions.ts";
 import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1097,19 +1099,76 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     assert.equal(typeof f.candidates[0].outsideChange, "number");
     for (const prefix of ["", "lod0-", "after-summer-"]) {
       const region = `0,0,40,40 view 1 : lighten the nose ${prefix || "original"}`;
+      const source = JSON.parse(kept);
+      const candidate = source.candidates[0];
+      const cameras = ["front", "three-quarter", "side", "back"];
+      const folder = "fern-views";
+      const root = join(dirname(sourceRunFile), prefix || "rig");
+      await mkdir(join(root, folder), { recursive: true });
+      const model = join(root, "fern.glb");
+      await copyFile(join(dirname(card), "fern.glb"), model);
+      const artifacts = [];
+      const extras =
+        prefix === "lod0-"
+          ? ["lod1-front", "lods-back"]
+          : prefix
+            ? [
+                "after-winter-front",
+                "before-front",
+                "compare-back",
+                "compare-front",
+                "after-summer-close-up",
+              ]
+            : ["walk-side"];
+      for (const name of [...extras, ...cameras.map((camera) => prefix + camera).reverse()]) {
+        const path = `${folder}/${name}.png`;
+        const camera = cameras.find((camera) => name === prefix + camera) ?? "back";
+        await copyFile(
+          join(dirname(sourceRunFile), "c1-character-3d", camera + ".png"),
+          join(root, path),
+        );
+        artifacts.push(path);
+      }
+      candidate.artifacts = artifacts;
+      const images = [];
+      for (const [i, camera] of cameras.entries()) {
+        const expected = decodePng(
+          await readFile(join(dirname(sourceRunFile), "c1-character-3d", camera + ".png")),
+        );
+        images.push(expected);
+        for (const address of [model, join(root, folder)])
+          assert.deepEqual(await loadView(address, { view: i + 1 }), expected, prefix + camera);
+      }
+      const previews = stagedPreviews(
+        root,
+        "fern",
+        [candidate],
+        new Set(["c1"]),
+        prefix.startsWith("after") ? "look-dev" : undefined,
+      );
+      if (!prefix.startsWith("after"))
+        assert.deepEqual(
+          previews
+            .filter((p) => p.shows === "turntable" && p.mediaType === "image/png")
+            .map((p) => p.path),
+          cameras.map((camera) => join(root, folder, prefix + camera + ".png")),
+        );
+      if (prefix.startsWith("after"))
+        assert.deepEqual(
+          previews.filter((p) => p.shows === "before-after").map((p) => p.path),
+          ["front", "back"].map((camera) => join(root, folder, "compare-" + camera + ".png")),
+        );
+      await writeContact(root, source.spec, [candidate], []);
+      assert.deepEqual(
+        await readFile(join(root, "contact.png")),
+        Buffer.from(encodePng(renderContact([{ number: 1, images }], []).raster)),
+      );
+      assert.deepEqual(
+        await readFile(join(root, "compare-views.png")),
+        Buffer.from(encodePng(renderViewsComparison([{ number: 1, views: images }]))),
+      );
       if (prefix) {
-        // Derived runs stage their cameras under prefixed names.
-        const source = JSON.parse(kept);
-        const artifacts = [];
-        for (const camera of ["back", "front"]) {
-          const path = `c1-character-3d/${prefix}${camera}.png`;
-          await copyFile(
-            join(dirname(sourceRunFile), "c1-character-3d", camera + ".png"),
-            join(dirname(sourceRunFile), path),
-          );
-          artifacts.push(path);
-        }
-        source.candidates[0].artifacts = artifacts;
+        candidate.artifacts = artifacts.map((path) => `${prefix}/${path}`);
         await writeFile(sourceRunFile, JSON.stringify(source));
       }
       const frontRound = await runCommand(
