@@ -72,15 +72,32 @@ function rgbaPng(r: Raster): PNG {
   return png;
 }
 
+/** Isolated nonzero pixels have no left or upper neighbour to predict them.
+ * In that case pngjs's adaptive scoring always picks the first filter (None). */
+function sparseFilter(png: PNG): number | undefined {
+  const pixels = new Uint32Array(png.data.buffer, png.data.byteOffset, png.width * png.height);
+  let count = 0;
+  let isolated = true;
+  for (let i = 0; i < pixels.length; i++) {
+    if (pixels[i] === 0) continue;
+    if (++count > pixels.length / 8) return undefined;
+    if ((i % png.width && pixels[i - 1]) || pixels[i - png.width]) isolated = false;
+  }
+  return isolated ? 0 : -1;
+}
+
 /** Deterministic 8-bit RGBA with pngjs's adaptive row filters. */
 export function encodePng(r: Raster): Uint8Array {
   const png = rgbaPng(r);
+  const filterType = sparseFilter(png);
   const compressed = PNG.sync.write(png, {
-    deflateLevel: 9,
+    filterType: filterType ?? -1,
+    deflateLevel: filterType === undefined ? 6 : 9,
     deflateStrategy: constants.Z_DEFAULT_STRATEGY,
   });
+  if (filterType === undefined) return new Uint8Array(compressed);
   // Sparse pixels can compress much better with pngjs's default run-length strategy.
-  const reference = PNG.sync.write(png);
+  const reference = PNG.sync.write(png, { filterType });
   return new Uint8Array(compressed.length <= 1.25 * reference.length ? compressed : reference);
 }
 
