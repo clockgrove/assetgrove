@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
 import { HARNESSES, keyRecipe } from "../../src/keys.ts";
@@ -127,11 +128,14 @@ test("no harness's key recipe puts a key placeholder in a command", () => {
 
 test("a moved harness folder is the one the steps and deny rules name", () => {
   const env = { CLAUDE_CONFIG_DIR: "/home/me/alt", CODEX_HOME: "/home/me/cx" };
+  // On Windows a folder without a drive is on the current one: D:/home/me/alt, in a rule //d/home/me/alt.
+  const full = resolve(env.CLAUDE_CONFIG_DIR).replaceAll("\\", "/");
+  const rule = full.replace(/^([A-Z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
   const claude = keyRecipe("claude-code", { env });
   const deny = claude.steps.find((step) => step.id === "claude-code.deny-read");
-  assert.ok(deny?.rules?.permissionsDeny?.includes("Read(//home/me/alt/.claude.json)"));
-  assert.ok(deny?.rules?.sandboxDenyRead?.includes("/home/me/alt/.claude.json"));
-  assert.match(deny!.text, /In \/home\/me\/alt\/settings\.json /);
+  assert.ok(deny?.rules?.permissionsDeny?.includes(`Read(/${rule}/.claude.json)`));
+  assert.ok(deny?.rules?.sandboxDenyRead?.includes(`${full}/.claude.json`));
+  assert.ok(deny!.text.includes(`In ${full}/settings.json `));
   assert.doesNotMatch(JSON.stringify(claude), /~\/\.claude/);
   const codex = JSON.stringify(keyRecipe("codex", { env }));
   assert.match(codex, /\/home\/me\/cx\/config\.toml/);

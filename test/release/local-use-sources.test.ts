@@ -190,7 +190,7 @@ test("card describe refuses a render marked local beside a model", async () => {
   writeFileSync(join(lib.root, "boat-house.glb"), "glb");
   const renders = rendersOf(join(lib.root, "boat.glb"));
   assert.deepEqual(
-    renders.map((f) => f.slice(lib.root.length + 1)),
+    renders.map((f) => f.slice(lib.root.length + 1).replaceAll("\\", "/")),
     ["boat-views/view-1.png", "boat-views/view-2.png", "boat-views/view-3.png"],
   );
   const [view] = renders;
