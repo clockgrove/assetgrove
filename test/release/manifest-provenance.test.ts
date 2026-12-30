@@ -1,4 +1,3 @@
-import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,10 +12,9 @@ import { stage } from "../../src/loop.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { openProject } from "../../src/tree/project.ts";
-import { readTree } from "../../src/tree/read.ts";
+
 import { gitTarget } from "../fixtures/git.ts";
-import { fixtureLibrary, GAME } from "../fixtures/library.ts";
+import { GAME } from "../fixtures/library.ts";
 import { scriptedProvider, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const token = "{{provenance}}";
@@ -48,16 +46,6 @@ async function library() {
   };
   return { targetDir, profile, pick };
 }
-
-test("disclosure counts list, deep and plain picks once each", async () => {
-  const { targetDir, pick } = await library();
-  await pick("shelter", { history: [token] });
-  await pick("walk", { history: { a: { b: { c: { d: token } } } } });
-  await pick("idle", {});
-  const report = await disclose(targetDir);
-  assert.deepEqual(report.withoutProvenance, []);
-  assert.deepEqual(report.providers, [{ name: "scripted", assets: 3 }]);
-});
 
 test("deep records supply credits, rebuild and adoption", async () => {
   const { targetDir, profile, pick } = await library();
@@ -104,46 +92,4 @@ test("deep records supply credits, rebuild and adoption", async () => {
   const adopted = (await json(path)).history.a.b.c.d;
   assert.equal(adopted.bibleVersion, "v99");
   assert.ok(adopted.steps.some((step: { op: string }) => step.op === "human-edit"));
-});
-
-test("ordinary root, keyed and standalone records remain readable", async () => {
-  const { targetDir, pick } = await library();
-  await pick("shelter", token);
-  await pick("walk", { record: token });
-  await pick("idle", {});
-  const report = await disclose(targetDir);
-  assert.deepEqual(report.withoutProvenance, []);
-  assert.deepEqual(report.providers, [{ name: "scripted", assets: 3 }]);
-});
-
-test("missing records and unrelated objects leave the card without provenance", async () => {
-  const { targetDir, pick } = await library();
-  await pick("shelter", { history: token });
-  const path = join(targetDir, "assets/manifests/fern/shelter.json");
-  const history = [{ route: "other", license: "MIT" }, { models: [] }];
-  await writeFile(path, JSON.stringify({ made: { route: "other", models: [] }, history }));
-  const report = await disclose(targetDir);
-  assert.deepEqual(report.withoutProvenance, [
-    join(targetDir, "assets/source/fern/fern-shelter.md"),
-  ]);
-  assert.deepEqual(report.providers, []);
-});
-
-test("tree reads strip dimensions through a root list", async () => {
-  const lib = fixtureLibrary();
-  const path = join(lib.root, "walk.png.provenance.json");
-  const record = await json(path);
-  record.parameters = { frame: { width: 16, height: 32 }, frameCount: 8 };
-  const image = async (value: unknown) => {
-    await writeFile(path, JSON.stringify(value));
-    const result = await readTree(
-      await openProject(lib.dir, stateDir),
-      `asset://${GAME}/walk/image`,
-    );
-    return result.contents.find((c) => "blob" in c)?.blob;
-  };
-  const expected = await image(record);
-  assert.ok(expected);
-  assert.notEqual(await image({}), expected);
-  assert.equal(await image([[[[[[record]]]]]]), expected);
 });

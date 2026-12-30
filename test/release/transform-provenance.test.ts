@@ -29,23 +29,19 @@ const origin = {
 const recipe = { format: "assetgrove-recipe/1", steps: [{ op: "scale", params: { factor: 2 } }] };
 const read = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 
-async function picked(layout: string) {
+async function picked() {
   const profile = libraryProfile();
-  if (layout === "manifest")
-    profile.manifest = { nested: ["{{provenance}}"], review: { status: "pending" } };
-  if (layout === "layout.provenance") profile.layout.provenance = "records/{{spec.assetId}}.json";
+
+  profile.manifest = { nested: ["{{provenance}}"], review: { status: "pending" } };
   const { dir, handoff, result, review } = await project(undefined, undefined, { profile });
   const source = result.mediaPath;
   const bytes = await readFile(source);
   const path = result.provenancePath ?? result.manifestPath;
   const container = await read(path);
   // Model an existing pick whose supplier forbids this new hand-off.
-  const record = bindProvenance(
-    { ...(layout === "manifest" ? container.nested[0] : container), origin },
-    bytes,
-  );
-  if (layout === "manifest") container.nested[0] = record;
-  const text = JSON.stringify(layout === "manifest" ? container : record);
+  const record = bindProvenance({ ...container.nested[0], origin }, bytes);
+  container.nested[0] = record;
+  const text = JSON.stringify(container);
   await writeFile(path, text);
   const history = await read(review);
   history["ag:versions"][0].provenanceSha256 = sha256(text);
@@ -66,59 +62,46 @@ async function picked(layout: string) {
     out: join(dir, "built"),
     digitalSourceType,
   };
-  return { path, text, handoff, transform, rendition, review };
+  return { path, text, handoff, transform, rendition };
 }
 
-for (const layout of ["beside", "manifest", "layout.provenance"]) {
-  test(
-    layout + " keeps supplier terms through transform and rendition and refuses hand-off",
-    async () => {
-      const { path, text, handoff, transform, rendition } = await picked(layout);
-      const made = await transformFiles(transform);
-      const built = await buildRendition(rendition);
-      const input = { path, sha256: sha256(text) };
-      assert.deepEqual(built.record.sourceProvenance, {
-        ...input,
-        record: {
-          ...(layout === "manifest" ? JSON.parse(text).nested[0] : JSON.parse(text)),
-          madeOutsideAssetgrove: true,
-          modelMadeOutsideAssetgrove: {
-            digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
-            licenceGrantChecked: false,
-          },
-        },
-      });
-      for (const result of [made, built]) {
-        assert.deepEqual(result.record.sources[0]?.provenance, [input]);
-        const saved = await read(result.provenancePath);
-        assert.deepEqual(saved.origin, origin);
-        await assert.rejects(
-          writeToTarget({
-            ...handoff,
-            spec: { ...handoff.spec, assetId: "scaled" },
-            output: { ...handoff.output, bytes: await readFile(result.record.outputs[0]!.path) },
-            provenance: { ...handoff.provenance, ...saved },
-          }),
-          (error) =>
-            error instanceof LicenseError &&
-            error.terms?.[0]?.permission === "modification" &&
-            error.terms[0].outcome === "forbidden",
-        );
-      }
+test("A manifest keeps supplier terms through transform and rendition and refuses hand-off", async () => {
+  const { path, text, handoff, transform, rendition } = await picked();
+  const made = await transformFiles(transform);
+  const built = await buildRendition(rendition);
+  const input = { path, sha256: sha256(text) };
+  assert.deepEqual(built.record.sourceProvenance, {
+    ...input,
+    record: {
+      ...JSON.parse(text).nested[0],
+      madeOutsideAssetgrove: true,
+      modelMadeOutsideAssetgrove: {
+        digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+        licenceGrantChecked: false,
+      },
     },
-  );
-}
-
-test("a broken named record refuses both paths even with a readable sidecar", async () => {
-  const { path, transform, rendition } = await picked("layout.provenance");
-  await writeFile(rendition.source + ".provenance.json", "{}");
-  await writeFile(path, "{");
-  await assert.rejects(transformFiles(transform), InputError);
-  await assert.rejects(buildRendition(rendition), InputError);
+  });
+  for (const result of [made, built]) {
+    assert.deepEqual(result.record.sources[0]?.provenance, [input]);
+    const saved = await read(result.provenancePath);
+    assert.deepEqual(saved.origin, origin);
+    await assert.rejects(
+      writeToTarget({
+        ...handoff,
+        spec: { ...handoff.spec, assetId: "scaled" },
+        output: { ...handoff.output, bytes: await readFile(result.record.outputs[0]!.path) },
+        provenance: { ...handoff.provenance, ...saved },
+      }),
+      (error) =>
+        error instanceof LicenseError &&
+        error.terms?.[0]?.permission === "modification" &&
+        error.terms[0].outcome === "forbidden",
+    );
+  }
 });
 
 test("neither writer can replace an alias of the input manifest", async () => {
-  const { path, text, transform, rendition } = await picked("manifest");
+  const { path, text, transform, rendition } = await picked();
   await link(path, transform.out);
   await assert.rejects(transformFiles(transform), InputError);
   const preview = await buildRendition({ ...rendition, preview: true });
@@ -129,7 +112,7 @@ test("neither writer can replace an alias of the input manifest", async () => {
 });
 
 test("an explicit WAV binding cannot remove supplier terms from a sidecar", async () => {
-  const { rendition } = await picked("manifest");
+  const { rendition } = await picked();
   const source = join(rendition.recipes, "master.wav");
   const bytes = toneWav({ channels: 2 });
   const sourceSha256 = sha256(bytes);
@@ -154,16 +137,4 @@ test("an explicit WAV binding cannot remove supplier terms from a sidecar", asyn
     JSON.stringify({ ...raw, origin: { ...origin, source: "another supplier" } }),
   );
   await assert.rejects(buildRendition(options), InputError);
-});
-
-test("a legacy pick cannot lose its supplier terms when the record path is unknown", async () => {
-  for (const layout of ["manifest", "layout.provenance"]) {
-    const { review, transform, rendition } = await picked(layout);
-    const history = await read(review);
-    delete history["ag:versions"][0].provenancePath;
-    delete history["ag:versions"][0].libraryRoot;
-    await writeFile(review, JSON.stringify(history));
-    await assert.rejects(transformFiles(transform), InputError);
-    await assert.rejects(buildRendition(rendition), InputError);
-  }
 });

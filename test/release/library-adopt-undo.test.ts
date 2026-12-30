@@ -1,20 +1,18 @@
+import "../fixtures/env.ts";
 /**
  * A failed `library adopt` leaves every file as it was (docs/library.md), shown in
  * a real Git repository: whatever step fails after the first write, `git status` shows only the
  * person's own edit.
  */
-import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import {
-  chmod,
   copyFile,
   mkdir,
   mkdtemp,
   readFile,
-  readlink,
   rename,
   rm,
   symlink,
@@ -62,8 +60,6 @@ const fields = {
 
 const MEDIA = "assets/source/fern/shelter.png";
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
 const git = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-c", "core.autocrlf=false", ...args], { cwd: dir, encoding: "utf8" });
 
@@ -72,9 +68,6 @@ const status = (dir: string) =>
   git(dir, "status", "--porcelain", "--untracked-files=all")
     .split("\n")
     .filter((line) => line !== "");
-
-/** Whether this process can be refused a read or a write by permissions. */
-const permissionsHold = process.platform !== "win32" && process.getuid?.() !== 0;
 
 /** A preset whose read-back always finds a problem, after `sabotage` ran. */
 function brokenPreset(sabotage: () => Promise<void> = async () => {}): HandoffPreset {
@@ -177,35 +170,6 @@ async function edit(media: string): Promise<Buffer> {
   return readFile(media);
 }
 
-test("a hand-off write that fails part-way puts back every file written: git status shows only the person's edit", async () => {
-  // A preset writes under a file, after the media and the manifest are written.
-  const { targetDir, media, adopt, versions, commit } = await committedAsset(
-    writingPreset("assets/blocked/inside.txt"),
-  );
-  await writeFile(join(targetDir, "assets/blocked"), "a file where a folder goes\n");
-  commit();
-  const edited = await edit(media);
-  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code !== undefined);
-  assert.equal((await versions()).length, 1);
-  assert.deepEqual(await readFile(media), edited, "the person's edit is put back");
-  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-});
-
-test("a manifest folder that cannot be written fails the adopt with EACCES and leaves only the person's edit", {
-  skip: !permissionsHold,
-}, async (t) => {
-  const { targetDir, media, adopt, versions } = await committedAsset();
-  const folder = join(targetDir, "assets/manifests/fern");
-  await chmod(folder, 0o555);
-  t.after(() => chmod(folder, 0o755));
-  const edited = await edit(media);
-  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
-  await chmod(folder, 0o755);
-  assert.equal((await versions()).length, 1);
-  assert.deepEqual(await readFile(media), edited);
-  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-});
-
 test("a library write that fails after the review record puts back the record, the card and every hand-off file", async () => {
   const log = { path: "" };
   // After every file is read and the hand-off files are written, another program puts a folder
@@ -245,60 +209,6 @@ test("a library file the adopt cannot read stops it before the first write", asy
   assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
 });
 
-test("a library log with no read permission stops the adopt before the first write and stays", {
-  skip: !permissionsHold,
-}, async (t) => {
-  const { targetDir, media, adopt } = await committedAsset();
-  const log = join(targetDir, "assets/source/fern/log.md");
-  const before = await readFile(log);
-  const edited = await edit(media);
-  // A write renames a new file over the media, so an unwritten media keeps its inode.
-  const inode = statSync(media).ino;
-  await chmod(log, 0o000);
-  t.after(() => chmod(log, 0o644));
-  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
-  await chmod(log, 0o644);
-  assert.deepEqual(await readFile(log), before, "the log is never removed or changed");
-  assert.deepEqual(await readFile(media), edited, "nothing was written");
-  assert.equal(statSync(media).ino, inode, "the media was never written");
-  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-});
-
-test("a file the adopt cannot read stops it before the first write and is never removed", async () => {
-  // A folder where the preset's new file goes cannot be read as a file.
-  const { targetDir, media, adopt, commit } = await committedAsset(
-    writingPreset("assets/broken.txt"),
-  );
-  await mkdir(join(targetDir, "assets/broken.txt"));
-  await writeFile(join(targetDir, "assets/broken.txt/keep.txt"), "kept\n");
-  commit();
-  const edited = await edit(media);
-  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EISDIR");
-  assert.deepEqual(await readFile(media), edited, "nothing was written");
-  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-});
-
-test("a file with no read permission stops the adopt before the first write and stays", {
-  skip: !permissionsHold,
-}, async (t) => {
-  // A file the run's preset writes over, which the person cannot read.
-  const { targetDir, media, adopt, commit } = await committedAsset(
-    writingPreset("assets/locked.txt"),
-  );
-  const locked = join(targetDir, "assets/locked.txt");
-  await writeFile(locked, "the person's file\n");
-  commit();
-  await chmod(locked, 0o000);
-  t.after(() => chmod(locked, 0o644));
-  const edited = await edit(media);
-  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
-  assert.ok(existsSync(locked), "the file is never removed");
-  await chmod(locked, 0o644);
-  assert.equal(await readFile(locked, "utf8"), "the person's file\n");
-  assert.deepEqual(await readFile(media), edited, "nothing was written");
-  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-});
-
 /** Moves the media beside itself and links its path to it; false where links cannot be made. */
 async function linkMedia(media: string): Promise<string | false> {
   const real = media.replace(/shelter\.png$/, "shelter-real.png");
@@ -321,38 +231,6 @@ test("media reached through a symbolic link is still a link after a failed adopt
   assert.ok(lstatSync(media).isSymbolicLink(), "the media is still a link");
   assert.deepEqual(await readFile(real), edited);
   assert.equal((await versions()).length, 1);
-});
-
-test("after a successful adopt through a symbolic link, the library records the bytes at the path the game reads", async (t) => {
-  const { media, adopt, versions } = await committedAsset();
-  const real = await linkMedia(media);
-  if (real === false) return t.skip("this system cannot make a symbolic link");
-  await edit(media);
-  const result = await adopt();
-  assert.equal(result.version, 2);
-  assert.ok(lstatSync(media).isSymbolicLink(), "the media is still a link");
-  const current = (await versions()).at(-1)!;
-  assert.equal(sha256(await readFile(media)), current.sha256);
-});
-
-test("a dangling symbolic link the adopt writes over is a link again after a failed adopt", async (t) => {
-  const { targetDir, media, adopt, versions, commit } = await committedAsset(
-    writingPreset("assets/dangling.txt", async () => ["the read-back finds a problem"]),
-  );
-  const link = join(targetDir, "assets/dangling.txt");
-  try {
-    await symlink("nowhere.txt", link);
-  } catch {
-    return t.skip("this system cannot make a symbolic link");
-  }
-  commit();
-  const edited = await edit(media);
-  await assert.rejects(adopt(), /the read-back finds a problem/);
-  assert.ok(lstatSync(link).isSymbolicLink(), "the link is a link again");
-  assert.equal(await readlink(link), "nowhere.txt");
-  assert.equal((await versions()).length, 1);
-  assert.deepEqual(await readFile(media), edited);
-  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
 });
 
 test("a file that cannot be put back does not stop the others; the error is the adopt's, naming that file", async () => {

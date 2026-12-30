@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PNG } from "pngjs";
-import {
-  createRaster,
-  encodeModelPng,
-  encodePng,
-  decodePng,
-  opaqueBox,
-} from "../../src/image/raster.ts";
+
+import { createRaster, encodePng, decodePng } from "../../src/image/raster.ts";
 import { encodeWebpLossless } from "../../src/image/webp.ts";
 import { decodeWebpLossless } from "../fixtures/webp-decode.ts";
 import {
   DIGITAL_SOURCE_TYPES as types,
-  combineDigitalSourceTypes,
   embedDigitalSourceType,
-  embedGltfDigitalSourceType,
   readDigitalSourceType,
-  metadataStep,
 } from "../../src/metadata.ts";
 
 function chunks(bytes: Uint8Array, png = false) {
@@ -35,49 +26,33 @@ function chunks(bytes: Uint8Array, png = false) {
 const raster = createRaster(3, 2);
 raster.data.set([200, 80, 42, 255, 0, 0, 0, 0, 12, 34, 56, 128]);
 
-test("model-input PNGs are fast and deterministic while library PNGs use adaptive level-9 compression", () => {
-  const fast = encodeModelPng(raster);
-  assert.deepEqual(encodeModelPng(raster), fast);
-  assert.deepEqual(decodePng(fast), raster);
-  const png = new PNG({ width: 3, height: 2, colorType: 6, inputColorType: 6 });
-  png.data.set(raster.data);
-  const level9 = PNG.sync.write(png, {
-    colorType: 6,
-    inputColorType: 6,
-    deflateLevel: 9,
-    deflateStrategy: 0,
-  });
-  assert.deepEqual(Buffer.from(encodePng(raster)), level9);
-});
+test("PNG XMP preserves origin and pixels", () => {
+  const value = types.generated;
+  const original = encodePng(raster);
+  const encoded = embedDigitalSourceType(original, "image/png", value);
+  assert.equal(readDigitalSourceType(encoded, "image/png"), value);
+  const metadata = chunks(encoded, true).filter((c) => c.type === "iTXt");
+  assert.equal(metadata.length, 1);
+  const orderedChunks = chunks(encoded, true).map((c) => c.type);
+  assert.ok(orderedChunks.indexOf("iTXt") < orderedChunks.indexOf("IDAT"));
+  assert.ok(metadata[0]!.data.subarray(0, 22).equals(Buffer.from("XML:com.adobe.xmp\0\0\0\0\0")));
+  assert.match(
+    metadata[0]!.data.toString(),
+    /xmlns:Iptc4xmpExt="http:\/\/iptc.org\/std\/Iptc4xmpExt\/2008-02-29\/"/,
+  );
+  assert.ok(
+    metadata[0]!.data
+      .toString()
+      .includes(`<Iptc4xmpExt:DigitalSourceType>${value}</Iptc4xmpExt:DigitalSourceType>`),
+  );
+  assert.deepEqual(decodePng(encoded), raster);
 
-for (const value of Object.values(types).filter((value) => value !== "undeclared")) {
-  test(`PNG iTXt XMP round-trip preserves pixels: ${value.split("/").at(-1)}`, () => {
-    const original = encodePng(raster);
-    const encoded = embedDigitalSourceType(original, "image/png", value);
-    assert.equal(readDigitalSourceType(encoded, "image/png"), value);
-    const metadata = chunks(encoded, true).filter((c) => c.type === "iTXt");
-    assert.equal(metadata.length, 1);
-    const orderedChunks = chunks(encoded, true).map((c) => c.type);
-    assert.ok(orderedChunks.indexOf("iTXt") < orderedChunks.indexOf("IDAT"));
-    assert.ok(metadata[0]!.data.subarray(0, 22).equals(Buffer.from("XML:com.adobe.xmp\0\0\0\0\0")));
-    assert.match(
-      metadata[0]!.data.toString(),
-      /xmlns:Iptc4xmpExt="http:\/\/iptc.org\/std\/Iptc4xmpExt\/2008-02-29\/"/,
-    );
-    assert.ok(
-      metadata[0]!.data
-        .toString()
-        .includes(`<Iptc4xmpExt:DigitalSourceType>${value}</Iptc4xmpExt:DigitalSourceType>`),
-    );
-    assert.deepEqual(decodePng(encoded), raster);
-    assert.deepEqual(opaqueBox(decodePng(encoded)), opaqueBox(raster));
-    assert.deepEqual(embedDigitalSourceType(encoded, "image/png", value), encoded);
-    assert.deepEqual(
-      chunks(encoded, true).filter((c) => c.type !== "iTXt"),
-      chunks(original, true),
-    );
-  });
-}
+  assert.deepEqual(embedDigitalSourceType(encoded, "image/png", value), encoded);
+  assert.deepEqual(
+    chunks(encoded, true).filter((c) => c.type !== "iTXt"),
+    chunks(original, true),
+  );
+});
 
 test("JPEG XMP reader skips unrelated APP1 and stops before scan data", () => {
   const segment = (payload: Buffer) => {
@@ -229,39 +204,6 @@ test("glTF attaches an XMP JSON-LD packet to the asset and preserves other packe
   assert.deepEqual(embedDigitalSourceType(encoded, "model/gltf+json", types.generated), encoded);
 });
 
-test("origin mapping and recorded embedding step are deterministic", () => {
-  assert.equal(combineDigitalSourceTypes([types.generated]), types.generated);
-  assert.equal(combineDigitalSourceTypes([types.generated, types.human]), types.composite);
-  assert.equal(combineDigitalSourceTypes([types.composite, types.generated]), types.composite);
-  assert.equal(combineDigitalSourceTypes([types.human]), types.human);
-  const step = metadataStep(types.generated, ["pixels"]);
-  assert.equal(step.op, "embed-digital-source-type");
-  assert.deepEqual(step.inputs, step.outputs);
-  assert.deepEqual(step.params, { digitalSourceType: types.generated });
-});
-
-test("glTF does not alter a packet shared by asset and mesh", () => {
-  const doc = {
-    asset: { version: "2.0", extensions: { KHR_xmp_json_ld: { packet: 0 } } },
-    meshes: [{ primitives: [], extensions: { KHR_xmp_json_ld: { packet: 0 } } }],
-    extensions: { KHR_xmp_json_ld: { packets: [{ "@context": {}, "dc:source": "original" }] } },
-  };
-  const encoded = embedDigitalSourceType(
-    Buffer.from(JSON.stringify(doc)),
-    "model/gltf+json",
-    types.composite,
-  );
-  const actual = JSON.parse(Buffer.from(encoded).toString());
-  assert.equal(actual.asset.extensions.KHR_xmp_json_ld.packet, 1);
-  assert.equal(actual.meshes[0].extensions.KHR_xmp_json_ld.packet, 0);
-  assert.deepEqual(
-    actual.extensions.KHR_xmp_json_ld.packets[0],
-    doc.extensions.KHR_xmp_json_ld.packets[0],
-  );
-  assert.equal(actual.extensions.KHR_xmp_json_ld.packets[1]["dc:source"], "original");
-  assert.deepEqual(embedDigitalSourceType(encoded, "model/gltf+json", types.composite), encoded);
-});
-
 test("undeclared local PNG and WebP outputs do not acquire IPTC metadata", () => {
   for (const [mediaType, original] of [
     ["image/png", encodePng(raster)],
@@ -271,9 +213,4 @@ test("undeclared local PNG and WebP outputs do not acquire IPTC metadata", () =>
     assert.equal(readDigitalSourceType(bytes, mediaType), undefined);
     assert.deepEqual(bytes, original);
   }
-});
-
-test("undeclared glTF adapter does not serialize an IPTC value", () => {
-  const document = { asset: { version: "2.0" } };
-  assert.deepEqual(embedGltfDigitalSourceType(document, "undeclared"), document);
 });

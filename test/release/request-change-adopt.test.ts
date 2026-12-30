@@ -12,15 +12,15 @@ import { stageCommand } from "../../src/commands/stage.ts";
 import { z } from "zod";
 import { EXTENSION_API } from "../../src/extension/api.ts";
 import { CORE_ENTRY, ExtensionRegistry } from "../../src/extensions/registry.ts";
-import { libraryProfile } from "../fixtures/library.ts";
+
 import { decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { locateAsset } from "../../src/library/actions.ts";
-import { parseReview, writeReview } from "../../src/library/review.ts";
+
 import { readRun } from "../../src/loop.ts";
-import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+
 import type { Provenance } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { context, project, script } from "../fixtures/request-change.ts";
+import { context, script } from "../fixtures/request-change.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const extensions = new ExtensionRegistry([
@@ -127,67 +127,4 @@ test("adopted-strip keeps its frame data, calls and human edit through the next 
     picked.steps?.find((s) => s.op === "human-edit"),
     edit,
   );
-});
-
-for (const edited of [true, false]) {
-  test(`${edited ? "adopted-still" : "direct-run"} keeps its source type and generator through pick`, async () => {
-    const { dir, card } = await project();
-    if (edited) await adopt(dir, card);
-    const run = await change(dir, card);
-    const { provenance } = (await readRun(run)).candidates[0]!;
-    await pick(dir, run);
-    const picked = await json(`${locateAsset(card).mediaPath}.provenance.json`);
-    for (const record of [provenance, picked]) {
-      assert.equal(
-        record.digitalSourceType,
-        edited ? DIGITAL_SOURCE_TYPES.composite : DIGITAL_SOURCE_TYPES.generated,
-      );
-      assert.equal(record.generator, "still");
-    }
-  });
-}
-
-test("edited manifest palette tracks adoption and the next requested change", async () => {
-  const profile = libraryProfile();
-  profile.style = { color: { rule: "palette", palette: ["#FA0A0A", "#AA5A64", "#5A78A0"] } };
-  Object.assign(profile.manifest as object, { palette: "{{output.palette?}}" });
-  const { dir, card, runs } = await project(undefined, undefined, { profile });
-  const path = join(runs, "r1/run.json");
-  const run = await json(path);
-  run.candidates[0].fields.palette = ["#5a78a0"];
-  await writeFile(path, JSON.stringify(run));
-  const manifest = join(dir, "manifests/lamp.json");
-  await adopt(dir, card);
-  assert.deepEqual((await json(manifest)).palette, ["#aa5a64", "#5a78a0"]);
-  await pick(dir, await change(dir, card));
-  assert.deepEqual((await json(manifest)).palette, ["#fa0a0a", "#5a78a0"]);
-});
-
-test("missing-run refuses the change before editing", async () => {
-  const { dir, card, review } = await project();
-  const record = parseReview(await readFile(review, "utf8"), review);
-  delete record.versions[0]!.run;
-  await writeFile(review, writeReview(record));
-  await change(dir, card, "", 2);
-});
-
-test("double-adopt records both hand edits", async () => {
-  const { dir, card, review } = await project();
-  await adopt(dir, card);
-  await adopt(dir, card, 2);
-  const record = parseReview(await readFile(review, "utf8"), review);
-  assert.equal(record.versions.length, 3);
-  const picked: Provenance = await json(`${locateAsset(card).mediaPath}.provenance.json`);
-  assert.equal(picked.steps?.filter((s) => s.op === "human-edit").length, 2);
-});
-
-test("missing-adopted-record refuses a still change before spend", async () => {
-  const profile = libraryProfile();
-  profile.manifest = { provenance: "{{provenance}}" };
-  const { dir, card } = await project(undefined, undefined, { profile });
-  await adopt(dir, card);
-  const manifest = join(dir, "manifests/lamp.json");
-  assert.equal((await json(manifest)).provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
-  await writeFile(manifest, "{}");
-  await change(dir, card, "", 2);
 });

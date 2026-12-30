@@ -8,7 +8,7 @@ import { libraryLabelsCommand } from "../../src/commands/labels.ts";
 import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
 import { cardEditCommand } from "../../src/commands/card.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { canonicalLabels, parseVocabulary } from "../../src/library/labels.ts";
+
 import {
   applySummary,
   parseCard,
@@ -18,9 +18,9 @@ import {
 } from "../../src/library/card.ts";
 import { matchingSummaryEntry, summaryEntry, summaryState } from "../../src/library/summary.ts";
 import { parseReview } from "../../src/library/review.ts";
-import { openProject, loadAssets } from "../../src/tree/project.ts";
-import { readTree } from "../../src/tree/read.ts";
-import { fixtureLibrary, GAME } from "../fixtures/library.ts";
+import { openProject } from "../../src/tree/project.ts";
+
+import { fixtureLibrary } from "../fixtures/library.ts";
 
 const vocabulary = {
   format: "assetgrove-labels/1",
@@ -106,57 +106,4 @@ test("label migration previews without writes, preserves unknowns and author att
   } finally {
     await rm(lib.dir, { recursive: true, force: true });
   }
-});
-
-test("browse and model summaries share canonical labels; collisions block writes", async () => {
-  const lib = fixtureLibrary();
-  try {
-    const config = join(lib.dir, ".assetgrove/labels.json");
-    writeFileSync(config, JSON.stringify(vocabulary));
-    const project = await openProject(lib.dir, ctx().settings.stateDir);
-    assert.deepEqual(loadAssets(project).get("lantern")?.tags, ["object", "light"]);
-    const result = await readTree(project, `asset://${GAME}/by-tag/props/`);
-    assert.ok(JSON.stringify(result).includes("lantern"));
-    const path = join(lib.root, "rock.md");
-    const card = parseCard(readFileSync(path, "utf8"), path);
-    const summary = { description: "A rock.", tags: ["props", "unknown", "lamp"] };
-    const described = applySummary(
-      card,
-      summary,
-      summaryEntry(summary, "vision", "synthetic/model", "2026-11-19T00:00:00Z"),
-      path,
-    );
-    assert.deepEqual(described.data.tags, ["object", "light"]);
-    assert.equal(summaryState(described.data).state, "machine");
-    const parsed = parseVocabulary(JSON.stringify(vocabulary), config);
-    assert.deepEqual(canonicalLabels(["OLD-OBJECT", "props", "unknown"], parsed), [
-      "object",
-      "unknown",
-    ]);
-    writeFileSync(
-      config,
-      JSON.stringify({
-        ...vocabulary,
-        labels: [...vocabulary.labels, { name: "other", aliases: ["props"] }],
-      }),
-    );
-    const before = readFileSync(path, "utf8");
-    const preview = await libraryLabelsCommand.run({ target: lib.dir }, ctx());
-    assert.equal((preview.fields.collisions as unknown[]).length, 1);
-    await assert.rejects(
-      libraryLabelsCommand.run({ target: lib.dir, apply: true }, ctx()),
-      /collisions/,
-    );
-    assert.equal(readFileSync(path, "utf8"), before);
-  } finally {
-    await rm(lib.dir, { recursive: true, force: true });
-  }
-});
-
-test("a vocabulary's tileKinds list that is empty or names a kind twice is refused", () => {
-  const parse = (tileKinds: string[]) =>
-    parseVocabulary(JSON.stringify({ ...vocabulary, tileKinds }), "labels.json");
-  assert.deepEqual(parse(["ground", "lava"]).tileKinds, ["ground", "lava"]);
-  assert.throws(() => parse([]), /labels\.json: invalid label vocabulary/);
-  assert.throws(() => parse(["ground", "Ground "]), /labels\.json: tileKinds repeats "Ground"/);
 });

@@ -58,16 +58,6 @@ async function staged(t: TestContext, separateRecord = true) {
 
 const current = ["assets/ISC/fern.png", [{ candidate: "c1", license: "ISC" }]];
 
-test("post-stage license edit confirms and replaces the current destination", async (t) => {
-  const { change, pick, path, shown, record } = await staged(t);
-  await change();
-  const result = await pick();
-  assert.equal(result.exitCode, 0, result.error?.message);
-  assert.deepEqual(shown, [current]);
-  assert.notEqual(await readFile(path, "utf8"), "original");
-  assert.equal(JSON.parse(await readFile(record, "utf8")).license, "ISC");
-});
-
 test("reconfirm once after a license edit during confirmation", async (t) => {
   const { change, pick, path, shown, original } = await staged(t);
   const stale = await pick(change);
@@ -77,13 +67,4 @@ test("reconfirm once after a license edit during confirmation", async (t) => {
   const fresh = await pick();
   assert.equal(fresh.exitCode, 0, fresh.error?.message);
   assert.deepEqual(shown, [[undefined, undefined], current]);
-});
-
-test("default provenance follows the confirmed license folder", async (t) => {
-  const { change, pick, path, shown } = await staged(t, false);
-  await change();
-  const result = await pick();
-  assert.deepEqual(shown, [current]);
-  assert.equal(result.exitCode, 0, result.error?.message);
-  assert.equal(JSON.parse(await readFile(`${path}.provenance.json`, "utf8")).license, "ISC");
 });

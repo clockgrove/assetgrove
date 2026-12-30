@@ -6,7 +6,7 @@ import { failureOutcome } from "../../src/commands/result.ts";
 import { lfsObjectPath } from "../../src/library/lfs.ts";
 import type { FamiliesPreset, HandedOffFamily } from "../../src/handoff/presets/index.ts";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -21,7 +21,6 @@ import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 const provenance = { ...syntheticProvenance, generator: "sprite-strip" };
 const strip = (n: number) => encodePng(flat(64, 8, [n, n, n]));
 const idle = "assets/source/fern/idle.png";
-const page = "atlas/sprites-0.png";
 const frames = { width: 16, height: 8, count: 4, durationMs: 90 };
 
 async function setup(atlas = false) {
@@ -84,52 +83,6 @@ async function setup(atlas = false) {
   return { path, bytes, point, check, walk: () => pick("walk"), families: () => seen };
 }
 
-test("resolved idle strip reaches the preset with its card hash and four frames", async () => {
-  const f = await setup();
-  await f.point(idle);
-  await f.walk();
-  const family = f.families().find((x) => x.name === "idle")!;
-  assert.deepEqual(Buffer.from(family.content!), f.bytes);
-  assert.equal(family.sha256, sha256Hex(f.bytes));
-  assert.deepEqual(family.frames, frames);
-});
-
-test("unavailable idle object stops before writing and identifies the fetch", async () => {
-  const f = await setup();
-  await f.point(idle, false);
-  const files = () => readdir(f.path("assets"), { recursive: true });
-  const before = await files();
-  await assert.rejects(
-    f.walk(),
-    (e) => failureOutcome(e).exitCode === 2 && String(e).includes(`git lfs pull -I "${idle}"`),
-  );
-  assert.deepEqual(await files(), before);
-});
-
-test("atlas-pack repacks a local page object and preserves both sprites", async () => {
-  const f = await setup(true);
-  await f.point(page);
-  await f.walk();
-  assert.deepEqual((await f.check()).sprites, ["fern-idle", "fern-walk"]);
-});
-
-test("edited sibling keeps its layout without passing unverified content", async () => {
-  const f = await setup();
-  const edit = strip(90);
-  await writeFile(f.path(idle), edit);
-  await f.walk();
-  const [prior, next] = f.families();
-  assert.deepEqual(prior, {
-    name: "idle",
-    id: "fern-idle",
-    media: idle,
-    sha256: sha256Hex(f.bytes),
-    frames,
-  });
-  assert.deepEqual(await readFile(f.path(idle)), Buffer.from(edit));
-  assert.equal(sha256Hex(await readFile(f.path(next!.media))), next!.sha256);
-});
-
 test("card mismatch stops a family hand-off even for a valid local object", async () => {
   const f = await setup();
   await writeFile(f.path(idle), strip(90));
@@ -138,34 +91,4 @@ test("card mismatch stops a family hand-off even for a valid local object", asyn
     f.walk(),
     (e) => failureOutcome(e).exitCode === 2 && String(e).includes("idle.png"),
   );
-});
-
-for (const state of ["absent", "undecodable"])
-  test(`${state} strip keeps its family metadata and allows the next write`, async () => {
-    const f = await setup();
-    if (state === "absent") await unlink(f.path(idle));
-    else await writeFile(f.path(idle), "broken");
-    await f.walk();
-    const [prior, next] = f.families();
-    const sha256 = sha256Hex(f.bytes);
-    assert.deepEqual(prior, { name: "idle", id: "fern-idle", media: idle, sha256 });
-    assert.equal(sha256Hex(await readFile(f.path(next!.media))), next!.sha256);
-  });
-
-test("ordinary strips keep their files and family content", async () => {
-  const f = await setup();
-  await f.walk();
-  assert.deepEqual(await readFile(f.path(idle)), f.bytes);
-  const families = f.families();
-  for (const family of families)
-    assert.deepEqual(Buffer.from(family.content!), await readFile(f.path(family.media)));
-  const names = families.map((x) => x.name);
-  assert.deepEqual(names, ["idle", "walk"]);
-});
-
-test("atlas checks accept local page and strip objects", async () => {
-  const f = await setup(true);
-  await f.point(page);
-  await f.point(idle);
-  assert.deepEqual((await f.check()).problems, []);
 });

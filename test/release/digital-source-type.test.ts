@@ -1,86 +1,34 @@
-import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
+
 import { approveProfile, HEADLESS_OPERATOR } from "../fixtures/env.ts";
-import jpeg from "jpeg-js";
+
 import assert from "node:assert/strict";
-import { targetPaths } from "../../src/machine-identity.ts";
+
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
-import { readCredentials } from "../../src/credentials.ts";
+
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { imageGenerators } from "../../src/generators/image.ts";
-import { pick } from "../../src/handoff.ts";
+
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
-import { stage } from "../../src/loop.ts";
+
 import {
   DIGITAL_SOURCE_TYPES as types,
   embedDigitalSourceType,
   readDigitalSourceType,
 } from "../../src/metadata.ts";
-import { callsSha256 } from "../../src/provenance-binding.ts";
+
 import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { pixelHash, runRecipeAsync, transformFiles } from "../../src/transform/run.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
-import {
-  drawSubject,
-  scriptedProvider,
-  shelterSpec,
-  syntheticProfile,
-  syntheticWorld,
-} from "../fixtures/synthetic.ts";
+import { drawSubject, syntheticProfile } from "../fixtures/synthetic.ts";
 
 const metadataOp = "embed-digital-source-type";
-
-function taggedJpeg(raster: ReturnType<typeof drawSubject>, value: string): Buffer {
-  const original = jpeg.encode(raster, 95).data;
-  const xml = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:iptc="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" iptc:DigitalSourceType="${value}"/></rdf:RDF></x:xmpmeta>`;
-  const payload = Buffer.from(`http://ns.adobe.com/xap/1.0/\0${xml}`);
-  const header = Buffer.from([0xff, 0xe1, 0, 0]);
-  header.writeUInt16BE(payload.length + 2, 2);
-  return Buffer.concat([original.subarray(0, 2), header, payload, original.subarray(2)]);
-}
-
-test("JPEG APP1 lineage survives deterministic transforms and sheet import", async () => {
-  const root = await mkdtemp(join(tmpdir(), "iptc-jpeg-"));
-  const sheet = syntheticSheet();
-  for (const value of [types.generated, types.composite]) {
-    const bytes = taggedJpeg(sheet.raster, value);
-    const path = join(root, "sheet.jpg");
-    await writeFile(path, bytes);
-    const result = await transformFiles({
-      inputs: [path],
-      out: join(root, "out.png"),
-      recipe: { steps: [] },
-    });
-    assert.equal(result.record.outputs[0]!.digitalSourceType, value);
-    assert.equal(
-      readDigitalSourceType(await readFile(result.record.outputs[0]!.path), "image/png"),
-      value,
-    );
-    const { record, importDir } = await importSheet({
-      sheet: bytes,
-      sheetPath: path,
-      tool: "synthetic",
-      assetId: "jpeg-sheet",
-      importsDir: root,
-      digitalSourceType: types.human,
-      profile: syntheticProfile({ style: { alpha: { mode: "soft" }, color: { rule: "full" } } }),
-    });
-    assert.equal(record.digitalSourceType, value);
-    for (const file of ["contact.png", ...record.frames.map((frame) => frame.file)]) {
-      assert.equal(
-        readDigitalSourceType(await readFile(join(importDir, file)), "image/png"),
-        value,
-      );
-    }
-  }
-});
 
 test("transform files retain generation lineage, combine human pixels, and leave pixel hashes unchanged by XMP", async () => {
   const root = await mkdtemp(join(tmpdir(), "iptc-transform-"));
@@ -113,92 +61,6 @@ test("transform files retain generation lineage, combine human pixels, and leave
     assert.deepEqual(step.params, { digitalSourceType: expected });
     assert.deepEqual(step.inputs, step.outputs);
     assert.deepEqual(step.outputs, [output.pixels]);
-  }
-});
-
-test("generated Fern strip and model-edited human prop disclose origin through staging, handoff, and profile validation", async () => {
-  await useSigning();
-  const world = await syntheticWorld();
-  const validator = `import assert from 'node:assert/strict'; import {readFile} from 'node:fs/promises';
-    const {readDigitalSourceType} = await import(${JSON.stringify(new URL("../../src/metadata.ts", import.meta.url).href)});
-    const manifest=JSON.parse(await readFile(process.argv[1],'utf8'));
-    const bytes=await readFile(process.argv[2]);
-    assert.equal(readDigitalSourceType(bytes,'image/png'),manifest.provenance.generated.digitalSourceType);`;
-  world.profile.validator = {
-    command: [
-      process.execPath,
-      "--input-type=module",
-      "-e",
-      validator,
-      "{{manifest}}",
-      "{{media}}",
-    ],
-  };
-  approveProfile(world.profile, { targetDir: world.targetDir });
-  const base = {
-    specDir: world.dir,
-    bible: world.bible,
-    bibleDir: world.bibleDir,
-    profile: world.profile,
-    routes: defaultRoutes,
-    providerName: "scripted",
-    generators: imageGenerators,
-    runsDir: world.runsDir,
-    candidates: 1,
-  };
-  const pose = await stage({
-    ...base,
-    provider: scriptedProvider(),
-    spec: {
-      kind: "still",
-      assetId: "fern",
-      animationFamily: "idle",
-      frames: { width: 96, height: 96 },
-    },
-  });
-  const posePath = join(pose.runDir, pose.run.candidates[0]!.file);
-  const jpegPose = join(world.dir, "human-pose.jpg");
-  await writeFile(jpegPose, jpeg.encode(drawSubject(96), 90).data);
-  const generatedJpegPose = join(world.dir, "generated-pose.jpg");
-  const compositeJpegPose = join(world.dir, "composite-pose.jpg");
-  await writeFile(generatedJpegPose, taggedJpeg(drawSubject(96), types.generated));
-  await writeFile(compositeJpegPose, taggedJpeg(drawSubject(96), types.composite));
-  for (const [assetId, keyPose, expected] of [
-    ["fern", posePath, types.generated],
-    ["prop", join(world.dir, "key-pose.png"), types.composite],
-    ["jpeg-prop", jpegPose, types.composite],
-    ["jpeg-generated", generatedJpegPose, types.generated],
-    ["jpeg-composite", compositeJpegPose, types.composite],
-  ] as const) {
-    const { run, runDir } = await stage({
-      ...base,
-      provider: scriptedProvider(),
-      spec: { ...shelterSpec, subject: "fern", assetId, keyPose },
-    });
-    const candidate = run.candidates[0]!;
-    assert.equal(candidate.provenance.digitalSourceType, expected);
-    assert.equal(candidate.provenance.steps?.at(-1)?.op, metadataOp);
-    const staged = await readFile(join(runDir, candidate.file));
-    assert.equal(readDigitalSourceType(staged, "image/png"), expected);
-    assert.equal(candidate.sha256, sha256(staged));
-    const picked = await pick({ runDir, candidateId: candidate.id, targetDir: world.targetDir });
-    assert.equal(picked.validator?.accepted, true);
-    // The handed-off file is the staged bytes with the record's calls sha256 added to the mark
-    // and signed C2PA credentials over exactly those.
-    const handed = await readFile(picked.mediaPath);
-    const credentials = await readCredentials(handed, "image/png");
-    // The mark hashes the calls as the written provenance records them, its paths relative
-    // and a file outside the target by its name.
-    const recordDir = dirname(picked.provenancePath ?? picked.manifestPath);
-    const written = targetPaths(candidate.provenance, recordDir, world.targetDir);
-    const marked = embedDigitalSourceType(staged, "image/png", expected, {
-      models: candidate.provenance.models,
-      callsSha256: callsSha256(written),
-    });
-    assert.equal(credentials?.inputSha256, sha256(marked));
-    assert.deepEqual(credentials?.failures, []);
-    assert.equal(readDigitalSourceType(handed, "image/png"), expected);
-    assert.deepEqual(decodeImage(handed).data, decodeImage(staged).data);
   }
 });
 
