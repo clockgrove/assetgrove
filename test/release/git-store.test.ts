@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ async function open(stateDir: string, store: string, uri = `git:${store}`) {
 
 function clones(stateDir: string): string {
   const root = join(stateDir, "storage", "git");
-  const [name] = execFileSync("ls", [root], { encoding: "utf8" }).split("\n");
+  const [name] = readdirSync(root);
   return join(root, name!);
 }
 
@@ -47,43 +47,50 @@ function missingBlobs(clone: string): number {
 
 const blob = (n: string) => new TextEncoder().encode(`blob ${n}`);
 
-test("the git adapter passes GroveStore's store suite", async () => {
-  const report = await runStoreSuite({
-    adapter: createGitAdapter(await folder()),
-    uri: `git:${await bare()}`,
-  });
-  const failed = report.checks.filter((c) => c.status === "failed");
-  assert.equal(report.passed, true, JSON.stringify(failed, null, 2));
-  assert.deepEqual(failed, []);
-});
-
-test("a fetch and a push hydrate no blob that was not asked for", async () => {
+test("the git adapter passes GroveStore's store suite and fetch and push hydrate only requested blobs", async () => {
   const store = await bare();
-  const seed = await open(await folder(), store);
+  const adapter = createGitAdapter(await folder(), { deferred: true });
+  const seed = await new StoreRegistry({ builtIns: false })
+    .registerAdapter(adapter)
+    .open(`git:${store}`);
   const hashes = [];
   for (const n of ["a", "b", "c"]) hashes.push(await seed.put(blob(n)));
+  await adapter.publish();
 
   const state = await folder();
-  const reader = await open(state, store);
+  const readerAdapter = createGitAdapter(state);
+  const reader = await new StoreRegistry({ builtIns: false })
+    .registerAdapter(readerAdapter)
+    .open(`git:${store}`);
   for (const h of hashes) assert.equal(await reader.has(h), true);
   const clone = clones(state);
   assert.equal(missingBlobs(clone), 3);
 
   assert.deepEqual(await reader.get(hashes[1]!), blob("b"));
   assert.equal(missingBlobs(clone), 2);
-  const present = (h: string) => {
-    const oid = git(store, ["rev-parse", `main:sha256/${h}`]).trim();
-    try {
-      execFileSync("git", ["cat-file", "-e", oid], { cwd: clone, env: NO_LAZY, stdio: "ignore" });
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  assert.deepEqual(hashes.map(present), [false, true, false]);
+  const oids = git(store, ["rev-parse", ...hashes.map((h) => `main:sha256/${h}`)])
+    .trim()
+    .split(/\r?\n/);
+  const types = execFileSync("git", ["cat-file", "--batch-check=%(objecttype)"], {
+    cwd: clone,
+    env: NO_LAZY,
+    input: oids.join("\n") + "\n",
+    encoding: "utf8",
+  })
+    .trim()
+    .split(/\r?\n/);
+  assert.deepEqual(types, [`${oids[0]} missing`, "blob", `${oids[2]} missing`]);
 
   await reader.put(blob("d"));
   assert.equal(missingBlobs(clone), 2);
+
+  const report = await runStoreSuite({
+    adapter: readerAdapter,
+    uri: `git:${store}`,
+  });
+  const failed = report.checks.filter((c) => c.status === "failed");
+  assert.equal(report.passed, true, JSON.stringify(failed, null, 2));
+  assert.deepEqual(failed, []);
 });
 
 test("two pushes from two clones at once both land", async () => {

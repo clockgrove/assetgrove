@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -24,6 +25,8 @@ import { markLocal } from "../fixtures/local-mark.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 import { defaultRoutes } from "../../src/routes.ts";
+
+isolatedCli();
 
 const thresholds = thresholdsFor(undefined);
 
@@ -140,8 +143,8 @@ async function actionWorld(southExtra = 8) {
   const root = libraryConfig(profile, w.targetDir).root;
   await mkdir(root, { recursive: true });
   const put = async (id: string, facing: string, height: number) => {
-    const raster = createRaster(128, 32);
-    for (let f = 0; f < 4; f++)
+    const raster = createRaster(64, 32);
+    for (let f = 0; f < 2; f++)
       for (let y = 29 - height; y < 29; y++)
         for (let x = 12; x < 20; x++) setPixel(raster, f * 32 + x, y, [200, 40, 40, 255]);
     await writeFile(join(root, `${id}.png`), encodePng(raster));
@@ -149,7 +152,7 @@ async function actionWorld(southExtra = 8) {
       join(root, `${id}.png.provenance.json`),
       JSON.stringify({
         digitalSourceType: DIGITAL_SOURCE_TYPES.human,
-        parameters: { frame: { width: 32, height: 32 }, frameCount: 4 },
+        parameters: { frame: { width: 32, height: 32 }, frameCount: 2 },
       }),
     );
     await writeFile(

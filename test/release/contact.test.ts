@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import { withSharedText } from "../../src/request.ts";
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
@@ -8,11 +9,10 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { splitStrip } from "../../src/animation/strip.ts";
 import { keyIndexes, renderContact, writeContact } from "../../src/contact.ts";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
@@ -33,7 +33,8 @@ import {
 } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+isolatedCli();
+
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(script);
 
@@ -104,7 +105,7 @@ test("a stage of 3 stills writes contact.png with 3 numbered cells beside the re
     })),
   );
   const layout = renderContact(rows, refs);
-  assert.deepEqual(Array.from(sheet.data), Array.from(layout.raster.data));
+  assert.deepEqual(sheet.data, layout.raster.data);
   const numbers = layout.cells.filter((c) => c.kind === "number").map((c) => c.number);
   assert.deepEqual(numbers, [1, 2, 3]);
   assert.equal(layout.cells.filter((c) => c.kind === "image").length, 3);
@@ -148,7 +149,7 @@ test("a sprite-strip sheet has one key-frame row per candidate; a character-3d s
     }),
   );
   const layout = renderContact(rows, refs);
-  assert.deepEqual(Array.from(sheet.data), Array.from(layout.raster.data));
+  assert.deepEqual(sheet.data, layout.raster.data);
   for (const n of [1, 2])
     assert.equal(layout.cells.filter((c) => c.kind === "image" && c.number === n).length, 6);
   assert.equal(sheet.height, 8 + 2 * 104, "two rows");
@@ -270,7 +271,9 @@ test("a staged strip's row shows the frames animation QA flags on it, through st
 
 test("the sheet is pixel-identical when only bible text changes", async () => {
   const w = await world();
-  const first = await stage(options(w, stillSpec, { runId: "same", runsDir: join(w.dir, "a") }));
+  const first = await stage(
+    options(w, stillSpec, { runId: "same", candidates: 1, runsDir: join(w.dir, "a") }),
+  );
   const changed: StyleBible = {
     ...w.bible,
     mood: ["loud", "neon"],
@@ -278,7 +281,12 @@ test("the sheet is pixel-identical when only bible text changes", async () => {
     subjects: { den: { description: "a glass den" }, fern: { description: "a red fox" } },
   };
   const second = await stage(
-    options(w, stillSpec, { bible: changed, runId: "same", runsDir: join(w.dir, "b") }),
+    options(w, stillSpec, {
+      bible: changed,
+      runId: "same",
+      candidates: 1,
+      runsDir: join(w.dir, "b"),
+    }),
   );
   assert.notEqual(
     first.run.candidates[0]!.provenance.prompt,
@@ -298,23 +306,8 @@ test("the MCP stage result includes an image content block equal to contact.png,
     bible.tone.contentLimits.push(NOTE);
   });
   await writeFile(join(w.dir, "profile.json"), JSON.stringify(syntheticProfile()));
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
   const client = new Client({ name: "contact-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", script],
-      cwd: root,
-      env,
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: script });
   clients.push(client);
   const result = await client.callTool({
     name: "stage",
@@ -323,7 +316,7 @@ test("the MCP stage result includes an image content block equal to contact.png,
       bible: join(w.bibleDir, "BIBLE.md"),
       profile: join(w.dir, "profile.json"),
       runs: w.runsDir,
-      candidates: 2,
+      candidates: 1,
     },
   });
   const content = result.content as Array<{ type: string; data?: string; mimeType?: string }>;

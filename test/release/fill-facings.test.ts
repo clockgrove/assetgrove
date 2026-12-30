@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { checkStyles, json, run, styles } from "../fixtures/style-slots.ts";
 import { approveProfile, declareLimit, useAttended } from "../fixtures/env.ts";
@@ -30,6 +31,8 @@ import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
+isolatedCli();
+
 /**
  * A library holding fern's walk in the given facings (each strip 4 frames of 32px, its provenance
  * beside it unless `provenance` is false), a profile that sets four facings and the command's arguments.
@@ -53,9 +56,10 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
   for (let f = 0; f < 4; f++)
     for (let y = 8; y < 28; y++)
       for (let x = 6; x < 14 + f * 2; x++) setPixel(strip, f * 32 + x, y, [200, 40, 40, 255]);
+  const bytes = encodePng(strip);
   for (const facing of facings) {
     const id = `fern-walk-${facing}`;
-    await writeFile(join(root, `${id}.png`), encodePng(strip));
+    await writeFile(join(root, `${id}.png`), bytes);
     if (provenance)
       await writeFile(
         join(root, `${id}.png.provenance.json`),
@@ -95,7 +99,8 @@ async function world(facings = ["east"], provenance = true, oneShot = false) {
 
 const sheet = (count: number) =>
   Buffer.from(
-    syntheticSheet({ families: [{ name: "walk", count, facing: 1, walk: false }] }).png,
+    syntheticSheet({ columns: count, families: [{ name: "walk", count, facing: 1, walk: false }] })
+      .png,
   ).toString("base64");
 const png = sheet(6);
 
@@ -615,7 +620,7 @@ async function renderWorld(
     action: "walk",
     template: "none",
     model: relative(dirname(specPath), modelPath),
-    frames: { count: 4 },
+    frames: { count: 2 },
     ...(options.generateFacings && { generateFacings: options.generateFacings }),
   };
   await writeFile(specPath, JSON.stringify(spec));
@@ -717,8 +722,11 @@ async function modelFamilies(mode: "declared" | "embedded" | "mirror" = "declare
   return { families, root: libraryConfig(w.profile, w.targetDir).root };
 }
 
+let declared: ReturnType<typeof modelFamilies> | undefined;
+const declaredModel = () => (declared ??= modelFamilies());
+
 test("declared-model-cards attribute each rendered direction to the operator", async () => {
-  const { root } = await modelFamilies();
+  const { root } = await declaredModel();
   const { cards } = scanLibrary(root);
   assert.equal(cards.length, 4);
   for (const { dir, id } of cards) {
@@ -732,14 +740,14 @@ test("declared-model-cards attribute each rendered direction to the operator", a
 });
 
 test("declared-model-provenance keeps the declaration in each import and written family", async () => {
-  for (const { record, provenance } of (await modelFamilies()).families) {
+  for (const { record, provenance } of (await declaredModel()).families) {
     assert.deepEqual(record.sourceDeclaration, modelDeclaration);
     assert.deepEqual(provenance.sourceDeclaration, modelDeclaration);
   }
 });
 
 test("declared-model-reports credit all rendered directions and resolve them for Godot", async () => {
-  const { root } = await modelFamilies();
+  const { root } = await declaredModel();
   const report = JSON.parse(await readFile(join(root, "credits.report.json"), "utf8"));
   assert.equal(report.assets.length, 4);
   for (const asset of report.assets) assert.equal(asset.origin, "human-made");
@@ -1066,7 +1074,10 @@ test("rendered handedness sends only the turnaround from the lock", async () => 
   assert.equal(dry.code, 0, dry.stdout);
 });
 
-async function renamedWalk() {
+let renamed: ReturnType<typeof makeRenamedWalk> | undefined;
+const renamedWalk = () => (renamed ??= makeRenamedWalk());
+
+async function makeRenamedWalk() {
   const { w, args, files } = await world(["north", "south"]);
   const { validator: _, ...profile } = JSON.parse(await readFile(files.profile, "utf8"));
   await writeFile(files.profile, JSON.stringify(profile));
@@ -1089,7 +1100,7 @@ async function renamedWalk() {
     families.map((f) => f.name),
     ["walk", "walk-west"],
   );
-  return { importDir, families, spec: files.spec };
+  return { importDir, families };
 }
 
 test("renamed-write keeps both generated facings explicitly without a template", async () => {
@@ -1101,12 +1112,13 @@ test("renamed-write keeps both generated facings explicitly without a template",
 });
 
 function offlineQa(dir: string, ...options: string[]) {
-  const output = ["--out", join(dir, "qa"), "--no-vision", "--json"];
+  const output = ["--out", join(dir, options.length ? "qa-spec" : "qa"), "--no-vision", "--json"];
   return cli(["animation-qa", "--import", dir, ...output, ...options]);
 }
 
 test("explicit-spec applies to the renamed import source alone", async () => {
-  const { importDir, spec } = await renamedWalk();
+  const { importDir } = await renamedWalk();
+  const spec = join(importDir, "explicit.json");
   await writeFile(spec, JSON.stringify({ animationFamily: "walk-east", template: "walk" }));
   const result = await offlineQa(importDir, "--spec", spec);
   assert.equal(result.code, 5, result.stderr);

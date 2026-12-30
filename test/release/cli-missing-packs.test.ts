@@ -1,52 +1,35 @@
 import { writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
-import { promisify } from "node:util";
+import { cli } from "../../src/testing/cli.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { drawSubject } from "../fixtures/synthetic.ts";
 
-const root = join(import.meta.dirname, "../..");
+const home = process.cwd();
 const dir = realpathSync(await mkdtemp(join(tmpdir(), "missing-packs-")));
 const cwd = join(dir, "project");
 const pkg = "@clockgrove/assetgrove-switch";
-const exec = promisify(execFile);
 
 before(async () => {
   await mkdir(cwd);
-  await cp(join(root, "package.json"), join(dir, "package.json"));
-  await cp(join(root, "policy"), join(dir, "policy"), { recursive: true });
-  await symlink(join(root, "node_modules"), join(dir, "node_modules"), "junction");
-  await exec(process.execPath, [
-    join(root, "node_modules/typescript/bin/tsc"),
-    "-p",
-    join(root, "tsconfig.build.json"),
-    "--outDir",
-    join(dir, "dist"),
-    "--declaration",
-    "false",
-    "--noCheck",
-  ]);
+  process.chdir(cwd);
 });
-after(() => rm(dir, { recursive: true, force: true }));
+after(async () => {
+  process.chdir(home);
+  await rm(dir, { recursive: true, force: true });
+});
 beforeEach(() => {
   writeSettings({ extensions: [pkg] });
 });
 
-async function run(args: string[], status = 0, preload: string[] = []) {
-  const result = await exec(
-    process.execPath,
-    [...preload, join(dir, "dist/cli.js"), ...args, "--json"],
-    { cwd },
-  ).then(
-    (r) => ({ ...r, code: 0 }),
-    (e: { code: number; stdout: string; stderr: string }) => e,
-  );
+async function run(args: string[], status = 0) {
+  const result = await cli([...args, "--json"]);
   assert.equal(result.code, status, result.stderr);
   const warnings = result.stderr.split(/\r?\n/).filter((line) => line.includes(pkg));
   assert.equal(warnings.length, 1, result.stderr);
@@ -129,11 +112,11 @@ test("extensions add installs a listed missing pack while another is absent", as
     join(cwd, ".npmrc"),
     `registry=${url}/\nlegacy-peer-deps=true\naudit=false\nfetch-retries=0\n`,
   );
-  const redirect = `const real = fetch; globalThis.fetch = (url, opts) => real(url.replace("https://registry.npmjs.org", "${url}"), opts);`;
-  const doc = await run(["extensions", "add", "switch"], 0, [
-    "--import",
-    `data:text/javascript,${encodeURIComponent(redirect)}`,
-  ]);
+  const realFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", (input: string, options?: RequestInit) =>
+    realFetch(input.replace("https://registry.npmjs.org", url), options),
+  );
+  const doc = await run(["extensions", "add", "switch"]);
   assert.equal(doc.installed, true);
   assert.deepEqual(doc.settings.written, []);
   assert.equal(doc.steps.at(-1).outcome, "done");

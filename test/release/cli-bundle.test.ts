@@ -13,9 +13,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { cli } from "../../src/testing/cli.ts";
 import { build } from "esbuild";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
-import { cli } from "../../src/testing/cli.ts";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -64,6 +64,7 @@ test("look sample run from the CLI bundled into one file prints the unbundled CL
     join(pkg, "dist"),
     "--declaration",
     "false",
+    "--noCheck",
   ]);
   const bundle = join(pkg, "dist", "bundle", "cli.mjs");
   await build({

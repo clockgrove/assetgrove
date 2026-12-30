@@ -3,6 +3,7 @@
  * opaque request, the delivered file with no background removal, its QA record and provenance, the
  * composition default, and a plain still pinned byte for byte.
  */
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -27,6 +28,8 @@ import {
   resolveRoute,
 } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
+import { runStage } from "../../src/commands/stage.ts";
+import { context } from "../fixtures/request-change.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import {
@@ -35,6 +38,8 @@ import {
   syntheticProfile,
   syntheticWorld,
 } from "../fixtures/synthetic.ts";
+
+isolatedCli();
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
@@ -171,23 +176,43 @@ test("stage --dry-run shows a full-frame still in the plan with no cut-out call,
   const bible = await syntheticBibleMd(w);
   const profile = join(w.dir, "profile.json");
   await writeFile(profile, JSON.stringify(syntheticProfile()));
-  const dry = async (s: AssetSpec, json = true) => {
-    await writeFile(join(w.dir, "spec.json"), JSON.stringify(s));
-    const flags = ["--spec", join(w.dir, "spec.json"), "--bible", bible, "--profile", profile];
-    return cli(["stage", ...flags, "--dry-run", ...(json ? ["--json"] : [])]);
+  const specPath = join(w.dir, "spec.json");
+  const args = { spec: specPath, bible, profile, dryRun: true };
+  const ctx = context();
+  await writeFile(specPath, JSON.stringify(scene));
+  const out = await runStage(args, ctx);
+  assert.equal(out.exitCode, 0, out.human);
+  const stripRun = async (strip: AssetSpec) => {
+    await writeFile(specPath, JSON.stringify(strip));
+    return cli([
+      "stage",
+      "--spec",
+      specPath,
+      "--bible",
+      bible,
+      "--profile",
+      profile,
+      "--dry-run",
+      "--json",
+    ]);
   };
   const ops = (doc: { plan: { perCandidate: Array<{ operation: string }> } }) =>
     doc.plan.perCandidate.map((c) => c.operation);
-  const full = JSON.parse((await dry(scene)).stdout);
-  assert.ok(full.plan.fullFrame.reason.length > 0);
+  type Preview = {
+    plan: { fullFrame?: { reason: string }; perCandidate: { operation: string }[] };
+    digest: string;
+  };
+  const full = out.fields as Preview;
+  assert.ok(full.plan.fullFrame!.reason.length > 0);
   assert.ok(!ops(full).includes(CUTOUT_OPERATION));
-  assert.ok((await dry(scene, false)).stdout.includes("full frame"));
+  assert.ok(out.human.includes("full frame"));
   const { fullFrame: _fullFrame, ...plainSpec } = scene;
-  const plain = JSON.parse((await dry(plainSpec)).stdout);
+  await writeFile(specPath, JSON.stringify(plainSpec));
+  const plain = (await runStage(args, ctx)).fields as Preview;
   assert.equal(plain.plan.fullFrame, undefined);
   assert.ok(ops(plain).includes(CUTOUT_OPERATION));
   assert.notEqual(plain.digest, full.digest);
-  const strip = await dry({ ...scene, kind: "sprite-strip", keyPose: "key-pose.png" });
+  const strip = await stripRun({ ...scene, kind: "sprite-strip", keyPose: "key-pose.png" });
   assert.equal(strip.code, 2, strip.stdout);
   assert.equal(JSON.parse(strip.stdout).error.code, "invalid_input");
 });

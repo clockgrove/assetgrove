@@ -18,7 +18,9 @@ import { WORK_ITEM, realBudget } from "../real/budget.ts";
 test("the real audit check's set-up passes the audit's plan step offline", async () => {
   const work = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-audit-real-setup-")));
   const lib = auditSet();
+  const cwd = process.cwd();
   try {
+    process.chdir(lib.dir);
     const env = { ...process.env };
     delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const rb = realBudget({ env, ledgerDir: join(work, "ledger") });
@@ -41,6 +43,7 @@ test("the real audit check's set-up passes the audit's plan step offline", async
     assert.ok(typeof forecast === "number" && forecast > 0, `forecast ${String(forecast)}`);
     assert.equal(rb.budgetLeftUsd(), rb.shareUsd, "the plan step spends nothing");
   } finally {
+    process.chdir(cwd);
     await rm(lib.dir, { recursive: true, force: true });
     await rm(work, { recursive: true, force: true });
   }

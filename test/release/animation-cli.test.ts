@@ -1,8 +1,9 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { ledger, paidScript, promptTarget } from "../fixtures/project-spend.ts";
 import { approve, approveProfile, declareLimit, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,25 +18,10 @@ import { syntheticSheet } from "../fixtures/sheet.ts";
 import { quadrupedWalk, syntheticStrip } from "../fixtures/strip.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
+isolatedCli();
+
 const SCRIPT = fileURLToPath(new URL("../fixtures/animation-script.ts", import.meta.url));
 approve(SCRIPT);
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((resolve) => {
-    execFile(process.execPath, [CLI, ...args], { env }, (error, stdout, stderr) =>
-      resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);

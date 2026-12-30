@@ -19,7 +19,7 @@ import type { AssetSpec, Reason, TargetProfile } from "../../src/types.ts";
 import { stageOutcome } from "../../src/commands/stage.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { fringeCases, fringedStill, outlinedSprite } from "../fixtures/fringe.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 import { scriptedProvider, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
 function profile(): TargetProfile {
@@ -35,7 +35,7 @@ test("sheet import and animation-qa measure the fringe against each frame's matt
   approveProfile(syntheticProfile(), { targetDir });
   const { record, importDir } = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
-    sheet: syntheticSheet().png,
+    sheet: syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 2) }).png,
     sheetPath: "sheet.png",
     tool: "hand drawn",
     assetId: "fern",

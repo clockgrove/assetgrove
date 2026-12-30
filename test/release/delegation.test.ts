@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, approvalsDir, stateDir, writeSettings } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -19,6 +20,8 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
+isolatedCli();
+
 // The base settings are headless: a person is present but delegated.
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
 const PASSING = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
@@ -31,7 +34,7 @@ const delegate = (...scopes: string[]) =>
   writeSettings({ delegation: { by: "dev:example", scopes } });
 
 /** A finished turnaround run whose candidate c1 passed. */
-async function turnaroundRun(): Promise<{ dir: string; runDir: string }> {
+async function turnaroundRun(candidates = 2): Promise<{ dir: string; runDir: string }> {
   const w = await syntheticWorld();
   const dir = realpathSync(w.dir);
   gitTarget(dir);
@@ -47,14 +50,14 @@ async function turnaroundRun(): Promise<{ dir: string; runDir: string }> {
     "turnaround",
     ...["--subject", "fern", "--photo", photos[0]!, "--photo", photos[1]!],
     ...["--bible", bible, "--profile", profile, "--runs", join(dir, "runs")],
-    ...["--candidates", "2", "--provider-script", SCRIPT, "--json"],
+    ...["--candidates", String(candidates), "--provider-script", SCRIPT, "--json"],
   ]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   return { dir, runDir: doc(r)["runDir"] };
 }
 
 test("a delegated turnaround pick is recorded as method delegated, by the person, through the client", async () => {
-  const { dir, runDir } = await turnaroundRun();
+  const { dir, runDir } = await turnaroundRun(1);
   delegate("pick");
   const picked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--json"]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
@@ -99,7 +102,7 @@ test("a delegated gated command runs for that run, names the command in provenan
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeFile(spec, JSON.stringify({ ...shelterSpec, frames: { count: 2 } }));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   const staged = await cli([

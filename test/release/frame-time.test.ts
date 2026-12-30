@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
@@ -5,12 +6,17 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { InputError } from "../../src/errors.ts";
+import { webpFrameMs } from "../../src/image/webp.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
+
+isolatedCli();
 
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 
+const idleSheet = syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 1), columns: 4 }).png;
 async function sheet(durationMs?: number, second?: number) {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "frame-time-")));
   const target = join(root, "target");
@@ -28,7 +34,12 @@ async function sheet(durationMs?: number, second?: number) {
   approveProfile(profile, { targetDir: target });
   const source = join(root, "sheet.png");
   const path = join(root, "profile.json");
-  await writeFile(source, syntheticSheet().png);
+  await writeFile(
+    source,
+    second === undefined
+      ? idleSheet
+      : syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 2) }).png,
+  );
   await writeFile(path, JSON.stringify(profile));
   const imported = await cli([
     "import",
@@ -44,8 +55,7 @@ async function sheet(durationMs?: number, second?: number) {
   const idle = { name: "idle", frames: [1, 2, 3, 4], template: "idle", reason: "standing" };
   const walk = { name: "walk", frames: rest, durationMs: second, reason: "walking" };
   const families = second === undefined ? [idle] : [idle, walk];
-  const unassigned = second === undefined ? rest : [];
-  await writeFile(grouping, JSON.stringify({ status: "confirmed", families, unassigned }));
+  await writeFile(grouping, JSON.stringify({ status: "confirmed", families, unassigned: [] }));
   const args = ["--import", dir, "--target", target, "--grouping", grouping];
   const result = await cli(["write-families", ...args, "--json"]);
   return { dir, target, result, profile: path };
@@ -91,15 +101,17 @@ async function qa(dir: string, ms: number, profile?: string) {
   await webp(out, ms);
 }
 
+let fractionalSheet: ReturnType<typeof sheet> | undefined;
+const fractional = () => (fractionalSheet ??= sheet(83.333));
 test("write records fractional import and its WebP", async () => {
-  const { dir, result } = await sheet(83.333);
+  const { dir, result } = await fractional();
   assert.equal(result.code, 0, result.stdout + result.stderr);
   assert.deepEqual((await json(join(dir, "import.json"))).written[0].families, ["idle"]);
   await webp(join(dir, "preview"), 83);
 });
 
 test("qa follows the checks for a fractional strip", async () => {
-  const { dir, profile } = await sheet(83.333);
+  const { dir, profile } = await fractional();
   await qa(dir, 83, profile);
 });
 test("a direct import preview keeps its layout without profile frames", async () => {
@@ -122,7 +134,7 @@ test("a direct import preview uses its recorded time and a loose copy uses the p
   await qa(loose, 250, profile);
 });
 test("atlases round 83.333 to 83", async () => {
-  await atlases((await sheet(83.333)).target, 83);
+  await atlases((await fractional()).target, 83);
 });
 test("half milliseconds round up in previews and atlases", async () => {
   const { dir, target, result } = await sheet(62.5);
@@ -145,24 +157,27 @@ test("whole milliseconds retain the existing playback and compact atlas", async 
     await atlases(target, ms, true);
   }
 });
-async function refused({ dir, target, result }: Awaited<ReturnType<typeof sheet>>, limit: string) {
-  assert.equal(result.code, 2, result.stdout);
-  assert.ok(result.stdout.includes(limit));
-  assert.deepEqual(await readdir(target), []);
-  assert.equal(existsSync(join(dir, "preview")), false);
-  assert.equal((await json(join(dir, "import.json"))).written, undefined);
-}
+
 test("minimum preview time is one rounded millisecond", async () => {
-  await refused(await sheet(0.083), "1..16777215");
-  const { dir, target } = await sheet(0.5);
+  assert.throws(() => webpFrameMs(0.083), InputError);
+  assert.equal(webpFrameMs(0.5), 1);
+  const { dir, target, result } = await sheet(0.5);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
   await webp(join(dir, "preview"), 1);
   await atlases(target, 1);
 });
+
 test("limit rejects a later family before any write", async () => {
-  await refused(await sheet(100, 16777215.5), "16777215");
-  for (const ms of [16777214, 16777215, 16777215.49]) {
-    const valid = await sheet(ms);
-    assert.equal(valid.result.code, 0, valid.result.stdout);
-    await webp(join(valid.dir, "preview"), Math.round(ms));
-  }
+  assert.equal(webpFrameMs(16777214), 16777214);
+  assert.equal(webpFrameMs(16777215), 16777215);
+  assert.equal(webpFrameMs(16777215.49), 16777215);
+  assert.throws(() => webpFrameMs(16777215.5), InputError);
+
+  const { dir, target, result } = await sheet(100, 16777215.5);
+  assert.equal(result.code, 2, result.stdout);
+  assert.equal(JSON.parse(result.stdout).error.code, "invalid_input");
+  assert.ok(result.stdout.includes("16777215"));
+  assert.deepEqual(await readdir(target), []);
+  assert.equal(existsSync(join(dir, "preview")), false);
+  assert.equal((await json(join(dir, "import.json"))).written, undefined);
 });

@@ -1,7 +1,6 @@
 import "../fixtures/env.ts";
 import { cleared } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -10,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ProviderError } from "../../src/errors.ts";
@@ -30,7 +29,6 @@ import { DEFAULT_CAPS } from "../../src/settings.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { writeSettings } from "../fixtures/env.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const KEY = "adapter-test-key-0123456789";
 
 function script(paid: boolean): Script {
@@ -144,14 +142,6 @@ test("the gateway's resolved host is its fixed host even with ANTHROPIC_BASE_URL
     }
   }
 });
-
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, ["src/cli.ts", ...args], { cwd: root }, (error, stdout, stderr) =>
-      resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 test("baseURL on tripo and an unknown adapter id each exit 2 settings_invalid", async () => {
   const cases: [Record<string, unknown>, RegExp][] = [

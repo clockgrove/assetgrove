@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { boards } from "../../scripts/boards.ts";
 
 test("recorded boards count both cohorts and score an incorrect answer as a miss", async () => {
   const lines: string[] = [];
   const pairs = ["12", "23", "34", "45", "56", "67", "78", "89", "91", "15", "26", "37", "48"];
+  // The recorded reader supplies the answer. Return one small, valid painting
+  // instead of sending the entire layout through metadata stamping again.
+  const media = {
+    mediaType: "image/png",
+    bytes: encodePng(createRaster(8, 8)),
+  };
   let calls = 0;
   await boards(
     {
@@ -17,7 +24,7 @@ test("recorded boards count both cohorts and score an incorrect answer as a miss
         if (calls % 2) {
           assert.equal(call.operation, "image");
           assert.equal(call.references.length, 1);
-          return { requestId, media: call.references[0] };
+          return { requestId, media };
         }
         assert.equal(call.operation, "vision");
         assert.equal(call.references.length, 1);

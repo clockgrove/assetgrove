@@ -1,4 +1,5 @@
-import { approveProfile, writeSettings } from "../fixtures/env.ts";
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
+import { writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { link, readFile, writeFile } from "node:fs/promises";
 import { join, parse } from "node:path";
@@ -13,6 +14,8 @@ import type { OutputGrant, Provenance } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { scriptedProvider, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
 
+isolatedCli();
+
 const grant = { license: "LicenseRef-studio", plan: "studio", commercial: true, relabel: true };
 const model = defaultRoutes.edit.model;
 const route = `scripted:edit:${model}`;
@@ -20,13 +23,13 @@ const image = { provider: "scripted", model, outputGrant: grant };
 
 async function staged(outputGrant?: OutputGrant) {
   const world = await syntheticWorld();
-  gitTarget(world.targetDir);
-  approveProfile(world.profile, { targetDir: world.targetDir });
+  delete world.profile.validator;
   const edit = { ...defaultRoutes.edit };
   delete edit.outputGrant;
   if (outputGrant) edit.outputGrant = outputGrant;
   const { runDir, run } = await stage({
-    spec: shelterSpec,
+    spec: { ...shelterSpec, frames: { count: 3 } },
+    candidates: 1,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
@@ -50,7 +53,7 @@ async function staged(outputGrant?: OutputGrant) {
       "--candidate",
       candidate.id,
       "--target",
-      world.targetDir,
+      gitTarget(world.targetDir),
       "--json",
     ]);
   return { runDir, candidate, declare, pick, target: world.targetDir };
