@@ -96,8 +96,8 @@ test("importing a sheet from outside the target records its name and sha256, and
   // A record written before the target-path rule: the sheet named by a path that climbs out of the target.
   const path = join(target, "assets/source/fern/walk-right.provenance.json");
   const record = JSON.parse(await readFile(path, "utf8"));
-  const { name, ...sheet } = record.sheet;
-  record.sheet = { ...sheet, path: `../../../../${name}` };
+  const { name, ...metadata } = record.sheet;
+  record.sheet = { ...metadata, path: `../../../../${name}` };
   await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
   assert.deepEqual(await codes(), ["path_leaves_target"]);
 });

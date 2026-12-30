@@ -35,7 +35,7 @@ const item = (raster: ReturnType<typeof pixelSprite>) => ({
 
 test("regrid recovers art drawn in uneven blocks: one colour per art pixel, size and offset recorded", () => {
   const art = pixelSprite(32);
-  const { items, step } = runOperation([item(unevenUpscale(art, 6.33))], { op: "regrid" });
+  const { items, step } = runOperation([item(unevenUpscale(art, 6.33, 0.5))], { op: "regrid" });
   const grid = step.report?.["grid"] as {
     size: { width: number; height: number };
     offset: { x: number; y: number };
@@ -81,7 +81,7 @@ test("stage under pixel rendering regrids before apply-style and places the art 
     bibleDir: w.bibleDir,
     profile,
     routes: defaultRoutes,
-    provider: scriptedProvider({ drawFrame: () => unevenUpscale(art, 6.33) }),
+    provider: scriptedProvider({ drawFrame: () => unevenUpscale(art, 6.33, 0.5) }),
     providerName: "scripted",
     generators: imageGenerators,
     runsDir: w.runsDir,
@@ -109,7 +109,7 @@ test("pixel-grid fails a frame left off its grid; art with no grid larger than t
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 32, height: 32 };
   const anchor = { x: 16, y: 31 };
-  const unrecovered = styleFrames([unevenUpscale(pixelSprite(24, 3), 6.33)], {
+  const unrecovered = styleFrames([unevenUpscale(pixelSprite(24, 3), 6.33, 0.5)], {
     frame,
     anchor,
     style,
@@ -209,7 +209,7 @@ test("stage fits art drawn finer than the asked art height onto the asked grid, 
     bibleDir: w.bibleDir,
     profile,
     routes: defaultRoutes,
-    provider: scriptedProvider({ drawFrame: () => unevenUpscale(pixelSprite(60, 3), 5) }),
+    provider: scriptedProvider({ drawFrame: () => unevenUpscale(pixelSprite(60, 3), 5, 0.5) }),
     providerName: "scripted",
     generators: imageGenerators,
     runsDir: w.runsDir,
@@ -333,8 +333,8 @@ test("a still drawn coarser than asked is redrawn finer, at most twice, then ref
     // Coarse art (about 16 art pixels tall for the asked 24) until call `fineFrom`, then finer.
     const drawFrame = () =>
       call++ < fineFrom
-        ? unevenUpscale(pixelSprite(20, 3), 5)
-        : unevenUpscale(pixelSprite(60, 3), 5);
+        ? unevenUpscale(pixelSprite(20, 3), 5, 0.5)
+        : unevenUpscale(pixelSprite(60, 3), 5, 0.5);
     const { run } = await stage({
       spec: {
         kind: "still",
