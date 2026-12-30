@@ -38,6 +38,12 @@ Every generation record Assetgrove writes beside media carries `binding`: `media
 
 `stage-source` takes `sourceFile.use` (or `editableSource.use` for Aseprite) from the same read that reports `localImages`. This keeps the staged record and the command result in agreement when a sheet inherits a local mark from the project bible or a prior record. Later reads check both records so the strip retains the mark even without the original bible. An explicit `#use=local` takes precedence. Staging sends no pixels to a model, so a local mark never prevents staging.
 
+Everything made from a local model, picture or sound is local, because it holds the same content: a rendered strip or facing, a transformed or mixed sound, a run's renders, previews and detail-level files, and a sheet that shows it beside other pictures. The record is what carries the mark, so each writer puts `use: local` on the source it names, and a sheet written outside a run gets a provenance file beside it. One reader, `madeFrom` in `src/local-use.ts`, finds the record for every kind of output. A new kind of output is added there, so that no command needs its own lookup.
+
+A picked asset's side files are named after it (`prop.lod1.glb`) and have no record of their own, so they take the asset's. A file with its own card does not.
+
+The plan step refuses a request that would send a local file, music parents and references included, so nothing is reserved or confirmed for a request that cannot run. The call layer checks pictures and sounds again, in case a plan step missed one.
+
 ## Source declarations for 3D models
 
 The mark and the provenance must agree when a pick reads the model back. So `lod`, `rig` and `look-dev` accept an IPTC short code such as `digitalCreation` or its full URI in `digitalSourceType` and record the URI. An unknown value exits 2 at input.
