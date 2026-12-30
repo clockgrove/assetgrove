@@ -251,12 +251,13 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
 export async function directStripTarget(
   options: Omit<Parameters<typeof stripTarget>[0], "saved">,
 ): Promise<StripTarget> {
-  const target = stripTarget(options);
-  const { path } = target;
-  if (target.cardPath || !existsSync(path)) return target;
-
+  const { path } = options;
+  if (!existsSync(path)) return stripTarget(options);
   const dir = dirname(resolve(path));
   const file = basename(path);
+  const card = matchingCard(dir, file);
+  if (card) return buildStripTarget(options, card);
+
   if (existsSync(join(dir, RUN_FILE))) {
     const timingPath = libraryPath(dir, dir, RUN_FILE, path);
     const run = await readRun(dir).catch(() => undefined);
@@ -265,8 +266,11 @@ export async function directStripTarget(
       : undefined;
     const layout = frameLayoutOf(candidate?.fields);
     if (layout && candidate?.sha256 === sha256(await readFile(path))) {
-      const { durationMs, durationsMs } = layout;
-      return { ...target, timingPath, durationMs, durationsMs };
+      const { width, height, durationMs, durationsMs } = layout;
+      const frame = { width, height };
+      const { anchor } = stripGeometry(candidate.provenance?.parameters, () => frame);
+      const saved = { frame, anchor, durationMs, durationsMs };
+      return { ...stripTarget({ ...options, saved }), timingPath };
     }
   }
 
@@ -280,10 +284,11 @@ export async function directStripTarget(
       Array.isArray(record?.written) &&
       record.written.some((w) => w?.families?.includes(family))
     ) {
-      return { ...target, timingPath, durationMs: familyLayout(record, family).durationMs };
+      const saved = familyLayout(record, family);
+      return { ...stripTarget({ ...options, saved }), timingPath };
     }
   }
-  return target;
+  return buildStripTarget(options, undefined);
 }
 
 /** One strip given on the command line. */
@@ -301,6 +306,13 @@ export function stripTarget(options: {
     !options.saved && existsSync(options.path)
       ? matchingCard(dirname(resolve(options.path)), basename(options.path))
       : undefined;
+  return buildStripTarget(options, card);
+}
+
+function buildStripTarget(
+  options: Parameters<typeof stripTarget>[0],
+  card: ReturnType<typeof matchingCard>,
+): StripTarget {
   const geometry =
     options.saved ??
     stripGeometry(pickedRecord(options.path, card?.id).record?.parameters, () =>

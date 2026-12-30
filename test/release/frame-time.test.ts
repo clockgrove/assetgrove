@@ -102,6 +102,14 @@ test("qa follows the checks for a fractional strip", async () => {
   const { dir, profile } = await sheet(83.333);
   await qa(dir, 83, profile);
 });
+test("a direct import preview keeps its layout without profile frames", async () => {
+  const { dir, profile } = await sheet(83);
+  const changed = await json(profile);
+  delete changed.frames;
+  await writeFile(profile, JSON.stringify(changed));
+  await qa(dir, 83, profile);
+});
+
 test("a direct import preview uses its recorded time and a loose copy uses the profile", async () => {
   const { dir, profile } = await sheet(83);
   const changed = await json(profile);
