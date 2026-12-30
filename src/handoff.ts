@@ -54,7 +54,7 @@ import { targetPaths } from "./machine-identity.ts";
 import { checkFacing } from "./animation/facing.ts";
 import { commandIdentity, defaultGate, requireApproval, resolveProgram } from "./approvals.ts";
 import type { ApprovalGate, CommandStep } from "./approvals.ts";
-import { requireLicensable } from "./license.ts";
+import { licenseFields, requireLicensable } from "./license.ts";
 import { bindingOf, callsSha256 } from "./provenance-binding.ts";
 import { validatorCommand } from "./validator-command.ts";
 import { validatorDecision, type ValidatorContext } from "./validator-decision.ts";
@@ -1189,19 +1189,21 @@ function candidateContext(
   profile: TargetProfile,
   run: Pick<RunRecord, "runId" | "spec" | "bibleVersion">,
   candidate: StagedCandidate,
-  provenance = candidate.provenance,
+  license: string,
 ) {
+  const { provenance } = candidate;
   return {
-    ...layoutValues(
-      profile,
-      run.spec,
-      provenance && originOf(provenance).kind,
-      provenance?.license ?? profile.license,
-    ),
+    ...layoutValues(profile, run.spec, provenance && originOf(provenance).kind, license),
     bible: { version: run.bibleVersion },
     run: { runId: run.runId, candidateId: candidate.id },
     output: { extension: candidate.extension, mediaType: candidate.mediaType },
   };
+}
+
+/** Use the write's grant decision. Preflight enforces refusals after the digest check. */
+export function plannedLicense(profile: TargetProfile, candidate: StagedCandidate): string {
+  const calls = candidate.provenance?.calls;
+  return licenseFields(profile, Array.isArray(calls) ? calls : []).license;
 }
 
 /**
@@ -1214,7 +1216,7 @@ export function plannedMedia(
   candidate: StagedCandidate,
   targetDir: string,
 ): string | undefined {
-  const context = candidateContext(profile, run, candidate);
+  const context = candidateContext(profile, run, candidate, plannedLicense(profile, candidate));
   const { media } = layoutFor(profile, run.spec);
   const rel = knownPath(() => renderString(media, context, "layout.media"));
   return rel === undefined ? undefined : resolve(targetDir, rel);
@@ -1277,7 +1279,7 @@ export async function preflightPick(
     const licensed = declaredOutput(profile, candidate.provenance, registry);
     for (const sidecar of candidate.sidecars ?? []) await stagedBytes(runDir, sidecar);
     await providerSource(runDir, candidate);
-    const context = candidateContext(profile, run, candidate, licensed);
+    const context = candidateContext(profile, run, candidate, licensed.license);
     const layout = layoutFor(profile, spec);
     const media = knownPath(() => renderString(layout.media, context, "layout.media"));
     const rels: string[] = [];
@@ -1372,10 +1374,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // the target by its name and sha256, before the mark's calls sha256 and the binding are
   // taken of it, so both describe the record as written.
   const embedsRecord = embedsRecordInManifest(profile, presets);
-  const recordDir = handoffRecordDir(write, embedsRecord);
-  const portable = targetPaths(write.provenance, recordDir, resolve(write.targetDir));
-  // Before anything is written: the output must be declarable under a licence the target takes.
-  const licensed = declaredOutput(profile, portable, write.registry);
+  const licensed = declaredOutput(profile, write.provenance, write.registry);
+  const recordDir = handoffRecordDir({ ...write, provenance: licensed }, embedsRecord);
+  const portable = targetPaths(licensed, recordDir, resolve(write.targetDir));
   const known = [
     write.provenance.digitalSourceType,
     readDigitalSourceType(write.output.bytes, write.output.mediaType),
@@ -1410,7 +1411,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // "Made outside Assetgrove" means no call, so it is read from the final calls: a step that added
   // a call to outside media (look-dev, fix-frame) leaves it behind.
   // modelMadeOutsideAssetgrove stays: a call a later step added says nothing of the source's grant.
-  const { binding: _stale, madeOutsideAssetgrove: _outside, ...unbound } = licensed;
+  const { binding: _stale, madeOutsideAssetgrove: _outside, ...unbound } = portable;
   void _stale;
   void _outside;
   const provenance: Provenance = {

@@ -6,8 +6,9 @@ import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
 import { InputError } from "../errors.ts";
 import { shownTerms, shownTermsText, termsLines } from "../origin.ts";
-import { pick, plannedMedia, preflightPick } from "../handoff.ts";
+import { pick, plannedLicense, plannedMedia, preflightPick } from "../handoff.ts";
 import {
+  type CurrentProfile,
   ProfileChangedError,
   pickProfile,
   readCurrentProfile,
@@ -155,7 +156,11 @@ export async function planPick(
   args: PickArgs,
   usageInput?: UsageInput,
   loudness?: AudioLoudness,
-): Promise<{ request: KindRequest; preflight?: () => Promise<string[]> }> {
+): Promise<{
+  request: KindRequest;
+  currentProfile?: CurrentProfile;
+  preflight?: () => Promise<string[]>;
+}> {
   if (
     args.duplicate !== undefined &&
     !["existing-version", "keep-separate", "exit"].includes(args.duplicate)
@@ -243,6 +248,10 @@ export async function planPick(
     });
   // The file this pick replaces is the one at its destination, which may have no card yet. The write
   // compares the same path.
+  const licenses =
+    selected === undefined && profile.license !== run.profile.license
+      ? candidates.map((c) => ({ candidate: c.id, license: plannedLicense(profile, c) }))
+      : [];
   const destinations = new Set(
     candidates.map((c) => plannedMedia(profile, run, c, resolve(target))),
   );
@@ -262,6 +271,7 @@ export async function planPick(
     candidate: args.candidate ?? null,
     // The labels as the person confirms them, so changed labels are a new request.
     ...(labels !== undefined && { labels }),
+    ...(licenses.length > 0 && { licenses }),
     ...(terms.length > 0 && { terms }),
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
@@ -341,6 +351,7 @@ export async function planPick(
               ? [`Keeps candidate ${args.candidate} as a separate copy of the same file`]
               : []),
           ]),
+      ...licenses.map((l) => `Output license for ${l.candidate}: ${l.license}`),
       ...(loss !== undefined ? [loss] : []),
       ...(outsideChange !== undefined && selected === undefined
         ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
@@ -367,6 +378,7 @@ export async function planPick(
       (duplicates.length === 0
         ? ""
         : `; exact matches: ${duplicates.map((m) => `${m.candidate}: ${m.assetId} version ${m.version}`).join(", ")}; outcome ${args.duplicate ?? "decision-required"}`) +
+      licenses.map((l) => `; output license for ${l.candidate}: ${l.license}`).join("") +
       terms.map((t) => `; candidate ${t.candidate}: ${shownTermsText(t)}`).join("") +
       (warning === undefined ? "" : `. Warning: ${warning}`),
     details: {
@@ -385,6 +397,7 @@ export async function planPick(
       ...(uncommittedMedia !== undefined && { uncommittedMedia }),
       ...(outsideChange !== undefined && { outsideChange: true }),
       ...(unchecked.length > 0 && { licenceGrantUnchecked: unchecked }),
+      ...(licenses.length > 0 && { licenses }),
       ...(terms.length > 0 && { terms }),
       ...(warning !== undefined && { warning }),
       ...(change !== undefined && { answers: change.answers }),
@@ -423,7 +436,7 @@ export async function planPick(
     }
     return [];
   }
-  return { request, preflight };
+  return { request, currentProfile, preflight };
 }
 
 /** The pick request of a turnaround run: its candidates' sheets, the bible it rewrites and the subject. */
@@ -569,8 +582,8 @@ and sets the subject's identity lock (docs/turnaround.md); a rejected candidate 
 Its pick approves that lock, so it needs a person even in headless mode.
 The run hands off with the profile snapshot taken at stage time, unless the target's current
 profile (--profile, else <target>/.assetgrove/profile.json when it exists) differs from it: when it
-differs only in hand-off fields (the manifest and layout templates, a kind's layout override and the
-validator), pick uses the current profile, whose path and sha256 enter the digest; the pick's
+differs only in hand-off fields (the license, manifest and layout templates, a kind's layout override,
+styleRecipe and validator), pick uses the current profile, whose path and sha256 enter the digest; the pick's
 provenance records currentProfile: the fields taken, the sha256 and the path relative to the target
 when it is inside it. Any other difference exits 2 plan_changed naming every differing field
 (fields). The QA verdict stays the staged one. A template value that is undefined and not marked
@@ -692,11 +705,8 @@ A human runs pick; agents never do.`,
       undelegated: labelled !== undefined,
     });
     return afterPickConfirmation(confirmation, async () => {
-      const recheck = await pickRequest(args, undefined, loudness).then(
-        (rebuilt) => rebuilt.id,
-        () => undefined,
-      );
-      if (recheck !== request.id)
+      const recheck = await planPick(args, undefined, loudness).catch(() => undefined);
+      if (recheck?.request.id !== request.id)
         return refusal(
           "plan_changed",
           "the candidate, the target profile or matching library versions changed; pick again",
@@ -723,11 +733,7 @@ A human runs pick; agents never do.`,
         runDir: args.run,
         candidateId: confirmation.choice ?? args.candidate ?? "",
         targetDir: args.target as string,
-        currentProfile: await readCurrentProfile(
-          args.profile,
-          resolve(args.target as string),
-          loudness,
-        ),
+        currentProfile: recheck.currentProfile,
         gate: gateOf(ctx),
         validatorContext: ctx,
         ...(ctx.extensions && { registry: ctx.extensions }),
