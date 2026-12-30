@@ -15,8 +15,13 @@ import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-for (const folder of ["assets", "assets/{{profile.license}}"]) {
-  test(`library adopt keeps the picked license under ${folder}`, async (t) => {
+for (const [folder, changeCard] of [
+  ["assets", false],
+  ["assets/{{profile.license}}", false],
+  ["assets", true],
+] as const) {
+  const scenario = changeCard ? "despite a conflicting card license" : `under ${folder}`;
+  test(`library adopt keeps the picked license ${scenario}`, async (t) => {
     const world = await syntheticWorld();
     t.after(() => rm(world.dir, { recursive: true, force: true }));
     const target = realpathSync(gitTarget(world.targetDir));
@@ -50,6 +55,11 @@ for (const folder of ["assets", "assets/{{profile.license}}"]) {
     assert.equal(picked.exitCode, 0, picked.error?.message);
     const dir = join(target, folder.replace("{{profile.license}}", "ISC"));
     const address = join(dir, "fern.md");
+    if (changeCard) {
+      const card = await readFile(address, "utf8");
+      await writeFile(address, card.replace(/^license:.*$/m, "license: CC0-1.0"));
+      assert.equal((await loadAsset(locateAsset(address))).card.data["license"], "CC0-1.0");
+    }
     const media = join(dir, "fern.png");
     const original = join(world.dir, "original.png");
     await copyFile(media, original);
