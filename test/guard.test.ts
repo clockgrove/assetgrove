@@ -161,6 +161,14 @@ test("export lines, YAML members and settings' keyEnv count; references and plac
   assert.deepEqual(found.sort(), ["ci.yml", "custom.env", "deploy.sh"]);
 });
 
+test("an assignment on the first line of a file with a byte-order mark is refused", async () => {
+  const dir = await repository({ ".env": `\uFEFF${GATEWAY}=${REAL_SHAPED}\n` });
+  assert.deepEqual(
+    findTrackedKeys(dir, { env: {} }).map((f) => f.file),
+    [".env"],
+  );
+});
+
 test("LFS pointer files and files over 4 MB are skipped", async () => {
   const pointer = [
     "version https://git-lfs.github.com/spec/v1",

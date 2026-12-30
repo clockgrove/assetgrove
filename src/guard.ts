@@ -289,7 +289,7 @@ function keyIn(
   // Most files, and every picture, name no key: looking for the bytes avoids decoding them.
   const named = names.filter((name) => content.includes(name));
   if (named.length === 0) return undefined;
-  const assigned = assignedKeys(content.toString("utf8"), file, named);
+  const assigned = assignedKeys(content.toString("utf8").replace(/^\uFEFF/, ""), file, named);
   if (assigned.length === 0) return undefined;
   const blob = oid(content);
   if (acknowledged.has(blob)) return undefined;
@@ -316,29 +316,34 @@ export function findTrackedKeys(
     .filter(([, value]) => value.length >= MIN_KEY_VALUE_LENGTH);
   const acknowledged = new Set((options.acknowledgedBlobs ?? []).map((id) => id.toLowerCase()));
   const entries = trackedFiles(top);
-  const working = new Map<string, Buffer | undefined>();
+  const scan = (content: Buffer, file: string, oid: string) =>
+    keyIn(content, file, values, names, acknowledged, (c) => blobId(c, oid.length));
+  // Each working file is scanned as it is read and then let go: a library's media would fill memory.
+  const working = new Map<string, { hit?: TrackedKey | undefined; blob?: string }>();
+  for (const { file, oid } of entries) {
+    if (working.has(file)) continue;
+    const content = workingContent(join(top, file));
+    working.set(
+      file,
+      content ? { hit: scan(content, file, oid), blob: blobId(content, oid.length) } : {},
+    );
+  }
   // A working file with the index's own blob id is the staged content, so Git need not send it again.
-  const differs = entries.filter(({ file, oid }) => {
-    if (!working.has(file)) working.set(file, workingContent(join(top, file)));
-    const content = working.get(file);
-    return content === undefined || blobId(content, oid.length) !== oid;
-  });
-  const staged = stagedBlobs(top, differs);
+  const staged = stagedBlobs(
+    top,
+    entries.filter(({ file, oid }) => working.get(file)?.blob !== oid),
+  );
   const found: TrackedKey[] = [];
   const seen = new Set<string>();
   for (const { file, oid } of entries) {
     if (seen.has(file)) continue;
     // Both the staged content (what the next commit takes) and the working file (what
     // `commit -a` would take) are read.
-    const contents = [staged.get(oid), working.get(file)];
-    for (const content of contents) {
-      const hit =
-        content && keyIn(content, file, values, names, acknowledged, (c) => blobId(c, oid.length));
-      if (hit) {
-        found.push(hit);
-        seen.add(file);
-        break;
-      }
+    const content = staged.get(oid);
+    const hit = (content && scan(content, file, oid)) ?? working.get(file)?.hit;
+    if (hit) {
+      found.push(hit);
+      seen.add(file);
     }
   }
   return found;

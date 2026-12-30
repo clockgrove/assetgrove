@@ -177,8 +177,8 @@ test("materials dry-run forecasts defaults without provider or output writes and
   assert.equal(doc.dryRun, true);
   assert.deepEqual(doc.plan.channels, ["normal", "height", "emissive", "roughness", "wind"]);
   assert.deepEqual(doc.plan.scales, [1, 2]);
-  assert.equal(doc.plan.calls, 1);
   // The QA call and the prompt policy's model check on the spec's text.
+  assert.equal(doc.plan.calls, 2);
   assert.equal(doc.plan.estimateUsd, 0.021);
   await assert.rejects(readFile(join(out, "materials.json")), { code: "ENOENT" });
   // An animated albedo forecasts the map-flicker upper bound: one per channel and frame pair.
@@ -187,7 +187,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
     JSON.stringify({ kind: "sprite-strip", assetId: "synthetic", frames: { count: 3 } }),
   );
   const animated = JSON.parse((await cli(...args)).stdout);
-  assert.equal(animated.plan.calls, 1 + 5 * 3);
+  assert.equal(animated.plan.calls, 2 + 5 * 3);
   assert.equal(
     animated.plan.perCall.filter((c: { operation: string }) => c.operation === "map-flicker")
       .length,
