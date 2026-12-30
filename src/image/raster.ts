@@ -1,3 +1,4 @@
+/// <reference path="./pngjs.d.ts" />
 import { checkPixelCount, rasterSize, MAX_IMAGE_PIXELS } from "./size.ts";
 import jpeg from "jpeg-js";
 import Packer from "pngjs/lib/packer.js";
