@@ -54,16 +54,14 @@ export interface ViewSelector {
   frameWidth?: number;
 }
 
-/** The turntable view renders of a 3D asset: a directory's, or those beside a `.glb`. */
-export function turntableViews(address: string): string[] {
-  const dir = existsSync(address) && statSync(address).isDirectory() ? address : undefined;
-  if (dir !== undefined) return turntableFiles(readdirSync(dir)).map(({ file }) => join(dir, file));
+function renderFolders(address: string): string[] {
+  if (existsSync(address) && statSync(address).isDirectory()) return [address];
   const stem = basename(address, extname(address));
   const entries = readdirSync(dirname(address), { withFileTypes: true });
   const others = entries
     .filter((e) => extname(e.name).toLowerCase() === ".glb" && e.name.startsWith(`${stem}-`))
     .map((e) => `${basename(e.name, extname(e.name))}-`);
-  const folders = entries
+  return entries
     .filter(
       (e) =>
         e.isDirectory() &&
@@ -74,9 +72,14 @@ export function turntableViews(address: string): string[] {
     )
     .map((e) => join(dirname(address), e.name))
     .sort();
-  return folders.flatMap((folder) =>
-    turntableFiles(readdirSync(folder)).map(({ file }) => join(folder, file)),
+}
+
+/** Select cameras across the whole model so an auxiliary folder cannot take view 1. */
+export function turntableViews(address: string): string[] {
+  const files = renderFolders(address).flatMap((folder) =>
+    readdirSync(folder).map((file) => join(folder, file)),
   );
+  return turntableFiles(files).map(({ file }) => file);
 }
 
 /**
