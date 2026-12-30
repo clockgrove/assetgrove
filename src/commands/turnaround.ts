@@ -322,14 +322,15 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       const shots = shotList(layout);
       const planned = withPolicyCalls(work, perCall);
       // The photo check's own forecast, beside the sheets': what running it first would cost.
-      const checkCalls = [...planPhotoCheck(photos.length, routes, false), ...frameCalls];
+      const views = [...planPhotoCheck(photos.length, routes, false), ...frameCalls];
+      const checkCalls = args.checkPhotos ? planned : withPolicyCalls(work, views);
       const photoCheck = {
         flag: CHECK_PHOTOS_FLAG,
         argument: CHECK_PHOTOS_ARGUMENT,
         planned: args.checkPhotos === true,
-        ...(checkCalls[0] !== undefined && {
-          operation: checkCalls[0].operation,
-          model: checkCalls[0].model,
+        ...(views[0] !== undefined && {
+          operation: views[0].operation,
+          model: views[0].model,
           calls: checkCalls.length,
           estimateUsd: checkCalls.reduce((sum, c) => sum + c.estimatedCostUsd, 0),
           paid: paidBy(providers, jobsOf(checkCalls, routes)),

@@ -38,7 +38,7 @@ Two bounds answer two different questions, so they are separate:
 `turnaround --check-photos` says which of the sheet's views a subject's photos cover ([turnaround.md](../turnaround.md#which-photos)), so an agent can ask for a missing one before any sheet is paid for.
 
 - **One decision per photo, on the `reference-view` route.** It asks the question that route already answers for a 3D reference, which view an image shows, with the same options, so it adds no route, price or setting. A profile of either side covers `side`; `sheet` and `detail` cover no view.
-- **Its own run.** The flag plans, confirms and spends only those decisions, and makes no sheet. A sheet run does not repeat it: that would add calls to every turnaround's forecast and pay again for photos already checked.
+- **Its own run.** The photo check includes its own prompt-policy calls and view decisions. Both dry runs quote that full cost so the author can set a cap for the check alone. A sheet run does not repeat it: that would add calls to every turnaround's forecast and pay again for photos already checked.
 - **It never refuses.** The judgement is not measured against labels ([bars](model-checks.md#model-backed-checks-advisory-at-01)), and a turnaround draws a view no photo shows from the others. The result names each view as covered or missing and leaves the choice to the person.
 - **No cache.** A repeated request returns its finished run; a changed set of photos is judged again, at the route's estimate per photo.
 

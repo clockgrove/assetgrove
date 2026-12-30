@@ -143,7 +143,12 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : { source: "undecided" as const };
   const motionTemplates = known ? [known.template] : templates;
   const bibleFiles = styleBibleReads("bible", bible);
-  const subjectPaths = await subjectReferencePaths(spec, lockBible, bible);
+  const subjectPaths = await subjectReferencePaths(
+    spec,
+    bible,
+    { perspective: true, composition: false },
+    lockBible,
+  );
   // Style references steer a new image; the video route animates from given frames and sends none.
   const choice = await chooseStyleReferences({
     bible: bible.value,
