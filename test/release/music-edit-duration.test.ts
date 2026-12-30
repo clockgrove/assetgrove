@@ -1,4 +1,4 @@
-import { lyriaStage } from "../fixtures/lyria-stage.ts";
+import { lyriaStage } from "../fixtures/audio-stage.ts";
 import { syntheticWorld, type World } from "../fixtures/synthetic.ts";
 import { rm } from "node:fs/promises";
 import { LONG_TONE, sampleRate } from "../fixtures/long-tone.ts";

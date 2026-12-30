@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import { syntheticWorld, syntheticProfile } from "../fixtures/synthetic.ts";
-import { LOUDNESS } from "../fixtures/audio-project.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
+import { audioProfile } from "../fixtures/audio-stage.ts";
 import { stage as stageRun, planStage } from "../../src/loop.ts";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { classify } from "../../src/commands/result.ts";
@@ -138,7 +138,7 @@ for (const [name, provider, model, examples] of [
         specDir: world.dir,
         bible: world.bible,
         bibleDir: world.bibleDir,
-        profile: syntheticProfile({ audio: { loudness: LOUDNESS } }),
+        profile: audioProfile(),
         routes: { ...defaultRoutes, audio },
         generators: [...CORE_REGISTRY.kinds],
         runsDir: world.runsDir,
@@ -148,8 +148,9 @@ for (const [name, provider, model, examples] of [
       const refused = (error: unknown) => {
         const failure = classify(error);
         assert.deepEqual([EXIT[failure.code], failure.code], [2, "invalid_input"], failure.message);
-        if (provider !== "codex-sound") {
-          const numbers = failure.message.match(/\d+(?:\.\d+)?/g) ?? [];
+        if (provider === "codex-sound") assert.match(failure.message, /180 seconds/);
+        else {
+          const numbers: string[] = failure.message.match(/\d+(?:\.\d+)?/g) ?? [];
           for (const value of [asked, bound])
             assert.ok(numbers.includes(String(value)), failure.message);
         }

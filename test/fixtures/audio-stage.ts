@@ -6,13 +6,28 @@ import { defaultRoutes, OPENROUTER_MODEL_ROUTES } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import { LOUDNESS } from "./audio-project.ts";
 import tone, { sampleRate } from "./long-tone.ts";
-import type { World } from "./synthetic.ts";
+import { syntheticProfile, type World } from "./synthetic.ts";
+
+export function audioProfile() {
+  return syntheticProfile({
+    audio: { loudness: LOUDNESS, sampleRate },
+    layout: {
+      media: "assets/{{spec.assetId}}.{{output.extension}}",
+      manifest: "manifests/{{spec.assetId}}.json",
+    },
+    manifest: {
+      assetId: "{{spec.assetId}}",
+      contentHash: "{{output.sha256}}",
+      review: { status: "pending" },
+    },
+  });
+}
 
 // Exercise the actual planner, model input loading, mastering and QA. Only
 // the model response is scripted. A delta simulates a long or short take.
 export async function lyriaStage(
   world: World,
-  spec: AssetSpec,
+  spec: AssetSpec & Record<string, unknown>,
   requests: AudioRequest[],
   delta = 0,
 ) {
@@ -28,7 +43,7 @@ export async function lyriaStage(
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
-    profile: { ...world.profile, audio: { loudness: LOUDNESS, sampleRate } },
+    profile: audioProfile(),
     provider,
     providerName: "scripted",
     routes: { ...defaultRoutes, audio: OPENROUTER_MODEL_ROUTES["google/lyria-4"]! },

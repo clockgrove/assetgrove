@@ -1,6 +1,6 @@
 import "../fixtures/env.ts";
 import { sampleRate } from "../fixtures/long-tone.ts";
-import { lyriaStage } from "../fixtures/lyria-stage.ts";
+import { lyriaStage } from "../fixtures/audio-stage.ts";
 import { syntheticWorld, type World } from "../fixtures/synthetic.ts";
 import { classify } from "../../src/commands/result.ts";
 import { EXIT } from "../../src/errors.ts";
