@@ -28,7 +28,7 @@ import { pickBatchCommand } from "../../src/commands/pick-batch.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { approve, useAttended, confirmationsDir } from "../fixtures/env.ts";
-import { audioProject, cleanAudioProjects, stageAudio } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, AUDIO_SCRIPT } from "../fixtures/audio-project.ts";
 import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -326,10 +326,27 @@ after(cleanAudioProjects);
 
 for (const format of ["aac", "vorbis"]) {
   test(`pick checks ${format} delivery before asking`, async () => {
-    const { ctx, asked } = attended();
     const p = await audioProject({ delivery: { formats: ["wav", format] } });
     const spec = await p.spec({ kind: "sfx", assetId: "tick", brief: "a tick", maxDurationS: 1 });
-    const run = (await stageAudio(p, spec))["runDir"];
+    const staged = await cli([
+      "stage",
+      "--spec",
+      spec,
+      "--bible",
+      p.bible,
+      "--profile",
+      p.profilePath,
+      "--runs",
+      p.runs,
+      "--candidates",
+      "1",
+      "--provider-script",
+      AUDIO_SCRIPT,
+      "--json",
+    ]);
+    assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+    const run = doc(staged)["runDir"];
+    const { ctx, asked } = attended();
     if (format === "aac") ctx.settings.audio = { ffmpeg: join(dir, "missing-ffmpeg") };
     else
       await writeFile(

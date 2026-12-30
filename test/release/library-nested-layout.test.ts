@@ -1,4 +1,5 @@
-import { approve } from "../fixtures/env.ts";
+import "../fixtures/env.ts";
+import { pickStill } from "../fixtures/layout-pick.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { InputError } from "../../src/errors.ts";
 import { checkLayout } from "../../src/paths.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
+import { configureStill } from "../fixtures/library-stage.ts";
 import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const id = "{{spec.assetId}}";
@@ -34,16 +35,9 @@ async function picked(
   if (stillMedia)
     world.profile.kinds = { still: { layout: { media: stillMedia, manifest: baseManifest } } };
   world.profile.values = { folder };
-  approve(passingScript);
   const fields = { area: folder };
   const spec = { kind: "still", assetId: "lamp", subject: "fern", fields } as const;
-  const staged = await cli(
-    await stageArgs(world, animationFamily ? { ...spec, animationFamily } : spec),
-  );
-  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-  const run = JSON.parse(staged.stdout).runDir;
-  const pick = await cli(["pick", "--run", run, "--candidate", "c1", "--target", target, "--json"]);
-  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+  await pickStill(world, animationFamily ? { ...spec, animationFamily } : spec);
   const profile = join(world.dir, "profile.json");
   const check = () => cli(["library", "check", "--target", target, "--profile", profile, "--json"]);
   const passes = async () => {

@@ -5,8 +5,9 @@
 import { HEADLESS_OPERATOR, approve, approveProfile, useAttended } from "../fixtures/env.ts";
 import { useSigning } from "../fixtures/signing.ts";
 import { resetSettings, stateDir } from "../fixtures/env.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -54,18 +55,13 @@ import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+delete process.env["TRIPO_API_KEY"];
+delete process.env["MESHY_API_KEY"];
+
 const script3d = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 const validator3d = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 approve(passingScript, script3d);
-
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  delete env["TRIPO_API_KEY"];
-  delete env["MESHY_API_KEY"];
-  return callCli(args, { process: true, cwd: root, env });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
@@ -95,6 +91,8 @@ async function stage(world: World, spec: AssetSpec = shelterSpec) {
   return cli(await stageArgs(world, spec));
 }
 
+const stagedStrip = reuseWorld(() => stagedWorld());
+
 /** A git world whose profile `change` edits (its validator approved), with one candidate staged. */
 async function stagedWorld(change: (profile: TargetProfile) => void = () => {}) {
   const world = await gitWorld();
@@ -122,8 +120,10 @@ async function stagedStill(
   return { world: w, runDir: doc(staged)["runDir"] as string };
 }
 
-function pick(runDir: string, targetDir: string): Promise<Result> {
-  return cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir, "--json"]);
+function pick(runDir: string, targetDir: string, separateProcess = false): Promise<Result> {
+  return cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir, "--json"], {
+    process: separateProcess,
+  });
 }
 
 async function picked(runDir: string, targetDir: string) {
@@ -194,7 +194,7 @@ async function assertLibrary(e: Expected, options: { log?: boolean } = {}): Prom
 }
 
 test("a sprite-strip pick into a Git repository writes the card, review record, every index and one log line beside the media", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const out = await picked(runDir, world.targetDir);
   assert.equal(out["library"].assetId, "fern-shelter");
   assert.equal(out["library"].version, 1);
@@ -442,7 +442,7 @@ async function cardOf(path: string) {
 }
 
 test("the card's verified entries: an attended pick records human:developer with the confirmation method", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   useAttended();
   const args = ["pick", "--run", runDir, "--target", world.targetDir, "--json"];
   const asked = await cli(args);
@@ -480,7 +480,7 @@ test("the card's verified entries: an attended pick records human:developer with
 });
 
 test("the card's verified entries: a headless pick records process:headless:<operator> and no human", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   const verified = (await cardOf(join(dir, "fern-shelter.md"))).data["verified"] as Array<
@@ -498,7 +498,7 @@ test("the card's verified entries: a headless pick records process:headless:<ope
 });
 
 test("a candidate's comments are carried into the asset's review record, retargeted at the media", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const body = "the cloak edge is too bright";
   await mkdir(join(runDir, "reviews"));
   await writeFile(
@@ -525,7 +525,7 @@ test("a candidate's comments are carried into the asset's review record, retarge
 });
 
 test("a second pick of the same asset with different bytes replaces the media, adds version 2 and keeps what a person wrote", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   const cardPath = join(dir, "fern-shelter.md");
@@ -568,7 +568,7 @@ test("a second pick of the same asset with different bytes replaces the media, a
 });
 
 test("a repeated signed pick matches the current version before its unsigned predecessor", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   await useSigning();
   await picked(runDir, world.targetDir);
@@ -578,7 +578,8 @@ test("a repeated signed pick matches the current version before its unsigned pre
 test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {
   for (const change of ["unchanged", "disable", "enable"]) {
     if (change === "disable") await useSigning();
-    const { world, runDir: runA } = await stagedWorld();
+    const { world, runDir: runA } =
+      change === "disable" ? await stagedWorld() : await stagedStrip();
     await picked(runA, world.targetDir);
     const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
     assert.equal(second.code, 0, second.stdout + second.stderr);
@@ -598,7 +599,7 @@ test("picking the bytes of an older version again exits 2 version_exists before 
 });
 
 test("1329-3 pick warns about the working file until its bytes are committed", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const target = realpathSync(world.targetDir);
   await picked(runDir, target);
   const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
@@ -627,7 +628,7 @@ test("1329-3 pick warns about the working file until its bytes are committed", a
 });
 
 test("a pick over a file with no card names that file in its confirmation, then replaces it", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const target = realpathSync(world.targetDir);
   const media = "assets/source/fern/shelter.png";
   await mkdir(join(target, "assets/source/fern"), { recursive: true });
@@ -656,7 +657,7 @@ test("1329-3-793 pick rejects another asset's rendered resource before confirmat
 });
 
 test("1329-3-787 the pick form names the version it replaces in its digest and warns of an outside change", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
   assert.equal(first.body["replaces"], undefined);
   await picked(runDir, world.targetDir);
@@ -717,7 +718,7 @@ test("a pick whose confirmed replaced version is no longer current exits 2 versi
 });
 
 test("an asset id carded in the same folder for another media file exits 2 asset_conflict", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const before = await tree(world.targetDir);
   // A still whose plain id is the strip's joined id, written into the same folder.
@@ -734,7 +735,7 @@ test("an asset id carded in the same folder for another media file exits 2 asset
 });
 
 test("a pick interrupted after the media write is completed by repeating it: one version, card, indexes and log", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   // The state of a process that died with only the media, provenance and manifest written.
@@ -760,7 +761,7 @@ test("a pick interrupted after the media write is completed by repeating it: one
 });
 
 test("a pick interrupted after the review record is completed by repeating it, without a second version or log line", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   const files = ["fern-shelter.md", "log.md", "index.md"].map((name) => join(dir, name));
@@ -781,7 +782,7 @@ test("a pick interrupted after the review record is completed by repeating it, w
 });
 
 test("a library lock left by a dead process is taken over and the pick succeeds", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const lockDir = join(world.targetDir, ".git", "assetgrove");
   await mkdir(lockDir, { recursive: true });
   await writeFile(join(lockDir, "library.lock"), "2147483646\n{}\n");
@@ -791,10 +792,10 @@ test("a library lock left by a dead process is taken over and the pick succeeds"
 });
 
 test("a second writer is refused while another process holds the library lock: exit 2 run_in_progress, nothing written", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const lock = acquireLibraryLock(world.targetDir, stateDir);
   try {
-    const r = await pick(runDir, world.targetDir);
+    const r = await pick(runDir, world.targetDir, true);
     assert.equal(r.code, 2, r.stdout + r.stderr);
     assert.equal(doc(r)["error"].code, "run_in_progress");
     assert.deepEqual(await tree(world.targetDir), [".gitattributes"]);

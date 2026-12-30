@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { BIBLE_PRESETS, describeBible, loadBible, serializeBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
-import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
+import { bibleEditRequest, planBibleEdit, writeBibleSwatch } from "../../src/bible-edit.ts";
 import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { readSourceImage } from "../../src/image/region.ts";
@@ -46,13 +46,11 @@ test("bible swatch writes the swatch stage sends, byte for byte, through the CLI
   assert.equal(previews[0].path, join(dirname(out), "swatch.preview.png"));
   assertPhoneSized(previews);
   // Again: the same preview, rewritten in place.
-  const again = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
-  assert.equal(again.code, 0, again.stdout + again.stderr);
-  assert.equal(JSON.parse(again.stdout).previews[0].path, previews[0].path);
+  const again = await writeBibleSwatch({ biblePath: bible, out });
+  assert.equal(again.previews[0]!.path, previews[0].path);
   await writeFile(previews[0].path, "junk");
-  const third = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
-  assert.equal(third.code, 0, third.stdout + third.stderr);
-  assertPhoneSized(JSON.parse(third.stdout).previews);
+  const third = await writeBibleSwatch({ biblePath: bible, out });
+  assertPhoneSized(third.previews);
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
   const viaMcp = join(w.dir, "mcp.png");

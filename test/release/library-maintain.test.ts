@@ -4,8 +4,10 @@
  */
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,33 +26,14 @@ import { fixtureLibrary } from "../fixtures/library.ts";
 import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const variantScript = fileURLToPath(new URL("../fixtures/script-variant.ts", import.meta.url));
 approve(passingScript, variantScript);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 const doc = (result: Result): Doc => JSON.parse(result.stdout);
 const text = (path: string) => readFile(path, "utf8");
@@ -97,10 +80,7 @@ async function pickStill(world: World, assetId: string, script = passingScript):
 }
 
 /** A Git target with media mapped to LFS and a library of the named assets, built by picks. */
-async function library(
-  assets: string[] = ["lantern", "torch"],
-  gitattributes = LFS,
-): Promise<Library> {
+async function build(assets: string[], gitattributes: string) {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
   await writeFile(join(world.targetDir, ".gitattributes"), gitattributes);
@@ -117,6 +97,18 @@ async function library(
   });
   delete world.profile.validator;
   for (const id of assets) await pickStill(world, id);
+  return { world };
+}
+const lantern = reuseWorld(() => build(["lantern"], LFS));
+const pair = reuseWorld(() => build(["lantern", "torch"], LFS));
+
+async function library(assets?: string[], gitattributes = LFS): Promise<Library> {
+  const { world } =
+    assets === undefined
+      ? await pair()
+      : assets.length === 1 && assets[0] === "lantern" && gitattributes === LFS
+        ? await lantern()
+        : await build(assets, gitattributes);
   const profile = join(world.dir, "profile.json");
   return {
     world,

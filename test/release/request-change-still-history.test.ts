@@ -4,7 +4,7 @@ import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { libraryAdoptCommand } from "../../src/commands/library.ts";
-import { pickCommand } from "../../src/commands/pick.ts";
+import { pick } from "../../src/handoff.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { encodePng, setPixel } from "../../src/image/raster.ts";
@@ -45,12 +45,7 @@ test("two still changes keep the adopted edit once and agree with the card and c
       ctx,
     );
     assert.equal(change.exitCode, 0, change.error?.message);
-    const pick = await runCommand(
-      pickCommand,
-      { target, run: change.fields["runDir"] as string, candidate: "c1" },
-      ctx,
-    );
-    assert.equal(pick.exitCode, 0, pick.error?.message);
+    await pick({ targetDir: target, runDir: change.fields["runDir"] as string, candidateId: "c1" });
   }
   const picked = await record();
   assert.deepEqual(

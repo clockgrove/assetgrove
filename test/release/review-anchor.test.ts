@@ -20,7 +20,7 @@ import {
   writeReview,
 } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { GAME, fixtureLibrary, sha256 } from "../fixtures/library.ts";
+import { GAME, fixtureLibrary, sha256 } from "../fixtures/release-library.ts";
 
 const libs: string[] = [];
 after(() => Promise.all(libs.map((d) => rm(d, { recursive: true, force: true }))));

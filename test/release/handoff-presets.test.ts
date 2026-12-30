@@ -2,13 +2,12 @@ import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { PROFILE_PRESETS } from "../../src/init.ts";
@@ -36,6 +35,7 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { Provenance, TargetProfile } from "../../src/types.ts";
+import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -44,11 +44,8 @@ import {
   shelterSpec,
   syntheticProfile,
   syntheticWorld,
-  writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
 const PNG = encodePng(drawSubject(32));
@@ -379,10 +376,6 @@ test("a spec with an action but no facing is refused before anything is written"
   assert.deepEqual(await readdir(dir), []);
 });
 
-function cli(args: string[]): Promise<Result> {
-  return callCli(args, { process: true, cwd: root, env: process.env });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
@@ -403,22 +396,7 @@ async function stagedPick(change: (profile: TargetProfile) => void) {
   world.profile.validator = { command: MARKING_VALIDATOR };
   change(world.profile);
   approveProfile(world.profile, { targetDir: world.targetDir });
-  const spec = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(shelterSpec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  const base = ["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir];
-  const staged = await cli([
-    "stage",
-    ...base,
-    "--candidates",
-    "1",
-    "--provider-script",
-    passingScript,
-    "--json",
-  ]);
+  const staged = await cli(await stageArgs(world, shelterSpec));
   assert.equal(staged.code, 0, staged.stderr);
   const runDir = doc(staged)["runDir"] as string;
   const run = () =>

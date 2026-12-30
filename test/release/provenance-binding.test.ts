@@ -6,12 +6,12 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { developmentSigner, signCredentials } from "../../src/credentials.ts";
 import { encodePng } from "../../src/image/raster.ts";
@@ -31,34 +31,15 @@ import { syntheticStrip } from "../fixtures/strip.ts";
 import { PALETTE, drawSubject, syntheticProfile, writeStyleBible } from "../fixtures/synthetic.ts";
 import { quadrupedTemplate, syntheticQuadruped, walkGait } from "../fixtures/quadruped.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+delete process.env["TRIPO_API_KEY"];
+delete process.env["MESHY_API_KEY"];
+
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-quadruped-script.ts", import.meta.url));
 const VALIDATOR = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 const FIX_SCRIPT = fileURLToPath(new URL("../fixtures/animation-script.ts", import.meta.url));
 approve(SCRIPT);
 approve(FIX_SCRIPT);
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  delete env["TRIPO_API_KEY"];
-  delete env["MESHY_API_KEY"];
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
@@ -179,6 +160,13 @@ async function handedOff(w: World) {
   };
 }
 
+let shared: World;
+let sharedFiles: Awaited<ReturnType<typeof handedOff>>;
+before(async () => {
+  shared = await world();
+  sharedFiles = await handedOff(shared);
+});
+
 /** `rig` over a model with the provenance file named with it. */
 function rig(w: World, model: string, provenance: string) {
   return cli([
@@ -231,8 +219,8 @@ test("a hand-off's provenance goes with its media through rig, and the next hand
 });
 
 test("rig refuses an emptied record and an edited call", async () => {
-  const w = await world();
-  const mine = await handedOff(w);
+  const w = shared;
+  const mine = sharedFiles;
 
   const emptied = await altered(w, mine.provenance, "emptied.json", (p) => (p.calls = []));
   await refused(await rig(w, mine.model, emptied), mine.model, emptied);
@@ -526,8 +514,8 @@ test("fix-frame refuses a strip's own provenance whose calls were emptied, befor
 });
 
 test("a record re-bound after its calls were emptied or edited is refused by the media's mark", async () => {
-  const w = await world();
-  const mine = await handedOff(w);
+  const w = shared;
+  const mine = sharedFiles;
   const rebind = (p: Doc) => {
     delete p.binding;
     p.binding = (bindProvenance(p as never, new Uint8Array()) as unknown as Doc)["binding"];
@@ -672,7 +660,7 @@ test("a record of no calls on media another tool marked as model-made is accepte
   }
 });
 
-test("a staged candidate copied out of its run folder with its calls emptied is refused", async () => {
+async function movedCandidate(empty: boolean) {
   const w = await world();
   const staged = await cli([
     ...["stage", ...w.base, "--runs", w.runs, "--candidates", "1"],
@@ -685,7 +673,15 @@ test("a staged candidate copied out of its run folder with its calls emptied is 
   const model = join(w.dir, "moved.glb");
   await writeFile(model, await readFile(join(runDir, candidate.file)));
   const provenance = join(w.dir, "moved.provenance.json");
-  await writeFile(provenance, JSON.stringify({ ...candidate.provenance, calls: [] }));
+  await writeFile(
+    provenance,
+    JSON.stringify(empty ? { ...candidate.provenance, calls: [] } : candidate.provenance),
+  );
+  return { w, model, provenance };
+}
+
+test("a staged candidate copied out of its run folder with its calls emptied is refused", async () => {
+  const { w, model, provenance } = await movedCandidate(true);
   const r = await rig(w, model, provenance);
   await refused(r, model, provenance);
   assert.match(doc(r)["error"].message, /records no model call/);
@@ -810,9 +806,7 @@ test("an imported strip's record, whose mark names the sheet tool, is accepted b
 
   // A library review record that lists these bytes with this exact file answers first: a hand-off's
   // own review record, listing the strip and this record as 0.1.0's never did.
-  const w = await world();
-  await handedOff(w);
-  const reviewPath = join(asset(w), "kit.review.json");
+  const reviewPath = join(asset(shared), "kit.review.json");
   const review = parseReview(await readFile(reviewPath, "utf8"), reviewPath);
   const text = JSON.stringify(record, null, 2);
   review.versions[0]!.sha256 = sha256(bytes);
@@ -823,19 +817,7 @@ test("an imported strip's record, whose mark names the sheet tool, is accepted b
 });
 
 test("a staged candidate copied out of its run folder is refused, naming pick", async () => {
-  const w = await world();
-  const staged = await cli([
-    ...["stage", ...w.base, "--runs", w.runs, "--candidates", "1"],
-    ...["--provider-script", SCRIPT, "--json"],
-  ]);
-  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-  const runDir = doc(staged)["runDir"] as string;
-  const run = await readJson(join(runDir, "run.json"));
-  const candidate = run["candidates"][0];
-  const model = join(w.dir, "moved.glb");
-  await writeFile(model, await readFile(join(runDir, candidate.file)));
-  const provenance = join(w.dir, "moved.provenance.json");
-  await writeFile(provenance, JSON.stringify(candidate.provenance));
+  const { w, model, provenance } = await movedCandidate(false);
   const r = await rig(w, model, provenance);
   await refused(r, model, provenance);
   assert.match(doc(r)["error"].message, /assetgrove pick --run/);

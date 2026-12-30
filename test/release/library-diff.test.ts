@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, realpathSync, writeFileSync, mkdirSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { libraryDiff } from "../../src/library/diff.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
@@ -15,8 +15,8 @@ import {
   writeReview,
 } from "../../src/library/review.ts";
 
-const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-test("library diff compares fixture commits, reports absent LFS, and leaves repository unchanged", () => {
+import { cli } from "../../src/testing/cli.ts";
+test("library diff compares fixture commits, reports absent LFS, and leaves repository unchanged", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-diff-")));
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
@@ -62,20 +62,25 @@ test("library diff compares fixture commits, reports absent LFS, and leaves repo
     git("commit", "-m", "head");
     const head = git("rev-parse", "HEAD").trim();
     const status = git("status", "--porcelain=v1");
-    const run = () =>
-      execFileSync(
-        process.execPath,
-        [cli, "library", "diff", "--target", root, "--base", base, "--head", head, "--json"],
-        { encoding: "utf8", timeout: 30_000 },
-      );
-    const added = execFileSync(
-      process.execPath,
-      [cli, "library", "diff", "--target", root, "--base", empty, "--head", base, "--json"],
-      { encoding: "utf8", timeout: 30_000 },
-    );
+    const run = async (from = base, to = head) => {
+      const result = await cli([
+        "library",
+        "diff",
+        "--target",
+        root,
+        "--base",
+        from,
+        "--head",
+        to,
+        "--json",
+      ]);
+      assert.equal(result.code, 0, result.stderr);
+      return result.stdout;
+    };
+    const added = await run(empty, base);
     assert.equal(JSON.parse(added).changes[0].change, "added");
-    const output = run();
-    assert.equal(run(), output);
+    const output = await run();
+    assert.equal(await run(), output);
     const result = JSON.parse(output);
     const change = result.changes?.[0] ?? result.result?.changes?.[0];
     assert.ok(change, output);
@@ -97,7 +102,7 @@ test("library diff compares fixture commits, reports absent LFS, and leaves repo
     const object = join(root, ".git", "lfs", "objects", absent.slice(0, 2), absent.slice(2, 4));
     mkdirSync(object, { recursive: true });
     writeFileSync(join(object, absent), "nope");
-    assert.match(run(), /invalid_lfs_object/);
+    assert.match(await run(), /invalid_lfs_object/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

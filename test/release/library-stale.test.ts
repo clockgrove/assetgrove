@@ -9,21 +9,22 @@
  */
 import "../fixtures/env.ts";
 import { approve, ledgerPath, stateDir, useAttended } from "../fixtures/env.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { cli as inProcess } from "../../src/testing/cli.ts";
 import { overlap } from "../fixtures/overlap.ts";
 import { bibleChange, madeUnderOtherVersion } from "../../src/library/stale.ts";
 import { openProject } from "../../src/tree/project.ts";
 import { readTree } from "../../src/tree/read.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 const script = fileURLToPath(new URL("../fixtures/staleness-script.ts", import.meta.url));
 const held = fileURLToPath(new URL("../fixtures/staleness-held-script.ts", import.meta.url));
 approve(script);
@@ -31,26 +32,6 @@ approve(held);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;
 const git = (dir: string, ...args: string[]) =>
@@ -375,7 +356,7 @@ test("judge-stale sends one held call per distinct (sha256, version), all in fli
     assert.equal(serial["judged"].length, keys + 1, "the twin shares fern's media and version");
     overlap.expect(keys);
     const args = ["library", "judge-stale", ...target, ...runs, "--round", "11", "--json"];
-    const run = doc(await inProcess([...args, "--provider-script", held], {}));
+    const run = doc(await cli([...args, "--provider-script", held]));
     assert.equal(overlap.peak, keys, "every call was in flight at once");
     assert.equal(judgeCalls() - before, keys, "one call per key");
     for (const key of ["judged", "stale"]) assert.deepEqual(run[key], serial[key]);

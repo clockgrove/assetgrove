@@ -3,12 +3,11 @@
  * a review record, through the real CLI.
  */
 import "../fixtures/env.ts";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
   appendAnnotation,
   appendVersion,
@@ -19,7 +18,8 @@ import type { AnnotationInput } from "../../src/library/review.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import type { FixtureLibrary } from "../fixtures/library.ts";
 
-const cwd = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
@@ -27,24 +27,9 @@ function worklist(lib: FixtureLibrary, ...args: string[]): Promise<Doc> {
   return cli(["library", "worklist", "--target", lib.dir, ...args]);
 }
 
-function cli(args: string[]): Promise<Doc> {
-  return new Promise((resolve, reject) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args, "--json"],
-      { cwd, env, timeout: 60_000 },
-      (error, stdout, stderr) => {
-        try {
-          resolve(JSON.parse(stdout) as Doc);
-        } catch {
-          reject(new Error(String(error) + stdout + stderr));
-        }
-      },
-    );
-    child.stdin?.end();
-  });
+async function cli(args: string[]): Promise<Doc> {
+  const { stdout } = await runCli([...args, "--json"]);
+  return JSON.parse(stdout) as Doc;
 }
 
 test("the work list links each note to its source version and its recorded resolution", async () => {

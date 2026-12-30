@@ -1,13 +1,12 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
@@ -19,37 +18,12 @@ import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
-import {
-  shelterSpec,
-  syntheticProfile,
-  syntheticWorld,
-  writeStyleBible,
-} from "../fixtures/synthetic.ts";
+import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
+import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { gitTarget } from "../fixtures/git.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
@@ -65,18 +39,7 @@ async function tree(dir: string): Promise<string[]> {
 
 /** Writes the world's inputs and stages one candidate through the CLI. */
 async function stage(world: World, spec = shelterSpec): Promise<Result> {
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profile = join(world.dir, "profile.json");
-  await writeFile(specPath, JSON.stringify(spec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  return cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", passingScript, "--json"],
-  ]);
+  return cli(await stageArgs(world, spec));
 }
 
 /** A world whose profile `change` edits (its validator approved), with one candidate staged. */
@@ -231,10 +194,10 @@ test("a layout that sends the provenance onto the media exits 2 with nothing wri
 });
 
 test("stage refuses a layout path it could never write before any paid call", async () => {
+  const world = await syntheticWorld();
+  gitTarget(world.targetDir);
+  approveProfile(world.profile, { targetDir: world.targetDir });
   for (const assetId of ["fern:x", "con", "hero.", "a?b"]) {
-    const world = await syntheticWorld();
-    gitTarget(world.targetDir);
-    approveProfile(world.profile, { targetDir: world.targetDir });
     const r = await stage(world, { ...shelterSpec, assetId });
     assert.equal(r.code, 2, `${assetId}: ${r.stderr}`);
     assert.equal(doc(r)["error"].code, "invalid_input");

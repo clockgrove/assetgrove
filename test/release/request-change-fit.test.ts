@@ -28,7 +28,7 @@ import { context, inProject, project, script } from "../fixtures/request-change.
 
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 
-/** Answers an edit at 1024x1024: the reference enlarged 8 times, its cap red, opaque on white or cut out. */
+/** Answers an edit with the reference enlarged, its cap red, opaque on white or cut out. */
 const SCRIPT = `import { readFileSync, writeFileSync } from "node:fs";
 const data = JSON.parse(readFileSync(import.meta.filename + ".json", "utf8"));
 const { createRaster, decodeImage, encodePng, getPixel, setPixel } = await import(data.raster);
@@ -37,8 +37,8 @@ export default {
   capabilities: ["image", "edit", "vision", "decide", ...(data.mask ? ["mask"] : [])],
   image: (r) => {
     const src = decodeImage(r.references[0].bytes);
-    const k = 1024 / src.width;
-    const out = createRaster(1024, Math.round(src.height * k));
+    const k = data.size / src.width;
+    const out = createRaster(data.size, Math.round(src.height * k));
     for (let y = 0; y < out.height; y++)
       for (let x = 0; x < out.width; x++) {
         let p = getPixel(src, Math.floor(x / k), Math.floor(y / k));
@@ -111,14 +111,14 @@ test("pixel alpha change rejects one partial pixel in an unframed picture", asyn
   assert.equal(check?.passed, false);
 });
 
-async function edit(framed: boolean, opaque: boolean, mask = false) {
+async function edit(framed: boolean, opaque: boolean, mask = false, size = 1024) {
   const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), {
     profile: profileOf(framed),
     // A staged still records the frame `frame-count` checks its edits against.
     ...(framed && { parameters: { frame: { width: 128, height: 128 }, frameCount: 1 } }),
   });
-  const path = join(p.dir, "script-1024.mjs");
-  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque, mask }));
+  const path = join(p.dir, "edit.mjs");
+  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque, mask, size }));
   await writeFile(path, SCRIPT);
   approve(path);
   return inProject(p.dir, async () => {
@@ -137,8 +137,8 @@ async function edit(framed: boolean, opaque: boolean, mask = false) {
   });
 }
 
-async function change(framed: boolean, opaque: boolean, mask = false) {
-  const { outcome, path } = await edit(framed, opaque, mask);
+async function change(framed: boolean, opaque: boolean, mask: boolean, size: number) {
+  const { outcome, path } = await edit(framed, opaque, mask, size);
   assert.equal(outcome.exitCode, 0, outcome.error?.message);
   const dir = outcome.fields["runDir"] as string;
   const bytes = new Uint8Array(await readFile(join(dir, "c1.png")));
@@ -186,10 +186,11 @@ const ROUTES = [
 // inside the region, and the staged bounds are the delivered figure's.
 for (const route of ROUTES)
   for (const opaque of [true, false])
-    for (const mask of [false, true])
-      test(`a framed still's ${opaque ? "opaque" : "cut-out"} 1024x1024 ${mask ? "masked " : ""}edit on ${route.name} is fitted to its 128x128 frame, background transparent`, async () => {
+    for (const mask of [false, true]) {
+      const size = route === ROUTES[0] && opaque && mask ? 1024 : 256;
+      test(`a framed still's ${opaque ? "opaque" : "cut-out"} ${size}x${size} ${mask ? "masked " : ""}edit on ${route.name} is fitted to its 128x128 frame, background transparent`, async () => {
         writeSettings({ routes: route.routes });
-        const { run, bytes } = await change(true, opaque, mask);
+        const { run, bytes } = await change(true, opaque, mask, size);
         const [candidate] = run.candidates;
         assert.ok(candidate);
         assert.deepEqual(candidate.provenance.models, [route.model]);
@@ -202,7 +203,7 @@ for (const route of ROUTES)
         assert.equal(check("transparency")?.passed, true);
         assert.equal(check("fit")?.passed, true);
         const fit = candidate.provenance.parameters["fit"] as Record<string, unknown>;
-        assert.deepEqual(fit["from"], { width: 1024, height: 1024 });
+        assert.deepEqual(fit["from"], { width: size, height: size });
         assert.deepEqual(fit["to"], { width: 128, height: 128 });
         assert.deepEqual(fit["matteBackgrounds"], [opaque ? "#ffffff" : null]);
         assert.ok(candidate.provenance.steps?.some((s) => s.op === "apply-style"));
@@ -210,15 +211,16 @@ for (const route of ROUTES)
         const bounds = stripBounds(image, { width: 128, height: 128 }, 1, 128);
         assert.deepEqual(candidate.fields["bounds"], bounds, "the staged bounds are the figure's");
       });
+    }
 
 test("a profile with no frame size delivers the edit at the size it came back, byte for byte", async () => {
-  const { run, bytes, returned } = await change(false, false);
+  const { run, bytes, returned } = await change(false, false, false, 256);
   const [candidate] = run.candidates;
   assert.ok(candidate);
   const expected = embedDigitalSourceType(returned, "image/png", DIGITAL_SOURCE_TYPES.generated);
   const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
   assert.equal(sha(bytes), sha(expected));
-  assert.equal(decodePng(bytes).width, 1024);
+  assert.equal(decodePng(bytes).width, 256);
   assert.equal(candidate.provenance.parameters["fit"], undefined);
   assert.ok(!candidate.reasons.some((r) => r.check === "fit"));
 });

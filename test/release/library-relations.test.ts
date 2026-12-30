@@ -1,20 +1,20 @@
 import "../fixtures/env.ts";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { appendVersion, parseReview, writeReview } from "../../src/library/review.ts";
-import { fixtureLibrary } from "../fixtures/library.ts";
-import type { FixtureLibrary } from "../fixtures/library.ts";
+import { fixtureLibrary } from "../fixtures/release-library.ts";
+import type { FixtureLibrary } from "../fixtures/release-library.ts";
 import type { Relationship, VersionReference } from "../../src/library/relations.ts";
 
-const cwd = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 interface Graph {
   edges: Relationship[];
   forward: Relationship[];
@@ -23,28 +23,20 @@ interface Graph {
   affected: (VersionReference & { recordedSources: Relationship[] })[];
   problems: { file: string; code: string; reference: string; message: string }[];
 }
-function cli(
+async function cli(
   lib: FixtureLibrary,
   command: string,
   ...args: string[]
 ): Promise<{ code: number; value: Graph }> {
-  return new Promise((resolve, reject) => {
-    const env = { ...process.env };
-    delete env.VERCEL_AI_GATEWAY_API_KEY;
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", "library", command, "--target", lib.dir, "--json", ...args],
-      { cwd, env, timeout: 60_000 },
-      (error, stdout, stderr) => {
-        try {
-          resolve({ code: error ? Number(error.code) : 0, value: JSON.parse(stdout) as Graph });
-        } catch {
-          reject(new Error(stdout + stderr));
-        }
-      },
-    );
-    child.stdin?.end();
-  });
+  const { code, stdout } = await runCli([
+    "library",
+    command,
+    "--target",
+    lib.dir,
+    "--json",
+    ...args,
+  ]);
+  return { code, value: JSON.parse(stdout) as Graph };
 }
 function lineage(lib: FixtureLibrary, asset: string, index: number, links: unknown) {
   const path = join(lib.root, `${asset}.review.json`);
@@ -129,21 +121,7 @@ test("CLI and MCP expose typed forward/reverse edges, exact changed hashes and t
       { ...walk, recordedSources: [expected[2]] },
     ]);
     assert.equal("freshness" in result.value, false);
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(
-        (entry): entry is [string, string] =>
-          entry[1] !== undefined && entry[0] !== "VERCEL_AI_GATEWAY_API_KEY",
-      ),
-    );
-    await client.connect(
-      new StdioClientTransport({
-        command: process.execPath,
-        args: ["src/cli.ts", "mcp"],
-        cwd,
-        env,
-        stderr: "pipe",
-      }),
-    );
+    await connectMcp(client);
     const mcp = await client.callTool({
       name: "library_relations",
       arguments: { target: lib.dir },

@@ -1,4 +1,5 @@
 import { useAttended } from "../fixtures/env.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -31,7 +32,9 @@ test("confirmCommand reaches the installed CLI without a global executable", asy
   const bin = join(dir, win ? "assetgrove.cmd" : "assetgrove");
   const cliPath = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
   await writeFile(join(cwd, bin), win ? "@exit /b 1\r\n" : "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  const result = await cli(["settings", "change", "--run-usd", "5", "--json"], { cwd });
+  const result = await inProject(cwd, () =>
+    cli(["settings", "change", "--run-usd", "5", "--json"]),
+  );
   assert.equal(result.code, 8, result.stderr);
   const { id, confirmCommand } = JSON.parse(result.stdout).error.confirmation;
   const quote = (path: string) => (win ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`);
@@ -44,5 +47,5 @@ test("confirmCommand reaches the installed CLI without a global executable", asy
   assert.equal(rest, `confirm ${id}`);
   const run = spawnSync(confirmCommand, { cwd, shell: true, encoding: "utf8" });
   assert.equal(run.status, 2, run.stderr);
-  assert.equal(run.stderr, (await cli(["confirm", id], { cwd })).stderr);
+  assert.equal(run.stderr, (await inProject(cwd, () => cli(["confirm", id]))).stderr);
 });

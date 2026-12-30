@@ -4,14 +4,14 @@ import { useSigning } from "../fixtures/signing.ts";
  * "Review actions"). These run the real CLI against a still picked into a temporary Git repository.
  */
 import { approve, approveProfile, confirmationsDir, useAttended } from "../fixtures/env.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
@@ -29,14 +29,9 @@ import type { World } from "../fixtures/synthetic.ts";
 
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-approve(passingScript);
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return callCli(args, { process: true, cwd: root, env });
-}
+approve(passingScript);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
@@ -71,13 +66,15 @@ interface Picked {
   logPath: string;
 }
 
+const lantern = reuseWorld(() => pickedStill());
+
 /** A still `lantern` staged and picked (headless) into `props/` of a Git repository. */
 async function pickedStill(
   manifestFields: Record<string, unknown> = {},
   manifestLayout = "manifests/{{spec.assetId}}.json",
   validator?: string,
   style?: TargetProfile["style"],
-  pickCommand = cli,
+  pickCommand: (args: string[]) => Promise<Result> = cli,
 ): Promise<Picked> {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
@@ -156,7 +153,7 @@ async function confirmed(args: string[]): Promise<Result> {
 }
 
 test("review --comment, --reply, --resolve and --reject append annotations to a version's record; existing lines never change", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   const before = await text(p.reviewPath);
   const commented = await cli(["review", p.cardPath, "--comment", "tail tip darker", "--json"]);
   assert.equal(commented.code, 0, commented.stdout + commented.stderr);
@@ -219,7 +216,7 @@ test("review --comment, --reply, --resolve and --reject append annotations to a 
 });
 
 test("review on a candidate appends to the run folder's record; existing lines never change", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   const recordPath = join(p.runDir, "reviews", "c1.review.json");
   const first = await cli([
     "review",
@@ -289,7 +286,7 @@ test("saved inline confirmations are self-reported in review, card and credits",
 });
 
 test("approve under headless settings exits 8 confirmation_required and writes nothing", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   const before = await snapshot(p.world.targetDir);
   const out = await cli(["approve", p.cardPath, "--json"]);
   assert.equal(out.code, 8, out.stdout + out.stderr);
@@ -298,7 +295,7 @@ test("approve under headless settings exits 8 confirmation_required and writes n
 });
 
 test("approve records an assessing annotation with the confirmation, sets the card approved, rewrites the lock and logs a line; the manifest stays pending", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   useAttended();
   const out = await confirmed(["approve", p.cardPath, "--json"]);
   assert.equal(out.code, 0, out.stdout + out.stderr);
@@ -327,7 +324,7 @@ test("approve records an assessing annotation with the confirmation, sets the ca
 });
 
 test("a stored approve confirmation no longer applies after a reject is appended, or after a merge brings in another annotation", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   useAttended();
   const args = ["approve", p.cardPath, "--json"];
   const asked = await cli(args);
@@ -627,7 +624,7 @@ test("library adopt runs the profile's validator under pick's rules: unapproved 
 });
 
 test("library check reports a provenance that describes an adopted edit no version records", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   await writeFile(
     join(p.world.targetDir, ".gitattributes"),
     "*.png filter=lfs diff=lfs merge=lfs -text\n",
@@ -659,7 +656,7 @@ test("library check reports a provenance that describes an adopted edit no versi
 });
 
 test("library adopt reaches a project through a linked path, as the default target's real path names it", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   const linked = join(p.world.dir, "linked");
   await symlink(p.world.targetDir, linked, "junction");
   await handEdit(p.mediaPath);
@@ -678,7 +675,7 @@ test("library adopt reaches a project through a linked path, as the default targ
 });
 
 test("card edit changes title, description, tags and body, records one annotation and logs one line; a machine field exits 2 card_field_owned", async () => {
-  const p = await pickedStill();
+  const p = await lantern();
   const out = await cli([
     "card",
     "edit",

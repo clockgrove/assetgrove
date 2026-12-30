@@ -13,7 +13,7 @@ import { reviewCommand } from "../../src/commands/review.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import { parseReview, placeholderMarks } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { fixtureLibrary } from "../fixtures/library.ts";
+import { fixtureLibrary } from "../fixtures/release-library.ts";
 
 const libs: string[] = [];
 after(() => Promise.all(libs.map((d) => rm(d, { recursive: true, force: true }))));
