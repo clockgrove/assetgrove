@@ -377,7 +377,7 @@ export async function localStyleAssets(
 export async function subjectReferencePaths(
   spec: { value: AssetSpec; dir: string },
   styleBible: { value: StyleBible; dir: string },
-  inputs: "still" | "sheet" | "other",
+  inputs: { perspective: boolean; composition: boolean },
   biblePath?: string,
 ): Promise<string[]> {
   const paths: string[] = [];
@@ -390,9 +390,9 @@ export async function subjectReferencePaths(
     )
       paths.push(resolve(styleBible.dir, r.path));
   }
-  if (inputs !== "other" && typeof styleBible.value.perspective === "string")
+  if (inputs.perspective && typeof styleBible.value.perspective === "string")
     paths.push(resolve(styleBible.dir, styleBible.value.perspective));
-  if (inputs === "still") {
+  if (inputs.composition) {
     const image = spec.value.composition?.image;
     if (typeof image === "string") paths.push(resolve(spec.dir, image));
   }

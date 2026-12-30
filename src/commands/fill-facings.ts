@@ -264,7 +264,12 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const known = family ? knownTemplate(family, templates, spec.value.template) : undefined;
   const motionTemplates = known ? [known.template] : templates;
   // Each generated facing is a new sheet image, so it takes the style references chosen once here.
-  const subjectPaths = await subjectReferencePaths(spec, bible, "sheet", lockBible);
+  const subjectPaths = await subjectReferencePaths(
+    spec,
+    bible,
+    { perspective: true, composition: false },
+    lockBible,
+  );
   const choice = await chooseStyleReferences({
     bible: bible.value,
     bibleDir: bible.dir,

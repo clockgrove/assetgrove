@@ -179,11 +179,10 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   if (missing)
     await checkStageInputs(missing, spec.value, spec.dir, profile.value, bible.value, bible.dir);
   const bibleFiles = styleBibleReads("bible", bible);
-  const subjectPaths = await subjectReferencePaths(
-    spec,
-    bible,
-    generator?.usesStillInputs ? "still" : "other",
-  );
+  const subjectPaths = await subjectReferencePaths(spec, bible, {
+    perspective: !!generator?.usesStillInputs,
+    composition: !!generator?.usesStillInputs,
+  });
   const imageOperations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image" || role === "edit")
     .map(([op]) => op);
