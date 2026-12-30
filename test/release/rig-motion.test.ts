@@ -1,7 +1,9 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mp4Frames } from "../fixtures/mp4.ts";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
+import { rigChecks } from "../fixtures/rig-checks.ts";
+import { normalize } from "../../src/model3d/scene.ts";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,7 +36,6 @@ import {
   walkGait,
 } from "../fixtures/quadruped.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const VALIDATOR = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 
 const MODEL3D = {
@@ -121,7 +122,7 @@ function loaded(
 }
 
 type Checks = Record<string, { passed: boolean; reason: string; shadow?: boolean }>;
-const checksOf = (c: RiggedCandidate): Checks =>
+const checksOf = (c: Pick<RiggedCandidate, "reasons">): Checks =>
   Object.fromEntries(c.reasons.map((r) => [r.check, r]));
 
 function candidate(
@@ -142,7 +143,7 @@ function candidate(
   });
 }
 
-const failing = (c: RiggedCandidate) =>
+const failing = (c: Pick<RiggedCandidate, "reasons">) =>
   c.reasons
     .filter((r) => !r.shadow && !r.passed)
     .map((r) => `${r.check}: ${r.reason}`)
@@ -397,18 +398,25 @@ test("loadRig refuses motion declarations that conflict, before any spend", asyn
   );
 });
 
-test("QA filters a motion that does not end on its idle, slides a planted foot, or breaks a limit", async () => {
-  const bytes = syntheticBiped();
-  const run = (wave: MotionProfile) =>
-    candidate(bytes, "biped", loaded(bipedTemplate(), { idle: bipedIdle(), wave }), ["wave"]);
+function waveChecks(wave: MotionProfile) {
+  const source = parseGlb(syntheticBiped());
+  normalize(source, { sourceForward: "+z", forward: "+z" });
+  return rigChecks(
+    source,
+    loaded(bipedTemplate(), { idle: bipedIdle(), wave }),
+    ["wave"],
+    model3dSettings(profileOf({})).loopTolerance,
+  );
+}
 
-  const control = await run(bipedWave());
+test("QA filters a motion that does not end on its idle, slides a planted foot, or breaks a limit", () => {
+  const control = waveChecks(bipedWave());
   assert.equal(qaPassed(control.reasons), true, failing(control));
 
   // (a) The last key is held: the clip ends on a raised arm, not on the idle.
   const held = bipedWave();
   held.keys[3]!.pose = { joints: { upper_arm_r: { z: -80 } } };
-  const unreturned = await run({ ...held, exitS: 0 });
+  const unreturned = waveChecks({ ...held, exitS: 0 });
   const ends = checksOf(unreturned)["ends-wave"]!;
   assert.equal(ends.passed, false, ends.reason);
   assert.match(ends.reason, /does not start and end on the pose of idle/);
@@ -418,7 +426,7 @@ test("QA filters a motion that does not end on its idle, slides a planted foot, 
   const sliding = bipedWave();
   sliding.keys[1]!.pose = { feet: { foot_l: { forwardBodyLengths: 0.05 } } };
   sliding.keys[2]!.pose = { feet: { foot_l: { forwardBodyLengths: 0.05 } } };
-  const slid = await run(sliding);
+  const slid = waveChecks(sliding);
   const contact = checksOf(slid)["contact-wave"]!;
   assert.equal(contact.passed, false, contact.reason);
   assert.match(contact.reason, /foot_l slides [\d.]+ m in stance/);
@@ -427,7 +435,7 @@ test("QA filters a motion that does not end on its idle, slides a planted foot, 
   // (c) An arm raised past its joint's limit.
   const reaching = bipedWave();
   reaching.keys[1]!.pose = { joints: { upper_arm_r: { z: -150 } } };
-  const over = await run(reaching);
+  const over = waveChecks(reaching);
   const limits = checksOf(over)["joint-limits-wave"]!;
   assert.equal(limits.passed, false, limits.reason);
   assert.match(
@@ -437,9 +445,9 @@ test("QA filters a motion that does not end on its idle, slides a planted foot, 
   assert.equal(qaPassed(over.reasons), false);
 });
 
-test("a one-shot's foot lifted for most of the clip is measured on every key it is planted", async () => {
+test("a one-shot's foot lifted for most of the clip is measured on every key it is planted", () => {
   const lifted = { feet: { foot_l: { liftBodyLengths: 0.06 } } };
-  const run = async (entryS: number, exitS: number) => {
+  const run = (entryS: number, exitS: number) => {
     const wave: MotionProfile = {
       ...bipedWave(),
       entryS,
@@ -452,15 +460,14 @@ test("a one-shot's foot lifted for most of the clip is measured on every key it 
         { at: 1, pose: {} },
       ],
     };
-    const rig = loaded(bipedTemplate(), { idle: bipedIdle(), wave });
-    return checksOf(await candidate(syntheticBiped(), "biped", rig, ["wave"]))["contact-wave"]!;
+    return checksOf(waveChecks(wave))["contact-wave"]!;
   };
   // Planted through the entry and the exit only, each under the 0.03 a gait skips at its ends.
-  const brief = await run(0.15, 0.15);
+  const brief = run(0.15, 0.15);
   assert.equal(brief.passed, true, brief.reason);
   assert.match(brief.reason, /foot_l sole/);
   // Planted on the first key alone.
-  const once = await run(0, 0);
+  const once = run(0, 0);
   assert.equal(once.passed, false, once.reason);
   assert.match(
     once.reason,
@@ -541,21 +548,6 @@ async function world() {
     }),
   );
   return { dir, spec, profile, model, modelBytes, provenance, runs: join(dir, "runs") };
-}
-
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  const env = { ...process.env };
-  for (const key of ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"])
-    delete env[key];
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
 }
 
 test("assetgrove rig stages a re-rigged model with its motions, hashes and previews", async () => {

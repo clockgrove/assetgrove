@@ -10,6 +10,7 @@ import { doc, world, riggedModel, lookDevArgs } from "../fixtures/lookdev-world.
 test("look-dev gives a rigged model its look, maps and eyes; pick hands it all off", async () => {
   const w = await world();
   const input = await riggedModel(w);
+  assert.ok(input.source.parameters.rig);
   const inputBytes = new Uint8Array(await readFile(input.model));
   const r = await cli(lookDevArgs(w, input));
   assert.equal(r.code, 0, r.stdout + r.stderr);

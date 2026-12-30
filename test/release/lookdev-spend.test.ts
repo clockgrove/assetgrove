@@ -2,11 +2,14 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
+import { replaceEnv } from "../../src/env.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { writeSettings } from "../fixtures/env.ts";
-import { doc, world, riggedModel, lookDevArgs, type Doc } from "../fixtures/lookdev-world.ts";
+import { doc, world, lookDevArgs, type Doc } from "../fixtures/lookdev-world.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { syntheticQuadruped } from "../fixtures/quadruped.ts";
 import { writeStyleBible } from "../fixtures/synthetic.ts";
 import { loadStyleBible, loadProfile, readJson, readModel } from "../../src/inputs.ts";
 import { prepareLookdevModel } from "../../src/model3d/lookdev/command.ts";
@@ -91,48 +94,86 @@ test("look-dev refuses missing front references before opening a run", async () 
   assert.equal(existsSync(w.runs), false);
 });
 
-test("an unreadable locate reply stops look-dev before any restyle and keeps the reply", async () => {
+test("preflight, locate and repaint a rigged handmade model", async (t) => {
   const w = await world();
-  const input = await riggedModel(w);
-  const reply = "I could not make out a face in this picture.";
-  const r = await cli(lookDevArgs(w, input), {
-    env: { ...process.env, SCRIPT_LOOKDEV_EYES: reply },
+  const outside = { model: join(w.dir, "outside.glb"), provenance: join(w.dir, "outside.json") };
+  await writeFile(outside.model, syntheticQuadruped({ providerRig: true, atlasUvs: true }));
+  const stated = { calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human };
+  await writeFile(outside.provenance, JSON.stringify(stated));
+  const rigged = await cli([
+    ...["rig", "--model", outside.model, "--provenance", outside.provenance, "--json"],
+    ...["--spec", w.files.spec, "--profile", w.files.profile, "--runs", join(w.dir, "rigged")],
+  ]);
+  assert.equal(rigged.code, 0, rigged.stdout + rigged.stderr);
+  const c1 = doc(rigged)["candidates"][0];
+  assert.equal(c1.provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.human);
+  const provenance = join(w.dir, "rigged.json");
+  await writeFile(provenance, JSON.stringify(c1.provenance));
+
+  const input = { model: join(doc(rigged)["runDir"], c1.file), provenance };
+  await t.test("model preflight reserves room for eyes before paid work", async () => {
+    const w = await world();
+    const model = await readModel(input.model);
+    const profile = JSON.parse(await readFile(w.files.profile, "utf8"));
+    const options = {
+      model,
+      provenance: await readProvenance(input.provenance, model),
+      spec: (await readJson<AssetSpec>(w.files.spec)).value,
+      profileDir: w.dir,
+    };
+
+    async function prepare(materials: number) {
+      profile.model3d.budgets.materials = materials;
+      await writeFile(w.files.profile, JSON.stringify(profile));
+      return prepareLookdevModel({
+        ...options,
+        profile: (await loadProfile(w.files.profile)).value,
+      });
+    }
+    await prepare(2);
+    await assert.rejects(prepare(1), { name: "InputError" });
   });
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"]["code"], "invalid_input");
-  const stop = doc(r)["error"]["lookdevStop"];
-  assert.equal(stop.cause, "locate-unreadable");
-  assert.equal(await readFile(stop.reply, "utf8"), reply);
-  assert.equal(await restyledViews(w.runs), 0);
-});
 
-test("model preflight reserves room for eyes before paid work", async () => {
-  const w = await world();
-  const input = await riggedModel(w);
-  const model = await readModel(input.model);
-  const profile = JSON.parse(await readFile(w.files.profile, "utf8"));
-  const options = {
-    model,
-    provenance: await readProvenance(input.provenance, model),
-    spec: (await readJson<AssetSpec>(w.files.spec)).value,
-    profileDir: w.dir,
-  };
+  await t.test("preview-preflight refuses colliding side files before prompt policy", async () => {
+    const w = await world({ sizePx: 256, seasons: ["summer", "Summer"] });
+    const runs = join(w.dir, "lookdev-runs");
+    const result = await cli(lookDevArgs({ ...w, runs }, input));
+    assert.equal(result.code, 2, result.stdout + result.stderr);
+    assert.equal(doc(result)["error"].code, "invalid_input");
+    assert.equal(existsSync(runs), false, "no run or call journal was opened");
+  });
+  await t.test(
+    "an unreadable locate reply stops look-dev before any restyle and keeps the reply",
+    async (t) => {
+      const w = await world();
+      const reply = "I could not make out a face in this picture.";
+      t.after(replaceEnv({ ...process.env, SCRIPT_LOOKDEV_EYES: reply }));
+      const r = await cli(lookDevArgs(w, input));
+      assert.equal(r.code, 2, r.stdout + r.stderr);
+      assert.equal(doc(r)["error"]["code"], "invalid_input");
+      const stop = doc(r)["error"]["lookdevStop"];
+      assert.equal(stop.cause, "locate-unreadable");
+      assert.equal(await readFile(stop.reply, "utf8"), reply);
+      assert.equal(await restyledViews(w.runs), 0);
+    },
+  );
 
-  async function prepare(materials: number) {
-    profile.model3d.budgets.materials = materials;
-    await writeFile(w.files.profile, JSON.stringify(profile));
-    return prepareLookdevModel({ ...options, profile: (await loadProfile(w.files.profile)).value });
-  }
-  await prepare(2);
-  await assert.rejects(prepare(1), { name: "InputError" });
-});
-
-test("preview-preflight refuses colliding side files before prompt policy", async () => {
-  const w = await world({ sizePx: 256, seasons: ["summer", "Summer"] });
-  const input = await riggedModel(w);
-  const runs = join(w.dir, "lookdev-runs");
-  const result = await cli(lookDevArgs({ ...w, runs }, input));
-  assert.equal(result.code, 2, result.stdout + result.stderr);
-  assert.equal(doc(result)["error"].code, "invalid_input");
-  assert.equal(existsSync(runs), false, "no run or call journal was opened");
+  await t.test(
+    "pick credits a repainted handmade model as composite with its prompt policy",
+    async () => {
+      const r = await cli(lookDevArgs(w, input));
+      assert.equal(r.code, 0, r.stdout + r.stderr);
+      const picked = await cli([
+        ...["pick", "--run", doc(r)["runDir"], "--candidate", "c1", "--target", w.target, "--json"],
+      ]);
+      assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+      const record = JSON.parse(await readFile(doc(picked)["provenancePath"], "utf8"));
+      assert.equal(record.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
+      const run = JSON.parse(await readFile(join(doc(r)["runDir"], "run.json"), "utf8"));
+      assert.equal(run.promptPolicy.probability, 0);
+      assert.match(run.promptPolicy.model, /^scripted:prompt-policy:/);
+      assert.deepEqual(run.candidates[0].provenance.promptPolicy, run.promptPolicy);
+      assert.deepEqual(record.promptPolicy, run.promptPolicy);
+    },
+  );
 });

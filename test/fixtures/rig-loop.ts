@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { parseGlb } from "../../src/model3d/glb.ts";
-import { rigCharacter } from "../../src/model3d/rig/rig.ts";
+import { rigChecks } from "./rig-checks.ts";
 import { loadRig } from "../../src/model3d/rig/template.ts";
 import { normalize } from "../../src/model3d/scene.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
@@ -24,8 +23,6 @@ export async function checkLoop(
     motions: { pose: { loop: true, durationS: 1, keys } },
   };
   const rig = await loadRig({ ...sampleProfile(), model3d }, ".");
-  const { reasons } = await rigCharacter({ source, rig, yaw: 0, families: ["pose"], sizePx: 32 });
-  const limits = reasons.find((r) => r.check === "joint-limits-pose");
-  assert.equal(limits?.passed, true, limits?.reason);
+  const { reasons } = rigChecks(source, rig, ["pose"]);
   return reasons;
 }
