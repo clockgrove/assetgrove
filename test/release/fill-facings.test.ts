@@ -220,8 +220,14 @@ for (const command of ["fill-facings", "generate-sheet"]) {
       if (perspective)
         await copyFile(join(w.bibleDir, "a.png"), join(w.bibleDir, "refs/perspective.png"));
       const spec = await json(files.spec);
-      if (command === "generate-sheet")
-        await writeFile(files.spec, JSON.stringify({ ...spec, animationFamily: "walk" }));
+      if (command === "generate-sheet") spec.animationFamily = "walk";
+      // Sheets use perspective but never send a composition as a layout. It can still supply style.
+      if (perspective)
+        spec.composition = {
+          image: "bible/b.png",
+          landmarks: [{ name: "gate", x: 32, y: 32, tolerance: 20 }],
+        };
+      await writeFile(files.spec, JSON.stringify(spec));
       const base = command === "generate-sheet" ? sheetArgs : args;
       const flags = [...base, "--provider-script", await script(w.dir, [png], join(w.dir, "log"))];
       const dry = await run(...flags, "--dry-run");

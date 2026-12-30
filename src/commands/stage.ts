@@ -181,9 +181,8 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const bibleFiles = styleBibleReads("bible", bible);
   const subjectPaths = await subjectReferencePaths(
     spec,
-    undefined,
     bible,
-    generator?.usesStillInputs === true,
+    generator?.usesStillInputs ? "still" : "other",
   );
   const imageOperations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image" || role === "edit")

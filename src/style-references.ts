@@ -376,23 +376,23 @@ export async function localStyleAssets(
 /** Subject files already sent by the request, excluded from its style references. */
 export async function subjectReferencePaths(
   spec: { value: AssetSpec; dir: string },
+  styleBible: { value: StyleBible; dir: string },
+  inputs: "still" | "sheet" | "other",
   biblePath?: string,
-  styleBible?: { value: StyleBible; dir: string },
-  usesStillInputs = true,
 ): Promise<string[]> {
   const paths: string[] = [];
   const subject = subjectOf(spec.value);
-  for (const r of Array.isArray(styleBible?.value.references) ? styleBible.value.references : []) {
+  for (const r of Array.isArray(styleBible.value.references) ? styleBible.value.references : []) {
     if (
       r.subject === subject &&
       r.role !== "perspective" &&
       (r.look === undefined || r.look === spec.value.look)
     )
-      paths.push(resolve(styleBible!.dir, r.path));
+      paths.push(resolve(styleBible.dir, r.path));
   }
-  if (usesStillInputs) {
-    if (typeof styleBible?.value.perspective === "string")
-      paths.push(resolve(styleBible.dir, styleBible.value.perspective));
+  if (inputs !== "other" && typeof styleBible.value.perspective === "string")
+    paths.push(resolve(styleBible.dir, styleBible.value.perspective));
+  if (inputs === "still") {
     const image = spec.value.composition?.image;
     if (typeof image === "string") paths.push(resolve(spec.dir, image));
   }
