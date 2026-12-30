@@ -19,6 +19,7 @@ import {
 test("rig keeps a dense thick quadruped within 4x stretch through idle, walk and a deep bend", async () => {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-thick-"));
   const template = quadrupedTemplate();
+  assert.ok(template.kind);
   for (const side of [-1, 1]) {
     const ear = side < 0 ? "ear_r" : "ear_l";
     template.joints.push(
@@ -74,6 +75,7 @@ test("a fallback ray exiting through a shared edge brings the head inside", () =
 
 function assertInsideTetrahedron(head: [number, number, number]) {
   const template = quadrupedTemplate();
+  assert.ok(template.kind);
   template.joints.find((j) => j.name === "head")!.rest = head;
   const facing = Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1);
   const indices = Uint32Array.of(0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3);
