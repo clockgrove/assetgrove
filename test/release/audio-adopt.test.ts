@@ -17,8 +17,8 @@ import {
   confirm,
   doc,
   pickedAudio,
-} from "../fixtures/audio-project.ts";
-import type { AudioProject } from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
+import type { AudioProject } from "../fixtures/audio-cli.ts";
 
 after(cleanAudioProjects);
 
@@ -40,11 +40,22 @@ const adopt = (p: AudioProject, card: string, original: string) => [
   ...["library", "adopt", card, "--original", original, "--target", p.target, "--json"],
 ];
 
-test("library adopt takes an edited WAV as the next version", async () => {
+test("library adopt checks an edited WAV before taking it as the next version", async (t) => {
   useAttended();
   const p = await audioProject();
   const { media, original, card } = await picked(p);
   const before = decodeAudio(new Uint8Array(await readFile(original)));
+  await t.test("refuses a WAV that breaks a check", async () => {
+    const stereo = deriveAudio(before, [before.channels[0]!, before.channels[0]!.map((v) => -v)]);
+    await writeFile(media, encodeWav(stereo));
+    const refused = await cli(adopt(p, card, original), p.target);
+    assert.equal(refused.code, 5, refused.stdout + refused.stderr);
+    const error = doc(refused)["error"];
+    assert.equal(error.code, "qa_found_nothing");
+    assert.match(error.message, /audio:format/);
+    assert.equal(sampleHash(stereo).length, 64);
+  });
+
   const edited = deriveAudio(
     before,
     before.channels.map((c) => c.map((v, i) => (i % 7 === 0 ? v * 0.97 : v) * 0.98)),
@@ -84,19 +95,4 @@ test("library adopt takes an edited WAV as the next version", async () => {
   const step = provenance.steps.find((s: { op: string }) => s.op === "human-edit");
   assert.deepEqual(step.inputs, [sampleHash(before)]);
   assert.deepEqual(step.outputs, [sampleHash(edited)]);
-});
-
-test("library adopt refuses an edited WAV that breaks a check", async () => {
-  useAttended();
-  const p = await audioProject();
-  const { media, original, card } = await picked(p);
-  const before = decodeAudio(new Uint8Array(await readFile(original)));
-  const stereo = deriveAudio(before, [before.channels[0]!, before.channels[0]!.map((v) => -v)]);
-  await writeFile(media, encodeWav(stereo));
-  const refused = await cli(adopt(p, card, original), p.target);
-  assert.equal(refused.code, 5, refused.stdout + refused.stderr);
-  const error = doc(refused)["error"];
-  assert.equal(error.code, "qa_found_nothing");
-  assert.match(error.message, /audio:format/);
-  assert.equal(sampleHash(stereo).length, 64);
 });

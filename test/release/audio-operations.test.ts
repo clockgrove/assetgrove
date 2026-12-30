@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { InputError } from "../../src/errors.ts";
 import { deriveAudio, frameCount, sampleHash } from "../../src/audio/engine.ts";
 import type { AudioItem } from "../../src/audio/engine.ts";
+import { AUDIO_IMPLEMENTATIONS } from "../../src/audio/operations.ts";
 import { integratedLoudness } from "../../src/audio/loudness.ts";
 import { runAudioOperation, runAudioRecipe } from "../../src/audio/run.ts";
 import { parseRecipe, runRecipe } from "../../src/transform/run.ts";
@@ -29,7 +30,7 @@ const recipeOf = (op: string, params: Record<string, unknown> = {}) =>
   parseRecipe({ steps: [{ op, params }] });
 
 test("each audio operation is one recipe step with one provenance step, params resolved", async () => {
-  const sound = item([tone(1)]);
+  const sound = item([tone(0.45)]);
   const cases: [string, Record<string, unknown>, Record<string, unknown>][] = [
     ["trim-silence", {}, { floorDb: -60, marginMs: 10 }],
     ["fade", {}, { inMs: 10, outMs: 10 }],
@@ -42,8 +43,8 @@ test("each audio operation is one recipe step with one provenance step, params r
     ["resample", { sampleRate: 22050 }, { sampleRate: 22050, converter: "sinc-best" }],
     [
       "loop",
-      { seconds: 0.5, crossfadeMs: 50, curve: "equal-power" },
-      { seconds: 0.5, crossfadeMs: 50, curve: "equal-power" },
+      { seconds: 0.3, crossfadeMs: 50, curve: "equal-power" },
+      { seconds: 0.3, crossfadeMs: 50, curve: "equal-power" },
     ],
   ];
   for (const [op, params, resolved] of cases) {
@@ -107,22 +108,22 @@ test("mono averages the channels and passes a mono sound through", async () => {
 });
 
 test("resample 48000 to 44100 changes the rate and the frame count", async () => {
-  const sound = item([tone(1, 48000), tone(1, 48000, 0.3)], 48000);
+  const sound = item([tone(0.05, 48000), tone(0.05, 48000, 0.3)], 48000);
   const { items, step } = await runAudioOperation([sound], {
     op: "resample",
     params: { sampleRate: 44100 },
   });
   assert.equal(items[0]!.sampleRate, 44100);
   assert.equal(items[0]!.channels.length, 2);
-  assert.ok(Math.abs(frameCount(items[0]!) - 44100) <= 2);
+  assert.ok(Math.abs(frameCount(items[0]!) - 2205) <= 2);
   assert.equal(step.report?.["from"], 48000);
-  assert.equal(step.report?.["framesIn"], 48000);
+  assert.equal(step.report?.["framesIn"], 2400);
   const same = await runAudioOperation(items, { op: "resample", params: { sampleRate: 44100 } });
   assert.deepEqual(same.step.outputs, same.step.inputs);
 });
 
 test("gain reaches the target and records the gain", async () => {
-  const sound = item([tone(4, 44100, 0.05)]);
+  const sound = item([tone(0.5, 44100, 0.05)]);
   const { items, step } = await runAudioOperation([sound], {
     op: "gain",
     params: { target: -16, truePeakCeiling: -1, encoderHeadroom: 1 },
@@ -208,10 +209,11 @@ test("loop lengths that are whole samples are not floored one frame short", asyn
     { params: { seconds: 0.7 }, frames: 30870 },
   ];
   for (const { params, frames } of cases) {
-    const { items } = await runAudioOperation([ramp(frames + 1000)], {
-      op: "loop",
-      params: { ...params, crossfadeMs: 10, curve: "equal-gain" },
-    });
+    const { items } = await AUDIO_IMPLEMENTATIONS["loop"]!(
+      ramp(frames + 1000),
+      { ...params, crossfadeMs: 10, curve: "equal-gain" },
+      {},
+    );
     assert.equal(frameCount(items[0]!), frames, JSON.stringify(params));
     const meta = items[0]!.meta["loop"] as Record<string, number>;
     assert.equal(meta["lengthFrames"], frames);

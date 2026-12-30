@@ -7,7 +7,7 @@
 import "../fixtures/env.ts";
 import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,13 +23,15 @@ import { audioGenerators, masterOf } from "../../src/audio/kinds.ts";
 import { InputError } from "../../src/errors.ts";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { planStage, stage } from "../../src/loop.ts";
+import { planStage, stage, type RunRecord } from "../../src/loop.ts";
 import { mediaOf } from "../../src/media.ts";
 import { planJobs } from "../../src/planning.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import { syntheticBibleMd, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 import { toneWav } from "../fixtures/wav.ts";
+
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const temporary: string[] = [];
@@ -386,20 +388,6 @@ export default {
   return path;
 })();
 
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
-
 async function files(spec: Record<string, unknown>) {
   const world = await syntheticWorld();
   temporary.push(world.dir);
@@ -472,7 +460,7 @@ test("a profile without audio.loudness is refused at stage and plan, naming the 
 
 test("developer settings carrying audio.loudness stage an audio kind on that profile", async () => {
   writeSettings({ audio: { loudness: LOUDNESS } });
-  const w = await files(SPECS["ambience"]!);
+  const w = await files({ ...SPECS["ambience"], loopS: 0.5 });
   const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
   assert.equal(dry.code, 0, dry.stdout + dry.stderr);
   assert.deepEqual(
@@ -511,10 +499,13 @@ test("Stable Audio provenance keeps the explicit call seed", async () => {
   assert.equal(provenance.calls[0]?.seed, 42);
   assert.equal(provenance.seed, 42);
 });
-test("rejected plan takes have no dollar cost", async () => {
-  const { run } = await stageOf(SPECS["sfx"]!);
-  run.rejections = [{ candidate: 2, reasons: [], costUsd: null }];
-  const spend = unusableSpend(run);
+test("rejected plan takes have no dollar cost", () => {
+  const run: Pick<RunRecord, "candidates" | "spentUsd" | "rejections"> = {
+    candidates: [],
+    spentUsd: 0,
+    rejections: [{ candidate: 2, reasons: [], costUsd: null }],
+  };
+  const spend = unusableSpend(run as RunRecord);
   assert.equal(spend.rejectedCandidates[0]?.costUsd, null);
   assert.equal(spend.rejectedCandidatesUsd, 0);
   assert.ok(!formatUnusableSpend(spend).join("\n").includes("c2 $"));

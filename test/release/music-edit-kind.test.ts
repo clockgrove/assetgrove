@@ -1,3 +1,4 @@
+import { sampleRate } from "../fixtures/long-tone.ts";
 import "../fixtures/env.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -5,16 +6,17 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { sha256 } from "../../src/request.ts";
-import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
-import type { AudioProject } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-cli.ts";
+import type { AudioProject } from "../fixtures/audio-cli.ts";
 import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
 
 // A scripted Lyria: a tone `delta.txt` seconds longer than asked; each request is logged.
 const SCRIPT = `import { appendFileSync, readFileSync } from "node:fs";
+const sampleRate = ${sampleRate};
 import { createHash } from "node:crypto";
-import { toneWav } from "${new URL("../fixtures/wav.ts", import.meta.url).pathname}";
+import { toneWav } from "${new URL("../fixtures/wav.ts", import.meta.url).href}";
 export default {
   paid: true,
   image() { throw new Error("no image call"); },
@@ -25,13 +27,13 @@ export default {
     const inputs = (request.inputAudio ?? []).map((i) => ({
       mediaType: i.mediaType, sha256: createHash("sha256").update(i.bytes).digest("hex") }));
     appendFileSync(dir + "/requests.jsonl", JSON.stringify({ durationS: request.durationS, prompt: request.prompt, inputs }) + "\\n");
-    const length = Math.round((request.durationS + delta) * 44100);
-    return { audio: { mediaType: "audio/wav", bytes: toneWav({ channels: 2, length }) }, costUsd: 0.1 };
+    const length = Math.round((request.durationS + delta) * sampleRate);
+    return { audio: { mediaType: "audio/wav", bytes: toneWav({sampleRate, channels: 2, length }) }, costUsd: 0.1 };
   },
 };
 `;
 
-const PARENT_FRAMES = 45 * 44100;
+const PARENT_FRAMES = 45 * sampleRate;
 let p: AudioProject;
 let parentHash: string;
 const hashes: Record<string, string> = {};
@@ -53,13 +55,16 @@ async function master(
 }
 
 before(async () => {
-  p = await audioProject();
-  parentHash = await master("parent", toneWav({ channels: 2, length: PARENT_FRAMES }));
-  await master("short", toneWav({ channels: 2, length: 2 * 44100 }));
-  await writeFile(join(p.dir, "masters", "stray.wav"), toneWav({ channels: 2, length: 5 * 44100 }));
+  p = await audioProject({ sampleRate });
+  parentHash = await master("parent", toneWav({ sampleRate, channels: 2, length: PARENT_FRAMES }));
+  await master("short", toneWav({ sampleRate, channels: 2, length: 2 * sampleRate }));
+  await writeFile(
+    join(p.dir, "masters", "stray.wav"),
+    toneWav({ sampleRate, channels: 2, length: 5 * sampleRate }),
+  );
   await master(
     "other",
-    toneWav({ channels: 2, length: 5 * 44100 }),
+    toneWav({ sampleRate, channels: 2, length: 5 * sampleRate }),
     "assetgrove/0.2.0 via scripted:audio:other",
   );
   await writeFile(join(p.dir, "script.ts"), SCRIPT);

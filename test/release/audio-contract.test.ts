@@ -26,8 +26,8 @@ import {
   confirm,
   doc,
   pickedAudio,
-} from "../fixtures/audio-project.ts";
-import type { AudioProject, Doc } from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
+import type { AudioProject, Doc } from "../fixtures/audio-cli.ts";
 import { decodeOpus } from "../fixtures/opus-decode.ts";
 
 after(cleanAudioProjects);
@@ -172,22 +172,19 @@ test("pick of a music loop writes the contract fields and an Opus and a Vorbis r
   assert.equal(vorbisFrames, 44100);
 });
 
-test("a profile without audio.delivery hands off the master alone, as before", async () => {
+test("a variant set's members are named against the sfx loudness, and a member outside it is reported", async (t) => {
   useAttended();
   const p = await project();
   await pickedAudio(p, footstep(1));
-  const out = await outputOf(p, "footstep-01");
-  assert.deepEqual(out["renditions"], []);
-  assert.equal(out["masterInSourceOnly"], false);
-  assert.equal(out["loudness"]["measure"], "momentary-max");
-  assert.equal(out["loop"], undefined, "a one-shot has no loop");
-  assert.equal(out["channels"], 1);
-});
+  await t.test("a profile without audio.delivery hands off the master alone", async () => {
+    const out = await outputOf(p, "footstep-01");
+    assert.deepEqual(out["renditions"], []);
+    assert.equal(out["masterInSourceOnly"], false);
+    assert.equal(out["loudness"]["measure"], "momentary-max");
+    assert.equal(out["loop"], undefined, "a one-shot has no loop");
+    assert.equal(out["channels"], 1);
+  });
 
-test("a variant set's members are named against the sfx loudness, and a member outside it is reported", async () => {
-  useAttended();
-  const p = await project();
-  await pickedAudio(p, footstep(1));
   const second = await pickedAudio(p, footstep(2));
   const out2 = await outputOf(p, "footstep-02");
   assert.equal(out2["variantSet"]["subject"], "footstep");

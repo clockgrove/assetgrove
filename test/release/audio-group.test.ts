@@ -16,7 +16,7 @@ import {
   LOUDNESS,
   pickAudio,
   pickedAudio,
-} from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
 
 import { localMarkOf } from "../../src/local-use.ts";
 import { markLocal } from "../fixtures/local-mark.ts";
@@ -207,7 +207,7 @@ test("voiceGroup refuses continuous recordings", async () => {
 
 test("voiceGroup extends a picked walk repeatably at zero cost", async () => {
   useAttended();
-  const p = await audioProject();
+  const p = await audioProject({ sampleRate: 16000 });
   const item = decodeAudio(toneWav({ length: 44100 }));
   for (const start of [8820, 26460]) item.channels[0]!.fill(0, start, start + 8820);
   const wav = join(p.dir, "steps.wav");
@@ -301,7 +301,7 @@ test("voiceGroup shifts pitch in either direction without moving the second burs
 
 test("voiceGroup stages a repeatable zero-spend master and hands off checked audio with take rights", async () => {
   useAttended();
-  const p = await audioProject({ channels: { sfx: "stereo" } });
+  const p = await audioProject({ sampleRate: 16000, channels: { sfx: "stereo" } });
   const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
   profile.manifest.output = "{{output}}";
   await writeFile(p.profilePath, JSON.stringify(profile));
@@ -364,7 +364,7 @@ test("voiceGroup stages a repeatable zero-spend master and hands off checked aud
 
 async function mixedGroup(mark: string) {
   useAttended();
-  const p = await audioProject();
+  const p = await audioProject({ sampleRate: 16000 });
   const spec = { kind: "sfx", brief: "a call", maxDurationS: 1 };
   const wav = join(p.dir, "call.wav");
   await writeFile(wav, toneWav({ length: 32000 }));

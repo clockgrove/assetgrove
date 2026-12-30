@@ -27,7 +27,7 @@ import type { Clearance } from "../../src/runs/journal.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { SpendLedger, readHolds } from "../../src/spend.ts";
-import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-cli.ts";
 
 after(cleanAudioProjects);
 
@@ -320,7 +320,7 @@ function audioSpend(profilePath: string) {
 test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track Lyria made long keeps its MP3 by hash, its master is cut to 45 s at the profile's rate and names Lyria's manifest as an ingredient, and library check passes", async () => {
   await useSigning({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
   useAttended();
-  const p = await audioProject();
+  const p = await audioProject({ sampleRate: 8000 });
   // The tone's frames 46 times over (it has no Xing frame or tags): about 47.5 s, as Lyria runs long.
   const long = new Uint8Array(Buffer.concat(Array.from({ length: 46 }, () => TONE)));
   const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
@@ -374,7 +374,7 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
   assert.equal(sha256.length, 64);
   assert.deepEqual(
     [source.mediaType, source.sampleRate, source.channels, candidate.fields.audio.sampleRate],
-    ["audio/mpeg", 48000, 2, 44100],
+    ["audio/mpeg", 48000, 2, 8000],
   );
   // Cut at a zero crossing at most 10 ms before 45 s; the provider's length is kept beside it.
   assert.ok(source.durationS > 47, String(source.durationS));
@@ -412,7 +412,7 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
   const picked = await cli(pick, p.target);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   const wav = new Uint8Array(await readFile(join(p.target, "assets", "theme.wav")));
-  assert.equal(decodeAudio(wav).sampleRate, 44100);
+  assert.equal(decodeAudio(wav).sampleRate, 8000);
   const credentials = await readCredentials(wav, "audio/wav");
   assert.deepEqual([credentials?.state, credentials?.failures], ["Valid", []]);
   assert.deepEqual(

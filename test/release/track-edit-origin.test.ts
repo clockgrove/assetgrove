@@ -1,5 +1,6 @@
+import { LONG_TONE, sampleRate } from "../fixtures/long-tone.ts";
 import "../fixtures/env.ts";
-import { useAttended, writeSettings } from "../fixtures/env.ts";
+import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,16 +13,11 @@ import {
 } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
-import {
-  AUDIO_SCRIPT,
-  audioProject,
-  cleanAudioProjects,
-  confirm,
-  pickAudio,
-} from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, confirm, pickAudio } from "../fixtures/audio-cli.ts";
 import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
+approve(LONG_TONE);
 
 for (const [source, edit, expected] of [
   ["human", ["--extend", "10"], types.composite],
@@ -32,9 +28,9 @@ for (const [source, edit, expected] of [
   test(`edit-track ${edit[0]} of master marked ${source} labels the file, record, card and credits`, async () => {
     writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
     useAttended();
-    const p = await audioProject();
+    const p = await audioProject({ sampleRate });
     const track = join(p.dir, "theme.wav");
-    const tone = toneWav({ channels: 2, length: 45 * 44100 });
+    const tone = toneWav({ sampleRate, channels: 2, length: 45 * sampleRate });
     const bytes = embedDigitalSourceType(tone, "audio/wav", types[source]);
     await writeFile(track, bytes);
     // The route qualifies the parent for editing. Its file supplies the source type.
@@ -66,7 +62,7 @@ lock:
       "--runs",
       p.runs,
       "--provider-script",
-      AUDIO_SCRIPT,
+      LONG_TONE,
       "--json",
     ];
     const asked = await cli(args);

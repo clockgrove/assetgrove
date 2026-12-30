@@ -7,7 +7,7 @@ import "../fixtures/env.ts";
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
@@ -23,8 +23,8 @@ import {
   cli,
   doc,
   pickedAudio,
-} from "../fixtures/audio-project.ts";
-import type { AudioProject } from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
+import type { AudioProject } from "../fixtures/audio-cli.ts";
 
 after(cleanAudioProjects);
 
@@ -124,23 +124,6 @@ async function audit(p: AudioProject, ...more: string[]) {
   );
 }
 
-test("local-loudness needs no confirmation or spend with a project bible", async () => {
-  useAttended();
-  const p = await audioProject();
-  for (const n of [1, 2]) await pickedAudio(p, spec(n));
-  const dir = join(p.target, ".assetgrove");
-  await mkdir(join(dir, "art-direction"), { recursive: true });
-  await copyFile(p.profilePath, join(dir, "profile.json"));
-  const bible = structuredClone(BIBLE_PRESETS["cozy-storybook"]!);
-  bible.referenceLicense = "NOASSERTION";
-  bible.world = "Synthetic";
-  await writeFile(join(dir, "art-direction", "BIBLE.md"), serializeBible(bible, AUDIT_BIBLE_PROSE));
-
-  const run = await audit(p, "--checks", "loudness");
-  assert.equal(run.code, 0, run.stdout + run.stderr);
-  assert.equal(doc(run).spentUsd, 0);
-});
-
 test("audit's loudness check passes a variant set and fails the member 6 dB quieter", async () => {
   useAttended();
   const p = await audioProject();
@@ -210,12 +193,29 @@ test("audit's loudness check passes a variant set and fails the member 6 dB quie
   assert.equal(doc(tighter).loudness[0].spreadLu, 0);
 });
 
-test("audit passes a variant set of one-shots under 400 ms, judged by true peak alone", async () => {
+test("audit passes a variant set of one-shots under 400 ms, judged by true peak alone", async (t) => {
   useAttended();
   const p = await audioProject();
   for (const n of [1, 2]) await pickedAudio(p, spec(n));
-  await mkdir(join(p.target, ".assetgrove"), { recursive: true });
-  await copyFile(p.profilePath, join(p.target, ".assetgrove", "profile.json"));
+  const dir = join(p.target, ".assetgrove");
+  await mkdir(dir, { recursive: true });
+  await copyFile(p.profilePath, join(dir, "profile.json"));
+  await t.test("local-loudness needs no confirmation or spend with a project bible", async () => {
+    await mkdir(join(dir, "art-direction"), { recursive: true });
+    const bible = structuredClone(BIBLE_PRESETS["cozy-storybook"]!);
+    bible.referenceLicense = "NOASSERTION";
+    bible.world = "Synthetic";
+    await writeFile(
+      join(dir, "art-direction", "BIBLE.md"),
+      serializeBible(bible, AUDIT_BIBLE_PROSE),
+    );
+
+    const run = await audit(p, "--checks", "loudness");
+    assert.equal(run.code, 0, run.stdout + run.stderr);
+    assert.equal(doc(run).spentUsd, 0);
+  });
+
+  await unlink(join(dir, "art-direction", "BIBLE.md"));
   // Cut each member to 0.25 s: integrated and momentary loudness are undefined for such a clip.
   for (const id of ["footstep-01", "footstep-02"]) {
     const file = wavOf(p.target, id);

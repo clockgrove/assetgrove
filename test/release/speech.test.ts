@@ -13,7 +13,7 @@ import {
   doc,
   pickAudio,
   LOUDNESS,
-} from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
 import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
 import { resolveRoute } from "../../src/routes.ts";
 import { speechPrice } from "../../src/audio/speech-price.ts";

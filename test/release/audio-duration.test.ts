@@ -4,16 +4,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { pathToFileURL } from "node:url";
 import { CORE_ADAPTERS, scriptedAdapter } from "../../src/providers/adapter.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import tone from "../fixtures/audio-script.ts";
+import { sampleRate } from "../fixtures/long-tone.ts";
 import { defaultRoutes, resolveRoute, STABILITY_DEFAULT_ROUTES } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
 import { useSigning } from "../fixtures/signing.ts";
 
 after(cleanAudioProjects);
@@ -23,13 +23,27 @@ const track = (durationS: number) => ({ kind: "music", form: "track", durationS 
 const effect = (maxDurationS: number) => ({ kind: "sfx", maxDurationS });
 const ledger = () => (existsSync(ledgerPath) ? readFileSync(ledgerPath, "utf8") : "");
 
+async function project(valid = false, cost = 0) {
+  const p = await audioProject({ sampleRate });
+  const script = join(p.dir, "paid.ts");
+  await writeFile(
+    script,
+    `import tone from "${new URL("../fixtures/long-tone.ts", import.meta.url).href}";
+    export default { ...tone, paid:true, audio(req) { ${valid ? "" : 'throw new Error("unexpected call");'} return {...tone.audio(req), costUsd:${cost}}; } };`,
+  );
+  approve(script);
+  await useSigning();
+  return { p, script };
+}
+
 // Resolve the provider's actual route, then serve it offline with paid scripted calls.
 async function stage(
+  { p, script }: Awaited<ReturnType<typeof project>>,
   provider: string,
   model: string | undefined,
   spec: object,
   dry: boolean,
-  { valid, exact }: { valid?: boolean; exact?: number } = {},
+  exact?: number,
 ) {
   const adapter = CORE_ADAPTERS.find((a) => a.id === provider)!;
   const audio = resolveRoute(
@@ -37,15 +51,6 @@ async function stage(
     "audio",
     [{ id: provider, adapter, settings: {} }],
   );
-  const p = await audioProject();
-  const script = join(p.dir, "paid.ts");
-  await writeFile(
-    script,
-    `import tone from "${pathToFileURL(AUDIO_SCRIPT).href}";
-    export default { ...tone, paid:true, audio(req) { ${valid ? "" : 'throw new Error("unexpected call");'} return {...tone.audio(req), costUsd:${audio.estimatedCostUsd}}; } };`,
-  );
-  approve(script);
-  await useSigning();
   const defaults = scriptedAdapter.defaultRoutes!;
   const range = audio.audioModel ?? audio.audioDuration;
   if (exact !== undefined) {
@@ -118,16 +123,17 @@ for (const [name, provider, model, examples] of [
 ] as const) {
   for (const dry of [true, false])
     test(`${name} ${dry ? "dry run" : "stage"} refuses impossible lengths before spend`, async () => {
+      const world = await project();
       const before = ledger();
       for (const [spec, asked, bound] of examples) {
-        const r = await stage(provider, model, spec, dry);
+        const r = await stage(world, provider, model, spec, dry);
         assert.deepEqual([r.code, r.doc.error?.code], [2, "invalid_input"], r.detail);
         if (provider !== "codex-sound") {
           const numbers = r.doc.error.message.match(/\d+(?:\.\d+)?/g) ?? [];
           for (const value of [asked, bound]) assert.ok(numbers.includes(String(value)), r.detail);
           assert.equal(asked < bound ? r.range?.minDurationS : r.range?.maxDurationS, bound);
           // A route accepting only the expected length also checks the planner's loop overlap.
-          const exact = await stage(provider, model, spec, true, { exact: asked });
+          const exact = await stage(world, provider, model, spec, true, asked);
           assert.equal(exact.code, 0, exact.detail);
         }
         assert.equal(ledger(), before);
@@ -144,11 +150,12 @@ for (const [provider, model, spec, estimate] of [
   const seeded = provider === "stability";
   test(`${model ?? provider} fits ${seeded ? "seeded " : ""}audio at the original estimate`, async () => {
     const input = seeded ? { ...spec, seed: 42 } : spec;
-    const dry = await stage(provider, model, input, true);
+    const world = await project(true, estimate);
+    const dry = await stage(world, provider, model, input, true);
     assert.equal(dry.code, 0, dry.detail);
     const job = dry.doc.jobs.find((j: { operation: string }) => j.operation === "audio");
     assert.equal(job.estimatedCostUsd, estimate);
-    const made = await stage(provider, model, input, false, { valid: true });
+    const made = await stage(world, provider, model, input, false);
     assert.equal(made.code, 0, made.detail);
     const run = JSON.parse(readFileSync(join(made.doc.runDir, "run.json"), "utf8"));
     const [call] = run.candidates[0].provenance.calls;

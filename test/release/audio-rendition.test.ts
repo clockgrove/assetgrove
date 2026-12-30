@@ -1,14 +1,12 @@
 import { useSigning } from "../fixtures/signing.ts";
 import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { OggVorbisDecoder } from "@wasm-audio-decoders/ogg-vorbis";
 import { encodeWav } from "../../src/audio/engine.ts";
 import type { AudioItem } from "../../src/audio/engine.ts";
@@ -26,8 +24,6 @@ import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata
 import { buildRendition } from "../../src/transform/rendition.ts";
 import { gitTarget } from "../fixtures/git.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const temporary: string[] = [];
 after(async () => {
   await Promise.all(temporary.map((d) => rm(d, { recursive: true, force: true })));
@@ -43,8 +39,8 @@ const MODELS = ["stable-audio-2.5"];
 function master(freq = 440): Uint8Array {
   const rate = 44100;
   const tone = (f: number) => {
-    const out = new Float64Array(rate);
-    for (let i = 0; i < rate; i++) out[i] = 0.3 * Math.sin((2 * Math.PI * f * i) / rate);
+    const out = new Float64Array(rate / 10);
+    for (let i = 0; i < out.length; i++) out[i] = 0.3 * Math.sin((2 * Math.PI * f * i) / rate);
     return out;
   };
   const item: AudioItem = {
@@ -76,7 +72,7 @@ async function project(quality = 4) {
   const bytes = master();
   const source = join(dir, "picked.wav");
   await writeFile(source, bytes);
-  return { dir, recipes, source, bytes, signer: await developmentSigner(join(dir, "state")) };
+  return { dir, recipes, source, bytes };
 }
 
 interface OggOutput {
@@ -96,7 +92,7 @@ test("an Ogg rendition records the master hash, its own hash and the resolved re
     sourceSha256: sha256Hex(p.bytes),
     out: join(p.dir, "out"),
     name: "loop",
-    signer: p.signer,
+    signer: await developmentSigner(join(p.dir, "state")),
   };
   const built = await buildRendition(options);
   const output = built.record.outputs[0] as unknown as OggOutput;
@@ -139,7 +135,7 @@ test("an Ogg rendition records the master hash, its own hash and the resolved re
   const decoded = await decoder.decodeFile(ogg);
   decoder.free();
   assert.deepEqual(decoded.errors, []);
-  assert.equal(decoded.samplesDecoded, 44100);
+  assert.equal(decoded.samplesDecoded, 4410);
 
   // Unchanged master and recipe: the same rendition, byte for byte, sidecar included.
   const again = await buildRendition(options);
@@ -184,7 +180,7 @@ test("an audio rendition takes only audio operations, and an image one only rast
       source: p.source,
       sourceSha256: sha256Hex(p.bytes),
       out: join(p.dir, "out"),
-      signer: p.signer,
+      signer: await developmentSigner(join(p.dir, "state")),
     }),
     /only audio operations: flip/,
   );
@@ -206,11 +202,8 @@ test("an audio rendition takes only audio operations, and an image one only rast
   );
 });
 
-test("the rendition CLI writes the Ogg and its sidecar with the settings' signer", async () => {
-  await useSigning();
-  const p = await project();
-  const { stdout } = await exec(process.execPath, [
-    CLI,
+async function rendition(p: Awaited<ReturnType<typeof project>>, ...extra: string[]) {
+  const { stdout, stderr, code } = await cli([
     "rendition",
     "--recipes",
     p.recipes,
@@ -223,12 +216,19 @@ test("the rendition CLI writes the Ogg and its sidecar with the settings' signer
     "--out",
     join(p.dir, "out"),
     "--json",
+    ...extra,
   ]);
-  const result = JSON.parse(stdout) as { outputs: OggOutput[]; digest: string };
-  const output = result.outputs[0]!;
-  assert.equal(output.mediaType, "audio/ogg");
-  const ogg = new Uint8Array(await readFile(output.path));
-  const manifest = new Uint8Array(await readFile(output.contentCredentials!.path));
+  assert.equal(code, 0, stdout + stderr);
+  return (JSON.parse(stdout) as { outputs: OggOutput[] }).outputs[0]!;
+}
+
+test("the rendition CLI signs the Ogg with the settings' signer and preview reports the same sidecar", async () => {
+  await useSigning();
+  const p = await project();
+  const built = await rendition(p);
+  assert.equal(built.mediaType, "audio/ogg");
+  const ogg = new Uint8Array(await readFile(built.path));
+  const manifest = new Uint8Array(await readFile(built.contentCredentials!.path));
   assert.equal(
     await sidecarCredentialProblem("sidecar", manifest, ogg, {
       digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
@@ -236,71 +236,26 @@ test("the rendition CLI writes the Ogg and its sidecar with the settings' signer
     }),
     undefined,
   );
+  const onDisk = sha256Hex(manifest);
+  assert.equal(built.contentCredentials!.sha256, onDisk);
+  const again = await rendition(p, "--preview");
+  assert.equal(again.contentCredentials!.path, built.contentCredentials!.path);
+  assert.equal(again.contentCredentials!.sha256, onDisk);
+  assert.equal(again.sha256, built.sha256);
 });
 
-test("a rendition preview writes nothing, the development certificate included, and reports the sidecar on disk", async () => {
+test("a rendition preview writes nothing, the development certificate included, and an unsigned build has no sidecar", async () => {
   const p = await project();
   const certificate = join(stateDir, DEVELOPMENT_DIR);
   await rm(certificate, { recursive: true, force: true });
   const out = join(p.dir, "out");
-  const run = async (...extra: string[]) => {
-    const { stdout } = await exec(process.execPath, [
-      CLI,
-      "rendition",
-      "--recipes",
-      p.recipes,
-      "--recipe",
-      "ogg",
-      "--source",
-      p.source,
-      "--source-sha256",
-      sha256Hex(p.bytes),
-      "--out",
-      out,
-      "--json",
-      ...extra,
-    ]);
-    return (JSON.parse(stdout) as { outputs: OggOutput[] }).outputs[0]!;
-  };
-  const planned = await run("--preview");
+  const planned = await rendition(p, "--preview");
   assert.equal(existsSync(certificate), false);
   assert.equal(existsSync(out), false);
   assert.equal(planned.contentCredentials?.sha256, undefined);
   assert.equal(planned.contentCredentials, undefined);
-  assert.equal((await run()).contentCredentials, undefined);
+  assert.equal((await rendition(p)).contentCredentials, undefined);
   assert.equal(existsSync(certificate), false);
-});
-
-test("a rendition preview after a build reports the sidecar already on disk", async () => {
-  await useSigning();
-  const p = await project();
-  const out = join(p.dir, "out");
-  const run = async (...extra: string[]) => {
-    const { stdout } = await exec(process.execPath, [
-      CLI,
-      "rendition",
-      "--recipes",
-      p.recipes,
-      "--recipe",
-      "ogg",
-      "--source",
-      p.source,
-      "--source-sha256",
-      sha256Hex(p.bytes),
-      "--out",
-      out,
-      "--json",
-      ...extra,
-    ]);
-    return (JSON.parse(stdout) as { outputs: OggOutput[] }).outputs[0]!;
-  };
-  const built = await run();
-  const onDisk = sha256Hex(new Uint8Array(await readFile(built.contentCredentials!.path)));
-  assert.equal(built.contentCredentials!.sha256, onDisk);
-  const again = await run("--preview");
-  assert.equal(again.contentCredentials!.path, built.contentCredentials!.path);
-  assert.equal(again.contentCredentials!.sha256, onDisk);
-  assert.equal(again.sha256, built.sha256);
 });
 
 test("a target asks for an Ogg of a library master through deliver, and gets it with its sidecar", async () => {
@@ -337,7 +292,8 @@ test("a target asks for an Ogg of a library master through deliver, and gets it 
     }),
   );
   const out = join(p.dir, "game");
-  const first = await planDelivery({ selection, out, signer: p.signer });
+  const signer = await developmentSigner(join(p.dir, "state"));
+  const first = await planDelivery({ selection, out, signer });
   assert.deepEqual(first.problems, []);
   const item = first.manifest.items[0]!;
   assert.equal(item.mezzanine.sha256, sha256Hex(p.bytes));
@@ -353,7 +309,7 @@ test("a target asks for an Ogg of a library master through deliver, and gets it 
   assert.deepEqual(markProblems("wind.ogg", ogg, "audio/ogg", expected), []);
   assert.equal(await sidecarCredentialProblem("wind.c2pa", manifest, ogg, expected), undefined);
   // Repeating the selection reproduces the same files: the sidecar is kept, not re-signed.
-  const second = await planDelivery({ selection, out, signer: p.signer });
+  const second = await planDelivery({ selection, out, signer });
   assert.deepEqual(second.problems, []);
   assert.deepEqual(new Uint8Array(await readFile(join(out, "audio", "wind.c2pa"))), manifest);
 });
