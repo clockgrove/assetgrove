@@ -43,6 +43,12 @@ export function safeSegment(name: string): string {
   );
 }
 
+/** Pick writes sidecars beside the media. */
+export function checkSidecarName(name: string): void {
+  if (name === "" || /[\\/]/.test(name) || name.includes(".."))
+    throw new InputError(`sidecar name "${name}" must be a bare file name`);
+}
+
 /** Windows device names, which name no file with or without an extension. */
 const RESERVED_NAME =
   /^(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(\..*)?$/i;
