@@ -4,8 +4,6 @@
  */
 import "../fixtures/env.ts";
 import { pickStill as layoutPick } from "../fixtures/layout-pick.ts";
-import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import variantScript from "../fixtures/script-variant.ts";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
@@ -25,7 +23,12 @@ import {
 import type { AssetSpec } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
-import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import {
+  syntheticWorld,
+  writeStyleBible,
+  scriptedProvider,
+  drawSubject,
+} from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
 delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
@@ -55,8 +58,9 @@ interface Library {
 
 const stillSpec = (assetId: string): AssetSpec => ({ kind: "still", assetId, subject: "fern" });
 
-function pickStill(world: World, assetId: string, script?: typeof variantScript): Promise<Doc> {
-  return layoutPick(world, stillSpec(assetId), script && new ScriptedProvider(script));
+const variant = () => drawSubject(128, 0, [230, 236, 245]);
+function pickStill(world: World, assetId: string, drawFrame?: typeof variant): Promise<Doc> {
+  return layoutPick(world, stillSpec(assetId), scriptedProvider({ drawFrame }));
 }
 
 /** A Git target with media mapped to LFS and a library of the named assets, built by picks. */
@@ -135,7 +139,7 @@ test("1329-5-809 a hash-named manifest needs media with the matching bytes", asy
   const l = await library([]);
   l.world.profile.layout.manifest = "manifests/{{output.sha256}}.json";
   await pickStill(l.world, "lantern");
-  await pickStill(l.world, "torch", variantScript);
+  await pickStill(l.world, "torch", variant);
   const png = join(dir(l), "lantern.png");
   const hash = createHash("sha256")
     .update(await readFile(png))
@@ -533,7 +537,7 @@ test("a pick whose profile embeds provenance in the manifest, over a version wit
   // first version's provenance file stays beside the media.
   l.world.bible.version = "synthetic-2";
   (l.world.profile.manifest as Doc)["provenance"] = "{{provenance}}";
-  const out = await pickStill(l.world, "lantern", variantScript);
+  const out = await pickStill(l.world, "lantern", variant);
   assert.equal(out["library"].version, 2);
   assert.deepEqual(JSON.parse(await text(beside)), stale);
   const manifest = JSON.parse(await text(join(l.target, "manifests", "lantern.json"))) as Doc;
