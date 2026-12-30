@@ -1,11 +1,10 @@
 import "../fixtures/env.ts";
 import { approve, ledgerPath, useAttended, useHeadless } from "../fixtures/env.ts";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cardAcceptCommand } from "../../src/commands/card.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
@@ -17,33 +16,17 @@ import { canonicalJson, sha256Hex } from "../../src/library/canonical.ts";
 import { readProposal } from "../../src/library/suggestions.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { SUMMARY } from "../fixtures/describe-script.ts";
-import { fixtureLibrary } from "../fixtures/library.ts";
+import { fixtureLibrary } from "../fixtures/release-library.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
 approve(script);
-const dirs: string[] = [];
-after(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 async function cli(...args: string[]): Promise<Doc> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args, "--json"],
-      { cwd: root, env },
-      (_error, stdout, stderr) => {
-        try {
-          resolve(JSON.parse(stdout) as Doc);
-        } catch {
-          reject(new Error(stdout + stderr));
-        }
-      },
-    );
-    child.stdin?.end();
-  });
+  const { stdout } = await runCli([...args, "--json"]);
+  return JSON.parse(stdout) as Doc;
 }
 const calls = () =>
   existsSync(ledgerPath)
@@ -53,7 +36,6 @@ const calls = () =>
     : 0;
 function library(vocabulary = true) {
   const lib = fixtureLibrary();
-  dirs.push(lib.dir);
   unlinkSync(join(lib.root, "escape.md"));
   unlinkSync(join(lib.root, "escape.review.json"));
   writeFileSync(

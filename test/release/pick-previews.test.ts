@@ -12,7 +12,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { test } from "node:test";
+import { before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest } from "@modelcontextprotocol/client";
@@ -146,9 +146,17 @@ function namesPreviews(message: string, previews: PickPreview[]): void {
   assert.deepEqual(lines, [expected]);
 }
 
+let w: Awaited<ReturnType<typeof world>>;
+let fern: Awaited<ReturnType<typeof turnaround>>;
+let moss: typeof fern;
+before(async () => {
+  w = await world();
+  fern = await turnaround(w, "fern");
+  moss = await turnaround(w, "moss");
+});
+
 test("a turnaround pick's previews are each passing candidate's views above the photos it was made from, named in the form", async () => {
-  const w = await world();
-  const run = await turnaround(w, "fern");
+  const run = fern;
   // The run's result lists what the agent sends before calling pick; c2 failed, so only c1's.
   const previews = run.previews ?? [];
   assert.deepEqual(
@@ -246,9 +254,6 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
 });
 
 test("a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
-  const w = await world();
-  const fern = await turnaround(w, "fern");
-  const moss = await turnaround(w, "moss");
   const { request } = await pickBatchRequest([
     { run: fern.runDir, candidate: "c1" },
     { run: moss.runDir, candidate: "c1" },
@@ -266,9 +271,6 @@ test("a batch of turnaround picks shows each entry's style-bible rewrite; the re
 });
 
 test("a turnaround batch with no final field says once, in the form or its formUnshown, that its entries set an identity lock", async () => {
-  const w = await world();
-  const fern = await turnaround(w, "fern");
-  const moss = await turnaround(w, "moss");
   const reason = notFinalLine("turnaround")!;
   for (const [entries, at] of [
     [[{ run: fern.runDir, candidate: "c1" }], "Entry 1"],

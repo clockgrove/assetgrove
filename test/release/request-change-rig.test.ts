@@ -1,3 +1,4 @@
+import { reuseWorld } from "../fixtures/release-library.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, realpath, writeFile } from "node:fs/promises";
@@ -6,6 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { pick } from "../../src/handoff.ts";
 import { sha256 } from "../../src/request.ts";
 import { requestDigest } from "../../src/runs/plan.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -21,13 +23,10 @@ async function run(...args: string[]) {
   return JSON.parse(r.stdout);
 }
 
-async function project(t: TestContext, rigged = true) {
+async function seedProject(rigged: boolean) {
   const world = await syntheticWorld();
   const dir = await realpath(world.dir);
   const target = gitTarget(join(dir, "game"));
-  const cwd = process.cwd();
-  process.chdir(target);
-  t.after(() => process.chdir(cwd));
   const name = rigged ? "model3d-quadruped" : "model3d";
   const script = fileURLToPath(new URL(`../fixtures/${name}-script.ts`, import.meta.url));
   approve(script);
@@ -81,18 +80,62 @@ async function project(t: TestContext, rigged = true) {
   const common = ["--bible", bible, "--runs", runs, "--provider-script", script];
   const base = [...common, "--spec", spec, "--profile", profile];
   const stage = ["stage", ...base, "--candidates", "1"];
-  const staged = await run(...stage);
-  await run("pick", "--run", staged.runDir, "--candidate", "c1", "--target", target);
-  const card = join(target, "characters/fern/fern.md");
-  const region = ["--region", "0,0,40,40 view 2 : darker ear tips", "--round", "1"];
-  const change = (...extra: string[]) =>
-    run("request-change", card, ...common, "--candidates", "1", ...region, ...extra);
-  return { template, change, stage, base, staged, card, common, region };
+  const cwd = process.cwd();
+  process.chdir(target);
+  try {
+    const staged = await run(...stage);
+    await pick({ runDir: staged.runDir, candidateId: "c1", targetDir: target });
+    const card = join(target, "characters/fern/fern.md");
+    const region = ["--region", "0,0,40,40 view 2 : darker ear tips", "--round", "1"];
+    return { world, target, script, template, stage, base, staged, card, common, region };
+  } finally {
+    process.chdir(cwd);
+  }
 }
 
-test("an edited joint starts another view change with the new template", async (t) => {
+const riggedProject = reuseWorld(() => seedProject(true));
+const unriggedProject = reuseWorld(() => seedProject(false));
+
+async function project(t: TestContext, restore = riggedProject) {
+  const data = await restore();
+  const { target, script, card, common, region } = data;
+  approve(script);
+  const cwd = process.cwd();
+  process.chdir(target);
+  t.after(() => process.chdir(cwd));
+  const change = (...extra: string[]) =>
+    run("request-change", card, ...common, "--candidates", "1", ...region, ...extra);
+  return { ...data, change };
+}
+
+test("stage, look-dev and view changes track rig inputs", async (t) => {
+  const { template, stage, base, staged, change } = await project(t);
+  const model = join(staged.runDir, staged.candidates[0].file);
+  const provenance = join(staged.runDir, "run.json");
+  const look = ["look-dev", ...base, "--model", model, "--provenance", provenance];
+  for (const plan of [
+    () => run(...stage, "--dry-run"),
+    () => run(...look, "--dry-run"),
+    () => change("--dry-run"),
+  ]) {
+    const { inputs } = await plan();
+    assert.equal(inputs["profile/model3d.rig.template"], await hash(template));
+    assert.equal(inputs["profile/model3d.gaits.walk"], await hash(gaitFile));
+  }
+});
+
+test("a view change reuses the run until a joint changes", async (t) => {
   const { template, change } = await project(t);
+  const generate = t.mock.method(ScriptedProvider.prototype, "generateModel");
+  const decide = t.mock.method(ScriptedProvider.prototype, "decide");
   const first = await change();
+  const counts = () => [generate.mock.callCount(), decide.mock.callCount()];
+  const before = counts();
+  assert.ok(before.every((n) => n > 0));
+  const again = await change();
+  assert.equal(again.reused, true);
+  assert.equal(again.runDir, first.runDir);
+  assert.deepEqual(counts(), before);
   const skeleton = JSON.parse(await readFile(template, "utf8"));
   skeleton.joints.find((j: { name: string }) => j.name === "tail_tip").rest[1] += 0.001;
   await writeFile(template, JSON.stringify(skeleton));
@@ -103,29 +146,8 @@ test("an edited joint starts another view change with the new template", async (
   assert.equal(record.candidates[0].fields.rig.sha256, await hash(template));
 });
 
-test("a view change hashes the source template and shipped gait", async (t) => {
-  const { template, change } = await project(t);
-  const { inputs } = await change("--dry-run");
-  assert.equal(inputs["profile/model3d.rig.template"], await hash(template));
-  assert.equal(inputs["profile/model3d.gaits.walk"], await hash(gaitFile));
-});
-
-test("an unchanged view change reuses the run without a call", async (t) => {
-  const { change } = await project(t);
-  const model = t.mock.method(ScriptedProvider.prototype, "generateModel");
-  const decide = t.mock.method(ScriptedProvider.prototype, "decide");
-  const first = await change();
-  const counts = () => [model.mock.callCount(), decide.mock.callCount()];
-  const before = counts();
-  assert.ok(before.every((n) => n > 0));
-  const again = await change();
-  assert.equal(again.reused, true);
-  assert.equal(again.runDir, first.runDir);
-  assert.deepEqual(counts(), before);
-});
-
 test("an unrigged view change keeps its digest even with a gait declared", async (t) => {
-  const { change } = await project(t, false);
+  const { change } = await project(t, unriggedProject);
   const plan = await change("--dry-run");
   const inputs = Object.fromEntries(
     Object.entries(plan.inputs).filter(([key]) => !key.startsWith("profile/")),
@@ -134,20 +156,8 @@ test("an unrigged view change keeps its digest even with a gait declared", async
   assert.equal(plan.digest, original);
 });
 
-test("stage and look-dev retain the template and gait inputs", async (t) => {
-  const { template, stage, base, staged } = await project(t);
-  const model = join(staged.runDir, staged.candidates[0].file);
-  const provenance = join(staged.runDir, "run.json");
-  const look = ["look-dev", ...base, "--model", model, "--provenance", provenance];
-  for (const args of [stage, look]) {
-    const { inputs } = await run(...args, "--dry-run");
-    assert.equal(inputs["profile/model3d.rig.template"], await hash(template));
-    assert.equal(inputs["profile/model3d.gaits.walk"], await hash(gaitFile));
-  }
-});
-
 test("over-budget triangles filter every model in a view change", async (t) => {
-  const { staged, card, common, region } = await project(t, false);
+  const { staged, card, common, region } = await project(t, unriggedProject);
   const file = join(staged.runDir, "run.json");
   const source = JSON.parse(await readFile(file, "utf8"));
   source.profile.model3d.budgets.triangles = 100;

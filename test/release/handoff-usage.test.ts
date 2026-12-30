@@ -5,11 +5,11 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { before, test } from "node:test";
 import { z } from "zod";
 import { pickRequest } from "../../src/commands/pick.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
@@ -21,45 +21,21 @@ import type {
 } from "../../src/handoff/presets/index.ts";
 import { replacementUsage } from "../../src/handoff/usage.ts";
 import { currentVersion } from "../../src/library/write.ts";
-import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
+import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { gitTarget } from "../fixtures/git.ts";
 
 const configDir = dirname(settingsPath);
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
+
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 approve(passingScript);
 
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
 async function stage(world: World, handoff?: unknown[]): Promise<string> {
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profile = join(world.dir, "profile.json");
   if (handoff !== undefined) world.profile.handoff = handoff as never;
   approveProfile(world.profile, { targetDir: world.targetDir });
-  await writeFile(specPath, JSON.stringify(shelterSpec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  const r = await cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", passingScript, "--json"],
-  ]);
+  const r = await cli(await stageArgs(world, shelterSpec));
   assert.equal(r.code, 0, r.stdout + r.stderr);
   return (JSON.parse(r.stdout) as { runDir: string }).runDir;
 }
@@ -118,6 +94,7 @@ const HANDOFF = [{ preset: "manifest" }, { preset: "fake:usage" }];
 /** A git world with the asset picked once and a second run staged to replace it. */
 async function replacement() {
   const world = await syntheticWorld();
+  delete world.profile.validator;
   gitTarget(world.targetDir);
   execFileSync("git", [
     "-C",
@@ -138,6 +115,20 @@ async function replacement() {
   return { world, args: { run: second, candidate: "c1", target: world.targetDir } };
 }
 
+let shared: Awaited<ReturnType<typeof replacement>>;
+before(async () => {
+  shared = await replacement();
+});
+
+async function mediaTarget() {
+  const world = await syntheticWorld();
+  gitTarget(world.targetDir);
+  const media = join(world.targetDir, "assets/source/fern/shelter.png");
+  await mkdir(dirname(media), { recursive: true });
+  await writeFile(media, "media");
+  return world;
+}
+
 async function listing(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const entry of await readdir(dir, { recursive: true })) {
@@ -150,7 +141,7 @@ async function listing(dir: string): Promise<string[]> {
 }
 
 test("the replacement form lists usage, marks unresolved and unreadable, and leaves the digest", async () => {
-  const { world, args } = await replacement();
+  const { world, args } = shared;
   let seen: UsageContext | undefined;
   let listed: string[] = [];
   let roundTrip: unknown;
@@ -199,7 +190,7 @@ test("the replacement form lists usage, marks unresolved and unreadable, and lea
 });
 
 test("a usage that throws is an advisory and the request still builds", async () => {
-  const { args } = await replacement();
+  const { args } = shared;
   const registry = fakeRegistry(async () => {
     throw new Error("cannot scan");
   });
@@ -213,7 +204,7 @@ test("a usage that throws is an advisory and the request still builds", async ()
 });
 
 test("a state directory inside the target is never written, and reads outside it are refused", async () => {
-  const { world } = await replacement();
+  const world = await mediaTarget();
   const inside = join(world.targetDir, "state");
   let cacheGet: unknown = "unset";
   let refused = "";
@@ -258,7 +249,7 @@ test("a state directory inside the target is never written, and reads outside it
 });
 
 test("a preset neither reads nor lists the settings or state directories inside the target", async () => {
-  const { world } = await replacement();
+  const world = await mediaTarget();
   const settingsInside = join(world.targetDir, "assetgrove-config");
   const stateInside = join(world.targetDir, "assetgrove-state");
   for (const dir of [settingsInside, stateInside]) {

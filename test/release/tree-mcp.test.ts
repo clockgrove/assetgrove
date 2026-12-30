@@ -1,5 +1,5 @@
 /**
- * The asset tree over the official MCP client on stdio (design section 2): every folder
+ * The asset tree over the official MCP client (design section 2): every folder
  * address of a fixture library reads as JSON children (at most 200 per read, with a next address)
  * plus the root's index.md; resources/list paginates folder and card addresses; ls and cat as
  * tools return the documents resources/read returns; a subscribed run folder gets
@@ -16,6 +16,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { StalenessCache } from "../../src/library/stale.ts";
 import { READ_LIMIT } from "../../src/tree/thumbs.ts";
@@ -27,7 +28,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(script);
 
-const lib = fixtureLibrary({ bulk: 205 });
+const bulk = fixtureLibrary({ bulk: 205 });
+const lib = fixtureLibrary();
 // fern was made under bible 2 and judged (as library judge-stale caches it) to need redoing under 3.
 new StalenessCache(stateDir).set({
   sha256: lib.versions["fern"]!.at(-1)!,
@@ -43,6 +45,7 @@ gitTarget(lib.dir);
 const clients: Client[] = [];
 after(async () => {
   await Promise.all(clients.map((c) => c.close()));
+  await rm(bulk.dir, { recursive: true, force: true });
   await rm(lib.dir, { recursive: true, force: true });
 });
 
@@ -59,17 +62,27 @@ function childEnv(): Record<string, string> {
   return env;
 }
 
-async function connect(): Promise<Client> {
+let stdio: Client | undefined;
+async function connectStdio(): Promise<Client> {
+  if (stdio) return stdio;
   const client = new Client({ name: "assetgrove-tree-test", version: "0.0.0" });
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--target", lib.dir, "--provider-script", script],
+      args: ["src/cli.ts", "mcp", "--target", bulk.dir, "--provider-script", script],
       cwd: root,
       env: childEnv(),
       stderr: "pipe",
     }),
   );
+  clients.push(client);
+  stdio = client;
+  return client;
+}
+
+async function connect() {
+  const client = new Client({ name: "assetgrove-tree-test", version: "0.0.0" });
+  await connectMcp(client, { target: lib.dir, providerScript: script, env: childEnv() });
   clients.push(client);
   return client;
 }
@@ -84,7 +97,7 @@ const size = (contents: Contents) =>
   );
 
 test("over stdio, every folder address returns JSON children, 200 at most per read, and index.md for the root", async () => {
-  const client = await connect();
+  const client = await connectStdio();
   const folders = [
     A(""),
     A("by-kind/still/"),
@@ -126,7 +139,7 @@ test("over stdio, every folder address returns JSON children, 200 at most per re
 });
 
 test("resources/list paginates the root, folder and card addresses; templates name the asset files", async () => {
-  const client = await connect();
+  const client = await connectStdio();
   const uris: string[] = [];
   // An explicit cursor reads one page; "0" is the first.
   let cursor: string | undefined = "0";

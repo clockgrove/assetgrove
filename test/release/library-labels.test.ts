@@ -20,7 +20,7 @@ import { matchingSummaryEntry, summaryEntry, summaryState } from "../../src/libr
 import { parseReview } from "../../src/library/review.ts";
 import { openProject, loadAssets } from "../../src/tree/project.ts";
 import { readTree } from "../../src/tree/read.ts";
-import { fixtureLibrary, GAME } from "../fixtures/library.ts";
+import { fixtureLibrary, GAME } from "../fixtures/release-library.ts";
 
 const vocabulary = {
   format: "assetgrove-labels/1",

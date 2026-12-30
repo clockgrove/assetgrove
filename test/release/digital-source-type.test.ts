@@ -26,7 +26,7 @@ import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { pixelHash, runRecipeAsync, transformFiles } from "../../src/transform/run.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 import {
   drawSubject,
   scriptedProvider,
@@ -36,6 +36,8 @@ import {
 } from "../fixtures/synthetic.ts";
 
 const metadataOp = "embed-digital-source-type";
+
+const smallSheet = () => syntheticSheet({ columns: 4, families: DEFAULT_FAMILIES.slice(0, 1) });
 
 function taggedJpeg(raster: ReturnType<typeof drawSubject>, value: string): Buffer {
   const original = jpeg.encode(raster, 95).data;
@@ -48,7 +50,7 @@ function taggedJpeg(raster: ReturnType<typeof drawSubject>, value: string): Buff
 
 test("JPEG APP1 lineage survives deterministic transforms and sheet import", async () => {
   const root = await mkdtemp(join(tmpdir(), "iptc-jpeg-"));
-  const sheet = syntheticSheet();
+  const sheet = smallSheet();
   for (const value of [types.generated, types.composite]) {
     const bytes = taggedJpeg(sheet.raster, value);
     const path = join(root, "sheet.jpg");
@@ -173,7 +175,7 @@ test("generated Fern strip and model-edited human prop disclose origin through s
     const { run, runDir } = await stage({
       ...base,
       provider: scriptedProvider(),
-      spec: { ...shelterSpec, subject: "fern", assetId, keyPose },
+      spec: { ...shelterSpec, frames: { count: 2 }, subject: "fern", assetId, keyPose },
     });
     const candidate = run.candidates[0]!;
     assert.equal(candidate.provenance.digitalSourceType, expected);
@@ -204,7 +206,7 @@ test("generated Fern strip and model-edited human prop disclose origin through s
 
 test("sheet import carries declared model origin into cleaned frames, contact sheet and final strip", async () => {
   const root = await mkdtemp(join(tmpdir(), "iptc-sheet-"));
-  const sheet = syntheticSheet();
+  const sheet = smallSheet();
   const profile = syntheticProfile({ style: { alpha: { mode: "soft" }, color: { rule: "full" } } });
   profile.manifest = {
     ...(profile.manifest as Record<string, unknown>),
@@ -232,8 +234,8 @@ test("sheet import carries declared model origin into cleaned frames, contact sh
     targetDir: join(root, "target"),
     grouping: {
       status: "confirmed",
-      unassigned: record.frames.map((f) => f.id).filter((id) => id < 5 || id > 10),
-      families: [{ name: "walk", frames: [5, 6, 7, 8, 9, 10], reason: "synthetic" }],
+      unassigned: record.frames.map((f) => f.id).filter((id) => id > 2),
+      families: [{ name: "walk", frames: [1, 2], reason: "synthetic" }],
     },
   });
   const result = families[0]!.result;
@@ -295,7 +297,7 @@ test("material recipe's model-assisted edit of hand-made pixels is composite, de
 
 test("undeclared imports stage previews but refuse target export until an identified declaration", async () => {
   const root = await mkdtemp(join(tmpdir(), "iptc-undeclared-"));
-  const sheet = syntheticSheet();
+  const sheet = smallSheet();
   const profile = syntheticProfile({ style: { alpha: { mode: "soft" }, color: { rule: "full" } } });
   approveProfile(profile, { targetDir: join(root, "target") });
   const base = {

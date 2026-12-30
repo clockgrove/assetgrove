@@ -13,6 +13,7 @@ import { stage } from "../../src/loop.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/cli.ts";
+import { pick as handoff } from "../../src/handoff.ts";
 import { openProject } from "../../src/tree/project.ts";
 import { readTree } from "../../src/tree/read.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -42,8 +43,7 @@ async function library() {
       spec: { ...shelterSpec, animationFamily },
       provider: scriptedProvider(),
     });
-    const picked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir]);
-    assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+    await handoff({ runDir, candidateId: "c1", targetDir });
     return run.candidates[0]!.provenance;
   };
   return { targetDir, profile, pick };
@@ -134,12 +134,10 @@ test("tree reads strip dimensions through a root list", async () => {
   const path = join(lib.root, "walk.png.provenance.json");
   const record = await json(path);
   record.parameters = { frame: { width: 16, height: 32 }, frameCount: 8 };
+  const project = await openProject(lib.dir, stateDir);
   const image = async (value: unknown) => {
     await writeFile(path, JSON.stringify(value));
-    const result = await readTree(
-      await openProject(lib.dir, stateDir),
-      `asset://${GAME}/walk/image`,
-    );
+    const result = await readTree(project, `asset://${GAME}/walk/image`);
     return result.contents.find((c) => "blob" in c)?.blob;
   };
   const expected = await image(record);

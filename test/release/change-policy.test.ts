@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { pick as handoff } from "../../src/handoff.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { confirm } from "../fixtures/audio-project.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -79,18 +80,19 @@ export default { ...base, promptPolicy: () => ({ answer: { type: "boolean", prob
       ...(await provider(score)),
     ];
   };
-  return { run, source, original, bible, provider, pick, change, target };
+  return { run, source, original, bible, provider, change, target };
 }
 
 test("the change note replaces the picked prompt check through the next pick", async (t) => {
-  const { run, change, pick } = await staged(t);
+  const { run, change, target } = await staged(t);
   const { runDir } = await run(...(await change(0.1)));
   const record = await json(runDir);
   assert.match(record.promptPolicy.model, /^scripted:prompt-policy:/);
   assert.equal(record.promptPolicy.probability, 0.1);
   assert.deepEqual(record.candidates[0].provenance.promptPolicy, record.promptPolicy);
   assert.deepEqual((await json(runDir, "c1.provenance.json")).promptPolicy, record.promptPolicy);
-  const picked = await pick(runDir);
+  const picked = await handoff({ runDir, targetDir: target, candidateId: "c1" });
+  assert.ok(picked.provenancePath);
   assert.deepEqual(
     JSON.parse(await readFile(picked.provenancePath, "utf8")).promptPolicy,
     record.promptPolicy,

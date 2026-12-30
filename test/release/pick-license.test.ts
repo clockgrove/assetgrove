@@ -1,7 +1,8 @@
 import { approve, useAttended } from "../fixtures/env.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pickCommand } from "../../src/commands/pick.ts";
@@ -12,16 +13,24 @@ import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-async function staged(t: TestContext, separateRecord = true) {
+async function stage(separateRecord: boolean) {
   const world = await syntheticWorld();
-  t.after(() => rm(world.dir, { recursive: true, force: true }));
-  const target = realpathSync(gitTarget(world.targetDir));
   configureStill(world.profile, "assets/{{profile.license}}");
   if (separateRecord) world.profile.layout.provenance = "records/{{spec.assetId}}.json";
   const args = await stageArgs(world, { kind: "still", assetId: "fern", subject: "fern" });
   approve(passingScript);
   const result = await cli(args);
   assert.equal(result.code, 0, result.stdout + result.stderr);
+  return { world, run: JSON.parse(result.stdout).runDir as string };
+}
+
+const separate = reuseWorld(() => stage(true));
+
+async function staged(t: TestContext, separateRecord = true) {
+  const { world, run } = separateRecord ? await separate() : await stage(false);
+  if (!separateRecord) t.after(() => rm(world.dir, { recursive: true, force: true }));
+  // Confirmation records live outside the restored run. Give each pick its own target.
+  const target = realpathSync(gitTarget(await mkdtemp(join(world.dir, "target-"))));
   const profile = join(world.dir, "profile.json");
   const change = () => writeFile(profile, JSON.stringify({ ...world.profile, license: "ISC" }));
   const path = join(target, "assets/ISC/fern.png");
@@ -32,7 +41,7 @@ async function staged(t: TestContext, separateRecord = true) {
   const pick = (onConfirm?: () => Promise<void>) =>
     runCommand(
       pickCommand,
-      { run: JSON.parse(result.stdout).runDir, candidate: "c1", target, profile },
+      { run, candidate: "c1", target, profile },
       {
         settings: loadSettings(),
         log: () => {},

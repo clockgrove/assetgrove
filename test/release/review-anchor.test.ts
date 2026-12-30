@@ -6,9 +6,8 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { reviewCommand } from "../../src/commands/review.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import { machineFields, newCard, writeCard } from "../../src/library/card.ts";
@@ -20,10 +19,7 @@ import {
   writeReview,
 } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { GAME, fixtureLibrary, sha256 } from "../fixtures/library.ts";
-
-const libs: string[] = [];
-after(() => Promise.all(libs.map((d) => rm(d, { recursive: true, force: true }))));
+import { GAME, fixtureLibrary, sha256 } from "../fixtures/release-library.ts";
 
 /** A mono 16-bit PCM WAV of silence, `seconds` long at 8 kHz. */
 function wav(seconds: number): Uint8Array {
@@ -100,7 +96,6 @@ function addAsset(
 
 function library() {
   const lib = fixtureLibrary();
-  libs.push(lib.dir);
   const provenancePath = join(lib.root, "walk.png.provenance.json");
   const provenance = JSON.parse(readFileSync(provenancePath, "utf8")) as Record<string, unknown>;
   provenance["parameters"] = { frame: { width: 32, height: 32 }, frameCount: 4 };

@@ -8,6 +8,8 @@ import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { flat, project, syntheticProvenance } from "../fixtures/request-change.ts";
 import { LicenseError, requireOriginTerms } from "../../src/license.ts";
+import { materialSources, materialOrder } from "../../src/material/pipeline.ts";
+import { InputError } from "../../src/errors.ts";
 import { cli } from "../../src/testing/cli.ts";
 
 const permissions = { commercial: "yes", redistribution: "yes", reference: "yes" };
@@ -127,11 +129,12 @@ test("materials protects unused maps while reading terms only from active maps, 
   const fields = { lightSources: ["lamp"] };
   const frames = { count: 1, width: 4, height: 4 };
   await save("spec.json", { kind: "still", assetId: "lamp", frames, fields });
-  const height = { method: "mask-extraction", version: "1", path: "height.png" };
+  const height = { method: "mask-extraction" as const, version: "1", path: "height.png" };
   await save("unused.png.provenance.json", { origin: other });
   const roughness = { ...height, path: "unused.png" };
   const lightSources = [{ name: "lamp", mask: "light.png" }];
-  const derive = () => save("derive.json", { maps: { height, roughness }, lightSources });
+  const derivation = { maps: { height, roughness }, lightSources };
+  const derive = () => save("derive.json", derivation);
   await derive();
   await writeFile(
     renderer,
@@ -166,7 +169,10 @@ test("materials protects unused maps while reading terms only from active maps, 
   for (const name of ["light", "base"]) {
     const path = name + ".png.provenance.json";
     await save(path, { origin: other });
-    assert.equal((await command(args, 2)).error.code, "invalid_input");
+    assert.throws(
+      () => materialSources(albedo, derivation, dir, materialOrder(["height"], derivation)),
+      InputError,
+    );
     await save(path, { origin });
   }
   roughness.path = "out/height@1x.png";

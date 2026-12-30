@@ -1,4 +1,5 @@
-import { approve } from "../fixtures/env.ts";
+import "../fixtures/env.ts";
+import { pickStill } from "../fixtures/layout-pick.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -6,7 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
+import { configureStill } from "../fixtures/library-stage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
 const id = "{{spec.assetId}}";
@@ -18,7 +19,6 @@ async function library(t: TestContext, media: string) {
   const target = realpathSync(gitTarget(world.targetDir));
   configureStill(world.profile, "assets", `assets/${id}.json`);
   world.profile.layout.media = `assets/${media}`;
-  approve(passingScript);
   async function pick(assetId: string, neighbour = false) {
     const spec = {
       kind: "still" as const,
@@ -29,20 +29,7 @@ async function library(t: TestContext, media: string) {
         animationFamily: neighbour ? "walk" : "walk-north",
       }),
     };
-    const stage = await cli(await stageArgs(world, spec));
-    assert.equal(stage.code, 0, stage.stdout + stage.stderr);
-    const run = JSON.parse(stage.stdout).runDir;
-    const result = await cli([
-      "pick",
-      "--run",
-      run,
-      "--candidate",
-      "c1",
-      "--target",
-      target,
-      "--json",
-    ]);
-    assert.equal(result.code, 0, result.stdout + result.stderr);
+    await pickStill(world, spec);
   }
   const profile = join(world.dir, "profile.json");
   const check = () => cli(["library", "check", "--target", target, "--profile", profile, "--json"]);

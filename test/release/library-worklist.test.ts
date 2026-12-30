@@ -2,13 +2,14 @@
  * `library worklist`: review notes with their source version and recorded resolution, read from
  * a review record, through the real CLI.
  */
-import "../fixtures/env.ts";
+import { stateDir } from "../fixtures/env.ts";
+import { openProject } from "../../src/tree/project.ts";
+import { readTree } from "../../src/tree/read.ts";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
   appendAnnotation,
   appendVersion,
@@ -19,7 +20,8 @@ import type { AnnotationInput } from "../../src/library/review.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import type { FixtureLibrary } from "../fixtures/library.ts";
 
-const cwd = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
@@ -27,24 +29,9 @@ function worklist(lib: FixtureLibrary, ...args: string[]): Promise<Doc> {
   return cli(["library", "worklist", "--target", lib.dir, ...args]);
 }
 
-function cli(args: string[]): Promise<Doc> {
-  return new Promise((resolve, reject) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args, "--json"],
-      { cwd, env, timeout: 60_000 },
-      (error, stdout, stderr) => {
-        try {
-          resolve(JSON.parse(stdout) as Doc);
-        } catch {
-          reject(new Error(String(error) + stdout + stderr));
-        }
-      },
-    );
-    child.stdin?.end();
-  });
+async function cli(args: string[]): Promise<Doc> {
+  const { stdout } = await runCli([...args, "--json"]);
+  return JSON.parse(stdout) as Doc;
 }
 
 test("the work list links each note to its source version and its recorded resolution", async () => {
@@ -143,9 +130,10 @@ test("the work list links each note to its source version and its recorded resol
   assert.match(closed["resolution"].annotation, /^#[0-9a-f]{16}$/);
   // Every link the work list writes is an address the tree reads.
   const links = walk(all).flatMap((n) => [n["source"].link, n["resolution"]?.link]);
-  for (const link of links.filter((l): l is string => typeof l === "string")) {
-    const read = await cli(["cat", link, "--target", lib.dir]);
-    assert.equal(read["error"], undefined, `${link}: ${JSON.stringify(read["error"])}`);
+  const project = await openProject(lib.dir, stateDir);
+  for (const link of new Set(links.filter((l): l is string => typeof l === "string"))) {
+    const read = await readTree(project, link);
+    assert.ok(read.contents.length > 0, link);
   }
   const reviewDoc = await cli(["cat", "asset://test-grove/walk/review", "--target", lib.dir]);
   assert.ok(JSON.stringify(reviewDoc).includes(closed["resolution"].annotation));

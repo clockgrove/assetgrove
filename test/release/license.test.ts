@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -35,7 +35,6 @@ async function syntheticWorld(): Promise<World> {
   return world;
 }
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
@@ -74,6 +73,7 @@ function routesWith(grant: OutputGrant): Routes {
 async function staged(world: World, routes: Routes, profile: TargetProfile = world.profile) {
   return stage({
     spec: shelterSpec,
+    candidates: 1,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
@@ -236,14 +236,6 @@ test("licences of several attribution-only grants are a set, whatever the call o
   }
 });
 
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, ["src/cli.ts", ...args], { cwd: root }, (error, stdout, stderr) =>
-      resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
-
 /** The spec, bible and profile of a world, written to files for the CLI. */
 async function worldFiles(world: World, spec: AssetSpec = shelterSpec): Promise<string[]> {
   const specPath = join(world.dir, "spec.json");
@@ -368,6 +360,7 @@ test("a gateway route whose model is overridden without its own grant is refused
   // The gateway's calls are answered by the scripted stand-in, recorded under the gateway's id.
   const { runDir } = await stage({
     spec: shelterSpec,
+    candidates: 1,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,

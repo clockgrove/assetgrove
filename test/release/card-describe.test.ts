@@ -5,23 +5,22 @@
  */
 import "../fixtures/env.ts";
 import { approve, ledgerPath, useAttended } from "../fixtures/env.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SUMMARY } from "../fixtures/describe-script.ts";
 import { overlap } from "../fixtures/overlap.ts";
-import { fixtureLibrary } from "../fixtures/library.ts";
+import { fixtureLibrary } from "../fixtures/release-library.ts";
 import { cardDescribeCommand } from "../../src/commands/card.ts";
-import { cli as inProcess } from "../../src/testing/cli.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
 approve(script);
 const heldScript = fileURLToPath(new URL("../fixtures/describe-held-script.ts", import.meta.url));
@@ -29,26 +28,6 @@ approve(heldScript);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;
 const visionCalls = () =>
@@ -58,12 +37,10 @@ const visionCalls = () =>
         .filter((l) => l.includes(":vision:") && l.includes('"reserve"')).length
     : 0;
 
-const libs: string[] = [];
-function library(provider = script, call: (args: string[]) => Promise<Result> = cli) {
+function library(provider = script) {
   const lib = fixtureLibrary();
-  libs.push(lib.dir);
   const run = (...args: string[]) =>
-    call([
+    cli([
       "card",
       "describe",
       ...args,
@@ -77,7 +54,6 @@ function library(provider = script, call: (args: string[]) => Promise<Result> = 
     ]);
   return { lib, run, card: (id: string) => join(lib.root, `${id}.md`) };
 }
-after(() => Promise.all(libs.map((d) => rm(d, { recursive: true, force: true }))));
 
 test("card describe <address> writes the description, tags and a machine-written verified entry", async () => {
   const { run, card } = library();
@@ -232,7 +208,7 @@ test("--missing sends its vision calls together and changes no result, order or 
 }, async () => {
   const base = doc(await library().run("--missing"));
   const n = base["described"].length;
-  const held = library(heldScript, inProcess);
+  const held = library(heldScript);
   const before = visionCalls();
   overlap.expect(n);
   const out = doc(await held.run("--missing"));
