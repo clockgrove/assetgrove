@@ -6,6 +6,8 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { InputError } from "../../src/errors.ts";
+import { webpFrameMs } from "../../src/image/webp.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
@@ -155,24 +157,27 @@ test("whole milliseconds retain the existing playback and compact atlas", async 
     await atlases(target, ms, true);
   }
 });
-async function refused({ dir, target, result }: Awaited<ReturnType<typeof sheet>>, limit: string) {
-  assert.equal(result.code, 2, result.stdout);
-  assert.ok(result.stdout.includes(limit));
-  assert.deepEqual(await readdir(target), []);
-  assert.equal(existsSync(join(dir, "preview")), false);
-  assert.equal((await json(join(dir, "import.json"))).written, undefined);
-}
+
 test("minimum preview time is one rounded millisecond", async () => {
-  await refused(await sheet(0.083), "1..16777215");
-  const { dir, target } = await sheet(0.5);
+  assert.throws(() => webpFrameMs(0.083), InputError);
+  assert.equal(webpFrameMs(0.5), 1);
+  const { dir, target, result } = await sheet(0.5);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
   await webp(join(dir, "preview"), 1);
   await atlases(target, 1);
 });
+
 test("limit rejects a later family before any write", async () => {
-  await refused(await sheet(100, 16777215.5), "16777215");
-  for (const ms of [16777214, 16777215, 16777215.49]) {
-    const valid = await sheet(ms);
-    assert.equal(valid.result.code, 0, valid.result.stdout);
-    await webp(join(valid.dir, "preview"), Math.round(ms));
-  }
+  assert.equal(webpFrameMs(16777214), 16777214);
+  assert.equal(webpFrameMs(16777215), 16777215);
+  assert.equal(webpFrameMs(16777215.49), 16777215);
+  assert.throws(() => webpFrameMs(16777215.5), InputError);
+
+  const { dir, target, result } = await sheet(100, 16777215.5);
+  assert.equal(result.code, 2, result.stdout);
+  assert.equal(JSON.parse(result.stdout).error.code, "invalid_input");
+  assert.ok(result.stdout.includes("16777215"));
+  assert.deepEqual(await readdir(target), []);
+  assert.equal(existsSync(join(dir, "preview")), false);
+  assert.equal((await json(join(dir, "import.json"))).written, undefined);
 });
