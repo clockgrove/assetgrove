@@ -1,3 +1,4 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
@@ -13,6 +14,8 @@ import { cli } from "../../src/testing/cli.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
+isolatedCli();
+
 const script = fileURLToPath(new URL("../fixtures/animation-script.ts", import.meta.url));
 approve(script);
 
@@ -26,13 +29,13 @@ async function provenance(strip: string) {
   return JSON.parse(await readFile(`${strip}.provenance.json`, "utf8"));
 }
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, count = 8) {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-fixed-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const original = join(root, "walk.png");
   const profile = join(root, "profile.json");
   const recipe = join(root, "tidy.json");
-  const { strip } = syntheticStrip({ count: 8, style: "painterly", motion: "walk" });
+  const { strip } = syntheticStrip({ count, style: "painterly", motion: "walk" });
   await writeFile(
     original,
     embedDigitalSourceType(encodePng(strip), "image/png", DIGITAL_SOURCE_TYPES.human),
@@ -97,7 +100,7 @@ async function setup(t: TestContext) {
 }
 
 test("successive fixes keep recipe sources and steps", async (t) => {
-  const { tidy, fix } = await setup(t);
+  const { tidy, fix } = await setup(t, 4);
   const source = await tidy();
   const recipe = await provenance(source);
   const first = await fix(source, 2);
@@ -119,7 +122,7 @@ test("rendition accepts a fixed recipe output", async (t) => {
 });
 
 test("untreated strips support successive fixes and rendition", async (t) => {
-  const { original, fix, render } = await setup(t);
+  const { original, fix, render } = await setup(t, 4);
   const first = await fix(original, 2);
   const second = await fix(first.stripPath, 3);
   assert.equal((await provenance(second.stripPath)).fixes.length, 2);

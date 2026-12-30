@@ -1,9 +1,9 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approveProfile, ledgerPath, writeSettings } from "../fixtures/env.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,9 +20,11 @@ import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/ra
 import type { Raster } from "../../src/image/raster.ts";
 import { packageBlocklist } from "../../src/policy/blocklist.ts";
 import { parseRegion } from "../../src/regions.ts";
-import { cli as inProcess } from "../../src/testing/cli.ts";
+import { cli, type CliCallResult } from "../../src/testing/cli.ts";
 import { OVERLAP_TIMEOUT, overlap } from "../fixtures/overlap.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+
+isolatedCli();
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
@@ -39,29 +41,8 @@ async function tempDir(prefix: string): Promise<string> {
   return dir;
 }
 
-interface Result {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], cwd = root): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), ...args],
-      { cwd, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? ((error.code as unknown as number) ?? null) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
+const doc = (r: CliCallResult): Record<string, any> => JSON.parse(r.stdout);
 
 function flat(w: number, h: number, rgb = [90, 120, 160]): Raster {
   const r = createRaster(w, h);
@@ -200,21 +181,24 @@ test("outsideChange on an opaque turntable render is a share of the figure, not 
   assert.deepEqual(quiet.reasons, []);
 });
 
-test("compare writes a sheet, names a strip frame, and refuses bad regions with exit 2", async () => {
+test("compare writes a sheet, names a strip frame, and refuses bad regions with exit 2", async (t) => {
   const dir = await tempDir("assetgrove-compare-");
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(cwd));
   const before = flat(24, 12);
   const after = paint(before, 14, 2, 4, 4);
   await writeFile(join(dir, "before.png"), encodePng(before));
   await writeFile(join(dir, "after.png"), encodePng(after));
+  const compare = ["compare", "before.png", "after.png"];
   const out = join(dir, "out");
-  const run = await cli(
-    [
-      ...["compare", "before.png", "after.png", "--out", out],
-      ...["--region", "0,0,12,12 : x"],
-      ...["--frame", "2", "--json"],
-    ],
-    dir,
-  );
+  const run = await cli([
+    ...compare,
+    "--out",
+    out,
+    ...["--region", "0,0,12,12 : x"],
+    ...["--frame", "2", "--json"],
+  ]);
   assert.equal(run.code, 0, run.stderr + run.stdout);
   const d = doc(run);
   assert.equal(d.rows[0].outsideChange, 0);
@@ -226,22 +210,18 @@ test("compare writes a sheet, names a strip frame, and refuses bad regions with 
   const thirds = new Set(reds.map((x) => Math.floor((x * 3) / sheet.width)));
   assert.deepEqual([...thirds].sort(), [0, 1, 2]);
   // Only the region text's note differs: the sheet is byte-identical.
-  const other = await cli(
-    [
-      ...["compare", "before.png", "after.png", "--out", join(dir, "out2")],
-      ...["--region", "0,0,12,12 : something else entirely"],
-      ...["--frame", "2", "--json"],
-    ],
-    dir,
-  );
+  const other = await cli([
+    ...compare,
+    "--out",
+    join(dir, "out2"),
+    ...["--region", "0,0,12,12 : something else entirely"],
+    ...["--frame", "2", "--json"],
+  ]);
   assert.equal(other.code, 0, other.stderr + other.stdout);
   const bytes = await readFile(join(out, "compare.png"));
   assert.ok(bytes.equals(await readFile(join(dir, "out2", "compare.png"))));
   // Without a region there are no outlines.
-  const bare = await cli(
-    ["compare", "before.png", "after.png", "--frame", "2", "--out", join(dir, "out3"), "--json"],
-    dir,
-  );
+  const bare = await cli([...compare, "--frame", "2", "--out", join(dir, "out3"), "--json"]);
   assert.equal(bare.code, 0, bare.stderr + bare.stdout);
   assert.equal(
     outlinePixels(decodePng(new Uint8Array(await readFile(join(dir, "out3", "compare.png")))))
@@ -249,18 +229,12 @@ test("compare writes a sheet, names a strip frame, and refuses bad regions with 
     0,
   );
   // frame 1 of the strip is unchanged: pixel-identical, difference map black.
-  const first = await cli(
-    ["compare", "before.png", "after.png", "--frame", "1", "--out", out, "--json"],
-    dir,
-  );
+  const first = await cli([...compare, "--frame", "1", "--out", out, "--json"]);
   assert.equal(doc(first).rows[0].identical, true);
-  const bad = await cli(["compare", "before.png", "after.png", "--region", "1,2,3", "--json"], dir);
+  const bad = await cli([...compare, "--region", "1,2,3", "--json"]);
   assert.equal(bad.code, 2);
   assert.equal(doc(bad).error.code, "invalid_input");
-  const outside = await cli(
-    ["compare", "before.png", "after.png", "--region", "mask=/etc/hosts : x", "--json"],
-    dir,
-  );
+  const outside = await cli([...compare, "--region", "mask=/etc/hosts : x", "--json"]);
   assert.equal(outside.code, 2);
 });
 
@@ -286,7 +260,10 @@ async function stageWorld(kind: "still" | "strip" = "strip") {
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(kind === "still" ? stillSpec : shelterSpec));
+  await writeFile(
+    spec,
+    JSON.stringify(kind === "still" ? stillSpec : { ...shelterSpec, frames: { count: 2 } }),
+  );
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   approveProfile(world.profile, { targetDir: world.targetDir });
@@ -404,7 +381,7 @@ test(
     overlap.expect(3);
     const runs = ["--runs", join(world.dir, "vary-runs"), "--provider-script", held, "--json"];
     const vary = ["vary", "--run", doc(staged).runDir, "--candidate", "c1", "--count", "3"];
-    const made = await inProcess([...vary, ...runs]);
+    const made = await cli([...vary, ...runs]);
     assert.equal(made.code, 0, made.stderr + made.stdout);
     assert.equal(overlap.peak, 3);
     const { variations, runDir } = doc(made);
@@ -549,8 +526,11 @@ test("stage with a note puts it in the prompt of each candidate", async () => {
   assert.match(candidate.provenance.prompt, /Author's note: tail tip darker/);
 });
 
-test("compare names a 3D asset's view from its turntable renders", async () => {
+test("compare names a 3D asset's view from its turntable renders", async (t) => {
   const dir = await tempDir("assetgrove-compare-3d-");
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(cwd));
   for (const [name, shade] of [
     ["a", [90, 120, 160]],
     ["b", [91, 120, 160]],
@@ -563,7 +543,7 @@ test("compare names a 3D asset's view from its turntable renders", async () => {
   }
   await writeFile(join(dir, "b-character-3d", "view-2.png"), encodePng(flat(16, 16, [200, 0, 0])));
   const view = (n: string) =>
-    cli(["compare", "a.glb", "b.glb", "--view", n, "--out", join(dir, "out"), "--json"], dir);
+    cli(["compare", "a.glb", "b.glb", "--view", n, "--out", join(dir, "out"), "--json"]);
   assert.equal(doc(await view("1")).rows[0].identical, true);
   assert.equal(doc(await view("2")).rows[0].identical, false);
   assert.equal((await view("9")).code, 2);

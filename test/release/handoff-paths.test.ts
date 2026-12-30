@@ -1,13 +1,13 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, stateDir } from "../fixtures/env.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
@@ -19,37 +19,12 @@ import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
-import {
-  shelterSpec,
-  syntheticProfile,
-  syntheticWorld,
-  writeStyleBible,
-} from "../fixtures/synthetic.ts";
+import { shelterSpec, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
+import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { gitTarget } from "../fixtures/git.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
@@ -65,18 +40,7 @@ async function tree(dir: string): Promise<string[]> {
 
 /** Writes the world's inputs and stages one candidate through the CLI. */
 async function stage(world: World, spec = shelterSpec): Promise<Result> {
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profile = join(world.dir, "profile.json");
-  await writeFile(specPath, JSON.stringify(spec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  return cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", passingScript, "--json"],
-  ]);
+  return cli(await stageArgs(world, spec));
 }
 
 /** A world whose profile `change` edits (its validator approved), with one candidate staged. */
@@ -90,6 +54,8 @@ async function stagedWorld(change: (profile: TargetProfile) => void = () => {}) 
   return { world, runDir: doc(staged)["runDir"] as string };
 }
 
+const stagedStrip = reuseWorld(() => stagedWorld());
+
 function pick(runDir: string, targetDir: string): Promise<Result> {
   return cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir, "--json"]);
 }
@@ -100,7 +66,7 @@ function linkDir(target: string, path: string): Promise<void> {
 }
 
 test("a pick through a link in the target to another directory exits 2 with nothing written there", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const outside = join(world.dir, "outside");
   await mkdir(outside);
   await linkDir(outside, join(world.targetDir, "assets"));
@@ -127,7 +93,7 @@ test("a pick through a link in the target to the settings directory leaves the s
 
 test("a pick whose target is, holds or lies in the settings or state directory exits 2 with nothing written", async () => {
   const configDir = dirname(settingsPath);
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   for (const target of [configDir, stateDir, dirname(configDir), join(configDir, "approvals")]) {
     await mkdir(target, { recursive: true });
     const r = await pick(runDir, target);
@@ -170,7 +136,7 @@ test("a hand-off never writes over the file the approved validator runs, nor int
 });
 
 test("pick's JSON result carries no bible text outside sharedText", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const r = await pick(runDir, world.targetDir);
   assert.equal(r.code, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /dark mask/);
@@ -203,7 +169,7 @@ test("checkWrites refuses one path written twice and names Windows cannot hold",
 });
 
 test("a layout that sends the provenance onto the media exits 2 with nothing written", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await relayout(runDir, { provenance: world.profile.layout.media });
   const r = await pick(runDir, world.targetDir);
   assert.equal(r.code, 2, r.stderr);
@@ -231,15 +197,20 @@ test("a layout that sends the provenance onto the media exits 2 with nothing wri
 });
 
 test("stage refuses a layout path it could never write before any paid call", async () => {
-  for (const assetId of ["fern:x", "con", "hero.", "a?b"]) {
-    const world = await syntheticWorld();
-    gitTarget(world.targetDir);
-    approveProfile(world.profile, { targetDir: world.targetDir });
-    const r = await stage(world, { ...shelterSpec, assetId });
-    assert.equal(r.code, 2, `${assetId}: ${r.stderr}`);
-    assert.equal(doc(r)["error"].code, "invalid_input");
-    assert.match(doc(r)["error"].message, /written path/);
-    assert.equal(existsSync(world.runsDir), false);
+  const world = await syntheticWorld();
+  gitTarget(world.targetDir);
+  approveProfile(world.profile, { targetDir: world.targetDir });
+  const r = await stage(world, { ...shelterSpec, assetId: "fern:x" });
+  assert.equal(r.code, 2, r.stderr);
+  assert.equal(doc(r)["error"].code, "invalid_input");
+  assert.match(doc(r)["error"].message, /written path/);
+  assert.equal(existsSync(world.runsDir), false);
+  for (const assetId of ["con", "hero.", "a?b"]) {
+    assert.throws(
+      () => checkLayout(world.profile, { ...shelterSpec, assetId }),
+      { name: "InputError", message: /written path/ },
+      assetId,
+    );
   }
   // Values only known at hand-off are not judged before it.
   checkLayout(

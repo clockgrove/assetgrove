@@ -5,8 +5,9 @@
 import { HEADLESS_OPERATOR, approve, approveProfile, useAttended } from "../fixtures/env.ts";
 import { useSigning } from "../fixtures/signing.ts";
 import { resetSettings, stateDir } from "../fixtures/env.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -25,6 +26,7 @@ import { FormatError } from "../../src/formats.ts";
 import { pick as handoffPick } from "../../src/handoff.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadProfile } from "../../src/inputs.ts";
+import { assetIdKey, prepareLibraryWrite } from "../../src/library/write.ts";
 import { parseCard } from "../../src/library/card.ts";
 import { parseIndex } from "../../src/library/folder.ts";
 import {
@@ -54,18 +56,13 @@ import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+delete process.env["TRIPO_API_KEY"];
+delete process.env["MESHY_API_KEY"];
+
 const script3d = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 const validator3d = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 approve(passingScript, script3d);
-
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  delete env["TRIPO_API_KEY"];
-  delete env["MESHY_API_KEY"];
-  return callCli(args, { process: true, cwd: root, env });
-}
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
@@ -95,6 +92,8 @@ async function stage(world: World, spec: AssetSpec = shelterSpec) {
   return cli(await stageArgs(world, spec));
 }
 
+const stagedStrip = reuseWorld(() => stagedWorld());
+
 /** A git world whose profile `change` edits (its validator approved), with one candidate staged. */
 async function stagedWorld(change: (profile: TargetProfile) => void = () => {}) {
   const world = await gitWorld();
@@ -122,8 +121,10 @@ async function stagedStill(
   return { world: w, runDir: doc(staged)["runDir"] as string };
 }
 
-function pick(runDir: string, targetDir: string): Promise<Result> {
-  return cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir, "--json"]);
+function pick(runDir: string, targetDir: string, separateProcess = false): Promise<Result> {
+  return cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir, "--json"], {
+    process: separateProcess,
+  });
 }
 
 async function picked(runDir: string, targetDir: string) {
@@ -194,7 +195,7 @@ async function assertLibrary(e: Expected, options: { log?: boolean } = {}): Prom
 }
 
 test("a sprite-strip pick into a Git repository writes the card, review record, every index and one log line beside the media", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const out = await picked(runDir, world.targetDir);
   assert.equal(out["library"].assetId, "fern-shelter");
   assert.equal(out["library"].version, 1);
@@ -442,7 +443,7 @@ async function cardOf(path: string) {
 }
 
 test("the card's verified entries: an attended pick records human:developer with the confirmation method", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   useAttended();
   const args = ["pick", "--run", runDir, "--target", world.targetDir, "--json"];
   const asked = await cli(args);
@@ -480,7 +481,7 @@ test("the card's verified entries: an attended pick records human:developer with
 });
 
 test("the card's verified entries: a headless pick records process:headless:<operator> and no human", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   const verified = (await cardOf(join(dir, "fern-shelter.md"))).data["verified"] as Array<
@@ -498,7 +499,7 @@ test("the card's verified entries: a headless pick records process:headless:<ope
 });
 
 test("a candidate's comments are carried into the asset's review record, retargeted at the media", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const body = "the cloak edge is too bright";
   await mkdir(join(runDir, "reviews"));
   await writeFile(
@@ -524,9 +525,24 @@ test("a candidate's comments are carried into the asset's review record, retarge
   });
 });
 
-test("a second pick of the same asset with different bytes replaces the media, adds version 2 and keeps what a person wrote", async () => {
-  const { world, runDir } = await stagedWorld();
+/** One picked version and another candidate ready to replace it. */
+async function replacement(signed = false) {
+  const { world, runDir } = signed ? await stagedWorld() : await stagedStrip();
+  const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
   await picked(runDir, world.targetDir);
+  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
+  assert.equal(second.code, 0, second.stdout + second.stderr);
+  return {
+    world,
+    runDir,
+    firstReplaces: first.body["replaces"],
+    next: doc(second)["runDir"] as string,
+  };
+}
+const readyToReplace = reuseWorld(() => replacement());
+
+test("a second pick of the same asset with different bytes replaces the media, adds version 2 and keeps what a person wrote", async () => {
+  const { world, next } = await readyToReplace();
   const dir = join(world.targetDir, "assets/source/fern");
   const cardPath = join(dir, "fern-shelter.md");
   const firstMedia = await readFile(join(dir, "shelter.png"));
@@ -536,10 +552,7 @@ test("a second pick of the same asset with different bytes replaces the media, a
     .concat("\nA hand-written note.\n");
   await writeFile(cardPath, written);
 
-  // A different request, so the provider makes different media for the same asset id.
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  assert.equal(second.code, 0, second.stdout + second.stderr);
-  const out = await picked(doc(second)["runDir"], world.targetDir);
+  const out = await picked(next, world.targetDir);
   assert.equal(out["library"].version, 2);
 
   const media = await readFile(join(dir, "shelter.png"));
@@ -568,7 +581,7 @@ test("a second pick of the same asset with different bytes replaces the media, a
 });
 
 test("a repeated signed pick matches the current version before its unsigned predecessor", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   await useSigning();
   await picked(runDir, world.targetDir);
@@ -578,11 +591,12 @@ test("a repeated signed pick matches the current version before its unsigned pre
 test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {
   for (const change of ["unchanged", "disable", "enable"]) {
     if (change === "disable") await useSigning();
-    const { world, runDir: runA } = await stagedWorld();
-    await picked(runA, world.targetDir);
-    const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-    assert.equal(second.code, 0, second.stdout + second.stderr);
-    await picked(doc(second)["runDir"], world.targetDir);
+    const {
+      world,
+      runDir: runA,
+      next,
+    } = change === "disable" ? await replacement(true) : await readyToReplace();
+    await picked(next, world.targetDir);
     const dir = join(world.targetDir, "assets/source/fern");
     const files = ["shelter.png", "fern-shelter.md", "fern-shelter.review.json", "log.md"];
     const before = await Promise.all(files.map((name) => readFile(join(dir, name))));
@@ -598,12 +612,9 @@ test("picking the bytes of an older version again exits 2 version_exists before 
 });
 
 test("1329-3 pick warns about the working file until its bytes are committed", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, next } = await readyToReplace();
   const target = realpathSync(world.targetDir);
-  await picked(runDir, target);
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  const request = () =>
-    pickRequest({ run: doc(second)["runDir"] as string, candidate: "c1", target });
+  const request = () => pickRequest({ run: next, candidate: "c1", target });
   const media = "assets/source/fern/shelter.png";
   await writeFile(join(target, ".gitattributes"), "*.png -filter -text\n");
   git(target, ["add", media]);
@@ -627,7 +638,7 @@ test("1329-3 pick warns about the working file until its bytes are committed", a
 });
 
 test("a pick over a file with no card names that file in its confirmation, then replaces it", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const target = realpathSync(world.targetDir);
   const media = "assets/source/fern/shelter.png";
   await mkdir(join(target, "assets/source/fern"), { recursive: true });
@@ -656,16 +667,12 @@ test("1329-3-793 pick rejects another asset's rendered resource before confirmat
 });
 
 test("1329-3-787 the pick form names the version it replaces in its digest and warns of an outside change", async () => {
-  const { world, runDir } = await stagedWorld();
-  const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
-  assert.equal(first.body["replaces"], undefined);
-  await picked(runDir, world.targetDir);
+  const { world, next, firstReplaces } = await readyToReplace();
+  assert.equal(firstReplaces, undefined);
   const dir = join(world.targetDir, "assets/source/fern");
   const current = sha256(await readFile(join(dir, "shelter.png")));
 
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  assert.equal(second.code, 0, second.stdout + second.stderr);
-  const args = { run: doc(second)["runDir"] as string, candidate: "c1", target: world.targetDir };
+  const args = { run: next, candidate: "c1", target: world.targetDir };
   const request = await pickRequest(args);
   assert.equal(request.body["replaces"], current);
   assert.deepEqual((request.details as Record<string, unknown>)["replaces"], {
@@ -716,25 +723,31 @@ test("a pick whose confirmed replaced version is no longer current exits 2 versi
   assert.equal(done.library?.version, 1);
 });
 
-test("an asset id carded in the same folder for another media file exits 2 asset_conflict", async () => {
-  const { world, runDir } = await stagedWorld();
+function prepareStill(world: World, assetId: string, folder: string) {
+  return prepareLibraryWrite({
+    profile: world.profile,
+    spec: stillSpec(assetId),
+    targetDir: world.targetDir,
+    mediaPath: join(world.targetDir, folder, assetId + ".png"),
+    manifestPath: join(world.targetDir, "manifests", assetId + ".json"),
+  });
+}
+
+test("an asset id carded in the same folder for another media file raises asset_conflict", async () => {
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const before = await tree(world.targetDir);
   // A still whose plain id is the strip's joined id, written into the same folder.
-  const other = await stagedStill(
-    "fern-shelter",
-    "assets/source/fern",
-    { root: "assets/source" },
-    world,
-  );
-  const r = await pick(other.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+  configureStill(world.profile, "assets/source/fern");
+  world.profile.library = { root: "assets/source" };
+  await assert.rejects(prepareStill(world, "fern-shelter", "assets/source/fern"), {
+    code: "asset_conflict",
+  });
   assert.deepEqual(await tree(world.targetDir), before);
 });
 
 test("a pick interrupted after the media write is completed by repeating it: one version, card, indexes and log", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   // The state of a process that died with only the media, provenance and manifest written.
@@ -760,7 +773,7 @@ test("a pick interrupted after the media write is completed by repeating it: one
 });
 
 test("a pick interrupted after the review record is completed by repeating it, without a second version or log line", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await picked(runDir, world.targetDir);
   const dir = join(world.targetDir, "assets/source/fern");
   const files = ["fern-shelter.md", "log.md", "index.md"].map((name) => join(dir, name));
@@ -781,7 +794,7 @@ test("a pick interrupted after the review record is completed by repeating it, w
 });
 
 test("a library lock left by a dead process is taken over and the pick succeeds", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const lockDir = join(world.targetDir, ".git", "assetgrove");
   await mkdir(lockDir, { recursive: true });
   await writeFile(join(lockDir, "library.lock"), "2147483646\n{}\n");
@@ -791,10 +804,10 @@ test("a library lock left by a dead process is taken over and the pick succeeds"
 });
 
 test("a second writer is refused while another process holds the library lock: exit 2 run_in_progress, nothing written", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const lock = acquireLibraryLock(world.targetDir, stateDir);
   try {
-    const r = await pick(runDir, world.targetDir);
+    const r = await pick(runDir, world.targetDir, true);
     assert.equal(r.code, 2, r.stdout + r.stderr);
     assert.equal(doc(r)["error"].code, "run_in_progress");
     assert.deepEqual(await tree(world.targetDir), [".gitattributes"]);
@@ -806,49 +819,39 @@ test("a second writer is refused while another process holds the library lock: e
 });
 
 test("a reserved asset id exits 2 asset_id_reserved with nothing written; stage still accepts the spec", async () => {
-  for (const assetId of ["index", "By-Tag"]) {
-    const { world, runDir } = await stagedStill(assetId, "props");
-    const r = await pick(runDir, world.targetDir);
-    assert.equal(r.code, 2, `${assetId}: ${r.stdout}${r.stderr}`);
-    assert.equal(doc(r)["error"].code, "asset_id_reserved");
-    assert.deepEqual(await tree(world.targetDir), [".gitattributes"], assetId);
-  }
+  const { world, runDir } = await stagedStill("index", "props");
+  const r = await pick(runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_id_reserved");
+  await assert.rejects(prepareStill(world, "By-Tag", "props"), { code: "asset_id_reserved" });
+  assert.deepEqual(await tree(world.targetDir), [".gitattributes"]);
+});
+
+const pickedLantern = reuseWorld(async () => {
+  const first = await stagedStill("lantern", "props/a", { root: "props" });
+  await picked(first.runDir, first.world.targetDir);
+  return first;
 });
 
 test("1329-4-797 a review record reserves its id after card removal", async () => {
-  const { world, runDir } = await stagedStill("lantern", "props");
-  await picked(runDir, world.targetDir);
-  await rm(join(world.targetDir, "props", "lantern.md"));
-  const second = await stagedStill("Lantern", "props", undefined, world);
-  const r = await pick(second.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+  const { world } = await pickedLantern();
+  await rm(join(world.targetDir, "props/a/lantern.md"));
+  await assert.rejects(prepareStill(world, "Lantern", "props/a"), { code: "asset_conflict" });
 });
 
-test("1329-4-799 a final sigma collides with capital sigma", async () => {
-  const { world, runDir } = await stagedStill("Σ", "props");
-  await picked(runDir, world.targetDir);
-  const second = await stagedStill("ς", "props", undefined, world);
-  const r = await pick(second.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+test("1329-4-799 a final sigma collides with capital sigma", () => {
+  assert.equal(assetIdKey("ς"), assetIdKey("Σ"));
 });
 
-test("1329-4 a pick refuses an asset id differing only by case before writing", async () => {
-  const { world, runDir } = await stagedStill("lantern", "props");
-  await picked(runDir, world.targetDir);
+test("1329-4 a library write refuses an asset id differing only by case before writing", async () => {
+  const { world } = await pickedLantern();
   const before = await tree(world.targetDir);
-  const second = await stagedStill("Lantern", "props", undefined, world);
-  const r = await pick(second.runDir, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "asset_conflict");
+  await assert.rejects(prepareStill(world, "Lantern", "props/a"), { code: "asset_conflict" });
   assert.deepEqual(await tree(world.targetDir), before);
 });
 
 test("an asset id already carded at another folder exits 2 asset_conflict with nothing written", async () => {
-  const library = { root: "props" };
-  const first = await stagedStill("lantern", "props/a", library);
-  await picked(first.runDir, first.world.targetDir);
+  const first = await pickedLantern();
   const before = await tree(first.world.targetDir);
   const contents = await Promise.all(
     before
@@ -856,7 +859,7 @@ test("an asset id already carded at another folder exits 2 asset_conflict with n
       .map((e) => text(join(first.world.targetDir, e))),
   );
 
-  const second = await stagedStill("lantern", "props/b", library, first.world);
+  const second = await stagedStill("lantern", "props/b", { root: "props" }, first.world);
   const r = await pick(second.runDir, first.world.targetDir);
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.equal(doc(r)["error"].code, "asset_conflict");

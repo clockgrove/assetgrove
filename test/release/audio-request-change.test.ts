@@ -21,8 +21,8 @@ import {
   doc,
   pickAudio,
   pickedAudio,
-} from "../fixtures/audio-project.ts";
-import type { AudioProject } from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
+import type { AudioProject } from "../fixtures/audio-cli.ts";
 
 after(cleanAudioProjects);
 
@@ -49,8 +49,23 @@ function change(p: AudioProject, region: string, bible = true): string[] {
   ];
 }
 
-test("request_change on an audio asset regenerates from the brief with the note, and its pick answers it", async () => {
+test("request_change on an audio asset regenerates from the brief with the note, and its pick answers it", async (t) => {
   const p = await pickedSting();
+  await t.test("refuses a box region and a span past the duration", async () => {
+    const box = await cli(change(p, "0,0,10,10 : brighter"), p.target);
+    assert.equal(box.code, 2, box.stdout + box.stderr);
+    assert.match(box.stdout + box.stderr, /t=<start>,<end>/);
+    const past = await cli(change(p, "t=0,5 : longer"), p.target);
+    assert.equal(past.code, 2, past.stdout + past.stderr);
+    assert.match(past.stdout + past.stderr, /outside/);
+  });
+
+  await t.test("with no style bible asks for --bible", async () => {
+    const asked = await cli(change(p, "t=0.2,0.6 : softer", false), p.target);
+    assert.equal(asked.code, 2, asked.stdout + asked.stderr);
+    assert.match(asked.stdout, /--bible/);
+  });
+
   const args = change(p, "t=0.2,0.6 : softer attack");
   const asked = await cli(args, p.target);
   assert.equal(asked.code, 8, asked.stdout + asked.stderr);
@@ -93,23 +108,6 @@ test("request_change on an audio asset regenerates from the brief with the note,
   );
 });
 
-test("request_change on an audio asset refuses a box region and a span past the duration", async () => {
-  const p = await pickedSting();
-  const box = await cli(change(p, "0,0,10,10 : brighter"), p.target);
-  assert.equal(box.code, 2, box.stdout + box.stderr);
-  assert.match(box.stdout + box.stderr, /t=<start>,<end>/);
-  const past = await cli(change(p, "t=0,5 : longer"), p.target);
-  assert.equal(past.code, 2, past.stdout + past.stderr);
-  assert.match(past.stdout + past.stderr, /outside/);
-});
-
-test("request_change on an audio asset with no style bible asks for --bible", async () => {
-  const p = await pickedSting();
-  const asked = await cli(change(p, "t=0.2,0.6 : softer", false), p.target);
-  assert.equal(asked.code, 2, asked.stdout + asked.stderr);
-  assert.match(asked.stdout, /--bible/);
-});
-
 test("parseRegion reads a time region and refuses a malformed one", () => {
   const region = parseRegion("t=0.5,1.25 : softer");
   assert.deepEqual(region.shape, { kind: "time", start: 0.5, end: 1.25 });
@@ -129,10 +127,10 @@ test("parseRegion reads a time region and refuses a malformed one", () => {
     assert.throws(() => parseRegion(bad), /malformed region/, bad);
 });
 
-async function musicRound(mode: "short" | "mixed" | "failure") {
-  const p = await pickedSting();
+async function musicRound(p: AudioProject, mode: "short" | "mixed" | "failure", round: number) {
   const args = change(p, "t=0.2,0.6 : softer attack");
-  const script = join(p.dir, "music-round.mjs");
+  args.push("--round", String(round));
+  const script = join(p.dir, `music-${mode}.mjs`);
   const provider = new URL("../fixtures/audio-script.ts", import.meta.url).href;
   await writeFile(
     script,
@@ -155,31 +153,34 @@ async function musicRound(mode: "short" | "mixed" | "failure") {
   return { code: done.code, result: doc(done) };
 }
 
-test("short music round names the duration check and lists both rejections", async () => {
-  const { code, result } = await musicRound("short");
-  assert.equal(code, 5, JSON.stringify(result["error"]));
-  assert.equal(result["error"].code, "qa_found_nothing");
-  assert.ok(result["error"].message.includes("audio:duration"));
-  const run = JSON.parse(await readFile(join(result["runDir"], "run.json"), "utf8"));
-  assert.deepEqual(result["rejections"], run.rejections);
-  assert.equal(result["rejections"].length, 2);
-  for (const rejection of result["rejections"])
-    assert.ok(
-      rejection.reasons.some(
-        (r: { check: string; passed: boolean }) => r.check === "audio:duration" && !r.passed,
-      ),
-    );
-});
+test("music change rounds distinguish rejected candidates from provider failures", async (t) => {
+  const p = await pickedSting();
+  await t.test("short music round names the duration check and lists both rejections", async () => {
+    const { code, result } = await musicRound(p, "short", 1);
+    assert.equal(code, 5, JSON.stringify(result["error"]));
+    assert.equal(result["error"].code, "qa_found_nothing");
+    assert.ok(result["error"].message.includes("audio:duration"));
+    const run = JSON.parse(await readFile(join(result["runDir"], "run.json"), "utf8"));
+    assert.deepEqual(result["rejections"], run.rejections);
+    assert.equal(result["rejections"].length, 2);
+    for (const rejection of result["rejections"])
+      assert.ok(
+        rejection.reasons.some(
+          (r: { check: string; passed: boolean }) => r.check === "audio:duration" && !r.passed,
+        ),
+      );
+  });
 
-test("music provider failure retains the provider message", async () => {
-  const { code, result } = await musicRound("failure");
-  assert.equal(code, 4, JSON.stringify(result["error"]));
-  assert.equal(result["error"].code, "provider_error");
-  assert.ok(result["error"].message.includes("music unavailable"));
-});
+  await t.test("music provider failure retains the provider message", async () => {
+    const { code, result } = await musicRound(p, "failure", 2);
+    assert.equal(code, 4, JSON.stringify(result["error"]));
+    assert.equal(result["error"].code, "provider_error");
+    assert.ok(result["error"].message.includes("music unavailable"));
+  });
 
-test("mixed music round keeps its passing candidate", async () => {
-  const { code, result } = await musicRound("mixed");
-  assert.equal(code, 0, JSON.stringify(result["error"]));
-  assert.equal(result["candidates"].length, 1);
+  await t.test("mixed music round keeps its passing candidate", async () => {
+    const { code, result } = await musicRound(p, "mixed", 3);
+    assert.equal(code, 0, JSON.stringify(result["error"]));
+    assert.equal(result["candidates"].length, 1);
+  });
 });

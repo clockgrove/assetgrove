@@ -2,13 +2,13 @@ import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
@@ -24,7 +24,6 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
@@ -286,7 +285,7 @@ test("corrupting each checked field exits 6 handoff_check_failed", async () => {
   );
 });
 
-test("a profile selecting atlas-json hands off a sprite-strip pick with the scripted provider", async () => {
+test("a profile selecting atlas-json hands off a sprite-strip pick with the scripted provider", async (t) => {
   const world = await syntheticWorld();
   delete world.profile.validator;
   world.profile.handoff = [{ preset: "atlas-json", options: { shape: "array" } }];
@@ -298,17 +297,9 @@ test("a profile selecting atlas-json hands off a sprite-strip pick with the scri
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
-  const cli = (args: string[]) =>
-    new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-      const child = execFile(
-        process.execPath,
-        ["src/cli.ts", ...args],
-        { cwd: root, env: process.env },
-        (error, stdout, stderr) =>
-          resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-      );
-      child.stdin?.end();
-    });
+  const cwd = process.cwd();
+  process.chdir(world.dir);
+  t.after(() => process.chdir(cwd));
   const staged = await cli([
     "stage",
     "--spec",

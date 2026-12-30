@@ -113,7 +113,11 @@ test("requireLfsMedia covers audio: wav and ogg pass in the library and refuse e
 
 test("one batched check-attr answers a library larger than Node's default output buffer", () => {
   const root = library();
-  const media = Array.from({ length: 30_000 }, (_, i) => join(root, `assets/source/${i}-hero.png`));
+  // Git echoes each relative path. The names alone exceed execFileSync's 1 MiB buffer.
+  const stem = "hero".repeat(32);
+  const media = Array.from({ length: 8192 }, (_, i) =>
+    join(root, `assets/source/${i}-${stem}.png`),
+  );
   requireLfsMedia(media);
 });
 

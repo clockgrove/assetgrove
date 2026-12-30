@@ -1,6 +1,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,7 +23,7 @@ const size = { width: 32, height: 32 };
 const answer = [250, 10, 10];
 type Source = "inline" | "explicit" | "project" | "missing" | "full";
 
-async function setup(source: Source, mask = true) {
+function paletteProfile(source: Source) {
   const profile = libraryProfile();
   profile.frames = size;
   profile.style = {
@@ -31,6 +32,11 @@ async function setup(source: Source, mask = true) {
         ? { rule: "full" }
         : { rule: "palette", ...(source === "inline" && { palette }) },
   };
+  return profile;
+}
+
+async function setup(source: Source, mask = true) {
+  const profile = paletteProfile(source);
   // Only frame 2 starts on the palette, so recolouring the entire strip would be visible.
   const strip = walkStrip();
   const p = await project(
@@ -43,11 +49,8 @@ async function setup(source: Source, mask = true) {
     mask,
     reply: Buffer.from(encodePng(reply)).toString("base64"),
   });
-  if (source === "explicit" || source === "project") {
-    const path = join(p.dir, source === "explicit" ? "BIBLE.md" : BIBLE_PATH);
-    await mkdir(dirname(path), { recursive: true });
-    await writeStyleBible(path, { ...(await syntheticWorld()).bible, palette, references: [] });
-  }
+  if (source === "explicit" || source === "project")
+    await paletteBible(p.dir, source === "explicit" ? "BIBLE.md" : BIBLE_PATH);
   return { ...p, strip, profile, provider };
 }
 
@@ -114,14 +117,25 @@ test("full colour keeps the answer without a bible", async () => {
   assert.deepEqual(getPixel((await review("full"))![1]!, 14, 18), [...answer, 255]);
 });
 
+async function paletteBible(dir: string, file: string) {
+  const path = join(dir, file);
+  await mkdir(dirname(path), { recursive: true });
+  await writeStyleBible(path, { ...(await syntheticWorld()).bible, palette, references: [] });
+}
+
+async function qaStrip(source: Source) {
+  const dir = await mkdtemp(join(tmpdir(), "frame-palette-"));
+  await paletteBible(dir, BIBLE_PATH);
+  const path = fileURLToPath(new URL("../fixtures/animation-script.ts", import.meta.url));
+  approve(path);
+  const profile = paletteProfile(source);
+  profile.frames = { width: 64, height: 64 };
+  const { strip } = syntheticStrip({ count: 8, style: "flat", motion: "walk" });
+  return { dir, profile, strip, provider: { path } };
+}
+
 async function animation(command: "fix-frame" | "animation-qa", source: Source) {
-  const p = await setup(source, false);
-  const qa = fileURLToPath(new URL("../fixtures/animation-script.ts", import.meta.url));
-  if (command === "animation-qa") {
-    approve(qa);
-    p.profile.frames = { width: 64, height: 64 };
-    p.strip = syntheticStrip({ count: 8, style: "flat", motion: "walk" }).strip;
-  }
+  const p = command === "fix-frame" ? await setup(source, false) : await qaStrip(source);
   const input = join(p.dir, "walk.png");
   const profile = join(p.dir, "profile.json");
   await writeFile(input, encodePng(p.strip));
@@ -131,7 +145,7 @@ async function animation(command: "fix-frame" | "animation-qa", source: Source) 
       command,
       ...["--strip", input, "--family", "walk"],
       ...["--profile", profile, "--out", join(p.dir, "out")],
-      ...["--provider-script", command === "animation-qa" ? qa : p.provider.path],
+      ...["--provider-script", p.provider.path],
       "--json",
       ...(command === "fix-frame" ? ["--frame", "2", "--from", "1"] : []),
     ]),

@@ -3,14 +3,15 @@
  * `lookdev` and `turnaround`, at low thinking. The routes they replaced stay one `settings.routes`
  * entry away.
  */
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
-import { approve, approveProfile, writeSettings } from "../fixtures/env.ts";
+import { approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { inProject, project } from "../fixtures/request-change.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { thinkingLevelOf } from "../../src/image-output.ts";
@@ -26,14 +27,13 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const NB3 = "google/gemini-nano-banana-3";
-const SCRIPT = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
-approve(SCRIPT);
+isolatedCli();
 
+const NB3 = "google/gemini-nano-banana-3";
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-async function ok(args: string[], cwd?: string): Promise<Doc> {
-  const r = await cli([...args, "--json"], cwd === undefined ? {} : { cwd });
+async function ok(args: string[]): Promise<Doc> {
+  const r = await cli([...args, "--json"]);
   assert.equal(r.code, 0, `${args[0]}: ${r.stdout}${r.stderr}`);
   return JSON.parse(r.stdout) as Doc;
 }
@@ -43,7 +43,6 @@ test("with no route settings, the dry runs of stage, generate-sheet and request-
   // The reservations settings show lists (below).
   const reservation: Record<string, number> = { still: 0.130848, sheet: 0.147648, edit: 0.130848 };
   const world = await syntheticWorld();
-  const target = gitTarget(world.targetDir);
   const bible = join(world.bibleDir, "BIBLE.md");
   await writeStyleBible(bible, world.bible);
   const profile = join(world.dir, "profile.json");
@@ -68,14 +67,13 @@ test("with no route settings, the dry runs of stage, generate-sheet and request-
 
   const staged = planned(await ok(["stage", ...still, "--dry-run"]), "still");
   const sheet = planned(await ok(["generate-sheet", ...strip, "--dry-run"]), "sheet");
-  const runs = join(world.dir, "runs");
-  const script = ["--provider-script", SCRIPT];
-  const made = await ok(["stage", ...still, "--runs", runs, "--candidates", "1", ...script]);
-  await ok(["pick", "--run", made["runDir"], "--candidate", "c1", "--target", target]);
-  const card = join(target, "assets", "lantern.md");
-  const change = await ok(
-    ["request-change", card, "--region", "0,0,30,30 : redder", "--runs", runs, "--dry-run"],
-    target,
+  const { dir, card, runs } = await project(
+    { kind: "still", assetId: "lantern", subject: "fern" },
+    undefined,
+    { profile: world.profile },
+  );
+  const change = await inProject(dir, () =>
+    ok(["request-change", card, "--region", "0,0,30,30 : redder", "--runs", runs, "--dry-run"]),
   );
   const edit = planned(change, "edit");
 

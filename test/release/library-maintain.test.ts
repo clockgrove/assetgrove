@@ -3,14 +3,16 @@
  * the real CLI on libraries built by real picks in temporary Git repositories.
  */
 import "../fixtures/env.ts";
-import { approve } from "../fixtures/env.ts";
+import { pickStill as layoutPick } from "../fixtures/layout-pick.ts";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+
 import { parseCard } from "../../src/library/card.ts";
 import {
   appendAnnotation,
@@ -19,38 +21,21 @@ import {
   writeReview,
 } from "../../src/library/review.ts";
 import type { AssetSpec } from "../../src/types.ts";
+import { configureStill } from "../fixtures/library-stage.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
-import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import {
+  syntheticWorld,
+  writeStyleBible,
+  scriptedProvider,
+  drawSubject,
+} from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
-const variantScript = fileURLToPath(new URL("../fixtures/script-variant.ts", import.meta.url));
-approve(passingScript, variantScript);
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 const doc = (result: Result): Doc => JSON.parse(result.stdout);
 const text = (path: string) => readFile(path, "utf8");
@@ -74,49 +59,30 @@ interface Library {
 
 const stillSpec = (assetId: string): AssetSpec => ({ kind: "still", assetId, subject: "fern" });
 
-async function pickStill(world: World, assetId: string, script = passingScript): Promise<Doc> {
-  const profile = join(world.dir, "profile.json");
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  await writeFile(specPath, JSON.stringify(stillSpec(assetId)));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  const staged = await cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", script, "--json"],
-  ]);
-  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-  const picked = await cli([
-    ...["pick", "--run", doc(staged)["runDir"], "--candidate", "c1"],
-    ...["--target", world.targetDir, "--json"],
-  ]);
-  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
-  return doc(picked);
+const variant = () => drawSubject(128, 0, [230, 236, 245]);
+function pickStill(world: World, assetId: string, drawFrame?: typeof variant): Promise<Doc> {
+  return layoutPick(world, stillSpec(assetId), scriptedProvider({ drawFrame }));
 }
 
 /** A Git target with media mapped to LFS and a library of the named assets, built by picks. */
-async function library(
-  assets: string[] = ["lantern", "torch"],
-  gitattributes = LFS,
-): Promise<Library> {
+async function build(assets: string[], gitattributes: string) {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
   await writeFile(join(world.targetDir, ".gitattributes"), gitattributes);
-  Object.assign(world.profile, {
-    layout: {
-      media: `${FOLDER}/{{spec.assetId}}.{{output.extension}}`,
-      manifest: "manifests/{{spec.assetId}}.json",
-    },
-    manifest: {
-      assetId: "{{spec.assetId}}",
-      review: { status: "pending" },
-      contentHash: "{{output.sha256}}",
-    },
-  });
-  delete world.profile.validator;
+  configureStill(world.profile, FOLDER);
   for (const id of assets) await pickStill(world, id);
+  return { world };
+}
+const lantern = reuseWorld(() => build(["lantern"], LFS));
+const pair = reuseWorld(() => build(["lantern", "torch"], LFS));
+
+async function library(assets?: string[], gitattributes = LFS): Promise<Library> {
+  const { world } =
+    assets === undefined
+      ? await pair()
+      : assets.length === 1 && assets[0] === "lantern" && gitattributes === LFS
+        ? await lantern()
+        : await build(assets, gitattributes);
   const profile = join(world.dir, "profile.json");
   return {
     world,
@@ -163,7 +129,7 @@ test("1329-5-809 a hash-named manifest needs media with the matching bytes", asy
   const l = await library([]);
   l.world.profile.layout.manifest = "manifests/{{output.sha256}}.json";
   await pickStill(l.world, "lantern");
-  await pickStill(l.world, "torch", variantScript);
+  await pickStill(l.world, "torch", variant);
   const png = join(dir(l), "lantern.png");
   const hash = createHash("sha256")
     .update(await readFile(png))
@@ -297,13 +263,16 @@ test("after a union merge of two branches' log, index and review-record lines, c
   assert.deepEqual(await projections(l), before);
 });
 
-test("two branches that each pick a different asset merge their index and log lines; check lists them under needsRebuild and rebuild clears it", async () => {
+test("two branches that each pick a different asset merge their index and log lines; check lists them under needsRebuild and rebuild clears it", async (t) => {
+  // Union appends the later branch. Distinct log seconds require a chronological rebuild.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 10, 10, 12) });
   const l = await library(["lantern"], LFS + UNION);
   git(l.target, "add", "-A");
   git(l.target, "commit", "-q", "-m", "base");
   const base = git(l.target, "rev-parse", "HEAD").trim();
   for (const id of ["torch", "lamp"]) {
     git(l.target, "checkout", "-q", "-b", id, base);
+    t.mock.timers.tick(1000);
     await pickStill(l.world, id);
     git(l.target, "add", "-A");
     git(l.target, "commit", "-q", "-m", id);
@@ -422,6 +391,7 @@ test("drift lists a file staged without a bible separately from version changes"
     ...["pick", "--run", doc(stage)["runDir"], "--candidate", "c1", "--target", l.target, "--json"],
   ]);
   assert.equal(pick.code, 0, pick.stderr);
+  await writeStyleBible(join(l.world.bibleDir, "BIBLE.md"), l.world.bible);
   const drift = doc(await l.lib("drift", "--bible", join(l.world.bibleDir, "BIBLE.md")));
   assert.deepEqual(drift["imported"], [{ asset: "lamp", file: "lamp.png" }]);
   assert.deepEqual(drift["otherVersion"], []);
@@ -557,7 +527,7 @@ test("a pick whose profile embeds provenance in the manifest, over a version wit
   // first version's provenance file stays beside the media.
   l.world.bible.version = "synthetic-2";
   (l.world.profile.manifest as Doc)["provenance"] = "{{provenance}}";
-  const out = await pickStill(l.world, "lantern", variantScript);
+  const out = await pickStill(l.world, "lantern", variant);
   assert.equal(out["library"].version, 2);
   assert.deepEqual(JSON.parse(await text(beside)), stale);
   const manifest = JSON.parse(await text(join(l.target, "manifests", "lantern.json"))) as Doc;

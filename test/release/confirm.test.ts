@@ -4,6 +4,7 @@
  * `assetgrove confirm <id>` completes; checked by the executor before the first reservation and on
  * every resume, and by `Caller` for every paid call.
  */
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import {
@@ -24,6 +25,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cli, type CliCallResult } from "../../src/testing/cli.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
@@ -42,7 +44,8 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+isolatedCli();
+
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const synthetic = fileURLToPath(new URL("../fixtures/synthetic.ts", import.meta.url));
 const raster = fileURLToPath(new URL("../../src/image/raster.ts", import.meta.url));
@@ -58,37 +61,9 @@ async function tempDir(prefix: string): Promise<string> {
   return dir;
 }
 
-interface Result {
-  code: number | null;
-  signal: string | null;
-  stdout: string;
-  stderr: string;
-}
-
-/** The CLI in a child process with no TTY: stdin is closed and output is piped. */
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({
-          code: error ? ((error.code as unknown as number | null) ?? null) : 0,
-          signal: error?.signal ?? null,
-          stdout,
-          stderr,
-        }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;
+const doc = (r: CliCallResult): Doc => JSON.parse(r.stdout) as Doc;
 
 /** A TTY port that answers `answer` and records every request it is asked. */
 function port(answer: boolean, asked: ConfirmRequest[] = []): ConfirmPort {
@@ -151,6 +126,8 @@ export default {
   return { script, stop, count };
 }
 
+const strip = { ...shelterSpec, frames: { count: 2 } };
+
 /** A stage request in a synthetic world: its CLI flags, without the provider script. */
 async function stageRequest() {
   const world = await syntheticWorld();
@@ -158,7 +135,7 @@ async function stageRequest() {
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeFile(spec, JSON.stringify(strip));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   const flags = ["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir];
@@ -269,7 +246,7 @@ test("deleting the record between interruption and resume makes the resume exit 
 
   const k = 2;
   await writeFile(provider.stop, String(k));
-  const stopped = await cli([...args, "--json"]);
+  const stopped = await cli([...args, "--json"], { process: true });
   assert.equal(stopped.signal, "SIGKILL", "the run was interrupted");
   assert.equal(await provider.count(), k);
   await rm(provider.stop);
@@ -583,7 +560,7 @@ test("a yes covers the files as they were when asked: one changed meanwhile exit
     method: "tty",
     confirm: async () => (await change(), true),
   });
-  const swapped = { ...shelterSpec, description: "A tall stone tower with a blue door." };
+  const swapped = { ...strip, description: "A tall stone tower with a blue door." };
   const refused = await inProcess(
     args,
     yesAfter(() => writeFile(join(world.dir, "spec.json"), JSON.stringify(swapped))),

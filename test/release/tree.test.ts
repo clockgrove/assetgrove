@@ -8,12 +8,11 @@
 import "../fixtures/env.ts";
 import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { createRaster, decodePng, encodePng } from "../../src/image/raster.ts";
 import { libraryDrift, readLibrary } from "../../src/library/maintain.ts";
 import { StalenessCache } from "../../src/library/stale.ts";
@@ -25,10 +24,10 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { PAGE_SIZE, readTree } from "../../src/tree/read.ts";
 import type { Content, ReadResult } from "../../src/tree/read.ts";
 import { READ_LIMIT, THUMB_PX, keyFrames, thumbnail } from "../../src/tree/thumbs.ts";
-import { GAME, RUN_ID, fixtureLibrary } from "../fixtures/library.ts";
+import { fixtureLibrary as pagedLibrary } from "../fixtures/library.ts";
+import { GAME, RUN_ID, fixtureLibrary } from "../fixtures/release-library.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const lib = fixtureLibrary({ bulk: 205 });
+const lib = fixtureLibrary();
 after(() => rm(lib.dir, { recursive: true, force: true }));
 const staleness = new StalenessCache(stateDir);
 /** Caches a staleness answer as `library judge-stale` would; a read never makes one. */
@@ -47,8 +46,8 @@ const judged = (sha256: string, from: string, to: string, redo: boolean) =>
 judged(lib.versions["fern"]!.at(-1)!, "2", "3", true);
 
 const A = (path: string) => `asset://${GAME}/${path}`;
-const project = () => openProject(lib.dir, stateDir);
-const read = async (address: string) => readTree(await project(), address);
+const project = await openProject(lib.dir, stateDir);
+const read = (address: string) => readTree(project, address);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const json = (r: ReadResult): any => JSON.parse((r.contents[0] as { text: string }).text);
@@ -96,7 +95,7 @@ test("every folder address returns a JSON folder document, the root its index.md
     rootDoc.children.slice(0, 5).map((c: { name: string }) => c.name),
     ["by-kind", "by-subject", "by-tag", "stale", "runs"],
   );
-  assert.equal(rootDoc.counts.assets, 212);
+  assert.equal(rootDoc.counts.assets, 7);
   assert.equal(rootDoc.counts.stale, 1);
   assert.deepEqual(
     json(await read(A("stale/"))).children.map((c: { name: string }) => c.name),
@@ -181,7 +180,11 @@ test("a carded id that is a view's name is left out of the tree and reported at 
   }
 });
 
-test("a folder read returns at most 200 children and a next address that reads the rest", async () => {
+test("a folder read returns at most 200 children and a next address that reads the rest", async (t) => {
+  const bulk = pagedLibrary({ bulk: 205 });
+  t.after(() => rm(bulk.dir, { recursive: true, force: true }));
+  const paged = await openProject(bulk.dir, stateDir);
+  const read = (address: string) => readTree(paged, address);
   const seen: string[] = [];
   let address: string | undefined = A("by-tag/bulk/");
   let reads = 0;
@@ -196,6 +199,7 @@ test("a folder read returns at most 200 children and a next address that reads t
   assert.equal(seen.length, 205);
   assert.equal(new Set(seen).size, 205);
   const first = json(await read(A("")));
+  assert.equal(first.counts.assets, 212);
   assert.equal(first.children.length, PAGE_SIZE);
   assert.match(first.next, /^asset:\/\/test-grove\/\?after=/);
   await assert.rejects(read(A("by-tag/bulk/?after=nobody")), /no child "nobody"/);
@@ -350,7 +354,7 @@ test("a card whose resource leaves the library root is refused; assets resolve b
 });
 
 test("the listing holds the root, folder and card addresses; the fingerprint sees an annotation", async () => {
-  const p = await project();
+  const p = project;
   const listed = listTree(p).map((l) => l.uri);
   for (const uri of [
     A(""),
@@ -435,20 +439,6 @@ test("a tool call during a running one keeps the running call's changes announce
   }
 });
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[]): Promise<Result> {
-  return new Promise((done) => {
-    execFile(process.execPath, ["src/cli.ts", ...args], { cwd: root }, (error, stdout, stderr) =>
-      done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
-
 test("ls and cat on the CLI return the documents the resolver returns", async () => {
   const ls = await cli(["ls", A("by-kind/"), "--target", lib.dir, "--json"]);
   assert.equal(ls.code, 0, ls.stderr);
@@ -525,9 +515,9 @@ test("a run's state is running only while its lock is held; killed and failed ru
     runs("r-0000000000000004", { "run.json": { ok: true }, "state.json": state("finished") });
     runs("r-0000000000000005", { "run.json": { ok: false } });
     runs("r-0000000000000006", { "run.json": { runId: "r" } });
+    const opened = await openProject(l.dir, stateDir);
     const at = async (n: number) =>
-      json(await readTree(await openProject(l.dir, stateDir), A(`runs/r-000000000000000${n}/`))).run
-        .state;
+      json(await readTree(opened, A(`runs/r-000000000000000${n}/`))).run.state;
     assert.deepEqual(await Promise.all([1, 2, 3, 4, 5, 6].map(at)), [
       "interrupted",
       "interrupted",

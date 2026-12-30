@@ -1,13 +1,12 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ProviderError } from "../../src/errors.ts";
@@ -26,8 +25,6 @@ import { SpendLedger } from "../../src/spend.ts";
 import type { VisionRequest } from "../../src/gateway/provider.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
 import { writeSettings } from "../fixtures/env.ts";
-
-const root = fileURLToPath(new URL("../..", import.meta.url));
 
 /** The role coverage of design section 12: the roles each core adapter's default routes serve. */
 const COVERAGE: Record<string, string[]> = {
@@ -131,14 +128,6 @@ test("anthropic and openai are paid, declared only, on their fixed host even wit
     }
   }
 });
-
-function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, ["src/cli.ts", ...args], { cwd: root }, (error, stdout, stderr) =>
-      resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 test("free true on a non-loopback openai-compatible host and baseURL on anthropic each exit 2 settings_invalid", async () => {
   const cases: [Record<string, unknown>, RegExp][] = [

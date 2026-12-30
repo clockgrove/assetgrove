@@ -1,13 +1,11 @@
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import {
   BIBLE_PRESETS,
   biblePalette,
@@ -351,17 +349,9 @@ test("switch target-owned presets preserves world palette, locks, anchors and un
 
 // --- Reference licences and the project root ---
 
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-const exec = promisify(execFile);
-
-async function cli(...args: string[]): Promise<{ code: number; doc: Record<string, unknown> }> {
-  try {
-    const { stdout } = await exec(process.execPath, [CLI, ...args, "--json"]);
-    return { code: 0, doc: JSON.parse(stdout) };
-  } catch (error) {
-    const e = error as { code: number; stdout: string };
-    return { code: e.code, doc: JSON.parse(e.stdout) };
-  }
+async function cli(...args: string[]) {
+  const { code, stdout } = await runCli([...args, "--json"]);
+  return { code, doc: JSON.parse(stdout) as Record<string, unknown> };
 }
 
 const errorOf = (run: { doc: Record<string, unknown> }) =>

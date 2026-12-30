@@ -1,14 +1,11 @@
 import "../fixtures/env.ts";
-import { execFile } from "node:child_process";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
-import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
-import { REFUSED_VARIABLES } from "../../src/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { planDelivery } from "../../src/delivery.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { lfsObjectPath } from "../../src/library/lfs.ts";
@@ -153,24 +150,10 @@ async function files(root: string, rel = ""): Promise<string[]> {
   return found.sort();
 }
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-
 async function deliverCli(args: string[]) {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-  for (const name of REFUSED_VARIABLES) {
-    delete env[name];
-    delete env[name.toLowerCase()];
-  }
+  const env = { ...process.env };
   delete env.VERCEL_AI_GATEWAY_API_KEY;
-  return exec(process.execPath, [CLI, "deliver", ...args], { env }).then(
-    (r) => ({ code: 0, stdout: r.stdout }),
-    (e: { code: number; stdout: string }) => ({ code: e.code, stdout: e.stdout }),
-  );
+  return cli(["deliver", ...args], { env });
 }
 
 async function profile(f: Fixture, release: ReleasePolicy) {

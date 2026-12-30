@@ -1,8 +1,8 @@
+import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
 import { approve, approveProfile, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { replaceEnv } from "../../src/env.ts";
 import { InputError } from "../../src/errors.ts";
 import { loadReference } from "../../src/request.ts";
 import { loadSourceReference } from "../../src/image/region.ts";
@@ -23,7 +24,7 @@ import {
   GROUPING_PLAN_IMAGES,
   GROUPING_PLAN_PROMPT_BYTES,
 } from "../../src/sheet/group.ts";
-import { cli as kitCli } from "../../src/testing/index.ts";
+import { cli, type CliCallResult } from "../../src/testing/index.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { readImport, writeImport } from "../../src/sheet/import.ts";
 import { matteChecks } from "../../src/sheet/matte.ts";
@@ -35,38 +36,15 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
+isolatedCli();
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript, passingScript.replace("script.ts", "reject.ts"));
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
-function noKey(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  return env;
-}
-
 /** Stdout must be exactly one JSON document. */
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-function doc(result: Result): Record<string, any> {
+function doc(result: CliCallResult): Record<string, any> {
   return JSON.parse(result.stdout);
 }
 
@@ -154,7 +132,7 @@ test("missing and malformed options are invalid_input", async () => {
 
 test("stage --dry-run plans without a key, a provider or writing anything", async () => {
   const { world, base } = await files();
-  const r = await cli(["stage", ...base, "--dry-run", "--json"], noKey());
+  const r = await cli(["stage", ...base, "--dry-run", "--json"]);
   assert.equal(r.code, 0, r.stderr);
   const d = doc(r);
   assert.equal(d["ok"], true);
@@ -168,19 +146,18 @@ test("stage --dry-run plans without a key, a provider or writing anything", asyn
   assert.ok(d["plan"].perCandidate.length > 0);
   await assert.rejects(readdir(world.runsDir), { code: "ENOENT" });
 
-  const human = await cli(["stage", ...base, "--dry-run"], noKey());
+  const human = await cli(["stage", ...base, "--dry-run"]);
   assert.equal(human.code, 0);
   assert.match(human.stdout, /forecast/);
 });
 
 test("a dry run's text marks its run directory as not created, and --json keeps runDir", async () => {
   const { base } = await files();
-  const env = noKey();
-  const json = await kitCli(["stage", ...base, "--dry-run", "--json"], { env });
+  const json = await cli(["stage", ...base, "--dry-run", "--json"]);
   assert.equal(json.code, 0, json.stderr);
   const runDir = doc(json)["runDir"] as string;
   assert.ok(runDir.endsWith(`r-${(doc(json)["digest"] as string).slice(0, 16)}`), runDir);
-  const human = await kitCli(["stage", ...base, "--dry-run"], { env });
+  const human = await cli(["stage", ...base, "--dry-run"]);
   assert.equal(human.code, 0, human.stderr);
   const lines = human.stdout.split(/\r?\n/);
   assert.ok(lines.includes(`run directory (not created) ${runDir}`), human.stdout);
@@ -190,7 +167,7 @@ test("a dry run's text marks its run directory as not created, and --json keeps 
 
 test("a dry-run forecast over the cap is cap_refused and still carries the plan", async () => {
   const { base } = await files();
-  const r = await cli(["stage", ...base, "--dry-run", "--cap", "0.01", "--json"], noKey());
+  const r = await cli(["stage", ...base, "--dry-run", "--cap", "0.01", "--json"]);
   assert.equal(r.code, 3);
   const d = doc(r);
   assert.equal(d["error"].code, "cap_refused");
@@ -200,10 +177,15 @@ test("a dry-run forecast over the cap is cap_refused and still carries the plan"
 
 test("a full run through a provider script stages candidates", async () => {
   const { world, base } = await files();
-  const r = await cli(
-    ["stage", ...base, "--candidates", "2", "--provider-script", passingScript, "--json"],
-    noKey(),
-  );
+  const r = await cli([
+    "stage",
+    ...base,
+    "--candidates",
+    "2",
+    "--provider-script",
+    passingScript,
+    "--json",
+  ]);
   assert.equal(r.code, 0, r.stderr);
   const d = doc(r);
   assert.equal(d["ok"], true);
@@ -218,10 +200,15 @@ test("stage and generate-sheet read BIBLE.md, the one style bible; a JSON style 
   const withBible = (path: string) =>
     base.map((arg, i) => (base[i - 1] === "--bible" ? path : arg));
   // stage, end to end on BIBLE.md.
-  const staged = await cli(
-    ["stage", ...withBible(md), "--candidates", "1", "--provider-script", passingScript, "--json"],
-    noKey(),
-  );
+  const staged = await cli([
+    "stage",
+    ...withBible(md),
+    "--candidates",
+    "1",
+    "--provider-script",
+    passingScript,
+    "--json",
+  ]);
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   assert.equal(doc(staged)["candidates"].length, 1);
   // The prompt carries the constitution: its axes and audience, as style notes.
@@ -237,19 +224,16 @@ test("stage and generate-sheet read BIBLE.md, the one style bible; a JSON style 
     `{ image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from("${png}", "base64")) }] }),
        vision: () => ({ text: JSON.stringify({ families: [{ name: "shelter", frames: [1, 2, 3, 4, 5, 6] }] }) }) }`,
   );
-  const sheet = await cli(
-    [
-      "generate-sheet",
-      ...withBible(md),
-      ...["--imports", join(world.dir, "imports"), "--provider-script", sheetScript, "--json"],
-    ],
-    noKey(),
-  );
+  const sheet = await cli([
+    "generate-sheet",
+    ...withBible(md),
+    ...["--imports", join(world.dir, "imports"), "--provider-script", sheetScript, "--json"],
+  ]);
   assert.equal(sheet.code, 0, sheet.stdout + sheet.stderr);
   // A JSON style bible is refused before anything runs, naming BIBLE.md.
   const json = join(world.bibleDir, "bible.json");
   await writeFile(json, JSON.stringify(world.bible));
-  const legacy = await cli(["stage", ...withBible(json), "--dry-run", "--json"], noKey());
+  const legacy = await cli(["stage", ...withBible(json), "--dry-run", "--json"]);
   assert.equal(legacy.code, 2, legacy.stdout + legacy.stderr);
   assert.equal(doc(legacy)["error"].code, "invalid_input");
   assert.match(doc(legacy)["error"].message, /is JSON; Assetgrove reads only BIBLE\.md/);
@@ -283,10 +267,15 @@ test("a style bible missing a field is refused with exit 2 naming it, never a cr
     ],
   ] as const) {
     await write();
-    const r = await cli(
-      ["stage", ...base, "--candidates", "1", "--provider-script", passingScript, "--json"],
-      noKey(),
-    );
+    const r = await cli([
+      "stage",
+      ...base,
+      "--candidates",
+      "1",
+      "--provider-script",
+      passingScript,
+      "--json",
+    ]);
     assert.equal(r.code, 2, `${String(message)}: ${r.stdout}${r.stderr}`);
     assert.equal(doc(r)["error"].code, "invalid_input");
     assert.match(doc(r)["error"].message, message);
@@ -306,18 +295,15 @@ test("every candidate failing to generate is provider_error", async () => {
 
 test("a failing vision verdict without a stability entry is advisory: the candidate is staged", async () => {
   const { base } = await files();
-  const r = await cli(
-    [
-      "stage",
-      ...base,
-      "--candidates",
-      "1",
-      "--provider-script",
-      passingScript.replace("script.ts", "reject.ts"),
-      "--json",
-    ],
-    noKey(),
-  );
+  const r = await cli([
+    "stage",
+    ...base,
+    "--candidates",
+    "1",
+    "--provider-script",
+    passingScript.replace("script.ts", "reject.ts"),
+    "--json",
+  ]);
   // The vision checks have no measured stability entry, so their verdict filters nothing.
   assert.equal(r.code, 0, r.stderr);
   const d = doc(r);
@@ -347,7 +333,7 @@ test("stage without a key and without a script is provider_error", async () => {
     providers: { "vercel-ai-gateway": { limit: { kind: "prepaid", usd: 50 } } },
     caps,
   });
-  const r = await cli(["stage", ...base, "--json"], noKey());
+  const r = await cli(["stage", ...base, "--json"]);
   assert.equal(r.code, 4);
   assert.equal(doc(r)["error"].code, "provider_error");
   assert.match(r.stderr, /VERCEL_AI_GATEWAY_API_KEY is not set/);
@@ -395,7 +381,7 @@ async function cappedSheet() {
 
 test("sheet-boundary includes policy in the cap verdict and displayed forecast", async () => {
   const args = await cappedSheet();
-  const result = await kitCli([...args, "--json"]);
+  const result = await cli([...args, "--json"]);
   const d = doc(result);
   assert.equal(result.code, 3);
   assert.equal(d.plan.withinCap, false);
@@ -404,7 +390,7 @@ test("sheet-boundary includes policy in the cap verdict and displayed forecast",
   assert.equal(d.capSource, "flag");
   assert.equal(d.capUsd, 0.25);
   assert.equal(d.forecastUsd.toFixed(6), "0.250664");
-  const text = await kitCli(args);
+  const text = await cli(args);
   const line = text.stdout.split(/\r?\n/).find((line) => line.includes("--cap"));
   assert.deepEqual(
     line?.match(/\$[\d.]+/g),
@@ -414,7 +400,7 @@ test("sheet-boundary includes policy in the cap verdict and displayed forecast",
 });
 
 test("sheet-identity preserves the forecast, digest and refusal", async () => {
-  const result = await kitCli([...(await cappedSheet()), "--json"]);
+  const result = await cli([...(await cappedSheet()), "--json"]);
   const d = doc(result);
   assert.equal(result.code, 3);
   assert.equal(d.error.code, "cap_refused");
@@ -437,12 +423,12 @@ test("sheet-identity preserves the forecast, digest and refusal", async () => {
 test("stage-total refuses when only the policy cost exceeds the cap", async () => {
   const { base } = await files();
   const args = ["stage", ...base, "--dry-run", "--json"];
-  const total = doc(await kitCli(args)).forecastUsd;
+  const total = doc(await cli(args)).forecastUsd;
   for (const [cap, ok] of [
     [total - 0.0005, false],
     [total, true],
   ] as const) {
-    const result = await kitCli([...args, "--cap", String(cap)]);
+    const result = await cli([...args, "--cap", String(cap)]);
     const d = doc(result);
     assert.equal(result.code, ok ? 0 : 3);
     assert.equal(d.plan.withinCap, ok);
@@ -453,7 +439,7 @@ test("stage-total refuses when only the policy cost exceeds the cap", async () =
 
 test("sheet-policy: generate-sheet --dry-run forecasts the sheet and grouping calls without a key", async () => {
   const { world, base } = await files();
-  const r = await cli(["generate-sheet", ...base.slice(0, 6), "--dry-run", "--json"], noKey());
+  const r = await cli(["generate-sheet", ...base.slice(0, 6), "--dry-run", "--json"]);
   assert.equal(r.code, 0, r.stderr);
   const d = doc(r);
   assert.equal(d.ok, true);
@@ -565,7 +551,7 @@ test("no command takes a routes file: --routes is invalid_input", async () => {
     ["stage", ...base, "--dry-run"],
     ["identity-check", "--bible", join(world.bibleDir, "BIBLE.md")],
   ]) {
-    const r = await cli([...args, "--routes", routes, "--json"], noKey());
+    const r = await cli([...args, "--routes", routes, "--json"]);
     assert.equal(r.code, 2, args[0]);
     assert.equal(doc(r)["error"].code, "invalid_input");
     assert.match(doc(r)["error"].message, /--routes/);
@@ -575,7 +561,11 @@ test("no command takes a routes file: --routes is invalid_input", async () => {
 test("import rebuilds a deleted staging directory on an identical request", async () => {
   const { world } = await files();
   const sheet = join(world.dir, "sheet.png");
-  await writeFile(sheet, syntheticSheet().png);
+  await writeFile(
+    sheet,
+    syntheticSheet({ columns: 2, families: [{ name: "idle", count: 2, facing: 1, walk: false }] })
+      .png,
+  );
   const args = [
     "import",
     ...["--sheet", sheet, "--profile", join(world.dir, "profile.json")],
@@ -583,13 +573,13 @@ test("import rebuilds a deleted staging directory on an identical request", asyn
     ...["--digital-source-type", "digitalCreation", "--imports", join(world.dir, "imports")],
     ...["--runs", world.runsDir, "--json"],
   ];
-  const first = await kitCli(args);
+  const first = await cli(args);
   assert.equal(first.code, 0, first.stdout + first.stderr);
   const { importDir, frames } = doc(first);
   const bytes = await readFile(join(importDir, frames[0].file));
-  assert.equal(doc(await kitCli(args)).reused, true);
+  assert.equal(doc(await cli(args)).reused, true);
   await rm(importDir, { recursive: true });
-  const rebuilt = await kitCli(args);
+  const rebuilt = await cli(args);
   assert.equal(rebuilt.code, 0, rebuilt.stdout + rebuilt.stderr);
   assert.deepEqual(await readFile(join(doc(rebuilt).importDir, frames[0].file)), bytes);
 });
@@ -618,7 +608,7 @@ async function legacyImport(transparent: boolean) {
     ...["--no-propose", "--digital-source-type", "digitalCreation"],
     ...["--imports", join(world.dir, "imports"), "--runs", world.runsDir, "--json"],
   ];
-  const result = await kitCli(args);
+  const result = await cli(args);
   assert.equal(result.code, transparent ? 0 : 5, result.stdout);
   const { importDir, runDir, grouping } = doc(result);
   const record = await readImport(importDir);
@@ -644,7 +634,7 @@ test("import refreshes legacy transparent halo failures and preserves grouping e
   const file = join(importDir, "grouping.json");
   const edited = JSON.stringify({ ...grouping, notes: "edited by hand" });
   await writeFile(file, edited);
-  const replay = await kitCli(args);
+  const replay = await cli(args);
   assert.equal(replay.code, 0, replay.stdout);
   assert.equal(doc(replay).importDir, importDir);
   const record = await readImport(importDir);
@@ -659,7 +649,7 @@ test("import refreshes legacy transparent halo failures and preserves grouping e
 
 test("import refuses legacy successful runs with opaque residue", async () => {
   const { args, importDir } = await legacyImport(false);
-  const replay = await kitCli(args);
+  const replay = await cli(args);
   assert.equal(replay.code, 5, replay.stdout);
   assert.equal(doc(replay).error.code, "qa_found_nothing");
   assert.deepEqual(
@@ -846,7 +836,7 @@ test("the test kit's cli() runs in process with process.env swapped for the call
   const env: NodeJS.ProcessEnv = { ...process.env, ASSETGROVE_CONFIG: "relative-settings.json" };
   delete env["ASSETGROVE_KIT_PROBE"];
   try {
-    const r = await kitCli(["settings", "path", "--json"], { env });
+    const r = await cli(["settings", "path", "--json"], { env });
     // The run read the swapped environment: the relative settings path is refused.
     assert.equal(r.code, 2, r.stdout + r.stderr);
     assert.match(r.stdout, /relative-settings\.json/);
@@ -867,9 +857,9 @@ test("the test kit's cli() runs a call in another working directory as a child p
   const env = { ...process.env, ASSETGROVE_CONFIG: settings };
   const cwd = process.cwd();
   // From here the settings file is outside every project; from inside dir it is in one.
-  const here = await kitCli(["settings", "path", "--json"], { env });
+  const here = await cli(["settings", "path", "--json"], { env });
   assert.equal(here.code, 0, here.stdout + here.stderr);
-  const there = await kitCli(["settings", "path", "--json"], { env, cwd: dir });
+  const there = await cli(["settings", "path", "--json"], { env, cwd: dir });
   assert.equal(there.code, 2, there.stdout + there.stderr);
   assert.equal(JSON.parse(there.stdout).error.code, "settings_invalid");
   assert.equal(process.cwd(), cwd);

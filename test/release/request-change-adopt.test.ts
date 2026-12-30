@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { libraryAdoptCommand } from "../../src/commands/library.ts";
+import { pick as handoff } from "../../src/handoff.ts";
 import { pickCommand } from "../../src/commands/pick.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
@@ -96,7 +97,7 @@ test("adopted-strip keeps its frame data, calls and human edit through the next 
   );
   assert.equal(stage.exitCode, 0, stage.error?.message);
   const first = (stage.fields as { runDir: string }).runDir;
-  await pick(target, first);
+  await handoff({ targetDir: target, runDir: first, candidateId: "c1", registry: extensions });
   const manifest = join(target, "assets/manifests/fern/shelter.json");
   const before = await json(manifest);
   assert.equal(before.frames.count, 6);

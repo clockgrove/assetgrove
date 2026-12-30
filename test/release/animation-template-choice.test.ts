@@ -191,9 +191,9 @@ test("a declared template makes no motion-template call; none declared is not ap
 });
 
 test("the decision is made once per family and subject, and counts against the run's spend", async () => {
-  const a = await strip("fly-a", {}, "fly", { subject: "a bat" });
-  const b = await strip("fly-b", {}, "fly", { subject: "a bat" });
-  const c = await strip("fly-c", {}, "fly", { subject: "a moth" });
+  const a = await strip("fly-a", { count: 2 }, "fly", { subject: "a bat" });
+  const b = await strip("fly-b", { count: 2 }, "fly", { subject: "a bat" });
+  const c = await strip("fly-c", { count: 2 }, "fly", { subject: "a moth" });
   const one = await qaRun([a, b], { costUsd: 0.0005 }, false);
   assert.equal(one.asked.length, 1);
   assert.equal(one.spentUsd.toFixed(4), "0.0005");
@@ -252,7 +252,7 @@ test("each motion-template decision is logged with its call to motion-template.j
 test("strips, flicker and holes run at once, in target order", OVERLAP_TIMEOUT, async () => {
   // b has fewer frames, so it finishes first; its crossing legs enclose see-through areas.
   const b = await strip("b", { count: 4, style: "painterly" }, "walk", { template: "none" });
-  const targets = [await strip("a", {}, "fly", { template: "none" }), b];
+  const targets = [await strip("a", { count: 5 }, "fly", { template: "none" }), b];
   // Request ids and times follow the order calls were sent, which interleaves across strips.
   const unsent = { requestId: 0, at: 0, finishedAt: 0 };
   const quiet = (r: { decisions: object[]; holeDecisions: object[] }) =>

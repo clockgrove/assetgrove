@@ -5,79 +5,45 @@
  */
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { parseReview } from "../../src/library/review.ts";
 import { relationshipGraph } from "../../src/library/relations.ts";
 import { scanLibrary } from "../../src/library/write.ts";
 import type { AssetSpec, EditableSource } from "../../src/types.ts";
+import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
-approve(script);
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
+approve(passingScript);
+
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const spec: AssetSpec = { kind: "still", assetId: "lantern", subject: "fern" };
 
-async function staged(source: (targetDir: string) => string) {
+const stagedStill = reuseWorld(async () => {
   const world = await syntheticWorld();
   const targetDir = realpathSync(gitTarget(world.targetDir));
-  Object.assign(world.profile, {
-    layout: {
-      media: "props/lights/{{spec.assetId}}.{{output.extension}}",
-      manifest: "manifests/{{spec.assetId}}.json",
-    },
-    manifest: {
-      assetId: "{{spec.assetId}}",
-      review: { status: "pending" },
-      contentHash: "{{output.sha256}}",
-    },
-  });
-  delete world.profile.validator;
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
+  configureStill(world.profile, "props/lights");
   const profile = join(world.dir, "profile.json");
-  await writeFile(specPath, JSON.stringify(spec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  const stage = await cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", script, "--json"],
-  ]);
+  const stage = await cli(await stageArgs(world, spec));
   assert.equal(stage.code, 0, stage.stdout + stage.stderr);
   const runDir = doc(stage)["runDir"] as string;
+  return { world, targetDir, profile, runDir };
+});
+async function staged(source: (targetDir: string) => string) {
+  const { targetDir, profile, runDir } = await stagedStill();
   const path = source(targetDir);
   const editableSource: EditableSource = {
     path,
