@@ -244,8 +244,8 @@ test("a file that cannot be put back does not stop the others; the error is the 
   manifestFolder.path = join(targetDir, "assets/manifests/fern");
   const edited = await edit(media);
   await assert.rejects(adopt(), (error: Error & { notRestored?: string[] }) => {
-    assert.ok(error instanceof HandoffCheckError);
     assert.ok(error.notRestored?.some((path) => path.includes("shelter.json")));
+    assert.ok(error instanceof HandoffCheckError);
     return true;
   });
   assert.equal((await versions()).length, 1);

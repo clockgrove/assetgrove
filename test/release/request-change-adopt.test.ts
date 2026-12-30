@@ -68,7 +68,7 @@ test("adopted-strip keeps its frame data, calls and human edit through the next 
   const stage = await runCommand(
     stageCommand,
     { spec, bible, profile, providerScript, runs, candidates: 1 },
-    { ...context(), extensions },
+    context(),
   );
   assert.equal(stage.exitCode, 0, stage.error?.message);
   const first = (stage.fields as { runDir: string }).runDir;
