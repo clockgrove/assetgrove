@@ -222,7 +222,7 @@ function copyAccessor(glb: Glb, index: number, sources: Uint32Array): number {
 function setMinMax(glb: Glb, index: number): void {
   const accessor = glb.json.accessors![index]!;
   const values = readAccessor(glb, index);
-  if (accessor.bufferView === undefined || values.length === 0) return;
+  if (values.length === 0) return;
   const width = values.length / accessor.count;
   const min = Array.from({ length: width }, () => Infinity);
   const max = Array.from({ length: width }, () => -Infinity);
