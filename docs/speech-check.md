@@ -42,7 +42,7 @@ Both packages allow 512 tokens for fixed instructions and framing, one per UTF-8
 
 ## Paid measurement
 
-[Issue #1695](https://github.com/clockgrove/assetgrove/issues/1695) reports December 29, 2026 measurements with Gemini 3.8 Flash TTS through Vercel AI Gateway. The first run refused 0/28 right lines and passed 0/20 wrong ones. Two more runs with new lines and a second voice refused 1/88 right lines (1.1%) and passed 0/80 wrong ones. Errors tested included Hester for Hesper, another number, missing “not” or a surname, and repeated speech. These synthetic results do not establish accuracy for human voices.
+[Issue #1695](https://github.com/clockgrove/assetgrove/issues/1695) reports December 29, 2026 measurements with Gemini 3.8 Flash TTS through Vercel AI Gateway. The first run refused 0/28 right lines and passed 0/20 wrong ones. Two more runs with new lines and a second voice refused 1/88 right lines (1.1%) and passed 0/80 wrong ones. Errors tested included Hester for Hesper, another number, missing “not” or a surname, and repeated speech. The shipped prompt is worded slightly differently and can also answer unclear. Run once on the same 84 recordings, it refused 0/44 right lines and passed 0/40 wrong ones. These synthetic results do not establish accuracy for human voices.
 
 ## Local measurement
 
