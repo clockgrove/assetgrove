@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { InputError } from "../../src/errors.ts";
 import { createRaster, decodeImage, encodePng, getPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { sha256 } from "../../src/request.ts";
 import { coreModelChecks } from "../../src/model3d/core-checks.ts";
 import { bufferViewBytes, parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { lodChain } from "../../src/model3d/lod/command.ts";
@@ -138,5 +139,6 @@ test("kept-images", async () => {
   const dir = await mkdtemp(join(tmpdir(), "outside-"));
   await mkdir(join(dir, "inside"));
   await writeFile(join(dir, "a.png"), png);
-  assert.deepEqual(await sidesBeside(parseGlb(model("%2e%2e/a.png")), join(dir, "inside")), []);
+  const escaped = model("%2e%2e/a.png");
+  assert.deepEqual(await sidesBeside(parseGlb(escaped), join(dir, "inside"), sha256(escaped)), []);
 });

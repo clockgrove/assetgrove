@@ -63,7 +63,7 @@ export async function rerig(
   const rig = await loadRig(profile, options.profileDir);
   const { sourceSha256, bytes: modelBytes } = await decodeSourceModel(options.model.bytes);
   const source = parseGlb(modelBytes, []);
-  const sides = await sidesBeside(source, dirname(resolve(options.model.path)));
+  const sides = await sidesBeside(source, dirname(resolve(options.model.path)), sourceSha256);
   const resources = Object.fromEntries(sides.map((s) => [s.name, s.bytes]));
   const candidate = await riggedCandidate({
     source,

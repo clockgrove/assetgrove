@@ -38,13 +38,12 @@ export function baseColorSide(asset: string, bytes: Uint8Array): SideFile {
 export async function sidesBeside(
   glb: Glb,
   dir: string,
-  sourceSha256?: string,
+  sourceSha256: string,
 ): Promise<SideFile[]> {
   // A staged model lives at the run root and its named images in the candidate folder.
-  const run =
-    sourceSha256 && glb.json.images?.some((i) => i.uri)
-      ? await readRun(dir).catch(() => undefined)
-      : undefined;
+  const run = glb.json.images?.some((i) => i.uri)
+    ? await readRun(dir).catch(() => undefined)
+    : undefined;
   const candidate = Array.isArray(run?.candidates)
     ? run.candidates.find((c) => c.sha256 === sourceSha256)
     : undefined;
