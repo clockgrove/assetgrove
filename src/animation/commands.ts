@@ -35,10 +35,12 @@ import type { DigitalSourceType } from "../metadata.ts";
 import { requireInsideProject } from "../bible.ts";
 import { loadSourceReference, splitImageArg } from "../image/region.ts";
 import type { LoadedReference } from "../types.ts";
-import { sniffMediaType } from "../request.ts";
+import { sha256, sniffMediaType } from "../request.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import { familyLayout, readImport } from "../sheet/import.ts";
+import { libraryPath } from "../library/paths.ts";
+import { readRun, RUN_FILE } from "../loop.ts";
+import { familyLayout, IMPORT_FILE, readImport } from "../sheet/import.ts";
 import { resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { CallRecord, Point, Provenance, Size, TargetProfile } from "../types.ts";
@@ -101,6 +103,7 @@ export function fixedBackgrounds(
 /** One strip to check: where it is and how to read it. */
 export interface StripTarget extends FrameTiming {
   cardPath?: string;
+  timingPath?: string;
   family: string;
   /** An explicit QA spec can still refer to a renamed strip by its requested name. */
   originalFamily?: string;
@@ -242,6 +245,45 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
       ...((b) => (b !== undefined ? { backgrounds: b } : {}))(backgroundsOf(family)),
     };
   });
+}
+
+/** Resolve --strip against the record that owns the file, independently of the supplied family label. */
+export async function directStripTarget(
+  options: Omit<Parameters<typeof stripTarget>[0], "saved">,
+): Promise<StripTarget> {
+  const target = stripTarget(options);
+  const { path } = target;
+  if (target.cardPath || !existsSync(path)) return target;
+
+  const dir = dirname(resolve(path));
+  const file = basename(path);
+  if (existsSync(join(dir, RUN_FILE))) {
+    const timingPath = libraryPath(dir, dir, RUN_FILE, path);
+    const run = await readRun(dir).catch(() => undefined);
+    const candidate = Array.isArray(run?.candidates)
+      ? run.candidates.find((c) => c?.file === file)
+      : undefined;
+    const layout = frameLayoutOf(candidate?.fields);
+    if (layout && candidate?.sha256 === sha256(await readFile(path))) {
+      const { durationMs, durationsMs } = layout;
+      return { ...target, timingPath, durationMs, durationsMs };
+    }
+  }
+
+  const root = dirname(dir);
+  if (basename(dir) === "preview" && existsSync(join(root, IMPORT_FILE))) {
+    const timingPath = libraryPath(root, root, IMPORT_FILE, path);
+    const record = await readImport(root).catch(() => undefined);
+    const family = basename(file, ".png");
+    if (
+      file === `${family}.png` &&
+      Array.isArray(record?.written) &&
+      record.written.some((w) => w?.families?.includes(family))
+    ) {
+      return { ...target, timingPath, durationMs: familyLayout(record, family).durationMs };
+    }
+  }
+  return target;
 }
 
 /** One strip given on the command line. */
@@ -413,6 +455,7 @@ export async function runAnimationQa(options: {
     t.path,
     recordLocation(t.path).path,
     ...(t.cardPath ? [t.cardPath] : []),
+    ...(t.timingPath ? [t.timingPath] : []),
   ]);
   await protectInputs(
     [...sources, ...(options.inputFiles ?? [])],

@@ -83,30 +83,14 @@ for (const [name, times] of [
       ...options,
     ]);
     assert.equal(stage.code, 0, stage.stdout + stage.stderr);
-    const pick = await project.cli([
-      "pick",
-      "--run",
-      stage.json?.["runDir"] as string,
-      "--candidate",
-      "c1",
-      "--target",
-      project.dir,
-      "--json",
-    ]);
-    assert.equal(pick.code, 0, pick.stdout + pick.stderr);
-    const [card] = scanCards(file("assets"));
-    assert.ok(card?.resource);
-    assert.deepEqual(card.frames?.durationsMs, times);
-    for (const [out, ...args] of [
-      ["direct", "--strip", join(card.dir, card.resource), "--family", "walk-east"],
-      ["library", "--target", project.dir, "--subject", "fern", "--action", "walk"],
-    ]) {
+    const run = stage.json?.["runDir"] as string;
+    async function checkWalk(out: string, ...args: string[]) {
       const result = await project.cli([
         "animation-qa",
         ...options,
         "--no-vision",
         "--out",
-        file(out!),
+        file(out),
         ...args,
       ]);
       const family = JSON.parse(result.stdout).families?.[0];
@@ -119,5 +103,22 @@ for (const [name, times] of [
       assert.deepEqual(reason("ground-contact")?.frames, uneven ? [3] : undefined);
       assert.deepEqual(reason("footprint-drift")?.frames, uneven ? [4] : undefined);
     }
+    await checkWalk("staged", "--strip", join(run, "c1.png"), "--family", "walk-east");
+    const pick = await project.cli([
+      "pick",
+      "--run",
+      run,
+      "--candidate",
+      "c1",
+      "--target",
+      project.dir,
+      "--json",
+    ]);
+    assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+    const [card] = scanCards(file("assets"));
+    assert.ok(card?.resource);
+    assert.deepEqual(card.frames?.durationsMs, times);
+    await checkWalk("direct", "--strip", join(card.dir, card.resource), "--family", "walk-east");
+    await checkWalk("library", "--target", project.dir, "--subject", "fern", "--action", "walk");
   });
 }
