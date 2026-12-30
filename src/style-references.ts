@@ -378,6 +378,7 @@ export async function subjectReferencePaths(
   spec: { value: AssetSpec; dir: string },
   biblePath?: string,
   styleBible?: { value: StyleBible; dir: string },
+  usesStillInputs = true,
 ): Promise<string[]> {
   const paths: string[] = [];
   const subject = subjectOf(spec.value);
@@ -388,6 +389,12 @@ export async function subjectReferencePaths(
       (r.look === undefined || r.look === spec.value.look)
     )
       paths.push(resolve(styleBible!.dir, r.path));
+  }
+  if (usesStillInputs) {
+    if (typeof styleBible?.value.perspective === "string")
+      paths.push(resolve(styleBible.dir, styleBible.value.perspective));
+    const image = spec.value.composition?.image;
+    if (typeof image === "string") paths.push(resolve(spec.dir, image));
   }
   if (biblePath !== undefined) {
     try {

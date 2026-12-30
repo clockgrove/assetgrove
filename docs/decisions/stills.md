@@ -12,7 +12,7 @@ Report independent missing inputs together in `error.missingInputs` so the autho
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes. OpenAI edits take none by default. An explicit count fills only the slots left by the required inputs and mask so the edit stays within 16 images.
 
-Compare the hashes of the images as sent before applying the style limit. Metadata can differ between copies of the same picture, so comparing file hashes can waste a slot when the caller drops the duplicate. Keep file hashes for input validation and source provenance.
+Compare the hashes of the images as sent before applying the style limit. Exclude the perspective sample on still and sheet calls and the composition image on stills so those inputs leave room for other styles. Metadata can differ between copies of the same picture, so comparing file hashes can waste a slot when the caller drops the duplicate. Keep file hashes for input validation and source provenance.
 
 Measured on a synthetic linocut look with grey clay subject references ([results](../../bench/style-references/)): with three style references 14 of 16 candidates passed the set audit's style check, without them 2 of 16. Text alone does not hold the look.
 
