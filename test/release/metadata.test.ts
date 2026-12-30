@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { sha256 } from "../../src/request.ts";
 import { PNG } from "pngjs";
 import {
   createRaster,
@@ -35,19 +36,21 @@ function chunks(bytes: Uint8Array, png = false) {
 const raster = createRaster(3, 2);
 raster.data.set([200, 80, 42, 255, 0, 0, 0, 0, 12, 34, 56, 128]);
 
-test("model-input PNGs are fast and deterministic while library PNGs use adaptive level-9 compression", () => {
+test("model-input PNGs are fast and deterministic while library PNGs use adaptive level-6 compression", () => {
   const fast = encodeModelPng(raster);
   assert.deepEqual(encodeModelPng(raster), fast);
   assert.deepEqual(decodePng(fast), raster);
   const png = new PNG({ width: 3, height: 2, colorType: 6, inputColorType: 6 });
   png.data.set(raster.data);
-  const level9 = PNG.sync.write(png, {
+  const level6 = PNG.sync.write(png, {
     colorType: 6,
     inputColorType: 6,
-    deflateLevel: 9,
+    deflateLevel: 6,
     deflateStrategy: 0,
   });
-  assert.deepEqual(Buffer.from(encodePng(raster)), level9);
+  const shipped = encodePng(raster);
+  assert.deepEqual(Buffer.from(shipped), level6);
+  assert.equal(sha256(shipped), "05ac194538b087dfde37a2e487344b84d2e8e923788ce9ab32a1312a8f9383b2");
 });
 
 for (const value of Object.values(types).filter((value) => value !== "undeclared")) {
