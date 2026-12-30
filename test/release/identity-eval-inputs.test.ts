@@ -41,14 +41,11 @@ async function fixture(t: TestContext, question: "cast" | "score" = "cast", loca
     setPixel(raster, 3, 3, [red, 90, 40, 255]);
     await writeFile(join(root, name), encodePng(raster));
   }
-  for (const [i, name] of [
-    "fox.png",
-    "owl.png",
-    "fox-side.png",
-    "owl-side.png",
-    "candidate.png",
-  ].entries())
-    await picture(name, i);
+  await Promise.all(
+    ["fox.png", "owl.png", "fox-side.png", "owl-side.png", "candidate.png"].map((name, i) =>
+      picture(name, i),
+    ),
+  );
   await writeFile(bible, serializeBible(data, "# Synthetic\n\n## Do's and Don'ts\nDo.\n"));
   await writeFile(cases, JSON.stringify([{ image: "candidate.png", subject: "fox", same: true }]));
   await writeFile(profile, JSON.stringify(syntheticProfile({ identity: { question } })));

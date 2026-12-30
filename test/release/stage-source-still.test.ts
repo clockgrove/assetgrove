@@ -16,7 +16,8 @@ import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/
 import { encodeWebpLossless } from "../../src/image/webp.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { sha256 } from "../../src/request.ts";
-import { sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import type { TempProject } from "../../src/testing/index.ts";
 import type { TargetProfile } from "../../src/types.ts";
 
@@ -77,7 +78,7 @@ async function setup(project: TempProject, handoff: unknown[] = ATLAS) {
 }
 
 test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off through manifest and atlas-pack, pass atlas check and are credited with their declared origin", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { profilePath, stage } = await setup(project);
     const origin = join(project.dir, "origin.json");
@@ -155,7 +156,7 @@ test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off throu
 });
 
 test("a still not at the profile's frame size, or with no visible pixel, exits 2", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { stage } = await setup(project);
     const declared = ["--digital-source-type", "digitalCreation"];
@@ -169,7 +170,7 @@ test("a still not at the profile's frame size, or with no visible pixel, exits 2
 });
 
 test("a spec's frames take precedence over the profile's frame size for a still", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { profilePath } = await setup(project);
     const r24 = createRaster(24, 12);
@@ -200,7 +201,7 @@ test("a spec's frames take precedence over the profile's frame size for a still"
 });
 
 test("several staged stills pick with one confirmation through pick --batch into an atlas-pack target, which packs every entry's sprite once", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { profilePath, stage } = await setup(project);
     const ids = ["crate", "barrel", "lamp"] as const;
@@ -263,7 +264,7 @@ async function stillBatch(
 }
 
 test("an undeclared sole candidate is refused before asking", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { stage } = await setup(project);
     const staged = await stage("crate", ["--digital-source-type", "digitalCreation"]);
@@ -283,7 +284,7 @@ test("an undeclared sole candidate is refused before asking", async () => {
 });
 
 test("a batch that stops after the entry writing the shared atlas pages names the entries whose sprites the pages hold unwritten, and picking them again completes the target", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { profilePath, stage } = await setup(project);
     const { entries } = await stillBatch(project, stage, ["crate", "barrel", "lamp"]);
@@ -332,7 +333,7 @@ test("a batch that stops after the entry writing the shared atlas pages names th
 });
 
 test("a batch whose restricted entry shares atlas-pack pages with a later entry exits 2 before anything is written", async () => {
-  const project = tempProject();
+  const project = sourceProject();
   try {
     const { stage } = await setup(project);
     const origin = join(project.dir, "restricted-origin.json");

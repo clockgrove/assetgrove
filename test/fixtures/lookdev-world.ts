@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { replaceEnv } from "../../src/env.ts";
 import { cli, type CliCallResult } from "../../src/testing/cli.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { gitTarget } from "./git.ts";
@@ -126,51 +127,30 @@ export async function world(groom: Doc = GROOM) {
   return { dir, files, base, runs, target };
 }
 
-/** A rigged one-candidate run made by `rig` (the look-dev input), with its provenance in a file. */
+/** A rigged one-candidate run made by `stage` (the look-dev input), with its provenance in a file. */
 export async function riggedModel(w: Awaited<ReturnType<typeof world>>) {
-  const staged = await cli(
-    [
-      "stage",
-      ...w.base,
-      "--runs",
-      w.runs,
-      "--candidates",
-      "1",
-      "--provider-script",
-      SCRIPT,
-      "--json",
-    ],
-    { env: { ...process.env, SCRIPT_QUADRUPED_ATLAS: "1" } },
-  );
+  const restore = replaceEnv({ ...process.env, SCRIPT_QUADRUPED_ATLAS: "1" });
+  const staged = await cli([
+    "stage",
+    ...w.base,
+    "--runs",
+    w.runs,
+    "--candidates",
+    "1",
+    "--provider-script",
+    SCRIPT,
+    "--json",
+  ]).finally(restore);
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const c = doc(staged)["candidates"][0];
   const stagedModel = join(w.runs, doc(staged)["runId"], c.file);
   const provenance = join(w.dir, "c1.provenance.json");
   await writeFile(provenance, JSON.stringify(c.provenance));
-  const rigged = await cli([
-    "rig",
-    "--model",
-    stagedModel,
-    "--provenance",
-    provenance,
-    "--spec",
-    w.files.spec,
-    "--profile",
-    w.files.profile,
-    "--runs",
-    join(w.dir, "rigged"),
-    "--json",
-  ]);
-  assert.equal(rigged.code, 0, rigged.stdout + rigged.stderr);
-  const run = doc(rigged);
-  const model = join(run["runDir"], run["candidates"][0].file);
-  const riggedProvenance = join(w.dir, "rigged.provenance.json");
-  await writeFile(riggedProvenance, JSON.stringify(run["candidates"][0].provenance));
   return {
     stagedIdentity: c.fields.identity,
-    model,
-    provenance: riggedProvenance,
-    source: run["candidates"][0].provenance,
+    model: stagedModel,
+    provenance,
+    source: c.provenance,
   };
 }
 

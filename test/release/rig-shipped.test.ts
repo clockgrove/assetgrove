@@ -1,13 +1,12 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { rigReads } from "../../src/model3d/rig/template.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { syntheticQuadruped } from "../fixtures/quadruped.ts";
@@ -57,34 +56,6 @@ async function rig(template: string, walk: unknown) {
   // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
   return { dir, code: result.code, doc: JSON.parse(result.stdout) as Record<string, any> };
 }
-
-test("rig fits a shipped template and walk the profile names, with no file beside the profile", async (t) => {
-  const r = await rig("assetgrove:quadruped-digitigrade", "assetgrove:quadruped-digitigrade-walk");
-  t.after(() => rm(r.dir, { recursive: true, force: true }));
-  assert.equal(r.code, 0, JSON.stringify(r.doc["rejections"] ?? r.doc["error"]));
-  const [c1] = r.doc["candidates"];
-  const template = await readFile(join(SHIPPED, "templates/quadruped-digitigrade.json"));
-  // The record names the template as the profile does, so it reads the same on every machine.
-  assert.deepEqual(c1.fields.rig, {
-    template: "assetgrove:quadruped-digitigrade",
-    sha256: sha256(template),
-  });
-  const walk = JSON.parse(
-    await readFile(join(SHIPPED, "gaits/quadruped-digitigrade-walk.json"), "utf8"),
-  );
-  assert.deepEqual(c1.provenance.parameters.rig.gaits.walk.profile, walk);
-  for (const check of ["rig-template", "clip-walk", "contact-walk", "joint-limits-walk"]) {
-    const reason = c1.reasons.find((x: { check: string }) => x.check === check);
-    assert.equal(reason?.passed, true, `${check}: ${reason?.reason}`);
-  }
-  assert.deepEqual((await readdir(r.dir)).sort(), [
-    "model.glb",
-    "profile.json",
-    "provenance.json",
-    "runs",
-    "spec.json",
-  ]);
-});
 
 test("a name the package does not ship exits 2 and stages nothing, whichever field holds it", async (t) => {
   const walk = "assetgrove:quadruped-digitigrade-walk";

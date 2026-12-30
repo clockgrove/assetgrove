@@ -235,13 +235,15 @@ function createFlat(r: Raster): Raster {
   return r;
 }
 
+const sheetBytes = encodePng(sheetOf());
+
 async function arrange() {
   const world = await syntheticWorld();
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-turn-")));
   const biblePath = await syntheticBibleMd(world);
   const photoPath = join(dir, "private-photo-name.png");
   await writeFile(photoPath, encodePng(drawSubject(64, 3)));
-  const sheet = encodePng(sheetOf());
+  const sheet = sheetBytes;
   const provider = new ScriptedProvider({
     vision: () => {
       throw new Error("a turnaround makes no vision call");
@@ -278,7 +280,7 @@ test("opaque turnaround candidates share a ground chosen from the photos and pal
 
 test("a turnaround sheet whose provider reports or returns other settings than asked fails output-settings on its candidate", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
-  const bytes = encodePng(sheetOf());
+  const bytes = sheetBytes;
   const record = await runTurnaround({
     subject: "fern",
     photos: await loadPhotos([photoPath]),
@@ -525,7 +527,7 @@ test("pick writes the views, their provenance, the references and the identity l
 
 test("turnaround:not-subject rejects a candidate once its check qualifies", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
-  const sheet = encodePng(sheetOf());
+  const sheet = sheetBytes;
   const provider = new ScriptedProvider({
     vision: () => {
       throw new Error("a turnaround makes no vision call");

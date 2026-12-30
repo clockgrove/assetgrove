@@ -2,7 +2,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { openSync, readFileSync, readSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,12 +12,14 @@ import type * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { installBrowserServices, offlineManager } from "../../scripts/three-load.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { quadrupedIdle, quadrupedPaw, syntheticQuadruped } from "../fixtures/quadruped.ts";
 
 type ManifestClip = { name: string; loop: boolean; durationMs: number; speedMps?: number };
 type Character = { scene: T.Object3D; clips: T.AnimationClip[]; mixer: T.AnimationMixer };
+const SHIPPED = fileURLToPath(new URL("../../rig", import.meta.url));
 const SAMPLE = fileURLToPath(new URL("../../docs/examples/sample-set/", import.meta.url));
 // The page's own module, at its path: plain JavaScript, so a browser loads the same file.
 const page = (await import(pathToFileURL(join(SAMPLE, "threejs/character.js")).href)) as {
@@ -42,7 +44,7 @@ async function pickedQuadruped() {
   await writeFile(file("model.glb"), syntheticQuadruped({ digitigrade: true }));
   // The record of a model made outside Assetgrove: no calls, and the source type it declares.
   const record = { calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human };
-  await writeFile(file("record.json"), JSON.stringify(record));
+  await writeFile(file("provenance.json"), JSON.stringify(record));
   const spec = { kind: "character-3d", assetId: "kit", subject: "kit", gait: "quadruped" };
   const clips = ["idle", "walk", "paw", "howl"];
   await writeFile(file("spec.json"), JSON.stringify({ ...spec, clips, heightM: 0.45 }));
@@ -74,11 +76,35 @@ async function pickedQuadruped() {
     review: { path: "review.status", pending: "pending" },
   };
   await writeFile(file("profile.json"), JSON.stringify(profile));
-  const made = ["--model", file("model.glb"), "--provenance", file("record.json")];
+  const made = ["--model", file("model.glb"), "--provenance", file("provenance.json")];
   const asked = ["--spec", file("spec.json"), "--profile", file("profile.json")];
   const rig = await cli(["rig", ...made, ...asked, "--runs", file("runs"), "--json"]);
   assert.equal(rig.code, 0, rig.stdout + rig.stderr);
-  const run = join(file("runs"), JSON.parse(rig.stdout).runId);
+  const doc = JSON.parse(rig.stdout);
+  // Check the shipped template and walk before adding any target files.
+  const [c1] = doc.candidates;
+  const template = await readFile(join(SHIPPED, "templates/quadruped-digitigrade.json"));
+  // The record names the template as the profile does, so it reads the same on every machine.
+  assert.deepEqual(c1.fields.rig, {
+    template: "assetgrove:quadruped-digitigrade",
+    sha256: sha256(template),
+  });
+  const walk = JSON.parse(
+    await readFile(join(SHIPPED, "gaits/quadruped-digitigrade-walk.json"), "utf8"),
+  );
+  assert.deepEqual(c1.provenance.parameters.rig.gaits.walk.profile, walk);
+  for (const check of ["rig-template", "clip-walk", "contact-walk", "joint-limits-walk"]) {
+    const reason = c1.reasons.find((x: { check: string }) => x.check === check);
+    assert.equal(reason?.passed, true, `${check}: ${reason?.reason}`);
+  }
+  assert.deepEqual((await readdir(dir)).sort(), [
+    "model.glb",
+    "profile.json",
+    "provenance.json",
+    "runs",
+    "spec.json",
+  ]);
+  const run = join(file("runs"), doc.runId);
   const target = gitTarget(file("target"));
   const pick = await cli(["pick", "--run", run, "--candidate", "c1", "--target", target, "--json"]);
   assert.equal(pick.code, 0, pick.stdout + pick.stderr);

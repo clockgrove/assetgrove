@@ -21,23 +21,27 @@ after(async () => {
   await Promise.all(clients.map((c) => c.close()));
 });
 
+let formClient: Client | undefined;
+
 /** Proposes a Tripo rate with no value; the form is answered with `content`. */
 async function proposeRate(content: Record<string, unknown>): Promise<{ done: Doc; form: Doc }> {
   useAttended();
   let form: Doc = {};
-  const client = new Client(
+  const client = (formClient ??= new Client(
     { name: "rate-test", version: "0" },
     {
       capabilities: { elicitation: { form: {} } },
       versionNegotiation: { mode: { pin: "2026-07-28" } },
     },
-  );
+  ));
   client.setRequestHandler("elicitation/create", (request): ElicitResult => {
     form = request.params as unknown as Doc;
     return { action: "accept", content: content as Record<string, string | number | boolean> };
   });
-  await connectMcp(client);
-  clients.push(client);
+  if (!clients.includes(client)) {
+    await connectMcp(client);
+    clients.push(client);
+  }
   const result = await client.callTool({
     name: "settings_change",
     arguments: { rates: [{ provider: "tripo" }] },

@@ -2,7 +2,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -37,7 +37,7 @@ const provenance: Provenance = {
 };
 
 /** A strip with its atlas JSON and KTX2, atlas pages, a meshopt and KTX2 GLB, a WAV and its Ogg. */
-async function syntheticHandoff(): Promise<string> {
+async function buildHandoff(): Promise<string> {
   const targetDir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-three-")));
   const strip = createRaster(4 * 16, 16);
   for (let i = 0; i < 4; i++)
@@ -84,6 +84,14 @@ async function syntheticHandoff(): Promise<string> {
   const { audio } = createExtensionContext("test");
   await writeFile(join(targetDir, "chime.ogg"), (await audio.oggRendition(wav)).bytes);
   return targetDir;
+}
+
+let handoff: Promise<string> | undefined;
+async function syntheticHandoff() {
+  const source = await (handoff ??= buildHandoff());
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), "three-copy-")));
+  await cp(source, dir, { recursive: true });
+  return dir;
 }
 
 test("every item of a synthetic hand-off loads with Three.js's loaders", async () => {

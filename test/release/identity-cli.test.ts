@@ -1,13 +1,13 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { replaceEnv } from "../../src/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { forDecision } from "../../src/identity.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
@@ -20,8 +20,7 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
+const sheet = syntheticSheet().png;
 const SCRIPT = fileURLToPath(new URL("../fixtures/identity-script.ts", import.meta.url));
 approve(SCRIPT);
 const roots: string[] = [];
@@ -75,7 +74,7 @@ async function fixture() {
       ],
     }),
   );
-  await writeFile(join(root, "sheet.png"), syntheticSheet().png);
+  await writeFile(join(root, "sheet.png"), sheet);
   await writeFile(join(root, "profile.json"), JSON.stringify(syntheticProfile()));
   return { root, bible };
 }
@@ -84,13 +83,30 @@ async function fixture() {
  * The scripted model's answers: `scores` is either the score levels in call order (one call, or
  * equal scores) or `candidateScores`' JSON, by candidate image.
  */
-const env = (scores: string, vision = '{"consistent": true, "conflicts": []}') => ({
-  ...process.env,
-  VERCEL_AI_GATEWAY_API_KEY: "",
-  IDENTITY_TEST_SCORES: scores.startsWith("{") ? "" : scores,
-  IDENTITY_TEST_SCORES_BY_CANDIDATE: scores.startsWith("{") ? scores : "",
-  IDENTITY_TEST_VISION: vision,
-});
+async function invoke(
+  args: string[],
+  scores: string,
+  vision = '{"consistent": true, "conflicts": []}',
+) {
+  // The script reads these values at call time, so it can run in process across scenarios.
+  const restore = replaceEnv({
+    ...process.env,
+    VERCEL_AI_GATEWAY_API_KEY: "",
+    IDENTITY_TEST_SCORES: scores.startsWith("{") ? "" : scores,
+    IDENTITY_TEST_SCORES_BY_CANDIDATE: scores.startsWith("{") ? scores : "",
+    IDENTITY_TEST_VISION: vision,
+  });
+  try {
+    return await cli(args);
+  } finally {
+    restore();
+  }
+}
+async function run(args: string[], scores: string) {
+  const result = await invoke(args, scores);
+  if (result.code !== 0) throw new Error(result.stdout + result.stderr);
+  return result;
+}
 
 /**
  * Writes cases.json in `root` with one distinct image per case (`case-<i>.png`) and returns the
@@ -117,7 +133,6 @@ async function candidateScores(
 
 function importArgs(root: string, asset: string, extra: string[]) {
   return [
-    CLI,
     "import",
     "--sheet",
     join(root, "sheet.png"),
@@ -139,10 +154,9 @@ function importArgs(root: string, asset: string, extra: string[]) {
 
 test("import scores a locked character's sheet; enforce mode makes write-families refuse it with the reason", async () => {
   const f = await fixture();
-  const imported = await exec(
-    process.execPath,
+  const imported = await run(
     importArgs(f.root, "bram", ["--lock-bible", f.bible, "--identity-mode", "enforce"]),
-    { env: env("1") },
+    "1",
   );
   const out = JSON.parse(imported.stdout);
   assert.equal(out.identity.lockVersion, "bram-3");
@@ -159,19 +173,9 @@ test("import scores a locked character's sheet; enforce mode makes write-familie
   await mkdir(target);
   approveProfile(syntheticProfile(), { targetDir: target });
   await assert.rejects(
-    exec(
-      process.execPath,
-      [
-        CLI,
-        "write-families",
-        "--import",
-        out.importDir,
-        "--target",
-        target,
-        "--grouping",
-        grouping,
-      ],
-      { env: env("1") },
+    run(
+      ["write-families", "--import", out.importDir, "--target", target, "--grouping", grouping],
+      "1",
     ),
     /identity lock filtered this sheet: identity 0\.25 < threshold 0\.68 against "bram" lock bram-3/,
   );
@@ -180,21 +184,13 @@ test("import scores a locked character's sheet; enforce mode makes write-familie
 test("import in the default shadow mode records the score and filters nothing; unlocked characters are unaffected", async () => {
   const f = await fixture();
   const shadow = JSON.parse(
-    (
-      await exec(process.execPath, importArgs(f.root, "bram", ["--lock-bible", f.bible]), {
-        env: env("1"),
-      })
-    ).stdout,
+    (await run(importArgs(f.root, "bram", ["--lock-bible", f.bible]), "1")).stdout,
   );
   assert.equal(shadow.identity.mode, "shadow");
   assert.equal(shadow.identity.filtered, false);
   assert.match(shadow.identity.reason, /shadow mode, not filtered/);
   const unlocked = JSON.parse(
-    (
-      await exec(process.execPath, importArgs(f.root, "badger", ["--lock-bible", f.bible]), {
-        env: env("1"),
-      })
-    ).stdout,
+    (await run(importArgs(f.root, "badger", ["--lock-bible", f.bible]), "1")).stdout,
   );
   assert.equal(unlocked.identity, undefined);
   // No identity call; the sheet's number labels are each one sheet-blob decision.
@@ -203,9 +199,7 @@ test("import in the default shadow mode records the score and filters nothing; u
     [],
   );
   await assert.rejects(
-    exec(process.execPath, importArgs(f.root, "bram", ["--identity-mode", "enforce"]), {
-      env: env("1"),
-    }),
+    run(importArgs(f.root, "bram", ["--identity-mode", "enforce"]), "1"),
     /--identity-mode needs --lock-bible/,
   );
 });
@@ -219,10 +213,8 @@ test("identity-eval reports accuracy per threshold, the recommendation and agree
     { score: 0, subject: "bram", same: false, qa: false },
   ]);
   const log = join(f.root, "eval.jsonl");
-  const result = await exec(
-    process.execPath,
+  const result = await run(
     [
-      CLI,
       "identity-eval",
       "--bible",
       f.bible,
@@ -235,7 +227,7 @@ test("identity-eval reports accuracy per threshold, the recommendation and agree
       SCRIPT,
       "--json",
     ],
-    { env: env(scores) },
+    scores,
   );
   const report = JSON.parse(result.stdout);
   assert.equal(report.ok, true);
@@ -260,12 +252,7 @@ test("identity-eval --record refuses before any call without --bible or with a c
   const f = await fixture();
   const thresholds = join(f.bible, "..", "identity-thresholds.json");
   const before = await readFile(thresholds, "utf8");
-  const output = (e: unknown) => {
-    const { stdout = "", stderr = "" } = e as { stdout?: string; stderr?: string };
-    return stdout + stderr;
-  };
   const evalArgs = (casesFile: string, log: string, bible = true) => [
-    CLI,
     "identity-eval",
     ...(bible ? ["--bible", f.bible] : []),
     "--cases",
@@ -284,10 +271,8 @@ test("identity-eval --record refuses before any call without --bible or with a c
   await writeFile(join(f.root, "named.json"), JSON.stringify(same));
   const noBible = join(f.root, "no-bible.jsonl");
   await assert.rejects(
-    exec(process.execPath, evalArgs(join(f.root, "named.json"), noBible, false), {
-      env: env("4,0"),
-    }),
-    (e: unknown) => /--record needs --bible/.test(output(e)),
+    run(evalArgs(join(f.root, "named.json"), noBible, false), "4,0"),
+    /--record needs --bible/,
   );
   await assert.rejects(readFile(noBible, "utf8"), "no case was scored");
 
@@ -304,8 +289,8 @@ test("identity-eval --record refuses before any call without --bible or with a c
   );
   const mixed = join(f.root, "mixed.jsonl");
   await assert.rejects(
-    exec(process.execPath, evalArgs(join(f.root, "mixed.json"), mixed), { env: env("4,0") }),
-    (e: unknown) => /cases name other bibles/.test(output(e)),
+    run(evalArgs(join(f.root, "mixed.json"), mixed), "4,0"),
+    /cases name other bibles/,
   );
   await assert.rejects(readFile(mixed, "utf8"), "no case was scored");
 
@@ -321,10 +306,8 @@ test("identity-eval --record refuses before any call without --bible or with a c
     ]),
   );
   await assert.rejects(
-    exec(process.execPath, evalArgs(join(f.root, "cases.json"), join(f.root, "eval.jsonl")), {
-      env: env("2,2,2,2"),
-    }),
-    (e: unknown) => /enforce bar is not met/.test(output(e)),
+    run(evalArgs(join(f.root, "cases.json"), join(f.root, "eval.jsonl")), "2,2,2,2"),
+    /enforce bar is not met/,
   );
   assert.equal(await readFile(thresholds, "utf8"), before);
 });
@@ -369,10 +352,8 @@ export default {
   const runOptions = join(f.root, "run-options.json");
   await writeFile(runOptions, JSON.stringify({ candidates: 2, strictness: 0.5 }));
   const plan = join(f.root, "plan.json");
-  const planned = await exec(
-    process.execPath,
+  const planned = await run(
     [
-      CLI,
       "plan",
       "--spec",
       spec,
@@ -392,16 +373,15 @@ export default {
       script,
       "--json",
     ],
-    { env: env("") },
+    "",
   );
   const { plan: saved } = JSON.parse(planned.stdout);
   // Enforce mode: the plan's operations name the scoring and the record check; apply resolves
   // their routes from the settings again.
   assert.deepEqual(saved.operations.slice(-2), ["identity", "identity-check"]);
-  const applied = await exec(
-    process.execPath,
-    [CLI, "apply", plan, "--out", join(f.root, "runs"), "--provider-script", script],
-    { env: env("") },
+  const applied = await run(
+    ["apply", plan, "--out", join(f.root, "runs"), "--provider-script", script],
+    "",
   );
   assert.match(
     applied.stdout,
@@ -417,8 +397,8 @@ export default {
 
 test("identity-check exits 0 when every record agrees with its references and 1 when one does not", async () => {
   const f = await fixture();
-  const args = [CLI, "identity-check", "--bible", f.bible, "--provider-script", SCRIPT, "--json"];
-  const ok = await exec(process.execPath, args, { env: env("") });
+  const args = ["identity-check", "--bible", f.bible, "--provider-script", SCRIPT, "--json"];
+  const ok = await run(args, "");
   const agreed = JSON.parse(ok.stdout);
   assert.equal(agreed.ok, true);
   assert.equal(agreed.checks[0].subject, "bram");
@@ -426,12 +406,7 @@ test("identity-check exits 0 when every record agrees with its references and 1 
 
   const conflicted =
     '{"consistent": false, "conflicts": [{"field": "proportions", "text": "round body", "observed": "long and thin"}]}';
-  const bad = await exec(process.execPath, [...args, "--subject", "bram"], {
-    env: env("", conflicted),
-  }).then(
-    () => assert.fail("expected exit 1"),
-    (error: { code: number; stdout: string }) => error,
-  );
+  const bad = await invoke([...args, "--subject", "bram"], "", conflicted);
   assert.equal(bad.code, 1);
   assert.match(
     JSON.parse(bad.stdout).checks[0].reason,
@@ -440,21 +415,11 @@ test("identity-check exits 0 when every record agrees with its references and 1 
 
   // An answer that cannot be read leaves the record unchecked, which is not trusted either.
   // The scripted answer changed but the request did not: a new round makes a new run.
-  const garbled = await exec(process.execPath, [...args, "--round", "2"], {
-    env: env("", "no json"),
-  }).then(
-    () => assert.fail("expected exit 1"),
-    (error: { code: number; stdout: string }) => error,
-  );
+  const garbled = await invoke([...args, "--round", "2"], "", "no json");
   assert.equal(garbled.code, 1);
   assert.equal(JSON.parse(garbled.stdout).checks[0].checked, false);
 
-  const unknown = await exec(process.execPath, [...args, "--subject", "nobody"], {
-    env: env(""),
-  }).then(
-    () => assert.fail("expected a refusal"),
-    (error: { code: number }) => error,
-  );
+  const unknown = await invoke([...args, "--subject", "nobody"], "");
   assert.equal(unknown.code, 2);
 });
 
@@ -464,10 +429,9 @@ test("identity-eval prints the per-medium breakdown, the bar and the record chec
     { score: 4, subject: "bram", same: true, bible: "art/BIBLE.md" },
     { score: 0, subject: "bram", same: false, kind: "drift", bible: "art/BIBLE.md", medium: "3d" },
   ]);
-  const result = await exec(
-    process.execPath,
-    [CLI, "identity-eval", "--cases", join(f.root, "cases.json"), "--provider-script", SCRIPT],
-    { env: env(scores) },
+  const result = await run(
+    ["identity-eval", "--cases", join(f.root, "cases.json"), "--provider-script", SCRIPT],
+    scores,
   );
   assert.match(result.stdout, /^2D at threshold 0\.68:$/m);
   assert.match(
@@ -495,10 +459,8 @@ test("identity-eval recommends only a cut within the false-accept bar in every k
     { score: 3, subject: "bram", same: false, kind: "lookalike" },
     ...Array.from({ length: 20 }, () => ({ score: 0, subject: "bram", same: false })),
   ]);
-  const result = await exec(
-    process.execPath,
+  const result = await run(
     [
-      CLI,
       "identity-eval",
       "--bible",
       f.bible,
@@ -507,7 +469,7 @@ test("identity-eval recommends only a cut within the false-accept bar in every k
       "--provider-script",
       SCRIPT,
     ],
-    { env: env(scores) },
+    scores,
   );
   assert.match(result.stdout, /^recommended threshold 0\.875 /m);
   // At a cut below the look-alike's score (the configured 0.68 here) the bar report fails it.
@@ -523,10 +485,8 @@ test("identity-eval prints that none meets the bar when a different character sc
       { image: "sheet.png", subject: "bram", same: false },
     ]),
   );
-  const result = await exec(
-    process.execPath,
+  const result = await run(
     [
-      CLI,
       "identity-eval",
       "--bible",
       f.bible,
@@ -535,7 +495,7 @@ test("identity-eval prints that none meets the bar when a different character sc
       "--provider-script",
       SCRIPT,
     ],
-    { env: env("4,4") },
+    "4,4",
   );
   assert.match(
     result.stdout,
@@ -559,7 +519,6 @@ test("import and generate-sheet hash the identity threshold record they filter a
   const requests = {
     import: importArgs(f.root, "bram", lock),
     "generate-sheet": [
-      CLI,
       "generate-sheet",
       ...["--spec", spec, "--bible", bible, "--profile", join(world.dir, "profile.json")],
       ...["--provider-script", SCRIPT, ...lock],
@@ -567,7 +526,7 @@ test("import and generate-sheet hash the identity threshold record they filter a
   };
   const digest = async (args: string[]) =>
     (
-      JSON.parse((await exec(process.execPath, args, { env: env("1") })).stdout) as {
+      JSON.parse((await run(args, "1")).stdout) as {
         digest: string;
       }
     ).digest;
@@ -593,15 +552,13 @@ test("identity-eval --record compares bibles by real path: a case reaching --bib
     { score: 0, subject: "bram", same: false, bible: "linked/BIBLE.md" },
     { score: 0, subject: "bram", same: false, bible: "linked/BIBLE.md" },
   ]);
-  const result = await exec(
-    process.execPath,
+  const result = await run(
     [
-      CLI,
       "identity-eval",
       ...["--bible", f.bible, "--cases", join(f.root, "cases.json"), "--record"],
       ...["--provider-script", SCRIPT, "--json"],
     ],
-    { env: env(scores) },
+    scores,
   );
   assert.equal(JSON.parse(result.stdout).ok, true);
 });

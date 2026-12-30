@@ -5,13 +5,11 @@
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { cli } from "../../src/testing/cli.ts";
 import { pick } from "../../src/handoff.ts";
 import { InputError } from "../../src/errors.ts";
@@ -33,8 +31,6 @@ import type { AssetSpec, Provenance, TargetProfile } from "../../src/types.ts";
 import { checkerPng, lodModel } from "../fixtures/lod.ts";
 import type { LodModelOptions } from "../fixtures/lod.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
-
-const root = fileURLToPath(new URL("../..", import.meta.url));
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
@@ -367,9 +363,10 @@ test("a rigged model's levels keep every clip, and its side image is fitted per 
     handoff: { lods: "files" },
     tiers: { phone: { textureMaxPx: 64 }, lite: { textureMaxPx: 64, fur: false } },
   });
-  const { run, runDir, passed } = await chain({ rigged: true, external: { uri: GROOM } }, p, {
+  const first = await chain({ rigged: true, external: { uri: GROOM } }, p, {
     side: checkerPng(256),
   });
+  const { run, runDir, passed } = first;
   assert.equal(passed, true, JSON.stringify(run.rejections));
   for (const n of [1, 2]) {
     assert.equal(reason(run, `lod-${n}-rig`)?.passed, true, reason(run, `lod-${n}-rig`)?.reason);
@@ -437,6 +434,14 @@ test("a rigged model's levels keep every clip, and its side image is fitted per 
 
   // The source's own file still has its image beside it, as the validator needs.
   assert.equal(reason(run, "gltf-validator-kit.lod1.glb")?.passed, true);
+
+  // Chaining files again must rebuild the levels without carrying them as images.
+  const { names } = await chainAgain(
+    first,
+    profile({ handoff: { lods: "files" }, tiers: { phone: { textureMaxPx: 64 } } }),
+  );
+  assert.ok(names.includes("kit.lod1.glb"), names.join(", "));
+  assert.ok(names.includes("kit.phone.groom.length.png"), names.join(", "));
 });
 
 test("a tier the main file serves is still measured against its materials and bones", async () => {
@@ -623,38 +628,28 @@ test("the CLI refuses a profile without model3d.lods with exit 2", async () => {
   await writeFile(join(dir, "profile.json"), JSON.stringify(noLods));
   const env = { ...process.env };
   delete env["VERCEL_AI_GATEWAY_API_KEY"];
-  const result = await new Promise<{ code: number; stderr: string; stdout: string }>((resolve) => {
-    execFile(
-      process.execPath,
-      [
-        "src/cli.ts",
-        "lod",
-        "--model",
-        join(dir, "model.glb"),
-        "--provenance",
-        join(dir, "provenance.json"),
-        "--spec",
-        join(dir, "spec.json"),
-        "--profile",
-        join(dir, "profile.json"),
-        "--runs",
-        join(dir, "runs"),
-        "--json",
-      ],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
+  const result = await cli(
+    [
+      "lod",
+      "--model",
+      join(dir, "model.glb"),
+      "--provenance",
+      join(dir, "provenance.json"),
+      "--spec",
+      join(dir, "spec.json"),
+      "--profile",
+      join(dir, "profile.json"),
+      "--runs",
+      join(dir, "runs"),
+      "--json",
+    ],
+    { env },
+  );
   assert.equal(result.code, 2, result.stdout + result.stderr);
   assert.match(result.stdout + result.stderr, /model3d\.lods/);
 });
 
-/** Stages `first` from a model, then chains its c1 again under `again`. */
-async function chainTwice(first: TargetProfile, again: TargetProfile) {
-  const one = await chain({ rigged: true, external: { uri: GROOM } }, first, {
-    side: checkerPng(256),
-  });
+async function chainAgain(one: Awaited<ReturnType<typeof chain>>, again: TargetProfile) {
   assert.equal(one.passed, true, JSON.stringify(one.run.rejections));
   const options: LodOptions = {
     run: { dir: one.runDir, candidate: "c1" },
@@ -673,12 +668,15 @@ async function chainTwice(first: TargetProfile, again: TargetProfile) {
   );
   assert.equal(b!.json.nodes!.length, a!.json.nodes!.length);
   assert.equal(b!.json.meshes!.length, a!.json.meshes!.length);
-  return { one, two, names };
+  return { two, names };
 }
 
 test("a staged run's candidate is chained again, with a profile override, carrying its sidecars", async () => {
-  const { two, names } = await chainTwice(
-    profile(),
+  const first = await chain({ rigged: true, external: { uri: GROOM } }, profile(), {
+    side: checkerPng(256),
+  });
+  const { two, names } = await chainAgain(
+    first,
     profile({ tiers: { phone: { textureMaxPx: 64 } } }),
   );
   assert.ok(names.includes(GROOM), names.join(", "));
@@ -692,13 +690,4 @@ test("a staged run's candidate is chained again, with a profile override, carryi
   await pick({ runDir: two.runDir, candidateId: "c1", targetDir: target });
   const written = await readdir(join(target, "assets/kit"));
   assert.ok(written.includes("kit.phone.groom.length.png"), written.join(", "));
-});
-
-test("chaining a files-packaged run again makes its level files anew, not carried as images", async () => {
-  const { names } = await chainTwice(
-    profile({ handoff: { lods: "files" } }),
-    profile({ handoff: { lods: "files" }, tiers: { phone: { textureMaxPx: 64 } } }),
-  );
-  assert.ok(names.includes("kit.lod1.glb"), names.join(", "));
-  assert.ok(names.includes("kit.phone.groom.length.png"), names.join(", "));
 });

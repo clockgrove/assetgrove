@@ -31,11 +31,14 @@ async function build() {
   return { dir, set: await buildBirdCastSet(dir) };
 }
 
+let shared: ReturnType<typeof build> | undefined;
+const cast = () => (shared ??= build());
+
 const paramsOf = (note: string | undefined) =>
   JSON.parse(/params=(\{.*\})$/.exec(note ?? "")![1]!) as BirdParams;
 
 test("the bird cast covers every kind for every subject, labelled from how each image was made", async () => {
-  const { set } = await build();
+  const { set } = await cast();
   const plain = set.cases.filter((c) => !c.conflict);
   for (const subject of Object.keys(BIRDS))
     for (const kind of ["same", "drift", "generic", "lookalike"])
@@ -51,7 +54,7 @@ test("the bird cast covers every kind for every subject, labelled from how each 
 });
 
 test("every image decodes and none is byte-identical to a reference", async () => {
-  const { dir, set } = await build();
+  const { dir, set } = await cast();
   const { data } = await loadBible(set.biblePath);
   const refBytes = new Set<string>();
   for (const lock of Object.values(data.identities))
@@ -66,7 +69,7 @@ test("every image decodes and none is byte-identical to a reference", async () =
 });
 
 test("held-out animation poses: each bird has on-model frames and drifts per pose, the pose named and the drift not", async () => {
-  const { set } = await build();
+  const { set } = await cast();
   const counts: Record<string, [number, number]> = {
     "first set run 6": [4, 4],
     "first set run 7": [4, 4],
@@ -103,7 +106,7 @@ test("held-out animation poses: each bird has on-model frames and drifts per pos
 });
 
 test("generic birds match no cast member's parameters", async () => {
-  const { set } = await build();
+  const { set } = await cast();
   const generics = set.cases.filter((c) => c.kind === "generic");
   assert.ok(generics.length >= 9);
   for (const c of generics) {
@@ -113,7 +116,7 @@ test("generic birds match no cast member's parameters", async () => {
 });
 
 test("the conflict bible's record contradicts its own references", async () => {
-  const { set } = await build();
+  const { set } = await cast();
   const accurate = (await loadBible(set.biblePath)).data.identities["fern"]!;
   const conflicting = (await loadBible(set.conflictBiblePath)).data.identities["fern"]!;
   assert.deepEqual(conflicting.references, accurate.references);
@@ -125,7 +128,7 @@ test("the conflict bible's record contradicts its own references", async () => {
 });
 
 test("the build is deterministic and the bible's references exist", async () => {
-  const a = await build();
+  const a = await cast();
   const b = await build();
   assert.deepEqual(a.set.cases, b.set.cases);
   for (const file of ["BIBLE.md", ...a.set.cases.map((c) => c.image)])

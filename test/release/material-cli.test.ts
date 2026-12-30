@@ -1,33 +1,20 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-
-async function cli(...args: string[]): Promise<{ code: number; stdout: string }> {
-  try {
-    const { stdout } = await exec(process.execPath, [CLI, ...args], { timeout: 30_000 });
-    return { code: 0, stdout };
-  } catch (error) {
-    const e = error as { code: number; stdout: string };
-    return { code: e.code, stdout: e.stdout };
-  }
-}
+const runCli = (...args: string[]) => cli(args);
 
 test("materials documents required options and rejects missing input through CLI", async () => {
-  const help = await cli("materials", "--help", "--json");
+  const help = await runCli("materials", "--help", "--json");
   assert.equal(help.code, 0);
   assert.match(JSON.parse(help.stdout).usage, /--derivation/);
-  const run = await cli("materials", "--json");
+  const run = await runCli("materials", "--json");
   assert.equal(run.code, 2);
   assert.equal(JSON.parse(run.stdout).error.code, "invalid_input");
 });
@@ -99,7 +86,7 @@ test("materials CLI writes native still and animation materials with scripted li
       }),
     );
     const out = join(dir, `out-${count}`);
-    const run = await cli(
+    const run = await runCli(
       "materials",
       "--albedo",
       albedo,
@@ -171,7 +158,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
     "--dry-run",
     "--json",
   ];
-  const run = await cli(...args);
+  const run = await runCli(...args);
   assert.equal(run.code, 0, run.stdout);
   const doc = JSON.parse(run.stdout);
   assert.equal(doc.dryRun, true);
@@ -186,7 +173,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
     spec,
     JSON.stringify({ kind: "sprite-strip", assetId: "synthetic", frames: { count: 3 } }),
   );
-  const animated = JSON.parse((await cli(...args)).stdout);
+  const animated = JSON.parse((await runCli(...args)).stdout);
   assert.equal(animated.plan.calls, 2 + 5 * 3);
   assert.equal(
     animated.plan.perCall.filter((c: { operation: string }) => c.operation === "map-flicker")
@@ -195,7 +182,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
   );
   assert.ok(Math.abs(animated.plan.estimateUsd - (0.021 + 15 * 0.001)) < 1e-9);
   await writeFile(spec, JSON.stringify({ kind: "still", assetId: "synthetic" }));
-  const refused = await cli(...args, "--cap", "0");
+  const refused = await runCli(...args, "--cap", "0");
   assert.equal(refused.code, 3);
   assert.equal(JSON.parse(refused.stdout).error.code, "cap_refused");
   await writeFile(
@@ -205,7 +192,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
       style: { materials: { channels: ["unknown"] } },
     }),
   );
-  const invalid = await cli(...args);
+  const invalid = await runCli(...args);
   assert.equal(invalid.code, 2);
   assert.equal(JSON.parse(invalid.stdout).error.code, "invalid_input");
 });

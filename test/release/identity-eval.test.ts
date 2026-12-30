@@ -22,18 +22,18 @@ after(async () => {
   await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-function png(): Uint8Array {
+const png = (() => {
   const r = createRaster(16, 16);
   setPixel(r, 0, 0, [200, 100, 50, 255]);
   return encodePng(r);
-}
+})();
 
 /** A bible of the given world with two look-alike characters, `fox` and `kit`. */
 async function bibleIn(root: string, folder: string, world: string): Promise<string> {
   const dir = join(root, folder);
   await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, "fox.png"), png());
-  await writeFile(join(dir, "kit.png"), png());
+  await writeFile(join(dir, "fox.png"), png);
+  await writeFile(join(dir, "kit.png"), png);
   const data = structuredClone(BIBLE_PRESETS["cozy-storybook"]!);
   data.referenceLicense = "NOASSERTION";
   data.world = world;
@@ -54,11 +54,13 @@ async function bibleIn(root: string, folder: string, world: string): Promise<str
 async function fixture(cases: unknown[]) {
   const root = await mkdtemp(join(tmpdir(), "identity-eval-"));
   roots.push(root);
-  await bibleIn(root, "woodland", "Woodland");
-  await bibleIn(root, "reef", "Reef");
-  for (const name of ["a", "b", "c", "d", "e"]) await writeFile(join(root, `${name}.png`), png());
   const casesPath = join(root, "cases.json");
-  await writeFile(casesPath, JSON.stringify({ cases }));
+  await Promise.all([
+    bibleIn(root, "woodland", "Woodland"),
+    bibleIn(root, "reef", "Reef"),
+    ...["a", "b", "c", "d", "e"].map((name) => writeFile(join(root, `${name}.png`), png)),
+    writeFile(casesPath, JSON.stringify({ cases })),
+  ]);
   return { root, casesPath, woodland: join(root, "woodland", "BIBLE.md") };
 }
 

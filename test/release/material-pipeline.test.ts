@@ -772,7 +772,8 @@ test("map flicker: a pair with too small a share of unchanged albedo is judged b
 });
 
 test("map flicker: only flickers fails the channel, with a qualifying stability entry; without one it is advisory", async () => {
-  const f = await setup({ flicker: "flickers" });
+  const answer: { flicker: "flickers" | "same" } = { flicker: "flickers" };
+  const f = await setup(answer);
   const failed = await runMaterials({ ...f.options, stability: [FLICKER_ENTRY] });
   assert.equal(failed.passed, false);
   assert.equal(failed.outputs.length, 0, "the maps are rejected before any rendition");
@@ -796,8 +797,12 @@ test("map flicker: only flickers fails the channel, with a qualifying stability 
     advisory.filtering?.find((s) => s.check === "material-flicker"),
     { check: "material-flicker", state: "advisory", cause: "no-entry" },
   );
-  const same = await setup({ flicker: "same" });
-  assert.equal((await runMaterials({ ...same.options, stability: [FLICKER_ENTRY] })).passed, true);
+  answer.flicker = "same";
+  assert.equal(
+    (await runMaterials({ ...f.options, outDir: join(f.dir, "same"), stability: [FLICKER_ENTRY] }))
+      .passed,
+    true,
+  );
 });
 
 test("map flicker: still maps make no decision", async () => {

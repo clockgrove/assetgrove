@@ -7,7 +7,8 @@ import { Client } from "@modelcontextprotocol/client";
 import { BLOCK } from "../../src/gitlfs.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { PROFILE_PRESETS } from "../../src/init.ts";
-import { samplePng, sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { samplePng, sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { toneWav } from "../fixtures/wav.ts";
@@ -15,7 +16,7 @@ import { toneWav } from "../fixtures/wav.ts";
 type Pick = { run: string; candidate: string; target: string };
 
 function setup(t: TestContext) {
-  const project = tempProject();
+  const project = sourceProject();
   t.after(() => project.close());
   const target = project.dir;
   const at = (name: string) => join(target, name);

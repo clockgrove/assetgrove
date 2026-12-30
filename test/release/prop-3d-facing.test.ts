@@ -125,8 +125,14 @@ async function rootRotation(runDir: string, file: string) {
   return glb.json.nodes?.[root]?.rotation;
 }
 
+// The same qualified, unclear answer exercises the no-turn and vertex-decoding paths.
+let unclear: ReturnType<typeof stageProp> | undefined;
+function unclearProp() {
+  return (unclear ??= stageProp("unclear", [QUALIFIED], quantizeNormals));
+}
+
 test("an unclear answer stages the prop as the provider returned it, asked beside the front reference", async () => {
-  const { run, p, runDir } = await stageProp("unclear", [QUALIFIED]);
+  const { run, p, runDir } = await unclearProp();
   const asked = p.calls.find(
     (c) => c.kind === "decide" && c.request.operation === MODEL3D_FACING_OPERATION,
   );
@@ -208,7 +214,7 @@ function quantizeNormals(bytes: Uint8Array): Uint8Array {
 }
 
 test("a quantized model from the provider is staged with plain vertex data, which Godot can import", async () => {
-  const { run, runDir } = await stageProp("unclear", [QUALIFIED], quantizeNormals);
+  const { run, runDir } = await unclearProp();
   const bytes = new Uint8Array(await readFile(join(runDir, run.candidates[0]!.file)));
   const glb = parseGlb(bytes);
   assert.equal(glb.json["extensionsRequired"], undefined);

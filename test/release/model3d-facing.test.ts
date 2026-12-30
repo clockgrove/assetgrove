@@ -14,6 +14,7 @@ import { character3dGenerator } from "../../src/model3d/generator.ts";
 import { MODEL3D_FACING_OPERATION, defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
 import script3d from "../fixtures/model3d-script.ts";
+import { syntheticCharacter } from "../fixtures/glb.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
 import { PALETTE, drawSubject } from "../fixtures/synthetic.ts";
 
@@ -44,10 +45,11 @@ const spec: AssetSpec = {
 } as AssetSpec;
 
 /** One reference of the subject, with its front view declared. */
+const front = encodePng(drawSubject(64, 0));
 async function world() {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-facing-")));
   await mkdir(join(dir, "refs"));
-  await writeFile(join(dir, "refs", "front.png"), encodePng(drawSubject(64, 0)));
+  await writeFile(join(dir, "refs", "front.png"), front);
   const bible: StyleBible = {
     version: "2026-11-15",
     palette: PALETTE,
@@ -191,16 +193,88 @@ test("the facing decision is forecast for every candidate", async () => {
   assert.equal(plan.calls, plan.perCandidate.length * 2);
 });
 
-test("the clip calls of one candidate run together after the facing gate and still land in plan order", async () => {
-  const p = provider("90");
+async function stageClips(mode: "mapped" | "unmapped" | "blend") {
+  // Distinct library durations identify the requested clip even with a bind take.
+  const seconds: Record<string, number> = { "preset:walk": 1.5, "preset:run": 1 };
+  const p = new ScriptedProvider({
+    ...script3d,
+    animate(request, index) {
+      const clip = request.clips[0]!;
+      if (request.clips.length !== 1) throw new Error("one clip per call");
+      const take = {
+        name: mode === "blend" ? "walk_run_blend" : "Armature|Take 001",
+        durationS: seconds[clip]!,
+        loopClosed: true,
+      };
+      const clips =
+        mode === "blend"
+          ? [take]
+          : [{ name: "Animation_0", durationS: 0.5, loopClosed: true }, take];
+      return {
+        handle: "clips-" + index,
+        glb: syntheticCharacter({ triangles: 300, joints: 3, clips }),
+        costUsd: 0.1,
+        ...(mode === "mapped" && { animations: { [clip]: 1 } }),
+      };
+    },
+  });
   const seen = overlapPeak(p, "animateModel");
-  const clips = { ...spec, clips: ["walk", "run"] } as AssetSpec;
+  const clips = { ...spec, clips: ["walk", "run"], heightM: 0.5 } as AssetSpec;
   const { run } = await stage({ ...stageOptions(await world(), p), spec: clips });
-  assert.equal(run.errors.length, 0, run.errors.join("\n"));
+  assert.deepEqual(run.errors, []);
+  const candidate = run.candidates[0];
+  const reasons = candidate?.reasons ?? run.rejections?.[0]?.reasons;
+  assert.ok(reasons);
+  const checks = Object.fromEntries(reasons.map((r) => [r.check, r]));
+  return { candidate, checks, seen };
+}
+
+test("an extra bind take and generic names do not matter when the adapter maps concurrent clips in plan order", async () => {
+  const { candidate, checks, seen } = await stageClips("mapped");
+  assert.ok(candidate);
   assert.equal(seen.peak, 2);
-  const records = run.candidates[0]!.provenance.calls.filter((c) => c.route.includes("clips3d"));
+  const records = candidate.provenance.calls.filter((c) => c.route.includes("clips3d"));
   assert.deepEqual(
     records.map((c) => c.prompt),
     ["clips: preset:walk", "clips: preset:run"],
   );
+
+  assert.deepEqual(candidate.fields["clips"], [
+    { name: "walk", durationMs: 1500, loop: true },
+    { name: "run", durationMs: 1000, loop: true },
+  ]);
+  for (const check of ["clip-walk", "clip-run", "loop-walk", "loop-run"]) {
+    assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
+  }
+  assert.equal(candidate.fields["unmatchedClips"], undefined);
+  assert.deepEqual(candidate.provenance.calls.map((c) => c.operation).slice(0, 5), [
+    "model3d",
+    "model3d-facing",
+    "rig3d",
+    "clips3d",
+    "clips3d",
+  ]);
+});
+
+test("without a mapping, two animations in a result leave the family unmatched and its check fails", async () => {
+  const { checks } = await stageClips("unmapped");
+  for (const family of ["walk", "run"]) {
+    assert.match(
+      checks[`clip-${family}`]!.reason,
+      new RegExp(
+        `the provider returned 2 animations for library clip preset:${family} and did not say which is the clip`,
+      ),
+    );
+  }
+  for (const check of ["clip-walk", "clip-run"]) assert.equal(checks[check]?.passed, false, check);
+});
+
+test("an animation named for another family is labelled by the clip that was asked for, never by its name", async () => {
+  const { candidate, checks } = await stageClips("blend");
+  assert.ok(candidate);
+  assert.deepEqual(candidate.fields["clips"], [
+    { name: "walk", durationMs: 1500, loop: true },
+    { name: "run", durationMs: 1000, loop: true },
+  ]);
+  for (const check of ["clip-walk", "clip-run"]) assert.equal(checks[check]?.passed, true, check);
 });

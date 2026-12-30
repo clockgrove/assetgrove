@@ -5,14 +5,14 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { localMarkOf } from "../../src/local-use.ts";
 import { sha256 } from "../../src/request.ts";
-import { cli } from "../../src/testing/cli.ts";
-import { fernAseprite, samplePng, sampleProfile, tempProject } from "../../src/testing/index.ts";
+import { fernAseprite, samplePng, sampleProfile } from "../../src/testing/index.ts";
+import { sourceProject } from "../fixtures/source-project.ts";
 import { markLocal } from "../fixtures/local-mark.ts";
 
 for (const format of ["png", "aseprite"]) {
   for (const mark of ["bible", "suffix", "unmarked"]) {
     test(`stage-source records strip provenance (${format}-${mark}) without a model call`, async (t) => {
-      const project = tempProject();
+      const project = sourceProject();
       t.after(() => project.close());
       const at = (name: string) => join(project.dir, name);
       const name = `fern.${format}`;
@@ -29,21 +29,10 @@ for (const format of ["png", "aseprite"]) {
       const spec = { kind: "sprite-strip", assetId: "fern", animationFamily: "idle", frames };
       await writeFile(at("spec.json"), JSON.stringify(spec));
       await writeFile(at("profile.json"), JSON.stringify(sampleProfile()));
-      const result = await cli(
-        [
-          ...[
-            "stage-source",
-            "--source",
-            source,
-            "--spec",
-            "spec.json",
-            "--profile",
-            "profile.json",
-          ],
-          ...["--digital-source-type", "digitalCreation", "--runs", "runs", "--json"],
-        ],
-        { cwd: project.dir },
-      );
+      const result = await project.cli([
+        ...["stage-source", "--source", source, "--spec", "spec.json", "--profile", "profile.json"],
+        ...["--digital-source-type", "digitalCreation", "--runs", "runs", "--json"],
+      ]);
       assert.equal(result.code, 0, result.stdout + result.stderr);
       const out = JSON.parse(result.stdout);
       const run = JSON.parse(await readFile(join(out.runDir, "run.json"), "utf8"));
