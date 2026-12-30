@@ -7,7 +7,7 @@ import { isStripKind } from "../frames.ts";
 import { checkLikeness } from "../request.ts";
 import { InputError } from "../errors.ts";
 import { declarationOption, readJson, loadProfile } from "../inputs.ts";
-import { materialSources, runMaterials } from "../material/pipeline.ts";
+import { materialOrder, materialSources, runMaterials } from "../material/pipeline.ts";
 import type { MaterialDerivation } from "../material/pipeline.ts";
 import { resolveMaterialProfile } from "../material/profile.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -91,10 +91,8 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
   const config = resolveMaterialProfile(profile.value.style?.materials);
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   new Budget(capUsd);
-  const needed = new Set(config.channels);
-  if (needed.has("normal") && derivation.value.maps?.normal?.method === "height-derived-normal")
-    needed.add("height");
-  const operations = [...needed].flatMap((channel) => {
+  const order = materialOrder(config.channels, derivation.value);
+  const operations = order.flatMap((channel) => {
     const input = derivation.value.maps?.[channel];
     if (!input?.version?.trim())
       throw new InputError(`missing declared method/version for ${channel}`);
@@ -113,7 +111,12 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
   });
   const jobs = jobsOf(perCall, routes);
   const commands = commandReads(config, profile.dir);
-  const { pictures, records } = materialSources(args.albedo, derivation.value, derivation.dir);
+  const { pictures, records } = materialSources(
+    args.albedo,
+    derivation.value,
+    derivation.dir,
+    order,
+  );
   const reads: Record<string, string> = {};
   for (const [name, file] of Object.entries(pictures)) {
     if (name !== "albedo" && isFile(file)) reads[name] = file;

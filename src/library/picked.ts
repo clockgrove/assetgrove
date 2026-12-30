@@ -56,15 +56,25 @@ function sideFileAsset(dir: string, file: string) {
   const parts = file.split(".");
   for (let n = parts.length - 1; n > 0; n--) {
     const id = parts.slice(0, n).join(".");
+    if (!id) continue;
     const path = libraryPath(dir, dir, `${id}.md`, file);
-    if (id === "" || !existsSync(path)) continue;
-    try {
-      const { resource } = parseCard(readFileSync(path, "utf8"), path).data;
-      if (typeof resource === "string")
-        return cardFor(dir, file) === undefined ? { id, resource } : undefined;
-    } catch {
-      // Not a card.
+    if (existsSync(path)) {
+      try {
+        const resource = parseCard(readFileSync(path, "utf8"), path).data["resource"];
+        if (typeof resource === "string")
+          return cardFor(dir, file) === undefined ? { id, resource } : undefined;
+      } catch {
+        // A damaged card cannot hide the review's current pick.
+      }
     }
+    const review = libraryPath(dir, dir, `${id}.review.json`, file);
+    if (!existsSync(review)) continue;
+    if (cardFor(dir, file) !== undefined) return undefined;
+    const media = reviewedMedia(review);
+    if (!media) continue;
+    if (media.size !== 1)
+      throw new InputError(`${review}: cannot identify the current asset's media`);
+    return { id, resource: media.values().next().value! };
   }
   return undefined;
 }
@@ -80,23 +90,25 @@ export function sourceRecordInputs(file: string, strict: boolean) {
   return parent.path === own.path ? [own] : [own, readRecordInput(parent, strict)];
 }
 
+/** Only targets of the current version identify the picked media. */
+function reviewedMedia(path: string) {
+  const review = parseReview(readFileSync(path, "utf8"), path);
+  const current = currentVersion(review);
+  if (!current) return undefined;
+  const media = new Set<string>();
+  for (const annotation of review.annotations) {
+    if (typeof annotation.target !== "string" && targetVersion(annotation) === current.sha256)
+      media.add(annotation.target.source);
+  }
+  return media;
+}
+
 /** A missing or unreadable card cannot remove restrictions on the picked file. */
 function reviewedAsset(dir: string, file: string): string | undefined {
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".review.json")) continue;
     const path = libraryPath(dir, dir, name, file);
-    const review = parseReview(readFileSync(path, "utf8"), path);
-    const current = currentVersion(review);
-    if (
-      current &&
-      review.annotations.some(
-        (a) =>
-          typeof a.target !== "string" &&
-          a.target.source === file &&
-          targetVersion(a) === current.sha256,
-      )
-    )
-      return name.slice(0, -".review.json".length);
+    if (reviewedMedia(path)?.has(file)) return name.slice(0, -".review.json".length);
   }
   return undefined;
 }

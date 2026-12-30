@@ -1,12 +1,12 @@
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, unlink, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
-import { flat } from "../fixtures/request-change.ts";
+import { flat, project, syntheticProvenance } from "../fixtures/request-change.ts";
 import { LicenseError, requireOriginTerms } from "../../src/license.ts";
 import { cli } from "../../src/testing/cli.ts";
 
@@ -80,6 +80,19 @@ for (const kind of ["op", "recipe", "rendition"] as const)
     assert.equal(record.sources[0].provenance[0].sha256, sha256Hex(JSON.stringify({ origin })));
   });
 
+test("op inherits reviewed side file terms with a missing or broken card", async () => {
+  const { dir, card, result } = await project();
+  const side = join(dir, "assets", "lamp.normal.png");
+  await writeFile(side, bytes);
+  await writeFile(result.provenancePath!, JSON.stringify({ ...syntheticProvenance, origin }));
+  await unlink(card);
+  for (const state of ["missing", "broken"]) {
+    if (state === "broken") await writeFile(card, "---\ntitle: [");
+    const made = await command([...scale(side), "--out", join(dir, state + ".png")]);
+    await restricted(made.provenancePath);
+  }
+});
+
 test("a dotted resource with its own card keeps its own terms", async () => {
   const { dir, side, out } = await files();
   await writeFile(join(dir, "independent.md"), card("lamp.normal.png"));
@@ -101,24 +114,23 @@ test("mask extraction carries the parameter picture's terms and refuses conflict
   assert.equal((await command(args, 2)).error.code, "invalid_input");
 });
 
-test("materials carries map terms through outputs and checks albedo and light masks", async () => {
+test("materials ignores unused maps and carries map terms through outputs and checks albedo and light masks", async () => {
   const dir = await mkdtemp(join(tmpdir(), "materials-"));
   const file = (name: string) => join(dir, name);
   const save = (name: string, data: unknown) => writeFile(file(name), JSON.stringify(data));
   const albedo = file("base.png"),
     provider = file("provider.mjs"),
     renderer = file("render.mjs");
-  for (const name of ["base", "height", "light"])
+  for (const name of ["base", "height", "light", "unused"])
     await writeFile(file(name + ".png"), encodePng(flat(8, 8, [100, 100, 100])));
   await save("height.png.provenance.json", { origin });
-  await save("spec.json", {
-    kind: "still",
-    assetId: "lamp",
-    frames: { count: 1, width: 4, height: 4 },
-    fields: { lightSources: ["lamp"] },
-  });
+  const fields = { lightSources: ["lamp"] };
+  const frames = { count: 1, width: 4, height: 4 };
+  await save("spec.json", { kind: "still", assetId: "lamp", frames, fields });
+  const height = { method: "mask-extraction", version: "1", path: "height.png" };
+  await save("unused.png.provenance.json", { origin: other });
   await save("derive.json", {
-    maps: { height: { method: "mask-extraction", version: "1", path: "height.png" } },
+    maps: { height, roughness: { ...height, path: "unused.png" } },
     lightSources: [{ name: "lamp", mask: "light.png" }],
   });
   await writeFile(
