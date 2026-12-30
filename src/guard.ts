@@ -286,7 +286,10 @@ function keyIn(
   if (content.subarray(0, LFS_POINTER.length).equals(LFS_POINTER)) return undefined;
   const valueHit = values.find(([, value]) => content.includes(value));
   if (valueHit) return { file, variable: valueHit[0], rule: "value" };
-  const assigned = assignedKeys(content.toString("utf8"), file, names);
+  // Most files, and every picture, name no key: looking for the bytes avoids decoding them.
+  const named = names.filter((name) => content.includes(name));
+  if (named.length === 0) return undefined;
+  const assigned = assignedKeys(content.toString("utf8"), file, named);
   if (assigned.length === 0) return undefined;
   const blob = oid(content);
   if (acknowledged.has(blob)) return undefined;
@@ -313,14 +316,21 @@ export function findTrackedKeys(
     .filter(([, value]) => value.length >= MIN_KEY_VALUE_LENGTH);
   const acknowledged = new Set((options.acknowledgedBlobs ?? []).map((id) => id.toLowerCase()));
   const entries = trackedFiles(top);
-  const staged = stagedBlobs(top, entries);
+  const working = new Map<string, Buffer | undefined>();
+  // A working file with the index's own blob id is the staged content, so Git need not send it again.
+  const differs = entries.filter(({ file, oid }) => {
+    if (!working.has(file)) working.set(file, workingContent(join(top, file)));
+    const content = working.get(file);
+    return content === undefined || blobId(content, oid.length) !== oid;
+  });
+  const staged = stagedBlobs(top, differs);
   const found: TrackedKey[] = [];
   const seen = new Set<string>();
   for (const { file, oid } of entries) {
     if (seen.has(file)) continue;
     // Both the staged content (what the next commit takes) and the working file (what
     // `commit -a` would take) are read.
-    const contents = [staged.get(oid), workingContent(join(top, file))];
+    const contents = [staged.get(oid), working.get(file)];
     for (const content of contents) {
       const hit =
         content && keyIn(content, file, values, names, acknowledged, (c) => blobId(c, oid.length));
