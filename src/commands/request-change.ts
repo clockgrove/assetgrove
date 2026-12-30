@@ -460,7 +460,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
               `the checks of ${generator.kind} need ${biblePath} or a style bible given with --bible`,
             );
         } else {
-          // The palette check needs a bible; without one it is skipped, as `library adopt` does.
+          // The bible supplies the fallback palette when the edit has no profile palette.
           biblePath = args.bible ?? (existsSync(projectBible) ? projectBible : undefined);
         }
         if (biblePath !== undefined) bible = await loadStyleBible(biblePath);
@@ -851,7 +851,7 @@ prompt policy before the confirmation, and the spend form shows each region and 
 becomes an editing annotation on the version (its state turns changes-requested), its mask and
 references copied into <assetId>.review/<sha256>.<ext>. Still edits run the kind's registered exact
 and model checks on the edited image, and a core image kind's free transparency, frame-count and
-palette checks (palette with a style bible). A still edit that comes back at another size than its
+palette checks (using the resolved edit palette or the style bible when available). A still edit that comes back at another size than its
 frame (the spec's frame size, else the profile's, when the version is one such frame) is fitted to it
 by the still's own matte, fit and style steps first, its reasons and provenance (parameters.fit) naming
 both sizes. Palette-bound stills always map the requested region to the palette in place, even without
@@ -1334,6 +1334,7 @@ version is appended with answers naming the requests. The run that made the asse
                       prepared.biblePath,
                       {
                         ...(source.profile.style && { style: source.profile.style }),
+                        ...(prepared.editStyle && { palette: prepared.editStyle.color.palette }),
                         original: prepared.bytes,
                       },
                     )

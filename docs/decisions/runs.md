@@ -25,7 +25,7 @@ Plans that need 2D bible inputs select the same subject references and perspecti
 
 A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.
 
-**Still changes.** Resolve a palette rule before spending, using the profile palette first and the bible otherwise. Fit resized framed edits as usual. For other palette edits, composite at the original size and apply the style before QA. Keep the original pixels outside the requested region even when the provider lacks masks, so colour mapping cannot repaint unrelated work.
+**Still changes.** Resolve a palette rule before spending, using the profile palette first and the bible otherwise. Check the edit against that same palette so a different bible cannot reject a valid edit. Fit resized framed edits as usual. For other palette edits, composite at the original size and apply the style before QA. Keep the original pixels outside the requested region even when the provider lacks masks, so colour mapping cannot repaint unrelated work.
 
 **Empty rounds.** `stage`, `apply` and `request-change` succeed if any candidate can be picked. Otherwise report the first spend stop, an all-candidate crash, a missing answer, failure to generate every candidate, or completed QA rejection, in that order. Show the rejected candidates and name the filtering checks so a person can change the request instead of repeating it unchanged. Keep shared bible prose in `sharedText` so agents can distinguish it from ordinary result text, including in rejected candidates’ prompts. Preserve the original provenance on disk.
 
