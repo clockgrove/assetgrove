@@ -105,10 +105,9 @@ jobs:
         include: ${{ inputs.full && fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/4"},{"os":"macos-26","shard":"2/4"},{"os":"macos-26","shard":"3/4"},{"os":"macos-26","shard":"4/4"},{"os":"windows-2025","shard":"1/6"},{"os":"windows-2025","shard":"2/6"},{"os":"windows-2025","shard":"3/6"},{"os":"windows-2025","shard":"4/6"},{"os":"windows-2025","shard":"5/6"},{"os":"windows-2025","shard":"6/6"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') }}
     name: test (${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
-    # Decision: the offline suite is expected to take minutes; 20 bounds a hung run. The shards
-    # above keep each leg under it: one unsharded leg per system ran 15 to 18 minutes and crossed 20 on
-    # Windows.
-    timeout-minutes: 20
+    # Decision: this only bounds a hung run. A change's shard takes a minute or two. A release shard takes
+    # 10 to 20: a test file runs on one machine, and the longest alone takes most of that.
+    timeout-minutes: ${{ inputs.full && 40 || 20 }}
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false

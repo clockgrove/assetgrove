@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticBibleMd, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -145,9 +145,5 @@ test("plan leaves out a style reference whose own record says it was made from a
       ),
   );
   assert.ok(!Object.values(saved.inputs).some((i) => i.path.endsWith("den.png")));
-  assert.ok(
-    (fields.leftOut ?? []).some(
-      (i) => i["path"] === "refs/den.png" || String(i["path"]).endsWith("/den.png"),
-    ),
-  );
+  assert.ok((fields.leftOut ?? []).some((i) => basename(String(i["path"])) === "den.png"));
 });
