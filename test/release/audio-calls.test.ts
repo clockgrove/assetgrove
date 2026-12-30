@@ -12,7 +12,7 @@ import { ProviderSet } from "../../src/providers/set.ts";
 import { grantOf } from "../../src/license.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import type { Clearance } from "../../src/runs/journal.ts";
-import { resolveRoute } from "../../src/routes.ts";
+import { resolveRoute, RouteUnavailableError } from "../../src/routes.ts";
 import type { RouteProvider } from "../../src/routes.ts";
 import { toneWav } from "../fixtures/wav.ts";
 
@@ -20,12 +20,7 @@ const WAV = toneWav({ length: 64 });
 const LIMIT = { kind: "prepaid", usd: 100 };
 
 /** A scripted provider set: the scripted stand-in serves core's `audio` route (Stable Audio 2.5). */
-function scripted(
-  audio: (request: Record<string, unknown>) => Record<string, unknown>,
-  settings: Record<string, unknown> = {},
-  promptAllow: string[] = [],
-) {
-  const calls: Record<string, unknown>[] = [];
+function scripted(audio: () => Record<string, unknown>, settings: Record<string, unknown> = {}) {
   const script = {
     image: () => {
       throw new Error("no image call expected");
@@ -33,10 +28,7 @@ function scripted(
     vision: () => {
       throw new Error("no vision call expected");
     },
-    audio: (request: Record<string, unknown>) => {
-      calls.push(request);
-      return audio(request);
-    },
+    audio,
   };
   const provider = ProviderSet.fromSettings(
     {
@@ -46,16 +38,15 @@ function scripted(
       path: "settings.json",
       ...settings,
     } as never,
-    { script: script as never, promptAllow },
+    { script: script as never },
   );
-  const caller = new Caller({ provider, budget: new Budget(5), routes: provider.routes });
-  return { caller, calls };
+  return new Caller({ provider, budget: new Budget(5), routes: provider.routes });
 }
 
 const wav = () => ({ audio: { mediaType: "audio/wav", bytes: WAV } });
 
 test("each call records its route's terms, the account's plan and the developer's declared training opt-out", async () => {
-  const { caller } = scripted(() => ({ ...wav(), plan: "pro" }), {
+  const caller = scripted(() => ({ ...wav(), plan: "pro" }), {
     roles: {
       audio: {
         provider: "scripted",
@@ -77,9 +68,9 @@ test("each call records its route's terms, the account's plan and the developer'
   assert.equal(record!.costUsd, 0.08);
 
   const undeclared = scripted(wav);
-  await undeclared.caller.audio("audio", "a footstep on gravel");
-  assert.equal(undeclared.caller.records[0]!.trainingOptOut, undefined, "never assumed");
-  assert.equal(undeclared.caller.records[0]!.outputGrant?.plan, "api");
+  await undeclared.audio("audio", "a footstep on gravel");
+  assert.equal(undeclared.records[0]!.trainingOptOut, undefined, "never assumed");
+  assert.equal(undeclared.records[0]!.outputGrant?.plan, "api");
 });
 
 const adapter = (id: string) => CORE_ADAPTERS.find((a) => a.id === id)!;
@@ -87,6 +78,47 @@ const adapter = (id: string) => CORE_ADAPTERS.find((a) => a.id === id)!;
 function routeProviders(...ids: [string, string][]): RouteProvider[] {
   return ids.map(([id, adapterId]) => ({ id, adapter: adapter(adapterId), settings: {} }));
 }
+
+test("audio routes refuse models and grants unsuitable for commercial distribution", () => {
+  const providers = routeProviders(
+    ["host", "openai-compatible"],
+    ["gateway", "vercel-ai-gateway"],
+    ["elevenlabs", "elevenlabs"],
+  );
+  // A missing audio capability would throw the same error as a rights refusal.
+  for (const provider of providers) {
+    provider.adapter = { ...provider.adapter, capabilities: ["audio"] };
+  }
+  const resolve = (provider: string, model: string, license?: string) =>
+    resolveRoute(
+      {
+        roles: {
+          audio: {
+            provider,
+            model,
+            estimatedCostUsd: 1,
+            outputGrant: license ? { license } : undefined,
+          },
+        },
+        routes: {},
+      } as never,
+      "audio",
+      providers,
+    );
+  for (const { id } of providers) assert.equal(resolve(id, "sound-effects").model, "sound-effects");
+
+  for (const [provider, model, license] of [
+    ["host", "facebook/musicgen-large"],
+    ["host", "sound-effects", "CC-BY-NC-4.0"],
+    ["host", "stabilityai/stable-audio-open-1.0"],
+    ["gateway", "elevenlabs/eleven_text_to_sound_v3"],
+    ["elevenlabs", "music_v1"],
+    ["host", "eleven_music"],
+    ["host", "suno/v4"],
+  ] as const) {
+    assert.throws(() => resolve(provider, model, license), RouteUnavailableError, model);
+  }
+});
 
 test("Stable Audio 3.0, named in settings, takes its own terms, grant and estimate", () => {
   const providers = routeProviders(["stability", "stability"]);
