@@ -12,12 +12,12 @@ import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-async function staged(t: TestContext) {
+async function staged(t: TestContext, separateRecord = true) {
   const world = await syntheticWorld();
   t.after(() => rm(world.dir, { recursive: true, force: true }));
   const target = realpathSync(gitTarget(world.targetDir));
   configureStill(world.profile, "assets/{{profile.license}}");
-  world.profile.layout.provenance = "records/{{spec.assetId}}.json";
+  if (separateRecord) world.profile.layout.provenance = "records/{{spec.assetId}}.json";
   const args = await stageArgs(world, { kind: "still", assetId: "fern", subject: "fern" });
   approve(passingScript);
   const result = await cli(args);
@@ -77,4 +77,13 @@ test("reconfirm once after a license edit during confirmation", async (t) => {
   const fresh = await pick();
   assert.equal(fresh.exitCode, 0, fresh.error?.message);
   assert.deepEqual(shown, [[undefined, undefined], current]);
+});
+
+test("default provenance follows the confirmed license folder", async (t) => {
+  const { change, pick, path, shown } = await staged(t, false);
+  await change();
+  const result = await pick();
+  assert.deepEqual(shown, [current]);
+  assert.equal(result.exitCode, 0, result.error?.message);
+  assert.equal(JSON.parse(await readFile(`${path}.provenance.json`, "utf8")).license, "ISC");
 });
