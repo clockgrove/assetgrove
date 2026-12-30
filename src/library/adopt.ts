@@ -347,23 +347,31 @@ export async function adoptSource(
     });
   }
   const extension = asset.resource.includes(".") ? asset.resource.split(".").pop()! : "";
-  return {
-    kind: "run",
-    run: id,
-    candidate: candidate.id,
-    record: join(runDir, RUN_FILE),
+  const staged = {
     profile: run.profile,
-    profileSha256: digestOf(run.profile),
     spec: run.spec,
     bibleVersion: run.bibleVersion,
     mediaType:
       candidate.mediaType ?? markableMediaType(asset.resource) ?? "application/octet-stream",
     extension: candidate.extension ?? extension,
-    fields: Array.isArray(candidate.fields?.["palette"])
-      ? editedFields(candidate, run.profile, rasterOf(edited)).fields
-      : (candidate.fields ?? {}),
-    ...(sidecars.length > 0 && { sidecars }),
+    fields: candidate.fields ?? {},
     ...(candidate.provenance !== undefined && { provenance: candidate.provenance }),
+  };
+  // Pick can change the staged license, and the card is an editable copy of the record.
+  const { license } = await currentProvenance(asset, staged, target, registry);
+  const profile = { ...run.profile, license };
+  return {
+    ...staged,
+    kind: "run",
+    run: id,
+    candidate: candidate.id,
+    record: join(runDir, RUN_FILE),
+    profile,
+    profileSha256: digestOf(profile),
+    fields: Array.isArray(candidate.fields?.["palette"])
+      ? editedFields(candidate, profile, rasterOf(edited)).fields
+      : staged.fields,
+    ...(sidecars.length > 0 && { sidecars }),
   };
 }
 
