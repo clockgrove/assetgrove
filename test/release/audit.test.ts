@@ -154,7 +154,7 @@ test("an audit plans one style call per member and one identity call per locked 
   assert.notEqual(styleOnly.digest, d.digest);
 });
 
-test("an audit scores the set once, reports the spread and the members beyond the bar, writes nothing into the target, and a repeat pays nothing", async () => {
+test("an audit scores the set once, reports the spread and the members beyond the bar, writes nothing into the target, and a repeat pays nothing", async (t) => {
   const target = snapshot(lib.dir);
   const before = calls().length;
   const first = await cli([...base, "--json"]);
@@ -207,6 +207,41 @@ test("an audit scores the set once, reports the spread and the members beyond th
     existsSync(ledgerPath) ? await readFile(ledgerPath, "utf8") : null,
     ledger,
     "no ledger entry",
+  );
+  await t.test(
+    "an audit sends every member's style and identity calls at once, with the serial run's results",
+    {
+      timeout: 20_000,
+    },
+    async () => {
+      const held = join(work, "audit-held-provider.mjs");
+      const url = (p: string) => JSON.stringify(pathToFileURL(p).href);
+      const overlapUrl = url(join(root, "test/fixtures/overlap.ts"));
+      writeFileSync(
+        held,
+        `import base from ${url(script)};\nimport { hold } from ${overlapUrl};\nexport default { ...base, vision: hold(base.vision), decide: hold(base.decide) };\n`,
+      );
+      approve(held);
+      const serial = d;
+      overlap.expect(12);
+      const together = doc(
+        await cli([
+          "audit",
+          SET,
+          "--target",
+          lib.dir,
+          "--runs",
+          join(work, "runs-held"),
+          "--json",
+          "--provider-script",
+          held,
+        ]),
+      );
+      assert.equal(overlap.peak, 12, "six style and six identity calls in flight together");
+      for (const key of ["members", "errors", "sheet"])
+        assert.deepEqual(together[key], serial[key]);
+      assert.ok(Math.abs(together.spentUsd - serial.spentUsd) < 1e-9, "the same spend");
+    },
   );
 });
 
@@ -330,28 +365,6 @@ test("a model-backed score is advisory unless the stability file has a qualifyin
     },
   ]);
   assert.equal(short[0]!.state, "advisory");
-});
-
-test("an audit sends every member's style and identity calls at once, with the serial run's results", {
-  timeout: 20_000,
-}, async () => {
-  const held = join(work, "audit-held-provider.mjs");
-  const url = (p: string) => JSON.stringify(pathToFileURL(p).href);
-  const overlapUrl = url(join(root, "test/fixtures/overlap.ts"));
-  writeFileSync(
-    held,
-    `import base from ${url(script)};\nimport { hold } from ${overlapUrl};\nexport default { ...base, vision: hold(base.vision), decide: hold(base.decide) };\n`,
-  );
-  approve(held);
-  const flags = ["--target", lib.dir, "--json", "--provider-script"];
-  const run = async (runs: string, p: string) =>
-    doc(await cli(["audit", SET, "--runs", join(work, runs), ...flags, p]));
-  const serial = await run("runs-serial", script);
-  overlap.expect(12);
-  const together = await run("runs-held", held);
-  assert.equal(overlap.peak, 12, "six style and six identity calls in flight together");
-  for (const key of ["members", "errors", "sheet"]) assert.deepEqual(together[key], serial[key]);
-  assert.ok(Math.abs(together.spentUsd - serial.spentUsd) < 1e-9, "the same spend");
 });
 
 test("audit preview and prompt target use the project profile", async (t) => {

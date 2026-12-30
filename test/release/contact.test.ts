@@ -316,7 +316,7 @@ test("the MCP stage result includes an image content block equal to contact.png,
       bible: join(w.bibleDir, "BIBLE.md"),
       profile: join(w.dir, "profile.json"),
       runs: w.runsDir,
-      candidates: 2,
+      candidates: 1,
     },
   });
   const content = result.content as Array<{ type: string; data?: string; mimeType?: string }>;

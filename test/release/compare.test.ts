@@ -181,13 +181,16 @@ test("outsideChange on an opaque turntable render is a share of the figure, not 
   assert.deepEqual(quiet.reasons, []);
 });
 
-test("compare writes a sheet, names a strip frame, and refuses bad regions with exit 2", async () => {
+test("compare writes a sheet, names a strip frame, and refuses bad regions with exit 2", async (t) => {
   const dir = await tempDir("assetgrove-compare-");
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(cwd));
   const before = flat(24, 12);
   const after = paint(before, 14, 2, 4, 4);
   await writeFile(join(dir, "before.png"), encodePng(before));
   await writeFile(join(dir, "after.png"), encodePng(after));
-  const compare = ["compare", join(dir, "before.png"), join(dir, "after.png")];
+  const compare = ["compare", "before.png", "after.png"];
   const out = join(dir, "out");
   const run = await cli([
     ...compare,
@@ -523,8 +526,11 @@ test("stage with a note puts it in the prompt of each candidate", async () => {
   assert.match(candidate.provenance.prompt, /Author's note: tail tip darker/);
 });
 
-test("compare names a 3D asset's view from its turntable renders", async () => {
+test("compare names a 3D asset's view from its turntable renders", async (t) => {
   const dir = await tempDir("assetgrove-compare-3d-");
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(cwd));
   for (const [name, shade] of [
     ["a", [90, 120, 160]],
     ["b", [91, 120, 160]],
@@ -537,16 +543,7 @@ test("compare names a 3D asset's view from its turntable renders", async () => {
   }
   await writeFile(join(dir, "b-character-3d", "view-2.png"), encodePng(flat(16, 16, [200, 0, 0])));
   const view = (n: string) =>
-    cli([
-      "compare",
-      join(dir, "a.glb"),
-      join(dir, "b.glb"),
-      "--view",
-      n,
-      "--out",
-      join(dir, "out"),
-      "--json",
-    ]);
+    cli(["compare", "a.glb", "b.glb", "--view", n, "--out", join(dir, "out"), "--json"]);
   assert.equal(doc(await view("1")).rows[0].identical, true);
   assert.equal(doc(await view("2")).rows[0].identical, false);
   assert.equal((await view("9")).code, 2);

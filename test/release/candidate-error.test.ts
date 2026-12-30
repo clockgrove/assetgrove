@@ -1,7 +1,7 @@
 import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -38,13 +38,11 @@ export default {...script, paid:true};`,
 
 // Share read-only inputs, never a retry directory or an approval.
 let fixture: ReturnType<typeof stillFixture> | undefined;
-let runNumber = 0;
 async function still() {
   const { script, args, world } = await (fixture ??= stillFixture());
   approve(script);
-  return args.map((arg) =>
-    arg === world.runsDir ? join(world.runsDir, String(++runNumber)) : arg,
-  );
+  const runs = await mkdtemp(join(world.dir, "runs-"));
+  return args.map((arg) => (arg === world.runsDir ? runs : arg));
 }
 
 async function crash(t: TestContext, args: string[]) {

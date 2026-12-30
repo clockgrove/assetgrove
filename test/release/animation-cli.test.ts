@@ -14,7 +14,7 @@ import { decodePng, encodePng } from "../../src/image/raster.ts";
 import { packageBlocklist, refusesFree } from "../../src/policy/blocklist.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { TargetProfile } from "../../src/types.ts";
-import { DEFAULT_FAMILIES, syntheticSheet } from "../fixtures/sheet.ts";
+import { syntheticSheet } from "../fixtures/sheet.ts";
 import { quadrupedWalk, syntheticStrip } from "../fixtures/strip.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
@@ -294,10 +294,7 @@ test("write-families writes the onion skin and loop preview and reports animatio
   const target = join(root, "target");
   await mkdir(target);
   approveProfile(syntheticProfile(), { targetDir: target });
-  await writeFile(
-    join(root, "sheet.png"),
-    syntheticSheet({ families: DEFAULT_FAMILIES.slice(0, 2) }).png,
-  );
+  await writeFile(join(root, "sheet.png"), syntheticSheet().png);
   await writeFile(
     join(root, "profile.json"),
     JSON.stringify({

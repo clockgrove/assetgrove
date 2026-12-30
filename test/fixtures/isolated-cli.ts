@@ -7,6 +7,7 @@ import { after, before } from "node:test";
 // the fixture, just as when invoking the CLI from a separate project.
 export function isolatedCli() {
   const cwd = process.cwd();
+  const key = process.env.VERCEL_AI_GATEWAY_API_KEY;
   let work: string;
   before(async () => {
     work = await mkdtemp(join(tmpdir(), "assetgrove-cli-"));
@@ -15,6 +16,7 @@ export function isolatedCli() {
   });
   after(async () => {
     process.chdir(cwd);
+    if (key !== undefined) process.env.VERCEL_AI_GATEWAY_API_KEY = key;
     if (work) await rm(work, { recursive: true, force: true });
   });
 }
