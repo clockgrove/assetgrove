@@ -363,7 +363,7 @@ export const RASTER_ENGINE_NAME = "assetgrove-raster";
 
 export const rasterEngine: ImageEngine = {
   name: RASTER_ENGINE_NAME,
-  version: "1.3.0",
+  version: "1.4.0",
   operations: {
     crop,
     trim,
