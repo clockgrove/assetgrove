@@ -12,7 +12,7 @@ Operations are declared once, by name and parameter schema, in `src/transform/op
 ## Raster size and compression
 
 - Before decoding, reject images declaring more than 67,108,864 pixels. Even a tiny compressed file can require hundreds of megabytes as RGBA. Before any provider call, `stage`, `plan` and `apply` check the entire strip against the same cap. Rechecking saved plans prevents paying for frames that cannot be assembled.
-- For shipped PNGs, `pngjs` chooses a filter per row to compress repeated patterns while preserving every RGBA byte. If the result exceeds 1.25 times the size with `pngjs` defaults, use the default encoding. Model inputs keep their own encoding because the call journal hashes the bytes.
+- Write shipped PNGs once with `pngjs` adaptive row filters, level 6 and zlib's default strategy. This saves encoding time at the cost of larger files and preserves every RGBA byte. Reference and model images keep their separate encodings because call journals hash their bytes.
 
 ## The image XMP writer stays hand-written
 

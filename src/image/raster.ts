@@ -74,14 +74,12 @@ function rgbaPng(r: Raster): PNG {
 
 /** Deterministic 8-bit RGBA with pngjs's adaptive row filters. */
 export function encodePng(r: Raster): Uint8Array {
-  const png = rgbaPng(r);
-  const compressed = PNG.sync.write(png, {
-    deflateLevel: 9,
-    deflateStrategy: constants.Z_DEFAULT_STRATEGY,
-  });
-  // Sparse pixels can compress much better with pngjs's default run-length strategy.
-  const reference = PNG.sync.write(png);
-  return new Uint8Array(compressed.length <= 1.25 * reference.length ? compressed : reference);
+  return new Uint8Array(
+    PNG.sync.write(rgbaPng(r), {
+      deflateLevel: 6,
+      deflateStrategy: constants.Z_DEFAULT_STRATEGY,
+    }),
+  );
 }
 
 /** Preserve the original unfiltered PNG bytes hashed into paid reference call keys. */
