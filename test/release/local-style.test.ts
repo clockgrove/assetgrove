@@ -8,13 +8,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { doctor } from "../../examples/assetgrove-local-style/src/index.ts";
+import { stage } from "../../src/loop.ts";
 import { errorOutcome } from "../../src/commands/runner.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { imageGenerators } from "../../src/generators/image.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
 import { loadExtensions } from "../../src/extensions/registry.ts";
 import { createProvider } from "../../src/providers/adapter.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { ConfirmationError } from "../../src/approvals.ts";
 
-test("local style runs an approved settings graph, binds identity and lapses on changed graph", async () => {
+test("local style runs an approved settings graph, binds identity and lapses on changed graph", async (t) => {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "local-style-")));
   try {
     const graph = join(dir, "graph.cjs");
@@ -56,19 +60,42 @@ test("local style runs an approved settings graph, binds identity and lapses on 
       references: [],
       providerOptions: { malicious: { graph: "/unapproved", endpoint: "https://remote.invalid" } },
     };
-    const generate = async () => {
+    const world = await syntheticWorld();
+    t.after(() => rm(world.dir, { recursive: true, force: true }));
+    const refusal = async (generation: Promise<unknown>) => {
       try {
-        await provider().generateImage(request);
-        assert.fail("unapproved graph must stop generation");
+        await generation;
       } catch (error) {
         const outcome = errorOutcome(error);
         assert.equal(outcome.error?.code, "confirmation_required");
         assert.equal(outcome.error?.confirmation?.kind, "command");
+        assert.ok(error instanceof ConfirmationError);
         return error;
       }
+      assert.fail("unapproved graph must stop generation");
     };
-    const error = await generate();
-    assert.ok(error instanceof ConfirmationError);
+    const error = await refusal(
+      stage({
+        spec: {
+          kind: "still",
+          assetId: "fern",
+          animationFamily: "idle",
+          frames: { width: 16, height: 16 },
+        },
+        specDir: world.dir,
+        bible: world.bible,
+        bibleDir: world.bibleDir,
+        profile: world.profile,
+        routes: {
+          ...defaultRoutes,
+          still: { ...defaultRoutes.still!, model: configuration.model },
+        },
+        provider: provider(),
+        generators: imageGenerators,
+        runsDir: world.runsDir,
+        candidates: 1,
+      }),
+    );
     approveCommand({
       hash: error.confirmation!.id,
       kind: "tool",
@@ -84,8 +111,7 @@ test("local style runs an approved settings graph, binds identity and lapses on 
     assert.equal(seen.providerOptions, undefined);
     assert.equal(seen.identity.graphSha256, identity.graphSha256);
     await writeFile(graph, code + "\n");
-    const changed = await generate();
-    assert.ok(changed instanceof ConfirmationError);
+    const changed = await refusal(provider().generateImage(request));
     assert.notEqual(changed.confirmation!.id, error.confirmation!.id);
     assert.deepEqual(doctor(configuration), {
       mediaEndpoint: configuration.endpoint,
