@@ -1,7 +1,7 @@
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { copyFile, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { libraryAdoptCommand } from "../../src/commands/library.ts";
 import { pickCommand } from "../../src/commands/pick.ts";
@@ -9,6 +9,7 @@ import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { varyCommand } from "../../src/commands/vary.ts";
 import { decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
+import { BIBLE_PATH } from "../../src/init.ts";
 import { locateAsset } from "../../src/library/actions.ts";
 import { readRun } from "../../src/loop.ts";
 import { libraryProfile } from "../fixtures/library.ts";
@@ -33,12 +34,15 @@ async function weather(rule: "full" | "profile" | "bible") {
   await writeFile(mediaPath, encodePng(edited));
   const adopt = await runCommand(libraryAdoptCommand, { address, target, original }, ctx);
   assert.equal(adopt.exitCode, 0, adopt.error?.message);
-  if (rule === "bible")
-    await writeStyleBible(join(target, "BIBLE.md"), {
+  if (rule === "bible") {
+    const path = join(target, BIBLE_PATH);
+    await mkdir(dirname(path), { recursive: true });
+    await writeStyleBible(path, {
       version: "synthetic-1",
       palette,
       references: [],
     });
+  }
   const reply = Buffer.from(encodePng(flat(40, 40, [250, 10, 10]))).toString("base64");
   const { path: providerScript } = await script(target, { reply });
   const change = await runCommand(
