@@ -1019,7 +1019,9 @@ test("split eyes preserve an artist's eyes material and share the body's highlig
 });
 
 test("a second look-dev updates the split and preserves the artist's eyes", async () => {
-  const w = await world();
+  const w = await world({
+    groom: { ...GROOM, seasons: ["summer"], traits: { summer: GROOM.traits.summer } },
+  });
   const input = await riggedModel(w);
   const source = parseGlb(await readFile(input.model));
   const artist = { name: "eyes", emissiveFactor: [0.1, 0.2, 0.3] };
