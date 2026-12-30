@@ -21,8 +21,6 @@ This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetg
 
 The pack writes no Godot resource by hand. A pinned, headless Godot 4.7.2 builds each one through its own API, saves it with `ResourceSaver` and loads it back with `ResourceLoader`. So the UIDs in a resource match the project's `.import` files.
 
-**Pre-1.0.** This is a release candidate (`1.0.0-rc.N`, published on the `next` tag). Names and options may change before 1.0.
-
 ## Requirements
 
 - Node 26 or later.
@@ -34,7 +32,7 @@ The pack writes no Godot resource by hand. A pinned, headless Godot 4.7.2 builds
 In your game's repository:
 
 ```sh
-npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-godot@next
+npm install -D --save-exact @clockgrove/assetgrove @clockgrove/assetgrove-godot
 npx assetgrove extensions add godot
 ```
 
