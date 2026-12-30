@@ -16,7 +16,7 @@ import { test } from "node:test";
 import { parseReview } from "../../src/library/review.ts";
 import type { ReviewRecord } from "../../src/library/review.ts";
 
-import type { AssetSpec } from "../../src/types.ts";
+import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 
 import { shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
@@ -45,8 +45,9 @@ async function stage(world: World, spec: AssetSpec = shelterSpec) {
 }
 
 /** A git world whose profile `change` edits (its validator approved), with one candidate staged. */
-async function stagedWorld() {
+async function stagedWorld(change?: (profile: TargetProfile) => void) {
   const world = await gitWorld();
+  change?.(world.profile);
 
   approveProfile(world.profile, { targetDir: world.targetDir });
   const staged = await stage(world);

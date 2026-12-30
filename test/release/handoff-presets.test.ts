@@ -18,51 +18,22 @@ import { PRESETS } from "../../src/handoff/presets/index.ts";
 
 import type { HandoffPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
 
-import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-
-import type { Provenance, TargetProfile } from "../../src/types.ts";
+import type { TargetProfile } from "../../src/types.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
 
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
-const _provenance: Provenance = {
-  digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
-  generator: "sprite-strip",
-  route: "scripted",
-  models: ["scripted"],
-  prompt: "a grey fox sheltering",
-  parameters: { size: 32 },
-  requestIds: ["req-1"],
-  referenceHashes: ["abc"],
-  bibleVersion: "synthetic-1",
-  license: "MIT",
-  providerTerms: [],
-  startedAt: "2026-01-01T00:00:00.000Z",
-  finishedAt: "2026-01-01T00:00:01.000Z",
-  costUsd: 0,
-  calls: [],
-};
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }
 
-/** A validator that leaves a mark in the target when it runs. */
-const MARKING_VALIDATOR = [
-  process.execPath,
-  "-e",
-  "require('node:fs').writeFileSync('validator-ran', '')",
-  "{{manifest}}",
-];
-
-/** Stages one candidate through the CLI with `profile`, and returns a `pick` of it. */
 async function stagedPick(change: (profile: TargetProfile) => void) {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
-  world.profile.validator = { command: MARKING_VALIDATOR };
+  delete world.profile.validator;
   change(world.profile);
   approveProfile(world.profile, { targetDir: world.targetDir });
   const spec = join(world.dir, "spec.json");

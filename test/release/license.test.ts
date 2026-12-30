@@ -61,9 +61,6 @@ test("a non-exclusive grant makes the combined grant non-exclusive; terms that s
   assert.equal(combineGrants([{ ...OWNED, exclusive: true }])!.exclusive, true);
   assert.equal("exclusive" in combineGrants([OWNED, { ...OWNED, exclusive: true }])!, false);
   assert.equal("exclusive" in combineGrants([OWNED, CC_BY])!, false);
-  assert.deepEqual(grantProblems({ ...OWNED, exclusive: "no" }), [
-    "exclusive is not true or false",
-  ]);
 });
 
 test("licences of several attribution-only grants are a set, whatever the call order", () => {

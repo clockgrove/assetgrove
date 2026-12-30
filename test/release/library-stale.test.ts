@@ -1,4 +1,5 @@
 import "../fixtures/env.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { approve, ledgerPath, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

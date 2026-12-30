@@ -4,11 +4,11 @@ import "../fixtures/env.ts";
  * The replacement preview lists each preset's known usage of the asset it replaces:
  * `details.usage` and the summary, outside the digest, with the context a preset's `usage` gets.
  */
-import { settingsPath } from "../fixtures/env.ts";
+
 import assert from "node:assert/strict";
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { z } from "zod";
@@ -23,8 +23,6 @@ import type {
 import { replacementUsage } from "../../src/handoff/usage.ts";
 
 import { syntheticWorld } from "../fixtures/synthetic.ts";
-
-const _configDir = dirname(settingsPath);
 
 function fakeRegistry(usage: (ctx: UsageContext) => Promise<UsageReport>): PresetRegistry {
   const fake: HandoffPreset = {

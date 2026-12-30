@@ -45,8 +45,7 @@ const bytes = encodePng(flat(4, 4));
 async function files() {
   const dir = await mkdtemp(join(tmpdir(), "supplier-"));
   const side = join(dir, "lamp.normal.png"),
-    out = join(dir, "out.png"),
-    _recipe = join(dir, "double.json");
+    out = join(dir, "out.png");
   await writeFile(side, bytes);
   await writeFile(join(dir, "lamp.md"), card("lamp.png"));
   await writeFile(join(dir, "lamp.png"), encodePng(flat(8, 8)));

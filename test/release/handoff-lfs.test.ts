@@ -4,7 +4,7 @@ import { z } from "zod";
 import { gitTarget } from "../fixtures/git.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { lfsObjectPath } from "../../src/library/lfs.ts";
-import type { FamiliesPreset, HandedOffFamily } from "../../src/handoff/presets/index.ts";
+import type { FamiliesPreset } from "../../src/handoff/presets/index.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,7 +15,7 @@ import { writeToTarget } from "../../src/handoff.ts";
 import { flat, syntheticProvenance } from "../fixtures/request-change.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
-import { cli } from "../../src/testing/cli.ts";
+
 import type { AssetSpec } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 const provenance = { ...syntheticProvenance, generator: "sprite-strip" };
@@ -23,22 +23,16 @@ const strip = (n: number) => encodePng(flat(64, 8, [n, n, n]));
 const idle = "assets/source/fern/idle.png";
 const frames = { width: 16, height: 8, count: 4, durationMs: 90 };
 
-async function setup(atlas = false) {
+async function setup() {
   const target = gitTarget(realpathSync(await mkdtemp(join(tmpdir(), "handoff-lfs-"))));
-  let seen: HandedOffFamily[] = [];
   const collect: FamiliesPreset = {
     name: "test:collect",
     scope: "families",
     optionsSchema: z.strictObject({}),
-    write: async (ctx) => {
-      seen = ctx.families;
-      return [];
-    },
+    write: async () => [],
     check: async () => [],
   };
-  const handoff = atlas
-    ? [{ preset: "atlas-pack" }]
-    : [{ preset: "manifest" }, { preset: collect.name }];
+  const handoff = [{ preset: "manifest" }, { preset: collect.name }];
   const profile = syntheticProfile({ handoff });
   delete profile.validator;
   const presets = new Map([...CORE_REGISTRY.presets, [collect.name, collect] as const]);
@@ -60,11 +54,10 @@ async function setup(atlas = false) {
     });
   await pick("idle");
   const path = (rel: string) => join(target, rel);
-  const bytes = await readFile(path(idle));
-  const point = async (rel: string, local = true) => {
+  const point = async (rel: string) => {
     const data = await readFile(path(rel));
     const oid = sha256Hex(data);
-    if (local) {
+    {
       const file = lfsObjectPath(path(".git"), oid);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, data);
@@ -72,15 +65,7 @@ async function setup(atlas = false) {
     const version = "version https://git-lfs.github.com/spec/v1";
     await writeFile(path(rel), `${version}\noid sha256:${oid}\nsize ${data.length}\n`);
   };
-  const check = async () => {
-    const file = path("profile.json");
-    await writeFile(file, JSON.stringify(profile));
-    const args = ["atlas", "check", "--target", target, "--profile", file, "--json"];
-    const { code, stdout } = await cli(args);
-    assert.equal(code, 0);
-    return JSON.parse(stdout);
-  };
-  return { path, bytes, point, check, walk: () => pick("walk"), families: () => seen };
+  return { path, point, walk: () => pick("walk") };
 }
 
 test("card mismatch stops a family hand-off even for a valid local object", async () => {

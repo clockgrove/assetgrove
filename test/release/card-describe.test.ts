@@ -16,7 +16,6 @@ import { fileURLToPath } from "node:url";
 
 import { fixtureLibrary } from "../fixtures/library.ts";
 
-const _root = fileURLToPath(new URL("../..", import.meta.url));
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
 approve(script);
 

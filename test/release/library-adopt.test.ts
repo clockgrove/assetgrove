@@ -26,7 +26,7 @@ import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
 import { parseReview } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
-import type { Provenance, StyleProfile } from "../../src/types.ts";
+import type { Provenance } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 
@@ -60,22 +60,13 @@ const PNG_STRIP = (): HandedOffMedia => ({
   extension: "png",
 });
 
-async function handedOff(
-  provenanceLayout?: string,
-  made: HandedOffMedia = PNG_STRIP(),
-  style?: StyleProfile,
-) {
+async function handedOff() {
+  const made = PNG_STRIP();
   const targetDir = await mkdtemp(join(tmpdir(), "assetgrove-adopt-"));
-  const png = made.mediaType === "image/png";
   const profile = syntheticProfile({
-    ...(style && { style }),
-    handoff: [
-      { preset: "manifest" },
-      ...(png ? [{ preset: "atlas-json", options: { shape: "array" } }] : []),
-    ] as never,
+    handoff: [{ preset: "manifest" }, { preset: "atlas-json", options: { shape: "array" } }],
   });
   delete profile.validator;
-  if (provenanceLayout !== undefined) profile.layout.provenance = provenanceLayout;
   const fields = {
     frames: { width: 16, height: 8, count: 4, durationMs: 120 },
     anchor: { x: 8, y: 8 },
@@ -127,8 +118,7 @@ async function handedOff(
     };
   };
   const reviewPath = join(targetDir, "assets/source/fern/fern-shelter.review.json");
-  const manifest = join(targetDir, "assets/manifests/fern/shelter.json");
-  return { targetDir, media, original, options, profile, card, reviewPath, manifest };
+  return { targetDir, media, original, options, profile, reviewPath };
 }
 
 async function edit(media: string, red = 200) {

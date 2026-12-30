@@ -16,9 +16,7 @@ const pointerText = (oid: string, size: number) =>
 async function fixture(): Promise<{
   repo: string;
   media: string;
-  object: Uint8Array;
   oid: string;
-  text: string;
 }> {
   const repo = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-lfs-")));
   const object = enc("synthetic media bytes");

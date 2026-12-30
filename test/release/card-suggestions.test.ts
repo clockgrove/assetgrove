@@ -19,7 +19,6 @@ import { loadSettings } from "../../src/settings.ts";
 
 import { fixtureLibrary } from "../fixtures/library.ts";
 
-const _root = fileURLToPath(new URL("../..", import.meta.url));
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
 approve(script);
 const dirs: string[] = [];
