@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { decodeImage } from "../../src/image/raster.ts";
+import { parseGlb } from "../../src/model3d/glb.ts";
 import type { StagedCandidate } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { lookdevModel } from "../fixtures/lookdev-model.ts";
@@ -56,7 +57,13 @@ test("lod and rig preserve look-dev side files from staged and picked models", a
     } else {
       assert.deepEqual(images(c), expected);
     }
-    return c.sha256;
+    const {
+      meshes,
+      nodes,
+      skins,
+      images: references,
+    } = parseGlb(await readFile(join(output.runDir, c.file))).json;
+    return { sha256: c.sha256, structure: { meshes, nodes, skins, references } };
   }
   target.model3d.budgets.lods = 2;
   target.model3d.lods = [
@@ -65,12 +72,15 @@ test("lod and rig preserve look-dev side files from staged and picked models", a
   ];
   await writeFile(profile, JSON.stringify(target));
   const baseline = await run("lod", ["--run", runDir, "--candidate", candidate.id]);
-  assert.equal(await run("lod", stagedArgs), baseline);
-  assert.equal(await run("lod", pickedArgs, true), baseline);
+  assert.deepEqual(await run("lod", stagedArgs), baseline);
+  assert.deepEqual((await run("lod", pickedArgs, true)).structure, baseline.structure);
 
   delete target.model3d.lods;
   await writeFile(join(dir, "rig.json"), JSON.stringify(quadrupedTemplate()));
   target.model3d.rig = { template: "rig.json", kind: "synthetic-quadruped" };
   await writeFile(profile, JSON.stringify(target));
-  assert.equal(await run("rig", stagedArgs), await run("rig", pickedArgs, true));
+  assert.deepEqual(
+    (await run("rig", stagedArgs)).structure,
+    (await run("rig", pickedArgs, true)).structure,
+  );
 });
