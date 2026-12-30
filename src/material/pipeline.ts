@@ -183,11 +183,15 @@ export async function runMaterials(options: {
   ];
   const order = materialOrder(config.channels, derivation);
   const { records } = materialSources(options.albedoPath, derivation, options.baseDir, order);
-  const inputs = [...records.inputs, ...(options.inputFiles ?? [])];
-  await protectInputs(inputs, [
-    reportPath,
-    ...products.flatMap((path) => [path, `${path}.provenance.json`]),
-  ]);
+  const inputs = new Set([...records.inputs, ...(options.inputFiles ?? [])]);
+  // Even maps unused by this run may hold hand-edited work.
+  for (const map of Object.values(derivation.maps ?? {})) {
+    if (typeof map?.path === "string" && map.path) inputs.add(resolve(options.baseDir, map.path));
+  }
+  await protectInputs(
+    [...inputs],
+    [reportPath, ...products.flatMap((path) => [path, `${path}.provenance.json`])],
+  );
   await mkdir(outDir, { recursive: true });
   await rm(reportPath, { force: true });
   // Before any paid call: every command the profile style names runs only with an approval.

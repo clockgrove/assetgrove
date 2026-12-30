@@ -130,11 +130,8 @@ test("materials protects unused maps while reading terms only from active maps, 
   const height = { method: "mask-extraction", version: "1", path: "height.png" };
   await save("unused.png.provenance.json", { origin: other });
   const roughness = { ...height, path: "unused.png" };
-  const derive = () =>
-    save("derive.json", {
-      maps: { height, roughness },
-      lightSources: [{ name: "lamp", mask: "light.png" }],
-    });
+  const lightSources = [{ name: "lamp", mask: "light.png" }];
+  const derive = () => save("derive.json", { maps: { height, roughness }, lightSources });
   await derive();
   await writeFile(
     renderer,
@@ -176,5 +173,5 @@ test("materials protects unused maps while reading terms only from active maps, 
   await derive();
   await writeFile(file(roughness.path), bytes);
   assert.equal((await command(args, 2)).error.code, "invalid_input");
-  assert.deepEqual(await readFile(file(roughness.path)), bytes);
+  assert.deepEqual(await readFile(file(roughness.path)), Buffer.from(bytes));
 });
