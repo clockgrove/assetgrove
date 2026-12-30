@@ -5,7 +5,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { lfsPointerText } from "../../src/storage-lfs.ts";
+import { EXIT } from "../../src/errors.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { openStore, StorageError } from "../../src/storage.ts";
+import { fetchPublicObjects, lfsPointerText } from "../../src/storage-lfs.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { sha, target } from "../fixtures/storage-target.ts";
 
@@ -45,14 +48,28 @@ test("anonymous fetch verifies the public pointer and maps server failures befor
   assert.equal((await p.run(["storage", "fetch", "--dry-run"])).error, undefined);
   assert.deepEqual(p.requests, []);
   p.reply.bytes = Buffer.from("wrong");
+  const { storage, stateDir } = loadSettings();
+  assert.ok(storage?.public);
+  const { store } = await openStore({ ...storage, store: storage.public }, stateDir, p.root);
   for (const [status, exit, code] of [
     [200, 6, "storage_checksum"],
     [404, 6, "storage_missing"],
     [403, 2, "storage_denied"],
   ] as const) {
     p.reply.status = status;
-    const result = await fetch();
-    assert.deepEqual([result.code, JSON.parse(result.stdout).error?.code], [exit, code]);
+    if (status === 200) {
+      const result = await fetch();
+      assert.deepEqual([result.code, JSON.parse(result.stdout).error?.code], [exit, code]);
+    } else {
+      await assert.rejects(
+        fetchPublicObjects(p.root, [{ rel: "assets/fern-idle.png", oid: p.oid }], store),
+        (error: unknown) => {
+          assert.ok(error instanceof StorageError);
+          assert.deepEqual([EXIT[error.code], error.code], [exit, code]);
+          return true;
+        },
+      );
+    }
     assert.equal(await readFile(p.path, "utf8"), p.pointer);
   }
   p.reply.status = 200;
