@@ -17,6 +17,7 @@ import {
 import { audioProfile, audioStageOptions, invalidAudioInput } from "../fixtures/audio-stage.ts";
 import speechScript from "../fixtures/speech-script.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { DEFAULT_CAPS } from "../../src/settings.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { planStage, stage as stageRun } from "../../src/loop.ts";
@@ -35,7 +36,8 @@ const voices = [
   { id: "thalia", settings: {} },
 ];
 const transcript = "Look!\nIt’s raining.";
-const spec = { kind: "speech", assetId: "narrator", transcript, voices };
+const narration = { kind: "speech", assetId: "narrator", transcript };
+const spec = { ...narration, voices };
 const model = "deepgram/aura-2";
 async function project(modelId = model) {
   writeSettings({
@@ -162,7 +164,7 @@ test("retired casts list current voices during planning", () => {
   const options = speechPlan();
   const voice = { id: "nova", settings: {} };
   const cast = { providerId: "scripted", gateway: "vercel", modelId: "openai/tts-1", voice };
-  const retired = { ...spec, voices: undefined, cast };
+  const retired = { ...narration, cast };
   assert.throws(
     () => planStage({ ...options, spec: retired }),
     invalidAudioInput((message) => {
@@ -175,18 +177,15 @@ test("retired casts list current voices during planning", () => {
 test("speech rejects samples, unknown voices and a changed cast route at planning", () => {
   const options = speechPlan();
   planStage({ ...options, spec });
-  for (const change of [
-    { sample: "me.wav" },
-    { voices: [voices[0], { id: "clone", settings: {} }] },
+  for (const invalid of [
+    { ...spec, sample: "me.wav" },
+    { ...spec, voices: [voices[0], { id: "clone", settings: {} }] },
     {
-      voices: undefined,
+      ...narration,
       cast: { providerId: "other", gateway: "vercel", modelId: model, voice: voices[0] },
     },
   ]) {
-    assert.throws(
-      () => planStage({ ...options, spec: { ...spec, ...change } }),
-      invalidAudioInput(),
-    );
+    assert.throws(() => planStage({ ...options, spec: invalid }), invalidAudioInput());
   }
 });
 
@@ -279,8 +278,10 @@ test("stage refuses a later unsupported delivery before any spend", async (t) =>
   const options = {
     ...(await audioStageOptions(t, dialogue, scripted)),
     ...speechPlan(),
-    ledger: SpendLedger.fromSettings({ stateDir }),
+    ledger: SpendLedger.fromSettings({ stateDir, caps: DEFAULT_CAPS }),
   };
+  const firstLine = { ...dialogue, lines: lines.slice(0, 1) };
+  planStage({ ...options, spec: firstLine });
   assert.throws(() => planStage(options), invalidAudioInput());
   await assert.rejects(stageRun(options), invalidAudioInput());
   assert.deepEqual(scripted.calls, []);
