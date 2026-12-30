@@ -94,6 +94,7 @@ import {
 } from "../scene.ts";
 import type { Bounds, Vec3 } from "../scene.ts";
 import {
+  SHARED_CATCH_LIGHT,
   addExternalImage,
   baseColorImage,
   compactBin,
@@ -1142,7 +1143,10 @@ export function eyesCatchLightCheck(
       (absent
         ? "eyes: absent (the locate call says the character has none), no eye material or catch-light required; "
         : "") +
-      `${light.perEye.length} eye(s) located, ${split.triangles} triangle(s) in the "${split.name}" material; ` +
+      `${light.perEye.length} eye(s) located, ` +
+      (split.name
+        ? `${split.triangles} triangle(s) in the "${split.name}" material; `
+        : "no split eye material; ") +
       `catch-light painted and seen by the close-up at the closest zoom in ${light.eyes} of ${light.perEye.length} eye(s)` +
       (light.perEye.length > 0
         ? ` (${light.perEye.map((p, e) => `eye ${e + 1}: ${p.painted} texel(s) painted, ${p.visible} passing the close-up's depth test`).join("; ")})`
@@ -1816,7 +1820,7 @@ export async function lookDev(
     name: paths.eyes,
     field: "eyes",
     bytes: encodePng(greyMask(eyeMaskTexture, textureSize)),
-    extra: { material: split.name },
+    ...(split.name && { extra: { material: split.name } }),
   });
   sidecars.push(baseColorSide(spec.assetId, albedoPng));
 
@@ -1848,7 +1852,7 @@ export async function lookDev(
         material: split.name,
         catchLight:
           split.index !== undefined
-            ? "the eye and textured materials' shared emissiveTexture"
+            ? SHARED_CATCH_LIGHT
             : "the textured material's emissiveTexture (no triangle lies wholly inside an eye)",
       },
     },

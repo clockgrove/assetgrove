@@ -105,7 +105,7 @@ A gait's QA samples can fall between keys, where a stance key blends into a swin
 
 ## Look-dev eye materials
 
-glTF material names can repeat. Bind and check the painted texture by index on the textured material and the material created for split triangles. Give that split material a unique name so the mask record and GLB extras identify the same surfaces to a game.
+glTF material names can repeat. Bind and check the painted texture by index on the textured material and the material created for split triangles. Give that split material a unique name so the mask record and GLB extras identify the same surfaces to a game. On later passes, reuse that name only when the previous look-dev recorded a shared catch-light and the name still identifies one distinct material with triangles. Older models could record `eyes` even without a split. Omit the material when no split exists.
 
 ## Look-dev coat names
 

@@ -193,6 +193,32 @@ export function setEmissiveAt(
   return index;
 }
 
+export const SHARED_CATCH_LIGHT = "the eye and textured materials' shared emissiveTexture";
+
+// Older unsplit models also recorded "eyes", but only a split recorded a shared catch-light.
+function previousSplit(json: GltfDocument, body: number) {
+  const extras = json.asset.extras as
+    | { lookdev?: { eyes?: { material?: string; catchLight?: string } } }
+    | undefined;
+  const eyes = extras?.lookdev?.eyes;
+  const name = eyes?.material;
+  if (!name || eyes?.catchLight !== SHARED_CATCH_LIGHT) return;
+  const materials = json.materials ?? [];
+  const index = materials.findIndex((m) => m.name === name);
+  if (index < 0 || index === body || materials.some((m, i) => i !== index && m.name === name))
+    return;
+  let triangles = 0;
+  for (const mesh of json.meshes ?? []) {
+    for (const primitive of mesh.primitives) {
+      if (primitive.material !== index || (primitive.mode ?? 4) !== 4) continue;
+      const accessor = primitive.indices ?? primitive.attributes["POSITION"];
+      if (accessor !== undefined)
+        triangles += Math.floor((json.accessors?.[accessor]?.count ?? 0) / 3);
+    }
+  }
+  if (triangles) return { triangles, index, name };
+}
+
 /**
  * Moves every triangle of the textured material's primitives whose three corners lie inside an
  * eye marker into a new primitive with the eye material: the same textures, low roughness, no
@@ -202,22 +228,13 @@ export function splitEyes(
   glb: Glb,
   material: number,
   eyes: SurfaceMarker[],
-): { triangles: number; index: number | undefined; name: string } {
+): { triangles: number; index: number | undefined; name: string | undefined } {
   const json = glb.json;
-  const unsplit = { triangles: 0, index: undefined, name: EYE_MATERIAL };
-  if (eyes.length === 0) return unsplit;
-  const source = json.materials![material]!;
-  const eyeMaterial = structuredClone(source) as Record<string, unknown> & typeof source;
-  const names = new Set(json.materials!.map((m) => m.name));
-  let name = EYE_MATERIAL;
-  for (let n = 2; names.has(name); n++) name = `${EYE_MATERIAL}-${n}`;
-  eyeMaterial.name = name;
-  const pbr = { ...(eyeMaterial.pbrMetallicRoughness ?? {}) } as Record<string, unknown>;
-  delete pbr["metallicRoughnessTexture"];
-  pbr["roughnessFactor"] = EYE_ROUGHNESS;
-  pbr["metallicFactor"] = 0;
-  eyeMaterial.pbrMetallicRoughness = pbr as typeof source.pbrMetallicRoughness;
-  let eyeIndex = -1;
+  const prior = previousSplit(json, material);
+  const unchanged = prior ?? { triangles: 0, index: undefined, name: undefined };
+  if (eyes.length === 0) return unchanged;
+  let eyeIndex = prior?.index;
+  let name = prior?.name;
   let moved = 0;
   // World-space rest positions, in the same node and primitive order as posedPrimitives.
   const posed = posedPrimitives(glb);
@@ -258,7 +275,19 @@ export function splitEyes(
         target.push(a, b, c);
       }
       if (eye.length === 0) continue;
-      if (eyeIndex < 0) {
+      if (eyeIndex === undefined) {
+        const source = json.materials![material]!;
+        const eyeMaterial = structuredClone(source) as Record<string, unknown> & typeof source;
+        const names = new Set(json.materials!.map((m) => m.name));
+        name = EYE_MATERIAL;
+        for (let n = 2; names.has(name); n++) name = `${EYE_MATERIAL}-${n}`;
+        eyeMaterial.name = name;
+        const pbr = { ...(eyeMaterial.pbrMetallicRoughness ?? {}) } as Record<string, unknown>;
+        delete pbr["metallicRoughnessTexture"];
+        pbr["roughnessFactor"] = EYE_ROUGHNESS;
+        pbr["metallicFactor"] = 0;
+        eyeMaterial.pbrMetallicRoughness = pbr as typeof source.pbrMetallicRoughness;
+
         json.materials!.push(eyeMaterial);
         eyeIndex = json.materials!.length - 1;
       }
@@ -272,7 +301,7 @@ export function splitEyes(
     }
     mesh.primitives.push(...additions);
   }
-  return moved ? { triangles: moved, index: eyeIndex, name } : unsplit;
+  return { triangles: unchanged.triangles + moved, index: eyeIndex, name };
 }
 
 /** Adds an external image (a file beside the `.glb`) and returns its index. */
