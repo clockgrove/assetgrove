@@ -14,6 +14,7 @@ import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { packageBlocklist } from "../../src/policy/blocklist.ts";
 import {
   checkPromptText,
@@ -26,7 +27,7 @@ import { sheetBrief } from "../../src/sheet/generate.ts";
 import { ProviderSet } from "../../src/providers/set.ts";
 import { planDigest } from "../../src/planning.ts";
 import type { SavedPlan } from "../../src/planning.ts";
-import { quadrupedTemplate, walkGait } from "../fixtures/quadruped.ts";
+import { quadrupedTemplate, syntheticQuadruped, walkGait } from "../fixtures/quadruped.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
 import {
@@ -218,8 +219,11 @@ async function lookDevFiles(dir: string, term: string, subject = `kit ${term}`.t
       },
     }),
   );
-  await writeFile(files.model, "synthetic model bytes: a dry run never parses them");
-  await writeFile(files.provenance, "{}");
+  await writeFile(files.model, syntheticQuadruped({ atlasUvs: true }));
+  await writeFile(
+    files.provenance,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human }),
+  );
   return files;
 }
 
