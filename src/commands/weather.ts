@@ -1,3 +1,8 @@
+import { styleEdit } from "../image/style-edit.ts";
+import { BIBLE_PATH } from "../init.ts";
+import { loadStyleBible } from "../inputs.ts";
+import { resolveStyle } from "../style.ts";
+import { projectDir } from "../tree/project.ts";
 import { currentPromptPolicy } from "../runs/journal.ts";
 import { sourceRecord } from "../image/region.ts";
 import { editedFields } from "../image/edited-fields.ts";
@@ -59,6 +64,7 @@ export async function prepareWeather(
   candidate: StagedCandidate,
   only?: string,
   palette?: string,
+  biblePath?: string,
 ) {
   const parsed = request.safeParse(await parseJsonFile(path, "weather versions"));
   if (!parsed.success) throw new InputError(parsed.error.message);
@@ -94,7 +100,21 @@ export async function prepareWeather(
     references.push(await loadReference(palette, "palette only", "."));
     reads["palette"] = resolve(palette);
   }
+  const styleReads: Record<string, string> = {};
+  const color = run.profile.style?.color;
+  let style;
+  if (color?.rule === "palette") {
+    let paletteColors = color.palette;
+    if (paletteColors === undefined) {
+      const path = biblePath ?? join(projectDir(undefined, asset.dir), BIBLE_PATH);
+      paletteColors = (await loadStyleBible(path)).value.palette;
+      if (!biblePath) styleReads["bible"] = path;
+    }
+    style = resolveStyle(run.profile.style, paletteColors);
+  }
   return {
+    style,
+    styleReads,
     source: { asset: reviewAssetId(asset.config.root, asset.reviewPath), sha256: current.sha256 },
     words,
     versions: roster,
@@ -161,17 +181,22 @@ export async function makeWeather(
     }
     let step = "version decoding";
     try {
-      const edited = decodeImage(image.bytes);
-      const { width, height } = edited;
+      const raw = decodeImage(image.bytes);
+      const { width, height } = raw;
       if (width !== before.width || height !== before.height) {
         errors.push(name + ": wrong size " + width + "x" + height);
         results.push({ name, failed: "size", width, height });
         continue;
       }
       step = "version layout comparison";
-      const drift = layoutDrift(before, edited);
+      const drift = layoutDrift(before, raw);
       // Snow or hard shadows can score like a moved scene, so a person decides from the picture.
       const moved = drift > MAX_LAYOUT_DRIFT;
+      step = "version styling";
+      const styled = set.style && styleEdit(raw, set.style);
+      const edited = styled?.raster ?? raw;
+      const steps = [...(candidate.provenance.steps ?? [])];
+      if (styled) steps.push(styled.step);
       step = "word restoration";
       restoreWords(before, edited, words);
       const output = editedFields(candidate, run.profile, edited);
@@ -183,6 +208,7 @@ export async function makeWeather(
       const provenance: Provenance = bindProvenance(
         {
           weatherSet: { source, name, versions },
+          ...(steps.length && { steps }),
           ...(candidate.provenance.origin && { origin: candidate.provenance.origin }),
           generator: run.spec.kind,
           digitalSourceType,

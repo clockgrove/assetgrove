@@ -104,7 +104,7 @@ import { estimateClause, estimatedUsd, ledgerFor } from "../spend.ts";
 import { projectDir } from "../tree/project.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import { planTemplateDecisions, TemplateChooser } from "../animation/template-choice.ts";
-import { runOperation } from "../transform/run.ts";
+import { styleEdit } from "../image/style-edit.ts";
 import type { TransformStep } from "../transform/types.ts";
 import type {
   AssetSpec,
@@ -1285,13 +1285,9 @@ version is appended with answers naming the requests. The run that made the asse
             if (region && (prepared.editStyle || sameShape(original, decoded))) {
               decoded = compositeMasked(original, decoded, region);
               if (!fitted && prepared.editStyle) {
-                const styled = runOperation(
-                  [{ name: "edit", raster: decoded, mediaType: "image/png", meta: {} }],
-                  { op: "apply-style" },
-                  { style: prepared.editStyle },
-                );
+                const styled = styleEdit(decoded, prepared.editStyle);
                 styleStep = styled.step;
-                decoded = spliceMasked(original, styled.items[0]!.raster, region);
+                decoded = spliceMasked(original, styled.raster, region);
               }
               image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
               // The staged bounds are the composite's own visible figure, not the fitted raster's

@@ -105,7 +105,7 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
     throw new InputError("--only and --palette require --versions");
   const weather =
     args.versions !== undefined
-      ? await prepareWeather(args.versions, run, candidate, args.only, args.palette)
+      ? await prepareWeather(args.versions, run, candidate, args.only, args.palette, args.bible)
       : undefined;
   const providers = await providerSet(args.providerScript, ctx);
   const route = providers.routes["edit"];
@@ -125,7 +125,11 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
     spendProfile: () => spendProfile(run),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: weather ? ["versions", "bible"] : ["bible"],
-    reads: { ...(weather ? weather.reads : { candidate: file }), ...choice.reads },
+    reads: {
+      ...(weather ? weather.reads : { candidate: file }),
+      ...weather?.styleReads,
+      ...choice.reads,
+    },
     ...(choice.plan && { styleReferences: choice.plan }),
     ...(weather && { promptInputs: [], promptText: weather.selected.map((v) => v.description) }),
     jobs,
