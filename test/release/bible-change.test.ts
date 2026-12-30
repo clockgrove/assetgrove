@@ -10,9 +10,7 @@ import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
 import type { BibleChange } from "../../src/bible-edit.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
-
 import type { KindRequest } from "../../src/confirm/index.ts";
-
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { defaultRoutes } from "../../src/routes.ts";

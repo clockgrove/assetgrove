@@ -15,7 +15,6 @@ import { writeToTarget } from "../../src/handoff.ts";
 import { flat, syntheticProvenance } from "../fixtures/request-change.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
-
 import type { AssetSpec } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 const provenance = { ...syntheticProvenance, generator: "sprite-strip" };

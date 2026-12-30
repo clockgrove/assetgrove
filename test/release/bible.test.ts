@@ -1,13 +1,11 @@
 import "../fixtures/env.ts";
+import { InputError } from "../../src/errors.ts";
 import { planBibleEdit } from "../../src/bible-edit.ts";
-
 import assert from "node:assert/strict";
-
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-
 import {
   BIBLE_PRESETS,
   loadBible,
@@ -93,7 +91,7 @@ test("references require a default licence and retain individual overrides", () 
   ];
   data.anchors.positive = refs;
   delete data.referenceLicense;
-  assert.throws(() => validateBible(data), { code: "invalid_input" });
+  assert.throws(() => validateBible(data), InputError);
   data.referenceLicense = "MIT";
   const bible = validateBible(data);
   assert.deepEqual(

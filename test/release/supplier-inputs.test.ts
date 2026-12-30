@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { encodePng } from "../../src/image/raster.ts";
-
 import { flat } from "../fixtures/request-change.ts";
 import { LicenseError, requireOriginTerms } from "../../src/license.ts";
 import { cli } from "../../src/testing/cli.ts";

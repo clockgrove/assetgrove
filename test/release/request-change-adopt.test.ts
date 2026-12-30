@@ -12,12 +12,9 @@ import { stageCommand } from "../../src/commands/stage.ts";
 import { z } from "zod";
 import { EXTENSION_API } from "../../src/extension/api.ts";
 import { CORE_ENTRY, ExtensionRegistry } from "../../src/extensions/registry.ts";
-
 import { decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { locateAsset } from "../../src/library/actions.ts";
-
 import { readRun } from "../../src/loop.ts";
-
 import type { Provenance } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { context, script } from "../fixtures/request-change.ts";

@@ -1,28 +1,19 @@
-/**
- * Writes order after the record's latest stamp, a pick re-checks under the lock, one lock guards a
- * library outside Git, and candidate annotations queue.
- */
-
+import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-
 import { createHash } from "node:crypto";
 import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-
 import { commitTargetWrite, prepareTargetWrite, writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
-
 import { annotateCandidate, locateCandidate } from "../../src/library/actions.ts";
-
 import { nextStamp, parseReview } from "../../src/library/review.ts";
 import type { ReviewRecord } from "../../src/library/review.ts";
-import { libraryConfig } from "../../src/library/write.ts";
-import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import type { Provenance } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 
@@ -61,12 +52,8 @@ function strip(red: number): Uint8Array {
 }
 
 interface Library {
-  targetDir: string;
-  profile: ReturnType<typeof syntheticProfile>;
   media: string;
-  card: string;
   reviewPath: string;
-  root: string;
   /** A hand-off of the strip `red`, as a pick of run r1's candidate c1. */
   write(red: number, extra?: Partial<TargetWrite>): TargetWrite;
 }
@@ -87,28 +74,9 @@ async function library(red = 10): Promise<Library> {
     ...extra,
   });
   await writeToTarget(write(red));
-  // The run that made the asset, as adopt renders from it.
-  const runDir = join(targetDir, ".assetgrove/runs/r1");
-  await mkdir(runDir, { recursive: true });
-  await writeFile(
-    join(runDir, "run.json"),
-    JSON.stringify({
-      runId: "r1",
-      profile,
-      spec: shelterSpec,
-      bibleVersion: "v1",
-      candidates: [
-        { id: "c1", fields: FIELDS, provenance, mediaType: "image/png", extension: "png" },
-      ],
-    }),
-  );
   return {
-    targetDir,
-    profile,
     media: join(targetDir, "assets/source/fern/shelter.png"),
-    card: join(targetDir, "assets/source/fern/fern-shelter.md"),
     reviewPath: join(targetDir, "assets/source/fern/fern-shelter.review.json"),
-    root: libraryConfig(profile, targetDir).root,
     write,
   };
 }

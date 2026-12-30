@@ -2,21 +2,16 @@ import "../fixtures/env.ts";
 import { cli as runCli } from "../../src/testing/cli.ts";
 import { approve, useAttended, useHeadless } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cardAcceptCommand } from "../../src/commands/card.ts";
-
 import { runCommand } from "../../src/commands/runner.ts";
-
 import type { ConfirmRequest } from "../../src/confirm/prompt.ts";
-
 import { readProposal } from "../../src/library/suggestions.ts";
 import { loadSettings } from "../../src/settings.ts";
-
 import { fixtureLibrary } from "../fixtures/library.ts";
 
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));

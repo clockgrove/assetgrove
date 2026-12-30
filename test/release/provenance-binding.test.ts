@@ -1,22 +1,12 @@
 import "../fixtures/env.ts";
-/**
- * A provenance file named with media is the record of that media: hand-off binds
- * the record to the bytes it writes, and `lod`, `rig`, `look-dev` and `fix-frame` refuse a record
- * that is not the media's own.
- */
-
 import assert from "node:assert/strict";
-
 import { mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-
 import { encodePng } from "../../src/image/raster.ts";
-
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { bindProvenance, callsSha256, checkProvenance } from "../../src/provenance-binding.ts";
-
 import { drawSubject } from "../fixtures/synthetic.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: untyped provenance fixture

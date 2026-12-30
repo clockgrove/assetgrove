@@ -5,9 +5,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pickGuard, pickRequest } from "../../src/commands/pick.ts";
-
 import { pick } from "../../src/handoff.ts";
-
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";

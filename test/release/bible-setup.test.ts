@@ -1,9 +1,7 @@
 import "../fixtures/env.ts";
-import { planBibleEdit } from "../../src/bible-edit.ts";
+import { BibleFieldError, planBibleEdit } from "../../src/bible-edit.ts";
 import assert from "node:assert/strict";
-
 import { test } from "node:test";
-
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 test("removal refuses an alias of the perspective anchor", async () => {
@@ -15,6 +13,6 @@ test("removal refuses an alias of the perspective anchor", async () => {
       path: "refs/perspective.png",
       cwd: process.cwd(),
     }),
-    { code: "invalid_input" },
+    BibleFieldError,
   );
 });

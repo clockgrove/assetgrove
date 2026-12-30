@@ -7,13 +7,11 @@ import { cli } from "../../src/testing/cli.ts";
  */
 import { approve, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-
 import { existsSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-
 import { fixtureLibrary } from "../fixtures/library.ts";
 
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));

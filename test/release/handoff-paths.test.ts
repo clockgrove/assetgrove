@@ -1,18 +1,14 @@
 import "../fixtures/env.ts";
+import { InputError } from "../../src/errors.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-
 import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
-
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-
 import { checkWrites } from "../../src/paths.ts";
-
 import type { TargetProfile } from "../../src/types.ts";
-
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -114,5 +110,5 @@ test("a hand-off never writes over the file the approved validator runs, nor int
 });
 
 test("two writes cannot alias the same file", () => {
-  assert.throws(() => checkWrites(["a/fern.png", "a/./fern.png"]), { code: "invalid_input" });
+  assert.throws(() => checkWrites(["a/fern.png", "a/./fern.png"]), InputError);
 });

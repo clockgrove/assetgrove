@@ -8,7 +8,6 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-
 import { fixtureLibrary } from "../fixtures/library.ts";
 const script = fileURLToPath(new URL("../fixtures/staleness-script.ts", import.meta.url));
 approve(script);

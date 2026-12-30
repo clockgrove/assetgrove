@@ -8,7 +8,6 @@ import { libraryLabelsCommand } from "../../src/commands/labels.ts";
 import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
 import { cardEditCommand } from "../../src/commands/card.ts";
 import { loadSettings } from "../../src/settings.ts";
-
 import {
   applySummary,
   parseCard,
@@ -19,7 +18,6 @@ import {
 import { matchingSummaryEntry, summaryEntry, summaryState } from "../../src/library/summary.ts";
 import { parseReview } from "../../src/library/review.ts";
 import { openProject } from "../../src/tree/project.ts";
-
 import { fixtureLibrary } from "../fixtures/library.ts";
 
 const vocabulary = {

@@ -1,26 +1,19 @@
 import "../fixtures/env.ts";
-
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { failureOutcome } from "../../src/commands/result.ts";
-
 import { pick } from "../../src/handoff.ts";
-
 import { PRESETS } from "../../src/handoff/presets/index.ts";
-
 import type { HandoffPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
-
 import type { TargetProfile } from "../../src/types.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
-
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);

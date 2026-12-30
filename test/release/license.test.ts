@@ -1,18 +1,13 @@
 import "../fixtures/env.ts";
-
 import assert from "node:assert/strict";
-
 import { test } from "node:test";
-
 import {
   combineGrants,
   requireLicensable,
   LicenseError,
   licenseDecision,
 } from "../../src/license.ts";
-
 import type { OutputGrant, Provenance, TargetProfile } from "../../src/types.ts";
-
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
 /** Meshy's free plan: CC BY 4.0, commercial use with credit. */

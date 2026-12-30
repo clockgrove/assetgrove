@@ -6,7 +6,6 @@ import "../fixtures/env.ts";
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import {
   copyFile,

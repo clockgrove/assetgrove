@@ -5,9 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createDefaultContainer, read as readKtx, write as writeKtx } from "ktx-parse";
-
 import { writeToTarget } from "../../src/handoff.ts";
-
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type { AssetPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
@@ -18,9 +16,7 @@ import {
   readDigitalSourceType,
   readMarkedModels,
 } from "../../src/metadata.ts";
-
 import type { Provenance } from "../../src/types.ts";
-
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 
 const types = DIGITAL_SOURCE_TYPES;

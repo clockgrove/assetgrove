@@ -1,27 +1,16 @@
-/**
- * Every hand-off writes the library beside the media, under the one library write lock (docs/library.md): the review record, the card, each index.md and the folder's log.md.
- * These run the real CLI and the real write-families into temporary Git repositories.
- */
 import { approve, approveProfile, useAttended } from "../fixtures/env.ts";
-
 import assert from "node:assert/strict";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
-
 import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
-
 import { join } from "node:path";
 import { test } from "node:test";
-
 import { parseReview } from "../../src/library/review.ts";
 import type { ReviewRecord } from "../../src/library/review.ts";
-
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
-
 import { shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 import { gitTarget } from "../fixtures/git.ts";
-
 import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
 approve(passingScript);
 

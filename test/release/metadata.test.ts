@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { createRaster, encodePng, decodePng } from "../../src/image/raster.ts";
 import { encodeWebpLossless } from "../../src/image/webp.ts";
 import { decodeWebpLossless } from "../fixtures/webp-decode.ts";

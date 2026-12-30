@@ -1,3 +1,4 @@
+import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,7 +13,6 @@ import { stage } from "../../src/loop.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/cli.ts";
-
 import { gitTarget } from "../fixtures/git.ts";
 import { GAME } from "../fixtures/library.ts";
 import { scriptedProvider, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";

@@ -1,13 +1,7 @@
 import "../fixtures/env.ts";
 import { cli } from "../../src/testing/cli.ts";
-/**
- * A pick of a strip staged from an editable source records `lineage` on the version it appends
- *: a `derived-from` edge to the source file, library-relative with its sha256. A source
- * outside the library root refuses the pick before anything is written.
- */
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -16,7 +10,6 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { parseReview } from "../../src/library/review.ts";
 import { relationshipGraph } from "../../src/library/relations.ts";
-
 import type { AssetSpec, EditableSource } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";

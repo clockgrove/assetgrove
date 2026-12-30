@@ -1,26 +1,19 @@
 import "../fixtures/env.ts";
-
 import { approveProfile, HEADLESS_OPERATOR } from "../fixtures/env.ts";
-
 import assert from "node:assert/strict";
-
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
-
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
-
 import {
   DIGITAL_SOURCE_TYPES as types,
   embedDigitalSourceType,
   readDigitalSourceType,
 } from "../../src/metadata.ts";
-
 import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";

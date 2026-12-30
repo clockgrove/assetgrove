@@ -6,19 +6,14 @@ import { useSigning } from "../fixtures/signing.ts";
  */
 import { resetSettings, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-
 import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-
 import { credentialProblem, readCredentials } from "../../src/credentials.ts";
-
 import { appendAnnotation, writeReview } from "../../src/library/review.ts";
-
 import { writeToTarget } from "../../src/handoff.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
-
 import { libraryAdoptCommand } from "../../src/commands/library.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
