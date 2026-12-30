@@ -12,7 +12,7 @@ import {
   preparePick,
   realOf,
 } from "../handoff.ts";
-import { ProfileChangedError, readCurrentProfile } from "../handoff/current-profile.ts";
+import { type CurrentProfile, ProfileChangedError } from "../handoff/current-profile.ts";
 import type { BatchCollision, PickResult, PreparedPick } from "../handoff.ts";
 import {
   SharedPages,
@@ -232,7 +232,12 @@ export async function pickBatchRequest(
   entries: readonly BatchEntry[],
   usage?: UsageInput,
   loudness?: AudioLoudness,
-): Promise<{ request: KindRequest; picks: KindRequest[] }> {
+): Promise<{
+  request: KindRequest;
+  picks: KindRequest[];
+  profiles: (CurrentProfile | undefined)[];
+}> {
+  const profiles: (CurrentProfile | undefined)[] = [];
   const picks: KindRequest[] = [];
   const checks: Array<() => Promise<string[]>> = [];
   const lines: Record<string, string> = {};
@@ -241,7 +246,12 @@ export async function pickBatchRequest(
   const previewsSkipped: Array<SkippedPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {
     const pick = await forEntry(i, entry, async () => {
-      const { request: planned, preflight } = await planPick(entry, usage, loudness);
+      const {
+        request: planned,
+        preflight,
+        currentProfile,
+      } = await planPick(entry, usage, loudness);
+      profiles.push(currentProfile);
       checks.push(preflight ?? (async () => []));
       if (planned.details["duplicates"] !== undefined)
         throw new InputError(
@@ -272,6 +282,7 @@ export async function pickBatchRequest(
   const offersFinal = picks.some((p) => p.final === "offered");
   return {
     picks,
+    profiles,
     request: {
       kind: "pick",
       id,
@@ -409,11 +420,8 @@ async function finishBatch(
 ): Promise<Outcome> {
   const gate = gateOf(ctx);
   const loudness = ctx.settings.audio?.loudness;
-  const recheck = await pickBatchRequest(entries, undefined, loudness).then(
-    (rebuilt) => rebuilt.request.id,
-    () => undefined,
-  );
-  if (recheck !== request.id)
+  const recheck = await pickBatchRequest(entries, undefined, loudness).catch(() => undefined);
+  if (recheck?.request.id !== request.id)
     return refusal(
       "plan_changed",
       "an entry's run, candidate or library version changed since the batch was confirmed; pick again",
@@ -450,11 +458,7 @@ async function finishBatch(
             runDir: entry.run,
             candidateId: own(i).choice!,
             targetDir: entry.target as string,
-            currentProfile: await readCurrentProfile(
-              entry.profile,
-              resolve(entry.target as string),
-              loudness,
-            ),
+            currentProfile: recheck.profiles[i],
             gate,
             validatorContext: ctx,
             ...(ctx.extensions && { registry: ctx.extensions }),
