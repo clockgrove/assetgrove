@@ -36,12 +36,14 @@ test("lod and rig preserve look-dev side files from staged and picked models", a
     return Object.fromEntries((c.sidecars ?? []).map((s) => [s.name, s.sha256]));
   }
   const expected = images(candidate);
+  assert.ok(candidate.fields.identity);
   assert.ok(expected["kit.groom.summer.length.png"]);
   async function run(command: string, args: string[], afterPick = false) {
     const result = await cli([command, ...args, "--profile", profile, "--runs", runs, "--json"]);
     assert.equal(result.code, 0, result.stdout + result.stderr);
     const output = JSON.parse(result.stdout);
     const c: StagedCandidate = output.candidates[0];
+    assert.deepEqual(c.fields["identity"], candidate.fields.identity);
     if (afterPick) {
       // Pick stamps the images, so compare their pixels with the original run.
       assert.deepEqual(Object.keys(images(c)).sort(), Object.keys(expected).sort());

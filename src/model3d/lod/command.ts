@@ -109,7 +109,7 @@ async function stagedSource(options: LodOptions): Promise<Source> {
   };
 }
 
-/** The clip and rig fields of a given model, read from the file (`extras.loop`, `asset.extras.rig`). */
+/** Recover candidate fields from the model, its provenance and the spec. */
 function fieldsOf(glb: Glb, provenance: Provenance, spec: AssetSpec): Record<string, unknown> {
   const clips = clipFields(glb, provenance);
   if (spec.kind === PROP_3D_KIND)
@@ -118,6 +118,7 @@ function fieldsOf(glb: Glb, provenance: Provenance, spec: AssetSpec): Record<str
   const missing = provenance.parameters?.["missingClips"];
   return {
     clips,
+    ...(provenance.identity && { identity: provenance.identity }),
     ...(rig !== undefined && { rig }),
     ...(Array.isArray(missing) && { missingClips: missing }),
     ...(spec.gait !== undefined && { gait: spec.gait }),
