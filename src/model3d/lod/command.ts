@@ -138,7 +138,7 @@ async function givenSource(options: LodOptions): Promise<Source> {
   const glb = parseGlb(source.bytes, []);
   return {
     ...source,
-    sides: await sidesBeside(glb, dirname(resolve(model.path))),
+    sides: await sidesBeside(glb, dirname(resolve(model.path)), source.sourceSha256),
     fields: fieldsOf(glb, provenance, spec),
     provenance,
     spec,
