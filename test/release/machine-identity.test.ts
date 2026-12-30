@@ -1,3 +1,4 @@
+import { inProject } from "../fixtures/request-change.ts";
 /**
  * No record names the machine's account: `stage-source` and `pick` write the declarer as the
  * settings name it, and `library check` flags a record written before that holds the user name.
@@ -221,10 +222,9 @@ async function handOffUnderFakeHome(
       ...{ frames: { count: 4 }, keyPose },
     }),
   );
-  const env = { ...process.env };
-  delete env["VERCEL_AI_GATEWAY_API_KEY"];
+  delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
   const run = async (args: string[], code = 0) => {
-    const r = await cli([...args, "--json"], { cwd: target, env });
+    const r = await inProject(target, () => cli([...args, "--json"]));
     assert.equal(r.code, code, args.join(" ") + r.stdout + r.stderr);
     return r;
   };

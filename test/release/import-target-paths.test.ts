@@ -63,8 +63,8 @@ async function importFromOutside() {
   return { root, target, profile, sheet };
 }
 
-test("importing a sheet from outside the target records its name and sha256, no path that leaves it", async () => {
-  const { root, target, sheet } = await importFromOutside();
+test("importing a sheet from outside the target records its name and sha256, and library check flags an escaping path", async () => {
+  const { root, target, sheet, profile } = await importFromOutside();
   const sheets: unknown[] = [];
   for (const entry of await readdir(target, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
@@ -84,10 +84,7 @@ test("importing a sheet from outside the target records its name and sha256, no 
       mediaType: "image/png",
       tool: "hand drawn",
     });
-});
 
-test("library check reports a committed provenance whose source path leaves the target", async () => {
-  const { target, profile } = await importFromOutside();
   const codes = async () => {
     const r = await cli(["library", "check", "--target", target, "--profile", profile, "--json"]);
     const problems = (JSON.parse(r.stdout)["problems"] ??

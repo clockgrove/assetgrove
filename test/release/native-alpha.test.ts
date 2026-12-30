@@ -62,7 +62,8 @@ async function staged(
   const { run, runDir } = await stage({
     ...{ spec: still, specDir: w.dir, bible: w.bible, bibleDir: w.bibleDir, profile, routes },
     ...{ provider, providerName: "scripted", generators: imageGenerators, runsDir: w.runsDir },
-    ...(options.candidates !== undefined && { candidates: options.candidates }),
+    // Two seeds exercise per-candidate checks without repeating the same 1K mask four times.
+    candidates: options.candidates ?? 2,
   });
   const images = provider.calls.flatMap((c) => (c.kind === "image" ? [c.request] : []));
   const decided = (operation: string) =>
@@ -75,8 +76,8 @@ async function staged(
 
 /** Every candidate is judged by `cutout` and `holes` and records its alpha path. */
 function judgedEvery(s: Awaited<ReturnType<typeof staged>>, path: string): void {
-  assert.equal(s.run.candidates.length, 4);
-  assert.deepEqual([s.cutouts, s.holes], [4, 4]);
+  assert.equal(s.run.candidates.length, 2);
+  assert.deepEqual([s.cutouts, s.holes], [2, 2]);
   for (const c of s.run.candidates) {
     assert.equal(c.provenance.parameters["alphaPath"], path);
     assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
@@ -122,10 +123,10 @@ test("native alpha keeps the model's own mask where colour matting would differ:
     return out;
   };
   const native = await staged(nativeRoutes, () => banded(drawSubject(SIZE)));
-  const matted = await staged(nativeRoutes, () => drawSubject(SIZE));
+  const matted = await staged(nativeRoutes, () => drawSubject(SIZE), { candidates: 1 });
   const delivered = (s: Awaited<ReturnType<typeof staged>>) =>
     s.run.candidates.map((c) => decodePng(new Uint8Array(readFileSync(join(s.runDir, c.file)))));
-  assert.equal(native.run.candidates.length, 4);
+  assert.equal(native.run.candidates.length, 2);
   for (const [i, image] of delivered(native).entries()) {
     assert.equal(native.run.candidates[i]!.provenance.parameters["alphaPath"], "native-alpha");
     assert.ok(rowGap(image), "the band the model made transparent is transparent");
@@ -200,7 +201,7 @@ test("a flat route without transparency support, asks exactly as before even wit
   }
   assert.equal(before.holes + asked.holes, 0);
   assert.ok(before.images.length > 0);
-  assert.equal(before.run.candidates.length, 4);
+  assert.equal(before.run.candidates.length, 2);
   assert.deepEqual(asked.images, before.images);
   for (const r of asked.images) {
     assert.deepEqual(r.providerOptions, {

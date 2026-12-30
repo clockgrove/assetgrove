@@ -35,15 +35,15 @@ const item = (raster: ReturnType<typeof pixelSprite>) => ({
 
 test("regrid recovers art drawn in uneven blocks: one colour per art pixel, size and offset recorded", () => {
   const art = pixelSprite(32);
-  const { items, step } = runOperation([item(unevenUpscale(art, 21.33))], { op: "regrid" });
+  const { items, step } = runOperation([item(unevenUpscale(art, 6.33))], { op: "regrid" });
   const grid = step.report?.["grid"] as {
     size: { width: number; height: number };
     offset: { x: number; y: number };
     cells: { columns: number; rows: number };
   };
   assert.deepEqual(grid.cells, { columns: 32, rows: 32 });
-  assert.ok(Math.abs(grid.size.width - 21.33) < 0.2, JSON.stringify(grid));
-  assert.ok(Math.abs(grid.size.height - 21.33) < 0.2, JSON.stringify(grid));
+  assert.ok(Math.abs(grid.size.width - 6.33) < 0.2, JSON.stringify(grid));
+  assert.ok(Math.abs(grid.size.height - 6.33) < 0.2, JSON.stringify(grid));
   const out = items[0]!.raster;
   assert.deepEqual([out.width, out.height], [32, 32]);
   // Within the fixture's colour noise of the art, art pixel by art pixel.
@@ -52,11 +52,11 @@ test("regrid recovers art drawn in uneven blocks: one colour per art pixel, size
 });
 
 test("regrid records where a grid that starts inside the image starts, from the detector's cuts", () => {
-  const { step } = runOperation([item(padded(unevenUpscale(pixelSprite(24, 3), 16, 0), 5, 9))], {
+  const { step } = runOperation([item(padded(unevenUpscale(pixelSprite(24, 3), 10, 0), 5, 9))], {
     op: "regrid",
   });
   const grid = step.report?.["grid"] as { size: unknown; offset: unknown };
-  assert.deepEqual(grid.size, { width: 16, height: 16 });
+  assert.deepEqual(grid.size, { width: 10, height: 10 });
   assert.deepEqual(grid.offset, { x: 5, y: 9 });
 });
 
@@ -81,7 +81,7 @@ test("stage under pixel rendering regrids before apply-style and places the art 
     bibleDir: w.bibleDir,
     profile,
     routes: defaultRoutes,
-    provider: scriptedProvider({ drawFrame: () => unevenUpscale(art, 21.33) }),
+    provider: scriptedProvider({ drawFrame: () => unevenUpscale(art, 6.33) }),
     providerName: "scripted",
     generators: imageGenerators,
     runsDir: w.runsDir,
@@ -109,7 +109,7 @@ test("pixel-grid fails a frame left off its grid; art with no grid larger than t
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 32, height: 32 };
   const anchor = { x: 16, y: 31 };
-  const unrecovered = styleFrames([unevenUpscale(pixelSprite(24, 3), 21.33)], {
+  const unrecovered = styleFrames([unevenUpscale(pixelSprite(24, 3), 6.33)], {
     frame,
     anchor,
     style,
@@ -209,7 +209,7 @@ test("stage fits art drawn finer than the asked art height onto the asked grid, 
     bibleDir: w.bibleDir,
     profile,
     routes: defaultRoutes,
-    provider: scriptedProvider({ drawFrame: () => unevenUpscale(pixelSprite(60, 3), 12) }),
+    provider: scriptedProvider({ drawFrame: () => unevenUpscale(pixelSprite(60, 3), 5) }),
     providerName: "scripted",
     generators: imageGenerators,
     runsDir: w.runsDir,
@@ -301,7 +301,7 @@ test("art with no recovered grid is never resampled to the asked art height: pix
   const style = resolveStyle({ rendering: "pixel" });
   // A painted subject (not pixel art) and art already one image pixel per art pixel: no grid found.
   for (const [raster, frame] of [
-    [paintedDisc(512), { width: 64, height: 64 }],
+    [paintedDisc(128), { width: 64, height: 64 }],
     [squareArt(29), { width: 48, height: 48 }],
   ] as const) {
     const styled = styleFrames([raster], {
@@ -333,8 +333,8 @@ test("a still drawn coarser than asked is redrawn finer, at most twice, then ref
     // Coarse art (about 16 art pixels tall for the asked 24) until call `fineFrom`, then finer.
     const drawFrame = () =>
       call++ < fineFrom
-        ? unevenUpscale(pixelSprite(20, 3), 12)
-        : unevenUpscale(pixelSprite(60, 3), 12);
+        ? unevenUpscale(pixelSprite(20, 3), 5)
+        : unevenUpscale(pixelSprite(60, 3), 5);
     const { run } = await stage({
       spec: {
         kind: "still",

@@ -6,10 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { z } from "zod";
-import { Budget } from "../../src/budget.ts";
-import { Caller } from "../../src/calls.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
-import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type {
   FamiliesPreset,
@@ -17,7 +14,6 @@ import type {
   PresetRegistry,
 } from "../../src/handoff/presets/index.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -78,21 +74,6 @@ async function imported(
     handoff: [{ preset: "manifest" }, ...presets.map((p) => ({ preset: p.name }))],
   });
   delete profile.validator;
-  const call = new Caller({
-    provider: new ScriptedProvider({
-      image: () => ({ images: [], costUsd: 0 }),
-      vision: () => ({
-        text: JSON.stringify({
-          families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "standing still" }],
-          unassigned: [],
-        }),
-        costUsd: 0,
-      }),
-    }),
-    providerName: "scripted",
-    budget: new Budget(5),
-    routes: defaultRoutes,
-  });
   const { importDir, grouping } = await importSheet({
     digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
     sheet: syntheticSheet().png,
@@ -103,7 +84,6 @@ async function imported(
     profile,
     importsDir: join(dir, "imports"),
     importId: `imp-${asset.assetId ?? "fern"}`,
-    propose: { call },
   });
   const write = (families: Grouping["families"]) =>
     writeFamilies({

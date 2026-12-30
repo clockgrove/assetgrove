@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -15,14 +15,7 @@ import { appendVersion, emptyReview, writeReview } from "../../src/library/revie
 import { cli as run } from "../../src/testing/cli.ts";
 import { sampleWav } from "../../src/testing/index.ts";
 import type { AssetSpec } from "../../src/types.ts";
-import {
-  audioProject,
-  cleanAudioProjects,
-  cli,
-  confirm,
-  doc,
-  LOUDNESS,
-} from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, doc, LOUDNESS } from "../fixtures/audio-project.ts";
 import { fixtureLibrary, GAME, libraryProfile, RUN_ID, sha256 } from "../fixtures/library.ts";
 
 after(cleanAudioProjects);
@@ -185,7 +178,6 @@ test("library check refuses the rest of a chain whose first link was replaced", 
 
 test("a picked stem edit's hand-off names its layer set with each member's path and frames", async () => {
   writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
-  useAttended();
   const p = await audioProject();
   const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
   profile.manifest = { ...profile.manifest, output: "{{output}}" };
@@ -206,19 +198,13 @@ export default {
 `,
   );
   approve(script);
-  const paid = async (args: string[], cwd?: string) => {
-    const result = await cli(args, cwd);
-    if (result.code !== 8) return result;
-    await confirm(doc(result)["error"].confirmation.id as string);
-    return cli(args, cwd);
+  const paid = async (args: string[]) => {
+    const result = await run(args);
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    return result;
   };
-  const pick = async (runDir: string) => {
-    const picked = await paid(
-      ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"],
-      p.target,
-    );
-    assert.equal(picked.code, 0, picked.stdout + picked.stderr);
-  };
+  const pick = (runDir: string) =>
+    paid(["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"]);
   const common = ["--bible", p.bible, "--profile", p.profilePath, "--runs", p.runs];
   const provider = ["--provider-script", script, "--json"];
 
@@ -244,8 +230,7 @@ export default {
       [bass, drums].map((r) => ({ run: doc(r)["runDir"], candidate: "c1", target: p.target })),
     ),
   );
-  const picked = await paid(["pick", "--batch", batch, "--json"], p.target);
-  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  await paid(["pick", "--batch", batch, "--json"]);
 
   const layerSetOfManifest = async (id: string) =>
     JSON.parse(await readFile(join(p.target, "manifests", `${id}.json`), "utf8")).output.layerSet;

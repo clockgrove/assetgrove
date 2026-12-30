@@ -1,3 +1,4 @@
+import { inProject } from "../fixtures/request-change.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -270,7 +271,7 @@ test("bible preview prints the BIBLE.md init writes, names what the look set, an
   const world = ["--world", "Synthetic world"];
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-preview-")));
   temporary.push(scratch);
-  const plain = await cli([...args, ...world], { ...OPEN, cwd: scratch });
+  const plain = await inProject(scratch, () => cli([...args, ...world], OPEN));
   assert.equal(plain.code, 0, plain.stderr);
   assert.equal(plain.stdout, written);
   assert.equal(existsSync(join(scratch, ".assetgrove")), false);

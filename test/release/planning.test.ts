@@ -1650,7 +1650,7 @@ test("apply under pixel rendering regrids each planned frame and records the pix
     spec: { ...spec, frames: { width: 32, height: 32 } },
     profile: syntheticProfile({ style: { rendering: "pixel" } }),
   });
-  const provider = scripted({ image: unevenUpscale(pixelSprite(24, 3), 21.33) });
+  const provider = scripted({ image: unevenUpscale(pixelSprite(24, 3), 6.33) });
   const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
   const candidate = run.candidates[0]!;
   const regrid = candidate.provenance.steps![0]!;
@@ -1669,7 +1669,7 @@ test("apply fits each planned frame to the spec's asked art height, as stage doe
     spec: { ...spec, frames: { width: 32, height: 32, artHeight: 12 } },
     profile: syntheticProfile({ style: { rendering: "pixel" } }),
   });
-  const provider = scripted({ image: unevenUpscale(pixelSprite(24, 3), 21.33) });
+  const provider = scripted({ image: unevenUpscale(pixelSprite(24, 3), 6.33) });
   const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
   const candidate = run.candidates[0]!;
   assert.deepEqual(
