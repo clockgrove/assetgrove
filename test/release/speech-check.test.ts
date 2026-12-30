@@ -9,7 +9,10 @@ import test from "node:test";
 import { encodeWav } from "../../src/audio/engine.ts";
 import { BudgetExceededError } from "../../src/budget.ts";
 import { InputError } from "../../src/errors.ts";
-import { checkSpeech } from "../../src/speech-check.ts";
+import { checkSpeech, type SpeechCheck } from "../../src/speech-check.ts";
+
+// @ts-expect-error The gateway compares by ear without spelling aliases.
+export type GatewayAliases = Extract<SpeechCheck, { route: "gateway" }>["aliases"];
 
 function clip(level: number, steady = false) {
   return encodeWav({

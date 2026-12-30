@@ -86,7 +86,7 @@ export function readComparison(text = "", finishReason = "stop"): SpeechComparis
     if (!/[\p{L}\p{N}]/u.test(transcript)) return unclear;
     if (/\[(?:inaudible|unclear|unintelligible)\]/i.test(transcript))
       return { ...unclear, transcript };
-    if (right === true && !why) return { status: "pass", transcript };
+    if (right === true) return { status: "pass", transcript };
     if (right === false && why) return { status: "mismatch", transcript, reason: why };
     return { ...unclear, transcript };
   } catch {

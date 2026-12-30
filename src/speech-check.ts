@@ -13,9 +13,8 @@ import { loadSettings } from "./settings.ts";
 export type SpeechCheck = {
   wav: Uint8Array;
   script: string;
-  aliases?: Record<string, string>;
 } & (
-  | { route?: "local"; modelsDir?: string }
+  | { route?: "local"; modelsDir?: string; aliases?: Record<string, string> }
   | { route: "gateway"; maxCostUsd: number; provider?: string }
 );
 

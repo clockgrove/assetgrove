@@ -455,7 +455,7 @@ export type SpeechComparison = { transcript: string } & (
 
 /** Send the script and a mono WAV for a single comparison. */
 export async function checkSpeech(
-  input: { wav: Uint8Array; script: string; aliases?: Record<string, string> },
+  input: { wav: Uint8Array; script: string },
   ctx: Context,
 ): Promise<
   Result<SpeechComparison> | { ok: true; value: SpeechComparison; costUsd: 0; provenance?: never }
