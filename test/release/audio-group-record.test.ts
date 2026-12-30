@@ -11,14 +11,14 @@ import {
   doc,
   pickAudio,
   pickedAudio,
-} from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
 import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
 
 test("voiceGroup inherits a local take from an external record and requires that record", async () => {
   useAttended();
-  const p = await audioProject();
+  const p = await audioProject({ sampleRate: 16000 });
   const spec = { kind: "sfx", brief: "a call", maxDurationS: 1 };
   await pickedAudio(p, { ...spec, assetId: "lead" });
   const profile = JSON.parse(await readFile(p.profilePath, "utf8"));

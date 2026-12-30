@@ -1,5 +1,9 @@
+import { lyriaStage } from "../fixtures/audio-stage.ts";
+import { syntheticWorld, type World } from "../fixtures/synthetic.ts";
+import { rm } from "node:fs/promises";
+import { LONG_TONE, sampleRate } from "../fixtures/long-tone.ts";
 import "../fixtures/env.ts";
-import { useAttended, writeSettings } from "../fixtures/env.ts";
+import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +11,6 @@ import { after, before, beforeEach, test } from "node:test";
 import { decodeAudio, deriveAudio, encodeWav } from "../../src/audio/engine.ts";
 import type { Reason } from "../../src/types.ts";
 import {
-  AUDIO_SCRIPT,
   audioProject,
   cleanAudioProjects,
   cli,
@@ -15,8 +18,8 @@ import {
   doc,
   pickedAudio,
   pickAudio,
-} from "../fixtures/audio-project.ts";
-import type { AudioProject } from "../fixtures/audio-project.ts";
+} from "../fixtures/audio-cli.ts";
+import type { AudioProject } from "../fixtures/audio-cli.ts";
 
 const music = {
   kind: "music",
@@ -26,6 +29,7 @@ const music = {
   durationS: 45,
 };
 let p: AudioProject;
+let world: World;
 let track: string;
 let common: string[];
 
@@ -35,8 +39,9 @@ function settings() {
 }
 before(async () => {
   settings();
-  p = await audioProject();
-  await pickedAudio(p, music);
+  world = await syntheticWorld();
+  p = await audioProject({ sampleRate });
+  await pickedAudio(p, music, LONG_TONE);
   track = join(p.target, "assets", "theme.wav");
   common = [
     "--bible",
@@ -46,12 +51,14 @@ before(async () => {
     "--runs",
     join(p.target, ".assetgrove/runs"),
     "--provider-script",
-    AUDIO_SCRIPT,
+    LONG_TONE,
     "--json",
   ];
 });
 beforeEach(settings);
 after(cleanAudioProjects);
+after(() => rm(world.dir, { recursive: true, force: true }));
+approve(LONG_TONE);
 
 async function run(args: string[]) {
   const dry = await cli([...args, ...common, "--dry-run"]);
@@ -67,15 +74,15 @@ async function run(args: string[]) {
 }
 
 async function stage(edit: Record<string, unknown>, wanted: number, durationS = 45) {
-  const spec = await p.spec({
-    ...music,
-    assetId: "edited",
-    durationS,
-    edit: { parent: track, ...edit },
-  });
-  const { audio } = await run(["stage", "--spec", spec, "--candidates", "1"]);
+  const run = await lyriaStage(
+    world,
+    { ...music, assetId: "edited", durationS, edit: { parent: track, ...edit } },
+    [],
+  );
+  assert.equal(run.candidates.length, 1);
+  const audio = run.candidates[0]!.fields["audio"] as { targetDurationS: number; frames: number };
   assert.equal(audio.targetDurationS, wanted);
-  assert.equal(audio.frames, wanted * 44100);
+  assert.equal(audio.frames, wanted * sampleRate);
 }
 
 test("extend with durationS uses the 55 second request even with the original duration", async () => {
@@ -103,7 +110,7 @@ test("edit-track forecast covers one extension and the result is 55 seconds", as
   const { plan, audio } = await extend();
   assert.equal(plan["forecastUsd"], 0.101);
   assert.equal(plan["candidates"], 1);
-  assert.equal(audio.frames, 55 * 44100);
+  assert.equal(audio.frames, 55 * sampleRate);
   assert.equal(audio.targetDurationS, 55);
 });
 

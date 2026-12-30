@@ -106,9 +106,9 @@ test("the recorded padding is checked by decoding", async () => {
 
 test("a loop's samples line up through the padding", async () => {
   const noise = random(11);
-  const length = 4 * 44100;
-  const startFrame = 22050;
-  const endFrame = 110250;
+  const length = 17640;
+  const startFrame = 4410;
+  const endFrame = 13230;
   const burst = 441;
   const left = new Float64Array(length);
   const right = new Float64Array(length);

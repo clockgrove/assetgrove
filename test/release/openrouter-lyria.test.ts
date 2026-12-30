@@ -27,7 +27,7 @@ import type { Clearance } from "../../src/runs/journal.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { SpendLedger, readHolds } from "../../src/spend.ts";
-import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-cli.ts";
 
 after(cleanAudioProjects);
 

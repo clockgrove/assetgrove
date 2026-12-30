@@ -114,9 +114,16 @@ test("scene3 ordered transcript and missing labels", async () => {
 });
 
 test("scene4 repeatable decoded audio without a provider", async () => {
-  const s: Scene = { ...scene, formats: ["wav", "mp3", "vorbis", "opus"] };
-  const a = await render(s),
-    b = await render(s);
+  const s: Scene = {
+    parts: [fx, { ...voice, start: 0 }, bed],
+    formats: ["wav", "mp3", "vorbis", "opus"],
+  };
+  const sources = new Map([
+    ["voice.wav", tone(0.2)],
+    ["bed.wav", tone(0.5)],
+  ]);
+  const a = await mixScene(s, sources, profile, { signal });
+  const b = await mixScene(s, sources, profile, { signal });
   assert.equal(a.provenance.costUsd, 0);
   for (const [i, out] of a.outputs.entries()) {
     const decode = async (bytes: Uint8Array) => (await decodePart(bytes, out.format)).channels;

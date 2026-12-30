@@ -1,3 +1,4 @@
+import { sampleRate } from "../fixtures/long-tone.ts";
 import "../fixtures/env.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -10,26 +11,27 @@ import { AUDIO_OPERATION, OPERATION_SENDS } from "../../src/routes.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-cli.ts";
 import { markLocal } from "../fixtures/local-mark.ts";
-import { person } from "../fixtures/audio-project.ts";
+import { person } from "../fixtures/audio-cli.ts";
 import { inProject } from "../fixtures/request-change.ts";
 import { toneWav } from "../fixtures/wav.ts";
-import type { AudioProject, CliResult } from "../fixtures/audio-project.ts";
+import type { AudioProject, CliResult } from "../fixtures/audio-cli.ts";
 
 after(cleanAudioProjects);
 
 // A scripted Lyria that logs each paid call and answers with a tone 0.3 s longer than asked.
 const SCRIPT = `import { appendFileSync } from "node:fs";
-import { toneWav } from "${new URL("../fixtures/wav.ts", import.meta.url).pathname}";
+const sampleRate = ${sampleRate};
+import { toneWav } from "${new URL("../fixtures/wav.ts", import.meta.url).href}";
 export default {
   paid: true,
   image() { throw new Error("no image call"); },
   vision() { throw new Error("no vision call"); },
   audio(request) {
     appendFileSync(import.meta.dirname + "/calls.log", request.prompt + "\\n");
-    const length = Math.round((request.durationS + 0.3) * 44100);
-    return { audio: { mediaType: "audio/wav", bytes: toneWav({ channels: 2, length }) }, costUsd: 0.1 };
+    const length = Math.round((request.durationS + 0.3) * sampleRate);
+    return { audio: { mediaType: "audio/wav", bytes: toneWav({sampleRate, channels: 2, length }) }, costUsd: 0.1 };
   },
 };
 `;
@@ -48,7 +50,7 @@ const calls = async (p: AudioProject) =>
 test("edit-track stages one edit of a picked track, pick records the parent's hash and edit, and a resumed run pays nothing again", async () => {
   writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
   useAttended();
-  const p = await audioProject();
+  const p = await audioProject({ sampleRate });
   const script = join(p.dir, "script.ts");
   await writeFile(script, SCRIPT);
   approve(script);
@@ -146,7 +148,7 @@ test("edit-track stages one edit of a picked track, pick records the parent's ha
 
   // A confirmed request_change on the edit whose parent and card are replaced before the run.
   const card = join(p.target, "assets", "theme.md");
-  const replaced = toneWav({ channels: 2, length: 44100 * 46 });
+  const replaced = toneWav({ sampleRate, channels: 2, length: sampleRate * 46 });
   const newHash = createHash("sha256").update(replaced).digest("hex");
   const confirmThenSwap = async () => {
     await writeFile(track, replaced);
