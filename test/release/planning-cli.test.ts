@@ -11,6 +11,7 @@ import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { Client } from "@modelcontextprotocol/client";
 import { gitTarget } from "../fixtures/git.ts";
+import { inProject } from "../fixtures/request-change.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 import { withYes } from "../fixtures/yes.ts";
 
@@ -295,13 +296,13 @@ test("plan again after its --out file is deleted returns the finished run and wr
   // A relative --out, repeated from another directory, replays the same run: the plan
   // must come back at the planPath the result reports.
   const args = f.args.map((arg) => (arg === f.plan ? "plan.json" : arg));
-  const first = await cli(["plan", ...args, "--runs", runs], { cwd: f.dir });
+  const first = await inProject(f.dir, () => cli(["plan", ...args, "--runs", runs]));
   assert.equal(first.code, 0, first.stderr);
   const saved = JSON.parse(await readFile(f.plan, "utf8"));
   await rm(f.plan);
   const elsewhere = join(f.dir, "elsewhere");
   await mkdir(elsewhere);
-  const again = await cli(["plan", ...args, "--runs", runs], { cwd: elsewhere });
+  const again = await inProject(elsewhere, () => cli(["plan", ...args, "--runs", runs]));
   assert.equal(again.code, 0, again.stderr);
   const result = JSON.parse(again.stdout);
   assert.equal(result.reused, true);
