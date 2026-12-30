@@ -1,5 +1,11 @@
-import { paidSpeechRun, localModel, localTranscript, paidTranscript } from "./audio/transcribe.ts";
-import { samples, speechModel } from "./audio/speech-line.ts";
+import { paidSpeechRun, localModel, localTranscript, paidComparison } from "./audio/transcribe.ts";
+import {
+  samples,
+  speechModel,
+  scriptData,
+  speechCeiling,
+  readComparison,
+} from "./audio/speech-line.ts";
 import { lineComparator } from "./audio/words.ts";
 import { InputError } from "./errors.ts";
 import { loadSettings } from "./settings.ts";
@@ -14,27 +20,36 @@ export type SpeechCheck = {
 );
 
 export async function checkSpeech(input: SpeechCheck) {
-  const compare = lineComparator(input.script, input.aliases);
-  const pcm = await samples(input.wav);
-  const free = {
-    transcript: "",
-    costUsd: 0,
-    estimated: false,
-    model: (input.route ?? "local") === "local" ? localModel : speechModel,
-  };
-  if (!pcm) return { ...free, ...compare("") };
   if (input.route === undefined || input.route === "local") {
-    const transcript = await localTranscript(pcm, input.modelsDir);
-    return { ...free, transcript, ...compare(transcript) };
+    const compare = lineComparator(input.script, input.aliases);
+    const pcm = await samples(input.wav);
+    const transcript = pcm ? await localTranscript(pcm, input.modelsDir) : "";
+    return {
+      costUsd: 0,
+      estimated: false,
+      model: localModel,
+      transcript,
+      ...compare(transcript),
+      reason: undefined,
+    };
   }
+  const data = scriptData(input.script);
+  const pcm = await samples(input.wav);
+  if (!pcm)
+    return {
+      ...readComparison(),
+      model: speechModel,
+      costUsd: 0,
+      estimated: false,
+      edits: undefined,
+    };
   if (input.route !== "gateway") throw new InputError("Unknown speech route");
   if (!Number.isFinite(input.maxCostUsd)) throw new InputError("Supply a speech check cap");
   const { gateway, budget } = paidSpeechRun(
     loadSettings(),
     { flag: input.maxCostUsd },
     input.provider,
-    pcm.length,
+    speechCeiling(pcm.length, data),
   );
-  const result = await paidTranscript(pcm, gateway, budget);
-  return { ...result, ...compare(result.transcript) };
+  return { ...(await paidComparison(pcm, data, gateway, budget)), edits: undefined };
 }

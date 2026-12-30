@@ -172,6 +172,7 @@ export interface VisionRequest {
 }
 
 export interface VisionResult extends ProviderResult {
+  finishReason?: string;
   text: string;
 }
 

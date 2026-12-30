@@ -75,13 +75,15 @@ import { checkSpeech } from "@clockgrove/assetgrove-make";
 
 if (line.ok) {
   const check = await checkSpeech({ wav: line.value.bytes, script: line.provenance.prompt }, context);
-  if (check.ok) console.log(check.value.status, check.value.transcript, check.value.edits, check.costUsd);
+  if (check.ok) console.log(check.value.status, check.value.transcript, check.value.reason, check.costUsd);
 }
 ```
 
-Only `pass` confirms a match. A `mismatch` lists missing, changed and added words. Silence returns `unclear` without a charge or provenance. For an offline check supply `context.provider`. It receives one mono WAV reference and no script. Return a request ID and JSON `text` with boolean `clear` and string `transcript`. Missing costs are `"unknown"`.
+Make sends **the script and a mono WAV** together to Gemini 3.8 Flash. The prompt in provenance also contains the script. Only `pass` confirms a match. The transcript can spell names differently. A `mismatch` includes a short `reason`. Indistinct speech and malformed or truncated answers give `unclear`. Silence returns `unclear` without a charge or provenance.
 
-Gemini 2.5 Flash Lite reserves $0.000256 for prompt and output plus $0.0000096 per started second, rounded up to a microdollar. The [calculation](https://github.com/clockgrove/assetgrove/blob/main/docs/speech-check.md#reservation) also sets the replacement provider’s maximum.
+A replacement `context.provider` receives the same prompt and WAV. Return a request ID and JSON `text` with `heard` (transcript), `right` (true, false or null for unclear) and `why` (short mismatch reason, otherwise empty). Report truncation with `finishReason: "length"`. Missing costs are `"unknown"`.
+
+The [reservation](https://github.com/clockgrove/assetgrove/blob/main/docs/speech-check.md#reservation) covers the prompt, script, audio and all 2048 output tokens including thinking. It also sets the replacement provider’s maximum.
 
 ### Conversations and timing
 

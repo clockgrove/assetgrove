@@ -1,10 +1,11 @@
 import {
   samples,
   speechCeiling,
-  speechRequest as transcription,
-  readTranscript,
+  speechRequest as checkRequest,
+  scriptData,
+  readComparison,
 } from "./audio/speech-line.ts";
-import { lineComparator } from "./audio/words.ts";
+
 import { renderScene } from "./audio/scene.ts";
 import { pipedAac } from "./audio/scene-codecs.ts";
 import { decodeAudio, encodeWav, frameCount } from "./audio/engine.ts";
@@ -95,6 +96,7 @@ export interface PreparedCall {
   reasoning?: Reasoning;
 }
 export interface Answer {
+  finishReason?: string;
   speechMarks?: SpeechMarks;
   requestId: string;
   requestIdSource?: "provider" | "local";
@@ -446,17 +448,12 @@ export async function make(request: Request, ctx: Context): Promise<Result<Media
   );
 }
 
-export interface SpeechComparison {
-  transcript: string;
-  status: "pass" | "mismatch" | "unclear";
-  edits: (
-    | { kind: "missing"; expected: string }
-    | { kind: "added"; heard: string }
-    | { kind: "changed"; expected: string; heard: string }
-  )[];
-}
+export type SpeechComparison = { transcript: string } & (
+  | { status: "pass" | "unclear"; reason?: never }
+  | { status: "mismatch"; reason: string }
+);
 
-/** Verify a WAV without sending its script or aliases to the recognizer. */
+/** Send the script and a mono WAV for a single comparison. */
 export async function checkSpeech(
   input: { wav: Uint8Array; script: string; aliases?: Record<string, string> },
   ctx: Context,
@@ -465,27 +462,27 @@ export async function checkSpeech(
 > {
   if (ctx.signal.aborted) return { ok: false, error: "aborted", costUsd: 0 };
   try {
-    const compare = lineComparator(input.script, input.aliases);
+    const data = scriptData(input.script);
     const pcm = await samples(input.wav);
     if (ctx.signal.aborted) return { ok: false, error: "aborted", costUsd: 0 };
-    if (!pcm) return { ok: true, value: { transcript: "", ...compare("") }, costUsd: 0 };
-    const { model, prompt, maxOutputTokens, images } = transcription(pcm);
-    const maxCostUsd = speechCeiling(pcm.length);
+    if (!pcm) return { ok: true, value: readComparison(), costUsd: 0 };
+    const { model, prompt, maxOutputTokens, reasoning, images } = checkRequest(pcm, data);
+    const maxCostUsd = speechCeiling(pcm.length, data);
     return run<SpeechComparison>(
       {
         operation: "vision",
         kind: "transcribe",
+        reasoning,
         prompt,
         maxOutputTokens,
         route: { gateway: "vercel", model, maxCostUsd },
       },
       ctx,
       [],
-      ({ text, costUsd }) => {
+      ({ text, costUsd, finishReason }) => {
         if (cost(costUsd) !== "unknown" && costUsd! > maxCostUsd)
           throw new Error("Speech check exceeded reservation");
-        const transcript = readTranscript(text ?? "");
-        return { transcript, ...compare(transcript) };
+        return readComparison(text, finishReason);
       },
       { original: input.wav, sent: images[0]! },
     );

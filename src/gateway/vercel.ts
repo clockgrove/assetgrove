@@ -84,6 +84,7 @@ export async function checkLineViaVercel(
     },
     body: JSON.stringify({
       maxOutputTokens: req.maxOutputTokens,
+      reasoning: req.reasoning,
       toolChoice: { type: "auto" },
       responseFormat: { type: "json" },
       prompt: [
@@ -104,6 +105,7 @@ export async function checkLineViaVercel(
   if (!response.ok) throw new ProviderError(`gateway speech check: HTTP ${response.status}`);
   const result = z
     .object({
+      finishReason: z.object({ unified: z.string() }).nullish(),
       content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
       providerMetadata: z
         .object({
@@ -116,6 +118,7 @@ export async function checkLineViaVercel(
   const gw = result.providerMetadata?.gateway;
   const cost = toNumber(gw?.cost);
   return {
+    finishReason: result.finishReason?.unified ?? "unknown",
     text: result.content
       .filter((part) => part.type === "text")
       .map((part) => part.text)
@@ -605,6 +608,7 @@ export class VercelGateway implements GenerationProvider {
     const cost = toNumber(gw["cost"]);
     return {
       text: result.text,
+      ...(result.finishReason !== "stop" && { finishReason: result.finishReason }),
       ...requestId(gw["generationId"], result.response.id),
       ...(cost !== undefined && { costUsd: cost }),
       ...reportedTokens(result.usage),
