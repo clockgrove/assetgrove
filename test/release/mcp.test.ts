@@ -651,7 +651,7 @@ const rows: Row[] = [
         with: "congas",
         bible: p.bible,
         profile: p.profilePath,
-        runs: join(work, ".edit-runs"),
+        runs: p.runs,
       };
     },
   },
@@ -1097,7 +1097,7 @@ export default {
         spec: join(dir, "spec.json"),
         bible: join(dir, "BIBLE.md"),
         profile: join(dir, "profile.json"),
-        runs: join(dir, "runs"),
+        runs: await tempDir("assetgrove-look-dev-runs-"),
       };
     },
   },
@@ -1533,11 +1533,11 @@ let previous: Doc = {};
 async function compareRow(row: Row): Promise<void> {
   if (!servers.has(script)) servers.set(script, server);
   const provider = row.script ? await row.script() : script;
-  if (!servers.has(provider)) servers.set(provider, await connect({ providerScript: provider }));
   const listed = settingsText();
   const args = await row.prepare(previous);
   // Refresh the server after a row changes headless approvals.
-  if (settingsText() !== listed) servers.set(provider, await connect({ providerScript: provider }));
+  if (!servers.has(provider) || settingsText() !== listed)
+    servers.set(provider, await connect({ providerScript: provider }));
   // A paid row runs under the work directory, which is restored between the command and the
   // tool, so neither returns a finished run another test left in the default runs directory.
   const command = spec(row.tool);

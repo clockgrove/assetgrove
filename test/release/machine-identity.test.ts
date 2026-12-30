@@ -1,8 +1,8 @@
-import { inProject } from "../fixtures/request-change.ts";
 /**
  * No record names the machine's account: `stage-source` and `pick` write the declarer as the
  * settings name it, and `library check` flags a record written before that holds the user name.
  */
+import { inProject } from "../fixtures/request-change.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";

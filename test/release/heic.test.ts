@@ -1,5 +1,4 @@
 import "../fixtures/command-directory.ts";
-import { inProject } from "../fixtures/request-change.ts";
 /**
  * HEIC and HEIF reference images. The fixtures are synthetic: a 64x48 image of four flat
  * quadrants (red, green / blue, white), HEVC-coded by x265 4.3 through libheif 1.23.7 with
@@ -15,6 +14,7 @@ import { inProject } from "../fixtures/request-change.ts";
  * photo arrives in: stored on its side with orientation 6, and an ICC profile segment (a made-up
  * profile body).
  */
+import { inProject } from "../fixtures/request-change.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";

@@ -1,8 +1,8 @@
-import { inProject } from "../fixtures/request-change.ts";
 /**
  * The painted profile preset: a profile with no sprite frame size, written by init, stages a
  * still at its own size and picks it into the files its layout names.
  */
+import { inProject } from "../fixtures/request-change.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";

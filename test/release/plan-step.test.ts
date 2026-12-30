@@ -437,6 +437,13 @@ test("the digest is stable across key order and changes with any input hash, opt
   const digests = [first, round, candidates, bytes].map((d) => d.digest);
   for (const d of digests) assert.match(d, DIGEST);
   assert.equal(new Set(digests).size, 4, digests.join(" "));
+
+  // Keep the modified spec fixed while changing only the image the bible names.
+  const reference = stage.world.bible.references[0]!.path;
+  assert.ok(bytes["inputs"][`bible/${reference}`], JSON.stringify(bytes["inputs"]));
+  const image = join(stage.world.bibleDir, reference);
+  await writeFile(image, Buffer.concat([await readFile(image), Buffer.from([0])]));
+  assert.notEqual((await dry()).digest, bytes.digest, "a changed reference image");
 });
 
 test("MCP estimate for stage deep-equals stage --dry-run --json", async () => {
@@ -548,19 +555,9 @@ test("plan's forecast holds the planning call and every job of the later apply",
   assert.ok(Math.abs(forecast["forecastUsd"] - expected) < 1e-9, `${forecast["forecastUsd"]}`);
 });
 
-test("the digest changes with a file the request reads through its arguments", async () => {
-  // stage: a reference image the style bible names.
-  const stage = await stageFiles();
+test("the plan digest changes when the default template changes", async () => {
   const dry = async (command: string, flags: string[]) =>
     doc(await cli([command, ...flags, "--dry-run", "--json"]));
-  const before = await dry("stage", stage.flags);
-  const reference = stage.world.bible.references[0]!.path;
-  assert.ok(before["inputs"][`bible/${reference}`], JSON.stringify(before["inputs"]));
-  const image = join(stage.world.bibleDir, reference);
-  await writeFile(image, Buffer.concat([await readFile(image), Buffer.from([0])]));
-  const changed = await dry("stage", stage.flags);
-  assert.notEqual(changed["digest"], before["digest"], "a changed reference image");
-
   // plan: the default prompt template it reads when --template is absent.
   const dir = await tempDir("assetgrove-plan-step-reads-");
   const f = await planFiles(dir, 1);

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { cli as runCli } from "../../src/testing/cli.ts";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -18,11 +18,7 @@ import { gitTarget } from "../fixtures/git.ts";
 
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(script);
-const key = process.env["VERCEL_AI_GATEWAY_API_KEY"];
 delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
-after(() => {
-  if (key !== undefined) process.env["VERCEL_AI_GATEWAY_API_KEY"] = key;
-});
 
 async function cli(args: string[], json = true) {
   const { code, stdout } = await runCli(json ? [...args, "--json"] : args);

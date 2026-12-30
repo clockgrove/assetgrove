@@ -1,10 +1,10 @@
 import "../fixtures/command-directory.ts";
-import { inProject } from "../fixtures/request-change.ts";
 /**
  * Images marked local never reach a provider: the bible's `use` and the `#use=local`
  * suffix, the plan step's refusal before any reservation, the Caller's backstop, and the record of
  * each local image read.
  */
+import { inProject } from "../fixtures/request-change.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
