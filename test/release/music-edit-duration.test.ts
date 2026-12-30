@@ -1,3 +1,6 @@
+import { lyriaStage } from "../fixtures/lyria-stage.ts";
+import { syntheticWorld, type World } from "../fixtures/synthetic.ts";
+import { rm } from "node:fs/promises";
 import { LONG_TONE, sampleRate } from "../fixtures/long-tone.ts";
 import "../fixtures/env.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
@@ -26,6 +29,7 @@ const music = {
   durationS: 45,
 };
 let p: AudioProject;
+let world: World;
 let track: string;
 let common: string[];
 
@@ -35,6 +39,7 @@ function settings() {
 }
 before(async () => {
   settings();
+  world = await syntheticWorld();
   p = await audioProject({ sampleRate });
   await pickedAudio(p, music, LONG_TONE);
   track = join(p.target, "assets", "theme.wav");
@@ -52,6 +57,7 @@ before(async () => {
 });
 beforeEach(settings);
 after(cleanAudioProjects);
+after(() => rm(world.dir, { recursive: true, force: true }));
 approve(LONG_TONE);
 
 async function run(args: string[]) {
@@ -68,13 +74,13 @@ async function run(args: string[]) {
 }
 
 async function stage(edit: Record<string, unknown>, wanted: number, durationS = 45) {
-  const spec = await p.spec({
-    ...music,
-    assetId: "edited",
-    durationS,
-    edit: { parent: track, ...edit },
-  });
-  const { audio } = await run(["stage", "--spec", spec, "--candidates", "1"]);
+  const run = await lyriaStage(
+    world,
+    { ...music, assetId: "edited", durationS, edit: { parent: track, ...edit } },
+    [],
+  );
+  assert.equal(run.candidates.length, 1);
+  const audio = run.candidates[0]!.fields["audio"] as { targetDurationS: number; frames: number };
   assert.equal(audio.targetDurationS, wanted);
   assert.equal(audio.frames, wanted * sampleRate);
 }
