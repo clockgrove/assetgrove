@@ -6,7 +6,7 @@
 [![Downloads](https://img.shields.io/npm/dm/@clockgrove/assetgrove)](https://www.npmjs.com/package/@clockgrove/assetgrove)
 [![CI](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml/badge.svg)](https://github.com/clockgrove/assetgrove/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/node/v/@clockgrove/assetgrove)](https://www.npmjs.com/package/@clockgrove/assetgrove)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
 
 Make game assets (stills, sprite strips, 3D models, sounds) with your own model keys, checked against your game's spec and written into your repository with their provenance.
 
