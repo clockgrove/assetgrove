@@ -9,9 +9,9 @@ import { readBytes } from "../inputs.ts";
 import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
 import { findProvenance } from "../paths.ts";
 import { canonicalJson } from "../library/canonical.ts";
-import { libraryPath } from "../library/paths.ts";
+import { recordLocation } from "../library/picked.ts";
 import { requireLicensable } from "../license.ts";
-import { localAssetMark, localMarkOf } from "../local-use.ts";
+import { localAssetMark, localMarkOf, noteRead } from "../local-use.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   combineDigitalSourceTypes,
@@ -33,7 +33,7 @@ export function speechAncestry(parameters: Record<string, unknown>) {
     : {};
 }
 
-async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfile) {
+async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfile, name?: string) {
   const asset = await loadAsset(locateAsset(path));
   const { assetId, card, record } = asset;
   const kind = card.data["kind"];
@@ -48,10 +48,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
     version.sha256 !== digest
   )
     throw new InputError(`Expected the current picked speech or SFX master for ${assetId}`);
-  const sources = card.data["sources"] as { id: string; resource: string }[] | undefined;
-  const named = sources?.find((s) => s.id === "provenance")?.resource;
-  if (!named) throw new InputError(`Missing library provenance for ${assetId}`);
-  const file = libraryPath(asset.config.root, asset.dir, named, asset.cardPath);
+  const { path: file } = recordLocation(asset.mediaPath, assetId);
   const raw = await readBytes(file, "take provenance");
   let value;
   try {
@@ -80,7 +77,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
   return {
     item,
     provenance,
-    local: localMarkOf(path) !== undefined,
+    local: (name === undefined ? localMarkOf(path) : noteRead(path, name, bytes)) !== undefined,
     info: {
       assetId,
       sha256: digest,
@@ -117,7 +114,7 @@ export async function prepareGroup(
   let samples = frameCount(picked[0]!.item) * picked[0]!.item.channels.length;
   for (const name of group.takes) {
     const full = resolve(dir, name);
-    const take = await pickedTake(full, await readBytes(full, "group take"), profile);
+    const take = await pickedTake(full, await readBytes(full, "group take"), profile, name);
     if (picked.some((t) => t.info.assetId === take.info.assetId))
       throw new InputError("List each picked take once");
     samples += frameCount(take.item) * take.item.channels.length;
