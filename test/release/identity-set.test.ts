@@ -24,8 +24,19 @@ interface SetCase {
   kind: string;
   cast: string;
   medium?: string;
+  heldOut?: string;
   bible?: string;
 }
+
+async function build() {
+  const dir = await mkdtemp(join(tmpdir(), "identity-set-"));
+  roots.push(dir);
+  const { casesPath } = await buildIdentitySet(dir);
+  const cases = JSON.parse(await readFile(casesPath, "utf8")) as SetCase[];
+  return { dir, casesPath, cases };
+}
+let shared: ReturnType<typeof build> | undefined;
+const fullSet = () => (shared ??= build());
 
 /**
  * The whole acceptance set through `identity-eval`, with a scripted model: it finds each cast
@@ -34,10 +45,7 @@ interface SetCase {
  * conflict in any record written with the conflicting text.
  */
 test("identity-eval reports the set per kind, cast and medium, and catches the conflicting record", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "identity-set-"));
-  roots.push(dir);
-  const { casesPath } = await buildIdentitySet(dir);
-  const cases = JSON.parse(await readFile(casesPath, "utf8")) as SetCase[];
+  const { dir, casesPath, cases } = await fullSet();
   const birdConflict = await readFile(join(dir, "birds", "BIBLE.conflict.md"), "utf8");
   // The first signature feature written for fern in the conflicting bible.
   const fernText = /fern:[\s\S]*?signatureFeatures:\s*\n\s*- (.+)/.exec(birdConflict)![1]!.trim();
@@ -142,11 +150,11 @@ test("the held-out cut keeps one run's positives and drift with every generic an
   const count = (kind: string) => cases.filter((c) => c.kind === kind).length;
   // Run 7's bird poses: 12 on-model frames and 12 drift, with every generic and look-alike.
   assert.deepEqual(["same", "drift", "generic", "lookalike"].map(count), [12, 12, 9, 14]);
+  const full = await fullSet();
   for (const run of ["second set run 8", "second set run 9"]) {
-    const held = (await buildIdentitySet(join(dir, run.replace(/\W+/g, "-")), {
-      heldOut: run,
-    })) as { cases: (SetCase & { heldOut?: string })[] };
-    const mine = held.cases.filter((c) => c.cast === "pebble-birds" && c.heldOut === run);
+    const mine = heldOutCut(full.cases, run).filter(
+      (c) => c.cast === "pebble-birds" && c.heldOut === run,
+    );
     assert.ok(
       mine.some((c) => c.kind === "same"),
       run,

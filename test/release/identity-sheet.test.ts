@@ -63,6 +63,8 @@ function setup(score: number) {
   return { provider, caller };
 }
 
+const sheet = syntheticSheet().png;
+
 async function run(
   mode: "shadow" | "enforce" | undefined,
   score: number,
@@ -75,7 +77,7 @@ async function run(
   const { provider, caller } = setup(score);
   const settings: IdentitySettings = { mode: mode ?? "shadow", threshold: 0.6, question: "score" };
   const imported = await importSheet({
-    sheet: syntheticSheet().png,
+    sheet,
     sheetPath: "sheets/synthetic.png",
     tool: "synthetic",
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
@@ -100,9 +102,13 @@ async function confirm(importDir: string): Promise<Grouping> {
   };
 }
 
+const describe = (provider: ScriptedProvider) =>
+  provider.calls.flatMap((c) => (c.kind === "decide" ? [c.request.prompt] : []));
+
 test("shadow mode records the score and lock version but never filters", async () => {
   const { record: imp, importDir, provider, targetDir } = await run("shadow", 1);
   assert.equal(provider.calls.filter((c) => c.kind === "decide").length, 1);
+  assert.match(describe(provider)[0]!, /contact sheet of \d+ frames of one character\./);
   assert.equal(imp.identity?.score, 0.25);
   assert.equal(imp.identity?.lockVersion, "v3");
   assert.equal(imp.identity?.filtered, false);
@@ -147,11 +153,7 @@ test("without an identity option nothing is scored", async () => {
 });
 
 test("the identity prompt names the sheet's animation family when a spec asked for it", async () => {
-  const describe = (provider: ScriptedProvider) =>
-    provider.calls.flatMap((c) => (c.kind === "decide" ? [c.request.prompt] : []));
   const withSpec = await run("shadow", 4, { animationFamily: "walk", fields: {} });
   const [prompt] = describe(withSpec.provider);
   assert.match(prompt!, /contact sheet of \d+ frames of one character, from its "walk" animation/);
-  const [plain] = describe((await run("shadow", 4)).provider);
-  assert.match(plain!, /contact sheet of \d+ frames of one character\./);
 });
