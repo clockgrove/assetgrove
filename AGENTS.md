@@ -58,7 +58,7 @@ The first line of a change file names its reason from `scripts/suites.ts`: `// s
 
 Write tests by these rules:
 
-- One test per behaviour, and one regression test per fix that fails without it.
+- One test per behaviour. A fix needs a new test only where a repeat would cost a user money, lose their work, leak a key, or give a wrong licence or credit. Prove any other fix in its pull request, and delete an old test that only pins down a past bug.
 - Call functions, not processes. A change test runs the CLI with `cli` (`src/testing/cli.ts`) and the MCP server with `connectMcp` (`src/testing/mcp.ts`). `pnpm check` fails on `node:child_process` in a change test (`biome/no-child-process.grit`) unless `test/spawn-allowlist.json` names the file with what only a separate process shows. Git and other fixture tools run through `test/fixtures/` helpers.
 - Test boundary cases: the value at a limit and either side of it, not every value between.
 - Assert codes, fields and behaviour, never prose wording or source text matched by a regex.
