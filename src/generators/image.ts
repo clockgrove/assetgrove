@@ -89,6 +89,7 @@ import type {
   Reason,
   TargetProfile,
 } from "../types.ts";
+import { editSourceType } from "./generator.ts";
 import type { GeneratedCandidate, Generator, GeneratorContext, PlannedCall } from "./generator.ts";
 import {
   ANIMATION_VISION_CHECKS,
@@ -968,9 +969,10 @@ export const spriteStripGenerator: Generator = {
     if (sents[0] !== undefined && sents[0].prompt !== first) prompt = sents[0].prompt;
     const frames = sents.map((sent, i) => asRaster(sent.image, `frame ${i + 1}`));
     const qaRefs = [...inputs.subject, inputs.perspective];
-    return finish(ctx, grid, frames, qaRefs, prompt, {
+    const candidate = await finish(ctx, grid, frames, qaRefs, prompt, {
       keyPose: referenceRecord(keyPose),
     });
+    return { ...candidate, editSourceType: editSourceType(keyPose) };
   },
 };
 

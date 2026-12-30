@@ -12,6 +12,7 @@ import { z } from "zod";
 import { AUDIO_GUIDANCE, TIMED_SECTIONS } from "../audio-parameters.ts";
 import type { AudioParameters } from "../audio-parameters.ts";
 import { InputError } from "../errors.ts";
+import { editSourceType } from "../generators/generator.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
 import { voiceGroupSchema } from "./group.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
@@ -590,6 +591,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
             providerDurationS: received.durationS,
           }),
         },
+        ...(edit !== undefined && { editSourceType: editSourceType(input!.file) }),
         ...(mp3 && { artifacts: [{ name: PROVIDER_SOURCE_ARTIFACT, bytes: made.bytes }] }),
       };
     },

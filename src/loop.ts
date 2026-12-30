@@ -18,10 +18,8 @@ import {
   DIGITAL_SOURCE_TYPES,
   embedDigitalSourceType,
   modelEditSourceType,
-  readDigitalSourceType,
   metadataStep,
 } from "./metadata.ts";
-import type { DigitalSourceType } from "./metadata.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { Budget, BudgetExceededError } from "./budget.ts";
@@ -47,7 +45,7 @@ import { applyStability, kindQaRegistry, mergeFiltering } from "./qa/stability.t
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { checkFrameLayout, withLayoutParameters } from "./frames.ts";
-import { runKindChecks } from "./generators/generator.ts";
+import { editSourceType, runKindChecks } from "./generators/generator.ts";
 import { mediaCheckContext } from "./media.ts";
 import type { Generator, PlannedCall } from "./generators/generator.ts";
 import { checkLikeness, subjectOf, loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
@@ -709,12 +707,20 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         log(`candidate ${index + 1}/${requested}: ${proposal.reason}`);
       }
       const finish = async (): Promise<{ bytes: Uint8Array; provenance: Provenance }> => {
-        let digitalSourceType: DigitalSourceType = DIGITAL_SOURCE_TYPES.generated;
-        if (spec.keyPose && call.records.some((record) => record.operation === "edit")) {
-          const source = new Uint8Array(await readFile(resolve(options.specDir, spec.keyPose)));
-          const sourceType = readDigitalSourceType(source, sniffMediaType(source));
-          digitalSourceType = modelEditSourceType(sourceType);
+        let sourceType = generated.editSourceType;
+        // Existing extension kinds identify key-pose edits through the recorded operation.
+        if (
+          sourceType === undefined &&
+          spec.keyPose &&
+          call.records.some((record) => record.operation === "edit")
+        ) {
+          const source = await readFile(resolve(options.specDir, spec.keyPose));
+          sourceType = editSourceType({ bytes: source, mediaType: sniffMediaType(source) });
         }
+        const digitalSourceType =
+          sourceType === undefined
+            ? DIGITAL_SOURCE_TYPES.generated
+            : modelEditSourceType(sourceType);
         const bytes = embedDigitalSourceType(
           generated.output.bytes,
           generated.output.mediaType,

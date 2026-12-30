@@ -183,6 +183,8 @@ Neither may name a routing field: `endpoint`, `baseURL`, `url`, `model`, `provid
 
 ## Media
 
+For a model edit, a kind can return the digital source type of the input file as `editSourceType` from `generate`. Use `"undeclared"` for an unmarked input. If omitted, core reads `spec.keyPose` when the kind called `edit` and a key pose was supplied. Otherwise it treats the output as new work.
+
 A kind may declare `media: "image" | "model" | "audio"`; without it, it is an `image` kind. Only an `image` kind may declare `frames`.
 
 | Feature          | `image`                            | `model`                                                      | `audio`                          |
