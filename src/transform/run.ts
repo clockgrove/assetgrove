@@ -303,10 +303,21 @@ export interface TransformFilesOptions extends RunOptions {
   out: string;
 }
 
+function extractionPaths(recipe: Recipe) {
+  return recipe.steps.flatMap(({ op, params }) => {
+    const path = params?.["path"];
+    return op.startsWith("material-") &&
+      params?.["method"] === "mask-extraction" &&
+      typeof path === "string"
+      ? [path]
+      : [];
+  });
+}
+
 /** Reads the inputs, runs the recipe, writes the outputs and the provenance record beside them. */
 export async function transformFiles(
   options: TransformFilesOptions,
-  records = sourceRecords(options.inputs),
+  records = sourceRecords([...new Set([...options.inputs, ...extractionPaths(options.recipe)])]),
 ): Promise<{
   record: TransformRecord;
   provenancePath: string;
@@ -405,14 +416,10 @@ export async function transformFiles(
   const inputs = [...records.inputs];
   if (options.recipePath !== undefined) inputs.push(options.recipePath);
   if (options.profilePath !== undefined) inputs.push(options.profilePath);
-  for (const { op, params } of steps) {
-    const path = params["path"];
-    if (
-      op.startsWith("material-") &&
-      params["method"] === "mask-extraction" &&
-      typeof path === "string"
-    )
-      inputs.push(path);
+  for (const step of steps) {
+    const path = step.params["path"];
+    if (typeof path === "string" && provenance.has(path))
+      step.report = { ...step.report, provenance: provenance.get(path) };
   }
   await protectInputs(inputs, [...planned.map(({ path }) => path), provenancePath]);
 

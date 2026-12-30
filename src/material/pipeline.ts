@@ -1,3 +1,4 @@
+import { sourceRecords } from "../transform/source.ts";
 import { protectInputs } from "../file-identity.ts";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { frameSize } from "../frames.ts";
@@ -58,6 +59,30 @@ export interface MaterialDerivation {
     >
   >;
   lightSources?: { name: string; mask: string }[];
+}
+
+/**
+ * The source images the derivation names (`maps[channel].path`, `lightSources[].mask`), resolved
+ * from its directory as the pipeline reads them: an edited source changes the request digest.
+ */
+export function materialSources(
+  albedoPath: string,
+  derivation: MaterialDerivation,
+  baseDir: string,
+) {
+  const reads: Record<string, string> = {};
+  for (const [channel, input] of Object.entries(derivation.maps ?? {})) {
+    if (typeof input?.path !== "string" || input.path === "") continue;
+    const path = resolve(baseDir, input.path);
+    reads[`derivation/maps/${channel}`] = path;
+  }
+  (derivation.lightSources ?? []).forEach((source, index) => {
+    if (typeof source?.mask !== "string" || source.mask === "") return;
+    const path = resolve(baseDir, source.mask);
+    reads[`derivation/lightSources/${index}`] = path;
+  });
+  const pictures = { albedo: resolve(albedoPath), ...reads };
+  return { pictures, records: sourceRecords([...new Set(Object.values(pictures))]) };
 }
 
 export interface MaterialOutput {
@@ -142,11 +167,8 @@ export async function runMaterials(options: {
     ...scenes.map((scene) => join(outDir, `${scene}.png`)),
     htmlPath,
   ];
-  const inputs = [options.albedoPath, ...(options.inputFiles ?? [])];
-  for (const map of Object.values(derivation.maps ?? {}))
-    if (map?.path) inputs.push(resolve(options.baseDir, map.path));
-  for (const light of derivation.lightSources ?? [])
-    inputs.push(resolve(options.baseDir, light.mask));
+  const { records } = materialSources(options.albedoPath, derivation, options.baseDir);
+  const inputs = [...records.inputs, ...(options.inputFiles ?? [])];
   await protectInputs(inputs, [
     reportPath,
     ...products.flatMap((path) => [path, `${path}.provenance.json`]),
@@ -390,6 +412,8 @@ export async function runMaterials(options: {
     ? flickerFiltering
     : undefined;
   const common = {
+    ...(records.origin && { origin: records.origin }),
+    ...(records.provenance.size && { provenanceInputs: [...records.provenance.values()].flat() }),
     startedAt,
     profileHash: sha256(Buffer.from(JSON.stringify(profile))),
     specHash: sha256(Buffer.from(JSON.stringify(spec))),

@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { sha256Hex } from "../library/canonical.ts";
-import { readRecordInput, recordLocation } from "../library/picked.ts";
+import { readRecordInput, sourceRecordInputs } from "../library/picked.ts";
 import { parseOrigin } from "../origin.ts";
 import type { OriginRecord } from "../origin.ts";
 
@@ -17,11 +17,12 @@ export function sourceRecords(files: string[], explicit?: string) {
   let origin: OriginRecord | undefined;
   let selected: ReturnType<typeof readRecordInput> | undefined;
   for (const file of files) {
-    const picked = readRecordInput(recordLocation(file));
-    const records = [picked];
-    if (explicit !== undefined && resolve(explicit) !== picked.path)
-      records.push(readRecordInput({ path: resolve(explicit), kind: "beside" }));
-    selected = records.at(-1);
+    const records = sourceRecordInputs(file, true);
+    selected = records[0]!;
+    if (explicit !== undefined && resolve(explicit) !== selected.path) {
+      selected = readRecordInput({ path: resolve(explicit), kind: "beside" });
+      if (!records.some(({ path }) => path === selected?.path)) records.push(selected);
+    }
     if (explicit !== undefined && !selected?.record)
       throw new InputError(`cannot read source provenance ${explicit}`);
     const sources: RecordInput[] = [];

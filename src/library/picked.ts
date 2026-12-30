@@ -52,20 +52,32 @@ export function matchingCard(dir: string, file: string) {
  * The asset in `dir` whose side file `file` is: side files are named after their asset
  * (`prop.lod1.glb`, `prop.normal.png`). None for a file with a card of its own.
  */
-export function sideFileAsset(dir: string, file: string): string | undefined {
+function sideFileAsset(dir: string, file: string) {
   const parts = file.split(".");
   for (let n = parts.length - 1; n > 0; n--) {
     const id = parts.slice(0, n).join(".");
-    const path = join(dir, `${id}.md`);
+    const path = libraryPath(dir, dir, `${id}.md`, file);
     if (id === "" || !existsSync(path)) continue;
     try {
       const { resource } = parseCard(readFileSync(path, "utf8"), path).data;
-      if (typeof resource === "string") return cardFor(dir, file) === undefined ? id : undefined;
+      if (typeof resource === "string")
+        return cardFor(dir, file) === undefined ? { id, resource } : undefined;
     } catch {
       // Not a card.
     }
   }
   return undefined;
+}
+
+/** A side file inherits restrictions, but only its own record can bind its bytes. */
+export function sourceRecordInputs(file: string, strict: boolean) {
+  const own = readRecordInput(recordLocation(file), strict);
+  const dir = dirname(resolve(file));
+  const asset = existsSync(file) && sideFileAsset(dir, basename(file));
+  if (!asset) return [own];
+  const media = libraryPath(dir, dir, asset.resource, file);
+  const parent = recordLocation(media, asset.id);
+  return parent.path === own.path ? [own] : [own, readRecordInput(parent, strict)];
 }
 
 /** A missing or unreadable card cannot remove restrictions on the picked file. */
