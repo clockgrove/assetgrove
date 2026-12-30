@@ -71,6 +71,7 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
   assert.equal(result.transcript, "open door");
   assert.equal(result.reason, "open instead of close");
   const [request] = call.mock.calls[0]!.arguments;
+  assert.ok(request);
   assert.equal(request.model, "google/gemini-3.8-flash");
   assert.equal(request.images[0]!.mediaType, "audio/wav");
   assert.equal(request.reasoning, "low");
