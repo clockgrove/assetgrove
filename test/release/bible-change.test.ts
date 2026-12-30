@@ -1,24 +1,22 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadBible } from "../../src/bible.ts";
 import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
 import type { BibleChange } from "../../src/bible-edit.ts";
-import { styleBibleOf } from "../../src/bible-view.ts";
+
 import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
 import type { KindRequest } from "../../src/confirm/index.ts";
-import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { encodePng } from "../../src/image/raster.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+
 import { loadSettings } from "../../src/settings.ts";
 import { planSpecEdit, specEditRequest } from "../../src/spec-edit.ts";
-import { loadPhotos, runTurnaround } from "../../src/turnaround.ts";
+
 import { cli } from "../../src/testing/cli.ts";
-import { drawSubject, sheetOf, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const confirm = (request: KindRequest) =>
   writeConfirmation(loadSettings().configDir, recordOf(request, "terminal"));
@@ -27,11 +25,9 @@ async function workDir() {
   return realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-bible-change-")));
 }
 
-/** A BIBLE.md a person formatted by hand, with a turnaround of `fern` run and ready to pick. */
-async function arrange(mutate?: Parameters<typeof syntheticBibleMd>[1]) {
+async function arrange() {
   const world = await syntheticWorld();
-  const dir = await workDir();
-  const biblePath = await syntheticBibleMd(world, mutate);
+  const biblePath = await syntheticBibleMd(world);
   const plain = await readFile(biblePath, "utf8");
   const text = plain
     .replace(
@@ -41,29 +37,7 @@ async function arrange(mutate?: Parameters<typeof syntheticBibleMd>[1]) {
     .replace("world: Synthetic Grove", 'world: "Synthetic Grove"');
   assert.notEqual(text, plain);
   await writeFile(biblePath, text);
-  const photoPath = join(dir, "photo.png");
-  await writeFile(photoPath, encodePng(drawSubject(64, 3)));
-  const bytes = encodePng(sheetOf());
-  const doc = await loadBible(biblePath);
-  const runDir = join(dir, "run-1");
-  await mkdir(runDir);
-  await runTurnaround({
-    subject: "fern",
-    photos: await loadPhotos([photoPath]),
-    bible: styleBibleOf(doc),
-    biblePath,
-    bibleSha256: doc.hash,
-    profile: world.profile,
-    routes: defaultRoutes,
-    provider: new ScriptedProvider({
-      vision: () => ({ text: "" }),
-      image: () => ({ images: [{ mediaType: "image/png", bytes }], costUsd: 0.04 }),
-    }),
-    capUsd: 1,
-    runDir,
-    candidates: 1,
-  });
-  return { biblePath, runDir, text };
+  return { biblePath };
 }
 
 test("a bible or spec edit returns its change, writes nothing without a person's yes and writes only the edited lines with it", async () => {

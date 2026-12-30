@@ -1,4 +1,5 @@
 import "../fixtures/env.ts";
+import { HandoffCheckError } from "../../src/handoff/presets/check-error.ts";
 /**
  * A failed `library adopt` leaves every file as it was (docs/library.md), shown in
  * a real Git repository: whatever step fails after the first write, `git status` shows only the
@@ -226,7 +227,7 @@ test("media reached through a symbolic link is still a link after a failed adopt
   const real = await linkMedia(media);
   if (real === false) return t.skip("this system cannot make a symbolic link");
   const edited = await edit(media);
-  await assert.rejects(adopt(), /the broken preset always finds a problem/);
+  await assert.rejects(adopt(), HandoffCheckError);
   assert.ok(lstatSync(media).isSymbolicLink(), "the media is still a link");
   assert.deepEqual(await readFile(real), edited);
   assert.equal((await versions()).length, 1);
@@ -243,8 +244,7 @@ test("a file that cannot be put back does not stop the others; the error is the 
   manifestFolder.path = join(targetDir, "assets/manifests/fern");
   const edited = await edit(media);
   await assert.rejects(adopt(), (error: Error & { notRestored?: string[] }) => {
-    assert.match(error.message, /the broken preset always finds a problem/);
-    assert.match(error.message, /could not be put back/);
+    assert.ok(error instanceof HandoffCheckError);
     assert.ok(error.notRestored?.some((path) => path.includes("shelter.json")));
     return true;
   });

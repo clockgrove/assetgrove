@@ -59,7 +59,7 @@ interface Library {
 }
 
 /** A library in a directory with no Git above it, holding the strip `red` as version 1. */
-async function library(red = 10): Promise<Library> {
+async function library(red: number): Promise<Library> {
   const targetDir = await mkdtemp(join(realpathSync(tmpdir()), "assetgrove-clock-"));
   const profile = syntheticProfile({ handoff: [{ preset: "manifest" }] as never });
   delete profile.validator;

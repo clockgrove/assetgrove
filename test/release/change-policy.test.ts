@@ -12,7 +12,7 @@ import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 const json = async (dir: string, name = "run.json") =>
   JSON.parse(await readFile(join(dir, name), "utf8"));
 
-async function staged(t: TestContext, strip = false) {
+async function staged(t: TestContext) {
   const world = await syntheticWorld();
   const { dir, runsDir, bibleDir } = world;
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -27,12 +27,10 @@ async function staged(t: TestContext, strip = false) {
     JSON.stringify({
       assetId: "lamp",
       subject: "fern",
-      kind: strip ? "sprite-strip" : "still",
-      ...(strip && {
-        animationFamily: "walk",
-        frames: { count: 4 },
-        keyPose: join(dir, "key-pose.png"),
-      }),
+      kind: "sprite-strip",
+      animationFamily: "walk",
+      frames: { count: 4 },
+      keyPose: join(dir, "key-pose.png"),
     }),
   );
   const provider = async (score: number) => {
@@ -72,17 +70,17 @@ export default { ...base, promptPolicy: () => ({ answer: { type: "boolean", prob
       "request-change",
       picked.library.files.find((path: string) => path.endsWith(".review.json")),
       "--region",
-      "0,0,16,16" + (strip ? " frame 3" : "") + " : darken the base",
+      "0,0,16,16 frame 3 : darken the base",
       "--candidates",
       "1",
       ...(await provider(score)),
     ];
   };
-  return { run, source, original, bible, provider, pick, change, target };
+  return { run, original, change };
 }
 
 test("a fixed frame keeps previous calls and records the latest check", async (t) => {
-  const { run, change, original } = await staged(t, true);
+  const { run, change, original } = await staged(t);
   const { runDir } = await run(...(await change(0.1)));
   const fixed = await json(runDir, "c1.provenance.json");
   assert.ok(original.calls.length > 0 && fixed.calls.length > original.calls.length);

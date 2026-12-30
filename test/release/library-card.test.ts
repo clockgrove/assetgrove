@@ -42,15 +42,13 @@ x-studio: # note
 Used beside the front door; the glow should match the window light.
 `;
 
-function input(operator?: string): MachineInput {
+function input(): MachineInput {
   let review = emptyReview("lantern-porch.review.json");
   review = appendVersion(review, { sha256: SHA_A, at: "2026-11-20T21:00:00Z" });
   review = appendVersion(review, {
     sha256: SHA_B,
     at: "2026-11-20T21:10:00Z",
-    ...(operator
-      ? { confirmation: { method: "headless", operator } }
-      : { confirmation: { method: "elicitation" } }),
+    confirmation: { method: "elicitation" },
   });
   review = appendAnnotation(review, {
     type: "Annotation",

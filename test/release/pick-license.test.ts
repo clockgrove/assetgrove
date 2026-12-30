@@ -12,12 +12,12 @@ import { gitTarget } from "../fixtures/git.ts";
 import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-async function staged(t: TestContext, separateRecord = true) {
+async function staged(t: TestContext) {
   const world = await syntheticWorld();
   t.after(() => rm(world.dir, { recursive: true, force: true }));
   const target = realpathSync(gitTarget(world.targetDir));
   configureStill(world.profile, "assets/{{profile.license}}");
-  if (separateRecord) world.profile.layout.provenance = "records/{{spec.assetId}}.json";
+  world.profile.layout.provenance = "records/{{spec.assetId}}.json";
   const args = await stageArgs(world, { kind: "still", assetId: "fern", subject: "fern" });
   approve(passingScript);
   const result = await cli(args);
@@ -52,7 +52,6 @@ async function staged(t: TestContext, separateRecord = true) {
     path,
     shown,
     original: join(target, "assets/MIT/fern.png"),
-    record: join(target, "records/fern.json"),
   };
 }
 

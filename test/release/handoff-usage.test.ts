@@ -5,22 +5,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { z } from "zod";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
-import type {
-  HandoffPreset,
-  PresetRegistry,
-  UsageContext,
-  UsageReport,
-} from "../../src/handoff/presets/index.ts";
+import type { HandoffPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
 import { replacementUsage } from "../../src/handoff/usage.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
-function fakeRegistry(usage: (ctx: UsageContext) => Promise<UsageReport>): PresetRegistry {
+function fakeRegistry(usage: NonNullable<HandoffPreset["usage"]>): PresetRegistry {
   const fake: HandoffPreset = {
     name: "fake:usage",
     optionsSchema: z.object({}).passthrough(),
     write: async () => [],
     check: async () => [],
-    usage: async (ctx) => usage(ctx),
+    usage,
   };
   return { presets: new Map([...PRESETS, [fake.name, fake]]) };
 }
@@ -40,8 +35,7 @@ test("a preset neither reads nor lists the settings or state directories inside 
 
   let listed: string[] = [];
   let listedInside: string[] = ["unset"];
-  const registry = fakeRegistry(async () => ({ asset: { path: "x" }, references: [] }));
-  registry.presets.get("fake:usage")!.usage = async (ctx, _o, read) => {
+  const registry = fakeRegistry(async (ctx, _o, read) => {
     listed = (await ctx.list("")).map((e) => e.path);
     listedInside = (await ctx.list("assetgrove-state")).map((e) => e.path);
     for (const path of [
@@ -50,7 +44,7 @@ test("a preset neither reads nor lists the settings or state directories inside 
     ])
       await assert.rejects(read(path));
     return { asset: { path: "x" }, references: [] };
-  };
+  });
   await replacementUsage({
     profile: { ...world.profile, handoff: HANDOFF } as never,
     assetId: "fern-shelter",

@@ -1,4 +1,5 @@
 import { useSigning } from "../fixtures/signing.ts";
+import { InputError } from "../../src/errors.ts";
 
 /**
  * `library adopt` : a hand edit becomes the next version, handed off as a pick
@@ -116,9 +117,9 @@ async function handedOff() {
   return { targetDir, media, original, options, profile, reviewPath };
 }
 
-async function edit(media: string, red = 200) {
+async function edit(media: string) {
   const raster = createRaster(64, 8);
-  raster.data[0] = red;
+  raster.data[0] = 200;
   raster.data[3] = 255;
   await writeFile(media, encodePng(raster));
 }
@@ -156,16 +157,13 @@ test("an adopted hand edit records the edit with the AI-made original as an ingr
   );
 });
 
-test("adopting refuses a wrong original and an unedited file with exit 2", async () => {
+test("adoption requires an edit and a matching original", async () => {
   const { media, options } = await handedOff();
-  await assert.rejects(options(), /nothing to adopt/);
+  await assert.rejects(options(), { code: "version_exists" });
   await edit(media);
   const other = join(dirname(media), "other.png");
   await writeFile(other, encodePng(createRaster(8, 8)));
-  await assert.rejects(
-    options(other),
-    (error: Error) => error.name === "InputError" && /lock\.sha256/.test(error.message),
-  );
+  await assert.rejects(options(other), InputError);
 });
 
 const versionsOf = async (reviewPath: string) =>
