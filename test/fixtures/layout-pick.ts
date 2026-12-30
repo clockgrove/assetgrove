@@ -8,7 +8,7 @@ import type { AssetSpec } from "../../src/types.ts";
 import { scriptedProvider, type World } from "./synthetic.ts";
 
 /** Build the card and manifest through the real layout writer for library check. */
-export async function pickStill(world: World, spec: AssetSpec) {
+export async function pickStill(world: World, spec: AssetSpec, provider = scriptedProvider()) {
   await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
   const { runDir } = await stage({
     ...world,
@@ -18,7 +18,7 @@ export async function pickStill(world: World, spec: AssetSpec) {
     providerName: "scripted",
     generators: imageGenerators,
     candidates: 1,
-    provider: scriptedProvider(),
+    provider,
   });
-  await pick({ runDir, candidateId: "c1", targetDir: world.targetDir });
+  return pick({ runDir, candidateId: "c1", targetDir: world.targetDir });
 }

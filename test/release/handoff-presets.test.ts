@@ -1,6 +1,7 @@
 import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync, realpathSync } from "node:fs";
@@ -389,16 +390,25 @@ const MARKING_VALIDATOR = [
   "{{manifest}}",
 ];
 
-/** Stages one candidate through the CLI with `profile`, and returns a `pick` of it. */
-async function stagedPick(change: (profile: TargetProfile) => void) {
+const stagedStrip = reuseWorld(async () => {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
   world.profile.validator = { command: MARKING_VALIDATOR };
-  change(world.profile);
   approveProfile(world.profile, { targetDir: world.targetDir });
   const staged = await cli(await stageArgs(world, shelterSpec));
   assert.equal(staged.code, 0, staged.stderr);
   const runDir = doc(staged)["runDir"] as string;
+  return { world, runDir };
+});
+
+/** Only the hand-off settings differ. Exercise pick against the staged profile snapshot. */
+async function stagedPick(change: (profile: TargetProfile) => void) {
+  const { world, runDir } = await stagedStrip();
+  change(world.profile);
+  const path = join(runDir, "run.json");
+  const record = JSON.parse(await readFile(path, "utf8"));
+  record.profile = world.profile;
+  await writeFile(path, JSON.stringify(record));
   const run = () =>
     cli(["pick", "--run", runDir, "--candidate", "c1", "--target", world.targetDir, "--json"]);
   return { world, runDir, run };

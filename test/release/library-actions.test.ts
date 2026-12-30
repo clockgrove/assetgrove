@@ -324,7 +324,8 @@ test("approve records an assessing annotation with the confirmation, sets the ca
 });
 
 test("a stored approve confirmation no longer applies after a reject is appended, or after a merge brings in another annotation", async () => {
-  const p = await lantern();
+  // A different project has no saved approval for the same initial card.
+  const p = await pickedStill();
   useAttended();
   const args = ["approve", p.cardPath, "--json"];
   const asked = await cli(args);

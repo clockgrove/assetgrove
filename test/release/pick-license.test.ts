@@ -2,7 +2,7 @@ import { approve, useAttended } from "../fixtures/env.ts";
 import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pickCommand } from "../../src/commands/pick.ts";
@@ -29,7 +29,8 @@ const separate = reuseWorld(() => stage(true));
 async function staged(t: TestContext, separateRecord = true) {
   const { world, run } = separateRecord ? await separate() : await stage(false);
   if (!separateRecord) t.after(() => rm(world.dir, { recursive: true, force: true }));
-  const target = realpathSync(gitTarget(world.targetDir));
+  // Confirmation records live outside the restored run. Give each pick its own target.
+  const target = realpathSync(gitTarget(await mkdtemp(join(world.dir, "target-"))));
   const profile = join(world.dir, "profile.json");
   const change = () => writeFile(profile, JSON.stringify({ ...world.profile, license: "ISC" }));
   const path = join(target, "assets/ISC/fern.png");

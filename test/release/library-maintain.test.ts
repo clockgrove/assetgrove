@@ -3,7 +3,9 @@
  * the real CLI on libraries built by real picks in temporary Git repositories.
  */
 import "../fixtures/env.ts";
-import { approve } from "../fixtures/env.ts";
+import { pickStill as layoutPick } from "../fixtures/layout-pick.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import variantScript from "../fixtures/script-variant.ts";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
@@ -12,7 +14,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+
 import { parseCard } from "../../src/library/card.ts";
 import {
   appendAnnotation,
@@ -27,10 +29,6 @@ import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
 delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
-
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
-const variantScript = fileURLToPath(new URL("../fixtures/script-variant.ts", import.meta.url));
-approve(passingScript, variantScript);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
@@ -57,26 +55,8 @@ interface Library {
 
 const stillSpec = (assetId: string): AssetSpec => ({ kind: "still", assetId, subject: "fern" });
 
-async function pickStill(world: World, assetId: string, script = passingScript): Promise<Doc> {
-  const profile = join(world.dir, "profile.json");
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  await writeFile(specPath, JSON.stringify(stillSpec(assetId)));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  const staged = await cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", script, "--json"],
-  ]);
-  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
-  const picked = await cli([
-    ...["pick", "--run", doc(staged)["runDir"], "--candidate", "c1"],
-    ...["--target", world.targetDir, "--json"],
-  ]);
-  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
-  return doc(picked);
+function pickStill(world: World, assetId: string, script?: typeof variantScript): Promise<Doc> {
+  return layoutPick(world, stillSpec(assetId), script && new ScriptedProvider(script));
 }
 
 /** A Git target with media mapped to LFS and a library of the named assets, built by picks. */
@@ -289,13 +269,16 @@ test("after a union merge of two branches' log, index and review-record lines, c
   assert.deepEqual(await projections(l), before);
 });
 
-test("two branches that each pick a different asset merge their index and log lines; check lists them under needsRebuild and rebuild clears it", async () => {
+test("two branches that each pick a different asset merge their index and log lines; check lists them under needsRebuild and rebuild clears it", async (t) => {
+  // Union appends the later branch. Distinct log seconds require a chronological rebuild.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 10, 10, 12) });
   const l = await library(["lantern"], LFS + UNION);
   git(l.target, "add", "-A");
   git(l.target, "commit", "-q", "-m", "base");
   const base = git(l.target, "rev-parse", "HEAD").trim();
   for (const id of ["torch", "lamp"]) {
     git(l.target, "checkout", "-q", "-b", id, base);
+    t.mock.timers.tick(1000);
     await pickStill(l.world, id);
     git(l.target, "add", "-A");
     git(l.target, "commit", "-q", "-m", id);
@@ -414,6 +397,7 @@ test("drift lists a file staged without a bible separately from version changes"
     ...["pick", "--run", doc(stage)["runDir"], "--candidate", "c1", "--target", l.target, "--json"],
   ]);
   assert.equal(pick.code, 0, pick.stderr);
+  await writeStyleBible(join(l.world.bibleDir, "BIBLE.md"), l.world.bible);
   const drift = doc(await l.lib("drift", "--bible", join(l.world.bibleDir, "BIBLE.md")));
   assert.deepEqual(drift["imported"], [{ asset: "lamp", file: "lamp.png" }]);
   assert.deepEqual(drift["otherVersion"], []);

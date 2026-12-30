@@ -1,5 +1,6 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, stateDir } from "../fixtures/env.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
@@ -53,6 +54,8 @@ async function stagedWorld(change: (profile: TargetProfile) => void = () => {}) 
   return { world, runDir: doc(staged)["runDir"] as string };
 }
 
+const stagedStrip = reuseWorld(() => stagedWorld());
+
 function pick(runDir: string, targetDir: string): Promise<Result> {
   return cli(["pick", "--run", runDir, "--candidate", "c1", "--target", targetDir, "--json"]);
 }
@@ -63,7 +66,7 @@ function linkDir(target: string, path: string): Promise<void> {
 }
 
 test("a pick through a link in the target to another directory exits 2 with nothing written there", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const outside = join(world.dir, "outside");
   await mkdir(outside);
   await linkDir(outside, join(world.targetDir, "assets"));
@@ -90,7 +93,7 @@ test("a pick through a link in the target to the settings directory leaves the s
 
 test("a pick whose target is, holds or lies in the settings or state directory exits 2 with nothing written", async () => {
   const configDir = dirname(settingsPath);
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   for (const target of [configDir, stateDir, dirname(configDir), join(configDir, "approvals")]) {
     await mkdir(target, { recursive: true });
     const r = await pick(runDir, target);
@@ -133,7 +136,7 @@ test("a hand-off never writes over the file the approved validator runs, nor int
 });
 
 test("pick's JSON result carries no bible text outside sharedText", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   const r = await pick(runDir, world.targetDir);
   assert.equal(r.code, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /dark mask/);
@@ -166,7 +169,7 @@ test("checkWrites refuses one path written twice and names Windows cannot hold",
 });
 
 test("a layout that sends the provenance onto the media exits 2 with nothing written", async () => {
-  const { world, runDir } = await stagedWorld();
+  const { world, runDir } = await stagedStrip();
   await relayout(runDir, { provenance: world.profile.layout.media });
   const r = await pick(runDir, world.targetDir);
   assert.equal(r.code, 2, r.stderr);

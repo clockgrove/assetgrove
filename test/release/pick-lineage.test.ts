@@ -5,6 +5,7 @@
  */
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
+import { reuseWorld } from "../fixtures/release-library.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cli, type CliCallResult as Result } from "../../src/testing/cli.ts";
@@ -31,7 +32,7 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const spec: AssetSpec = { kind: "still", assetId: "lantern", subject: "fern" };
 
-async function staged(source: (targetDir: string) => string) {
+const stagedStill = reuseWorld(async () => {
   const world = await syntheticWorld();
   const targetDir = realpathSync(gitTarget(world.targetDir));
   configureStill(world.profile, "props/lights");
@@ -39,6 +40,10 @@ async function staged(source: (targetDir: string) => string) {
   const stage = await cli(await stageArgs(world, spec));
   assert.equal(stage.code, 0, stage.stdout + stage.stderr);
   const runDir = doc(stage)["runDir"] as string;
+  return { world, targetDir, profile, runDir };
+});
+async function staged(source: (targetDir: string) => string) {
+  const { targetDir, profile, runDir } = await stagedStill();
   const path = source(targetDir);
   const editableSource: EditableSource = {
     path,

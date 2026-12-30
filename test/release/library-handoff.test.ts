@@ -524,9 +524,24 @@ test("a candidate's comments are carried into the asset's review record, retarge
   });
 });
 
-test("a second pick of the same asset with different bytes replaces the media, adds version 2 and keeps what a person wrote", async () => {
-  const { world, runDir } = await stagedStrip();
+/** One picked version and another candidate ready to replace it. */
+async function replacement(signed = false) {
+  const { world, runDir } = signed ? await stagedWorld() : await stagedStrip();
+  const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
   await picked(runDir, world.targetDir);
+  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
+  assert.equal(second.code, 0, second.stdout + second.stderr);
+  return {
+    world,
+    runDir,
+    firstReplaces: first.body["replaces"],
+    next: doc(second)["runDir"] as string,
+  };
+}
+const readyToReplace = reuseWorld(() => replacement());
+
+test("a second pick of the same asset with different bytes replaces the media, adds version 2 and keeps what a person wrote", async () => {
+  const { world, next } = await readyToReplace();
   const dir = join(world.targetDir, "assets/source/fern");
   const cardPath = join(dir, "fern-shelter.md");
   const firstMedia = await readFile(join(dir, "shelter.png"));
@@ -536,10 +551,7 @@ test("a second pick of the same asset with different bytes replaces the media, a
     .concat("\nA hand-written note.\n");
   await writeFile(cardPath, written);
 
-  // A different request, so the provider makes different media for the same asset id.
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  assert.equal(second.code, 0, second.stdout + second.stderr);
-  const out = await picked(doc(second)["runDir"], world.targetDir);
+  const out = await picked(next, world.targetDir);
   assert.equal(out["library"].version, 2);
 
   const media = await readFile(join(dir, "shelter.png"));
@@ -578,12 +590,12 @@ test("a repeated signed pick matches the current version before its unsigned pre
 test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {
   for (const change of ["unchanged", "disable", "enable"]) {
     if (change === "disable") await useSigning();
-    const { world, runDir: runA } =
-      change === "disable" ? await stagedWorld() : await stagedStrip();
-    await picked(runA, world.targetDir);
-    const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-    assert.equal(second.code, 0, second.stdout + second.stderr);
-    await picked(doc(second)["runDir"], world.targetDir);
+    const {
+      world,
+      runDir: runA,
+      next,
+    } = change === "disable" ? await replacement(true) : await readyToReplace();
+    await picked(next, world.targetDir);
     const dir = join(world.targetDir, "assets/source/fern");
     const files = ["shelter.png", "fern-shelter.md", "fern-shelter.review.json", "log.md"];
     const before = await Promise.all(files.map((name) => readFile(join(dir, name))));
@@ -599,12 +611,9 @@ test("picking the bytes of an older version again exits 2 version_exists before 
 });
 
 test("1329-3 pick warns about the working file until its bytes are committed", async () => {
-  const { world, runDir } = await stagedStrip();
+  const { world, next } = await readyToReplace();
   const target = realpathSync(world.targetDir);
-  await picked(runDir, target);
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  const request = () =>
-    pickRequest({ run: doc(second)["runDir"] as string, candidate: "c1", target });
+  const request = () => pickRequest({ run: next, candidate: "c1", target });
   const media = "assets/source/fern/shelter.png";
   await writeFile(join(target, ".gitattributes"), "*.png -filter -text\n");
   git(target, ["add", media]);
@@ -657,16 +666,12 @@ test("1329-3-793 pick rejects another asset's rendered resource before confirmat
 });
 
 test("1329-3-787 the pick form names the version it replaces in its digest and warns of an outside change", async () => {
-  const { world, runDir } = await stagedStrip();
-  const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
-  assert.equal(first.body["replaces"], undefined);
-  await picked(runDir, world.targetDir);
+  const { world, next, firstReplaces } = await readyToReplace();
+  assert.equal(firstReplaces, undefined);
   const dir = join(world.targetDir, "assets/source/fern");
   const current = sha256(await readFile(join(dir, "shelter.png")));
 
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  assert.equal(second.code, 0, second.stdout + second.stderr);
-  const args = { run: doc(second)["runDir"] as string, candidate: "c1", target: world.targetDir };
+  const args = { run: next, candidate: "c1", target: world.targetDir };
   const request = await pickRequest(args);
   assert.equal(request.body["replaces"], current);
   assert.deepEqual((request.details as Record<string, unknown>)["replaces"], {
