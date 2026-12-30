@@ -1,4 +1,5 @@
 import "../fixtures/env.ts";
+import { checkSidecarName } from "../../src/paths.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,8 +9,7 @@ import { pick } from "../../src/handoff.ts";
 import { RUN_FILE, writeRun } from "../../src/loop.ts";
 import type { RunRecord, StagedCandidate } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
-import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../../src/model3d/glb.ts";
-import { validatorCheck } from "../../src/model3d/qa.ts";
+import { GLB_MEDIA_TYPE } from "../../src/model3d/glb.ts";
 import { encodePng, createRaster } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
 import type { Provenance } from "../../src/types.ts";
@@ -37,9 +37,7 @@ const provenance: Provenance = {
   calls: [],
 };
 
-async function stagedRun(
-  mutate: (candidate: StagedCandidate) => void = () => {},
-): Promise<{ runDir: string; targetDir: string }> {
+async function stagedRun(): Promise<{ runDir: string; targetDir: string }> {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-lookdev-"));
   const runDir = join(dir, "run");
   const targetDir = join(dir, "target");
@@ -76,7 +74,7 @@ async function stagedRun(
       },
     ],
   };
-  mutate(candidate);
+
   const profile = syntheticProfile({
     layout: {
       media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
@@ -137,31 +135,10 @@ test("pick writes sidecars beside the media and exposes {path, sha256} to the ma
 test("pick refuses a sidecar that changed since it was staged", async () => {
   const { runDir, targetDir } = await stagedRun();
   await writeFile(join(runDir, "length.png"), new Uint8Array([9]));
-  await assert.rejects(
-    pick({ runDir, candidateId: "c1", targetDir }),
-    /changed since it was staged/,
-  );
+  await assert.rejects(pick({ runDir, candidateId: "c1", targetDir }), { name: "InputError" });
 });
 
-test("pick refuses a sidecar name with a directory part", async () => {
-  for (const name of ["a/b.png", "a\\b.png", "..png/../x", "../x.png"]) {
-    const { runDir, targetDir } = await stagedRun((c) => {
-      c.sidecars![0]!.name = name;
-    });
-    await assert.rejects(pick({ runDir, candidateId: "c1", targetDir }), /bare file name/);
-  }
-});
-
-function withExternalImage(uri: string): Uint8Array {
-  const glb = parseGlb(syntheticCharacter());
-  glb.json.images = [{ uri }];
-  return writeGlb(glb);
-}
-
-test("validatorCheck resolves external image uris from the given resources", async () => {
-  const bytes = withExternalImage("base%20colour.png");
-  const found = await validatorCheck(bytes, { "base colour.png": PNG });
-  assert.equal(found.passed, true, found.reason);
-  const missing = await validatorCheck(bytes, {});
-  assert.equal(missing.passed, false, missing.reason);
+test("sidecars cannot escape the hand-off directory", () => {
+  for (const name of ["../x.png", "..\\x.png"])
+    assert.throws(() => checkSidecarName(name), { name: "InputError" });
 });

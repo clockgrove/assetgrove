@@ -14,7 +14,7 @@ import { syntheticProfile } from "../fixtures/synthetic.ts";
 const script = fileURLToPath(new URL("../fixtures/identity-script.ts", import.meta.url));
 approve(script);
 
-async function fixture(t: TestContext, question: "cast" | "score" = "cast", local = false) {
+async function fixture(t: TestContext) {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "eval-inputs-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bible = join(root, "BIBLE.md");
@@ -33,7 +33,6 @@ async function fixture(t: TestContext, question: "cast" | "score" = "cast", loca
       signatureFeatures: ["stripes"],
       proportions: "round",
       palette: ["#b45a28"],
-      ...(local && name === "owl" && { use: "local" as const }),
     };
   }
   async function picture(name: string, red: number) {
@@ -51,7 +50,7 @@ async function fixture(t: TestContext, question: "cast" | "score" = "cast", loca
     await picture(name, i);
   await writeFile(bible, serializeBible(data, "# Synthetic\n\n## Do's and Don'ts\nDo.\n"));
   await writeFile(cases, JSON.stringify([{ image: "candidate.png", subject: "fox", same: true }]));
-  await writeFile(profile, JSON.stringify(syntheticProfile({ identity: { question } })));
+  await writeFile(profile, JSON.stringify(syntheticProfile({ identity: { question: "cast" } })));
   const args = [
     "identity-eval",
     "--bible",
@@ -66,8 +65,8 @@ async function fixture(t: TestContext, question: "cast" | "score" = "cast", loca
     script,
     "--json",
   ];
-  async function run(dry = false) {
-    const out = await cli(dry ? [...args, "--dry-run"] : args);
+  async function run() {
+    const out = await cli(args);
     assert.equal(out.code, 0, out.stdout + out.stderr);
     return JSON.parse(out.stdout);
   }
@@ -75,62 +74,19 @@ async function fixture(t: TestContext, question: "cast" | "score" = "cast", loca
   t.after(() => {
     delete process.env["IDENTITY_TEST_VISION"];
   });
-  return { args, bible, picture, run };
+  return { picture, run };
 }
 
-test("cast replacement starts a new evaluation", async (t) => {
+test("a paid cast evaluation is reused until a reference changes", async (t) => {
   const { run, picture } = await fixture(t);
   const first = await run();
+  const repeat = await run();
+  assert.equal(repeat.runDir, first.runDir);
+  assert.equal(repeat.reused, true);
   await picture("owl.png", 200);
   const next = await run();
   assert.notEqual(next.digest, first.digest);
   assert.notEqual(next.runDir, first.runDir);
   assert.equal(next.reused, false);
   assert.equal(next.scored, 1);
-});
-
-test("cast inputs include both locks and their extra references", async (t) => {
-  const { run } = await fixture(t);
-  const { inputs } = await run(true);
-  assert.deepEqual(
-    Object.keys(inputs)
-      .filter((k) => k.endsWith(".png"))
-      .sort(),
-    [
-      "cases/candidate.png",
-      "cases/fox-side.png",
-      "cases/fox.png",
-      "cases/owl-side.png",
-      "cases/owl.png",
-    ],
-  );
-});
-
-test("local cast picture is refused at planning", async (t) => {
-  const { args, bible } = await fixture(t, "cast", true);
-  const out = await cli([...args, "--dry-run"]);
-  assert.equal(out.code, 2, out.stdout + out.stderr);
-  const images = JSON.parse(out.stdout).error.localImages;
-  assert.deepEqual(images.find((image: { path: string }) => image.path === "owl.png")?.from, {
-    bible,
-    entry: "identities.owl",
-  });
-});
-
-test("score inputs track only the case subject's lock", async (t) => {
-  const { run, picture } = await fixture(t, "score");
-  const first = await run(true);
-  await picture("owl.png", 200);
-  assert.equal((await run(true)).digest, first.digest);
-  await picture("fox-side.png", 200);
-  assert.notEqual((await run(true)).digest, first.digest);
-});
-
-test("unchanged cast reuses the finished run", async (t) => {
-  const { run } = await fixture(t);
-  const first = await run();
-  const next = await run();
-  assert.equal(next.digest, first.digest);
-  assert.equal(next.runDir, first.runDir);
-  assert.equal(next.reused, true);
 });

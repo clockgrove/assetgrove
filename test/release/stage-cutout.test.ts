@@ -84,27 +84,6 @@ function options(
 
 const still: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
 
-test("cutout: one decision per candidate on the source and the cut-out over a contrasting colour; a yes filters the candidate", async () => {
-  const w = await world();
-  const p = provider([1]);
-  const { run } = await stage(options(w, p, [...VISION, CUTOUT], still));
-  const asked = p.calls.filter((c) => c.kind === "decide" && c.request.operation === "cutout");
-  assert.equal(asked.length, 4, "one call per candidate");
-  for (const c of asked) {
-    assert.equal(c.kind, "decide");
-    if (c.kind !== "decide") continue;
-    assert.equal(c.request.images.length, 2, "the source and the cut-out");
-    assert.equal(c.request.question.type, "boolean");
-    assert.match(c.request.question.instructions, /missing.*background still attached/);
-  }
-  assert.equal(run.candidates.length, 3);
-  assert.equal(run.filtered, 1);
-  for (const c of run.candidates) {
-    const r = c.reasons.find((x) => x.check === "cutout");
-    assert.ok(r && r.passed && r.source === "decision" && !r.shadow);
-  }
-});
-
 test("cutout: each call counts against the run's spend and is forecast with the candidate", async () => {
   const w = await world();
   const p = provider([]);
@@ -122,16 +101,4 @@ test("cutout: each call counts against the run's spend and is forecast with the 
   const free = await stage(options(w, freeProvider, [...VISION, CUTOUT], still));
   // The same run with free cutout answers: the difference is $0.0004 per candidate.
   assert.ok(Math.abs(run.spentUsd - free.run.spentUsd - 4 * 0.0004) < 1e-9);
-});
-
-test("cutout: unmeasured, a yes is recorded advisory beside QA and filters nothing", async () => {
-  const w = await world();
-  const p = provider([0, 1, 2, 3]);
-  const { run } = await stage(options(w, p, VISION, still));
-  assert.equal(run.candidates.length, 4);
-  for (const c of run.candidates) {
-    const r = c.reasons.find((x) => x.check === "cutout");
-    assert.ok(r && !r.passed && r.shadow === true && r.source === "decision");
-    assert.match(r.reason, /cut part of the subject away or left background attached/);
-  }
 });

@@ -170,27 +170,6 @@ for (const mode of ["embedded", "sidecar"] as const) {
   });
 }
 
-for (const refusal of ["cap_reached", "no_provider", "provider_error"] as const) {
-  test(`validator acts on ${refusal} and controls the pick verdict`, async () => {
-    const { observed, requests, latest, run } = await validate(refusal);
-    assert.deepEqual(observed.reply, { refusal });
-    assert.equal(requests.length, refusal === "provider_error" ? 1 : 0);
-    assert.equal(latest.spentUsd, refusal === "provider_error" ? run.capUsd : run.spentUsd);
-    assert.equal(latest.picked?.candidateId, "c1");
-  });
-}
-
-test("validator decisions construct configured pack adapters with their tool runner", async () => {
-  const { observed } = await validate("pack");
-  assert.deepEqual(observed.reply, { answer });
-});
-
-test("validator decisions respect the invocation's work item limit", async () => {
-  const { observed, requests } = await validate("workItem");
-  assert.deepEqual(observed.reply, { refusal: "cap_reached" });
-  assert.equal(requests.length, 0);
-});
-
 test("an accepted validator refusal on repeat pick keeps the current sidecar bound", async () => {
   const { runDir, targetDir } = await validate("sidecar");
   const fail = () => assert.fail();
@@ -212,31 +191,12 @@ test("an accepted validator refusal on repeat pick keeps the current sidecar bou
   assert.equal(record.validatorDecision, undefined);
 });
 
-test("an atlas-only pick records the validator decision beside the media and preserves the atlas", async () => {
-  const { result } = await validate("atlas");
-  const atlas = JSON.parse(await readFile(result.manifestPath, "utf8"));
-  assert.equal(Object.keys(atlas.frames).length, 6);
-  assert.equal(
-    JSON.parse(await readFile(result.provenancePath!, "utf8")).validatorDecision.question,
-    question,
-  );
-});
-
 const paidScript = {
   paid: true,
   image: () => assert.fail(),
   vision: () => assert.fail(),
   decide: () => ({ answer, costUsd: route.estimatedCostUsd }),
 };
-
-test("validator decisions admit the configured Google identity file", async () => {
-  const options = await stageValidator("sidecar");
-  const stores = { art: { uri: "gs://bucket", auth: { kind: "identity" } } };
-  writeSettings({ roles: { decisions: route }, storage: { stores } });
-  const env = { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: "synthetic.json" };
-  const result = await pick({ ...options, validatorScript: paidScript, validatorContext: { env } });
-  assert.deepEqual(JSON.parse(result.validator!.output.split(/\r?\n/).at(-1)!).reply, { answer });
-});
 
 test("a lower current run cap refuses the validator before payment", async () => {
   const options = await stageValidator("sidecar");

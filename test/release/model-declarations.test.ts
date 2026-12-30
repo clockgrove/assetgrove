@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { modelDeclarationRecord } from "../../src/model-declarations.ts";
+import { modelDeclarationRecord, modelDeclarationsSchema } from "../../src/model-declarations.ts";
 import { resolveRoutes } from "../../src/routes.ts";
 import type { Route, RouteProvider } from "../../src/routes.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
@@ -132,26 +132,15 @@ test("missing model facts remain unknown and changed model overrides do not inhe
   }
 });
 
-test("model declarations require documentary evidence and reject unknown settings fields", async () => {
-  const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-model-invalid-")));
-  try {
-    await assert.rejects(
-      settingsFor(dir, {
-        provider: "scripted",
-        model: "m",
-        modelDeclarations: { source: { statement: "a claim" } },
-      }),
-      /evidence/,
-    );
-    await assert.rejects(
-      settingsFor(dir, {
-        provider: "scripted",
-        model: "m",
-        modelDeclarations: { trainingData: { statement: "a claim", evidence: "", verified: true } },
-      }),
-      /evidence|verified/,
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+test("model claims require evidence and cannot declare themselves verified", () => {
+  assert.equal(
+    modelDeclarationsSchema.safeParse({ source: { statement: "a claim" } }).success,
+    false,
+  );
+  assert.equal(
+    modelDeclarationsSchema.safeParse({
+      trainingData: { ...declarations.trainingData, verified: true },
+    }).success,
+    false,
+  );
 });
