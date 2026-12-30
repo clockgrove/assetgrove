@@ -226,7 +226,7 @@ test("a picked stem edit's hand-off names its layer set with each member's path 
       brief: "a calm theme",
       form: "track",
       ...(edit ? { edit: { parent: "theme.wav", ...edit } } : { durationS: 1.5 }),
-    } as AssetSpec;
+    };
     const { runDir } = await stage({
       spec,
       specDir: join(target, "assets"),
