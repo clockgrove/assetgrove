@@ -1,13 +1,13 @@
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as runCli } from "../../src/testing/cli.ts";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { readLibrary } from "../../src/library/maintain.ts";
 import type { RuleFinding, ProjectRule } from "../../src/project-rules.ts";
@@ -15,29 +15,17 @@ import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(script);
-function cli(
-  args: string[],
-  json = true,
-): Promise<{ code: number; body: Record<string, unknown>; stdout: string }> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args, ...(json ? ["--json"] : [])],
-      { cwd: root, env },
-      (error, stdout) =>
-        resolve({
-          code: error ? Number(error.code) : 0,
-          body: json ? JSON.parse(stdout) : {},
-          stdout,
-        }),
-    );
-    child.stdin?.end();
-  });
+const key = process.env["VERCEL_AI_GATEWAY_API_KEY"];
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+after(() => {
+  if (key !== undefined) process.env["VERCEL_AI_GATEWAY_API_KEY"] = key;
+});
+
+async function cli(args: string[], json = true) {
+  const { code, stdout } = await runCli(json ? [...args, "--json"] : args);
+  return { code, stdout, body: json ? (JSON.parse(stdout) as Record<string, unknown>) : {} };
 }
 async function fixture(t: { after(fn: () => Promise<void>): void }, rules: ProjectRule[]) {
   const world = await syntheticWorld();
@@ -84,21 +72,8 @@ const rules = (severity: "error" | "warning"): ProjectRule[] => [
   { id: "description", kind: "required", source: "card", field: "description", severity },
 ];
 async function mcpPick(run: string, target: string) {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key, value]) => key !== "VERCEL_AI_GATEWAY_API_KEY" && value !== undefined,
-    ),
-  ) as Record<string, string>;
   const client = new Client({ name: "rule-proof", version: "1" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp"],
-      cwd: root,
-      env,
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client);
   try {
     return await client.callTool({ name: "pick", arguments: { run, candidate: "c1", target } });
   } finally {

@@ -1,18 +1,21 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { copyFile, mkdir as mkdirP, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
+import { commands as registry } from "../../src/commands/registry.ts";
+import { commandUsage } from "../../src/commands/runner.ts";
 import { parseOrigin } from "../../src/origin.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { asepriteFile } from "../../src/testing/aseprite.ts";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
-const cliPath = join(repo, "src", "cli.ts");
+
 const guidePath = join(repo, "docs", "launch-guide.md");
 const exampleDir = join(repo, "docs", "examples", "launch");
 const exampleReadme = join(exampleDir, "README.md");
@@ -63,15 +66,11 @@ test("every command and flag in the guide's shell blocks is in the command's usa
   ])
     assert.ok(names.has(name), `the guide shows no \`assetgrove ${name}\` command`);
   const usage = new Map<string, string>();
-  for (const name of names)
-    usage.set(
-      name,
-      execFileSync(process.execPath, [cliPath, ...name.split(" "), "--help"], {
-        cwd: repo,
-        encoding: "utf8",
-        timeout: 60000,
-      }),
-    );
+  for (const name of names) {
+    const spec = registry.find((entry) => entry.name === name);
+    assert.ok(spec, name);
+    usage.set(name, commandUsage(spec));
+  }
   for (const { words, flags } of commands) {
     const name = words.join(" ");
     assert.match(usage.get(name)!, /Usage: assetgrove /, `${name} has no usage`);
@@ -184,25 +183,25 @@ function moleAseprite(): Uint8Array {
   });
 }
 
-test("the guide's own steps run offline: init, the fragment, the LFS step, stage-source, pick and import", async () => {
+test("the guide's own steps run offline: init, the fragment, the LFS step, stage-source, pick and import", async (t) => {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-launch-")));
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   git("init", "--quiet");
   const lines = guideLines(await read(guidePath));
-  const cli = (line: string[], replace: Record<string, string> = {}) => {
+  const cwd = process.cwd();
+  process.chdir(root);
+  t.after(() => process.chdir(cwd));
+  const step = async (line: string[], replace: Record<string, string> = {}) => {
     const args = line.slice(1).map((word) => replace[word] ?? word);
-    const result = spawnSync(process.execPath, [cliPath, ...args, "--json"], {
-      cwd: root,
-      encoding: "utf8",
-      timeout: 120000,
+    const result = await cli([...args, "--json"], {
       env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" },
     });
-    assert.equal(result.status, 0, `${line.join(" ")}\n${result.stdout}${result.stderr}`);
+    assert.equal(result.code, 0, `${line.join(" ")}\n${result.stdout}${result.stderr}`);
     return JSON.parse(result.stdout) as Record<string, unknown>;
   };
 
-  cli(guideLine(lines, "assetgrove", "init"));
+  await step(guideLine(lines, "assetgrove", "init"));
   // The merge the guide describes: each top-level field of the fragment over init's profile.
   const profilePath = join(root, ".assetgrove", "profile.json");
   const fragment = await readJson(join(exampleDir, "profile-fragment.json"));
@@ -227,11 +226,11 @@ test("the guide's own steps run offline: init, the fragment, the LFS step, stage
   const source = flag(stageLine, "--source");
   await mkdirP(dirname(join(root, source)), { recursive: true });
   await writeFile(join(root, source), moleAseprite());
-  const staged = cli(stageLine);
+  const staged = await step(stageLine);
   const run = relative(join(root, ".assetgrove", "runs"), String(staged["runDir"]));
   const picks = lines.filter((line) => line[1] === "pick");
   assert.ok(picks.length >= 1);
-  cli(picks.at(-1)!, { ".assetgrove/runs/<run>": `.assetgrove/runs/${run}` });
+  await step(picks.at(-1)!, { ".assetgrove/runs/<run>": `.assetgrove/runs/${run}` });
   assert.equal(
     git("check-attr", "filter", "game/assets/mole/walk.png").trim().split(": ")[2],
     "lfs",
@@ -252,7 +251,7 @@ test("the guide's own steps run offline: init, the fragment, the LFS step, stage
   const sheet = flag(importLine, "--sheet");
   await mkdirP(dirname(join(root, sheet)), { recursive: true });
   await writeFile(join(root, sheet), cleanSheet(Number(flag(importLine, "--frames"))));
-  const imported = cli(importLine);
+  const imported = await step(importLine);
   assert.deepEqual(imported["origin"], await readJson(join(root, "beetle.origin.json")));
   assert.equal(
     imported["digitalSourceType"],
@@ -275,7 +274,7 @@ test("the guide's own steps run offline: init, the fragment, the LFS step, stage
       ],
     }),
   );
-  cli(guideLine(lines, "assetgrove", "write-families"), {
+  await step(guideLine(lines, "assetgrove", "write-families"), {
     ".assetgrove/imports/<import>": relative(root, importDir),
   });
   const beetle = (await readJson(join(root, "assets", "manifests", "beetle", "idle.json"))) as {

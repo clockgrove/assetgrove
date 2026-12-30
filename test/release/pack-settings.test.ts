@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { resetSettings, settingsPath, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { cpSync, readFileSync, realpathSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,7 +16,6 @@ import { createProviders } from "../../src/providers/adapter.ts";
 import { applySettingsChange } from "../../src/settings-write.ts";
 import { loadSettings } from "../../src/settings.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
 const fixture = fileURLToPath(new URL("../fixtures/extension-settings-package", import.meta.url));
 const PACKAGE = "assetgrove-fixture-tuned";
 const DEFAULTS = { binary: "/opt/tuned/bin/tuned", size: 64, tier: "fast" };
@@ -152,45 +151,30 @@ test("a route's providerOptions are checked against the adapter's schema, naming
   await context(await project({ providers: PAINT, routes: { edit: route(99) } }));
 });
 
-function cli(
-  args: string[],
-  cwd: string,
-): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [join(root, "src", "cli.ts"), ...args],
-      { cwd, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
-
-test("init and settings show show each listed pack's settings", async () => {
+test("init and settings show show each listed pack's settings", async (t) => {
   const dir = await project({ extensionSettings: { [PACKAGE]: { tier: "best" } } });
   const expected = { ...DEFAULTS, tier: "best" };
-  const init = await cli(
-    [
-      "init",
-      "--directory",
-      dir,
-      "--profile-preset",
-      "sprite-32",
-      "--style-preset",
-      "cozy-storybook",
-      "--world",
-      "Testland",
-      "--json",
-    ],
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(cwd));
+  const init = await cli([
+    "init",
+    "--directory",
     dir,
-  );
+    "--profile-preset",
+    "sprite-32",
+    "--style-preset",
+    "cozy-storybook",
+    "--world",
+    "Testland",
+    "--json",
+  ]);
   assert.equal(init.code, 0, init.stderr);
   assert.deepEqual(JSON.parse(init.stdout).packSettings, [
     { package: PACKAGE, extension: "tuned", settings: expected },
   ]);
 
-  const show = await cli(["settings", "show", "--json"], dir);
+  const show = await cli(["settings", "show", "--json"]);
   assert.equal(show.code, 0, show.stderr);
   assert.deepEqual(JSON.parse(show.stdout).settings.extensionSettings, { [PACKAGE]: expected });
 });

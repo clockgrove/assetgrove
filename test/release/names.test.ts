@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,7 +11,7 @@ const SWEPT = ["src/", "test/", "skills/", "docs/", "bench/", "packages/"];
 const EXEMPT = ["policy/", "test/fixtures/prompt-policy/", "test/fixtures/names.json"];
 const MAX_BYTES = 4 * 1024 * 1024;
 
-const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+const sha = (text: string): string => hash("sha256", text);
 
 function words(text: string): string[] {
   return (
@@ -24,10 +24,10 @@ function words(text: string): string[] {
   );
 }
 
-function hashes(text: string): string[] {
+function hashes(text: string, digest = sha): string[] {
   const w = words(text);
-  const out = w.map(sha);
-  for (let i = 0; i + 1 < w.length; i++) out.push(sha(`${w[i]} ${w[i + 1]}`));
+  const out = w.map(digest);
+  for (let i = 0; i + 1 < w.length; i++) out.push(digest(`${w[i]} ${w[i + 1]}`));
   return out;
 }
 
@@ -67,6 +67,14 @@ test("no listed name appears in the swept files", () => {
         !EXEMPT.some((p) => f.startsWith(p)),
     );
   const hits: string[] = [];
+  const cache = new Map<string, string>();
+  function digest(text: string): string {
+    const known = cache.get(text);
+    if (known !== undefined) return known;
+    const value = sha(text);
+    cache.set(text, value);
+    return value;
+  }
   for (const file of files) {
     let size: number;
     try {
@@ -81,7 +89,7 @@ test("no listed name appears in the swept files", () => {
       .toString("utf8")
       .split(/\r?\n/)
       .forEach((line, i) => {
-        for (const h of hashes(line)) {
+        for (const h of hashes(line, digest)) {
           if (listed.has(h)) hits.push(`${file}:${i + 1} ${h.slice(0, 12)}`);
         }
       });

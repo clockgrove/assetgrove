@@ -1,20 +1,16 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import net from "node:net";
 import type { AssetSpec, Provenance } from "../../src/types.ts";
 import { approveProfile, writeSettings } from "../fixtures/env.ts";
 import { startOpenAiCompatibleServer } from "../fixtures/openai-compatible-server.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
-
-const root = fileURLToPath(new URL("../..", import.meta.url));
-// A file URL, not a path: on Windows `--import D:\\...` is read as a URL with the scheme `d:`.
-const connections = new URL("../fixtures/connections.ts", import.meta.url).href;
 
 const stillSpec: AssetSpec = {
   kind: "still",
@@ -24,24 +20,6 @@ const stillSpec: AssetSpec = {
 };
 
 const OWNED = { license: "MIT", plan: "local", commercial: true, relabel: true };
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], connectionLog: string): Promise<Result> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["--import", connections, "src/cli.ts", ...args],
-      { cwd: root, env: { ...process.env, ASSETGROVE_TEST_CONNECTIONS: connectionLog } },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 /** The local-only recipe: image on one loopback server, vision, decisions and planning on chat. */
 const MEASURED = { confirmAt: 0.5, refuseAt: 0.8, refusalRate: 0.95, falseRefusalRate: 0.05 };
@@ -94,7 +72,18 @@ test("a still stages through the openai-compatible adapter against the loopback 
   try {
     const stateDir = await localOnly(server.baseURL);
     const log = join(stateDir, "connections.jsonl");
-    const r = await cli(await stageArgs(stillSpec), log);
+    const original = net.Socket.prototype.connect;
+    const previous = process.env["ASSETGROVE_TEST_CONNECTIONS"];
+    process.env["ASSETGROVE_TEST_CONNECTIONS"] = log;
+    let r;
+    try {
+      await import("../fixtures/connections.ts");
+      r = await cli(await stageArgs(stillSpec));
+    } finally {
+      net.Socket.prototype.connect = original;
+      if (previous === undefined) delete process.env["ASSETGROVE_TEST_CONNECTIONS"];
+      else process.env["ASSETGROVE_TEST_CONNECTIONS"] = previous;
+    }
     assert.equal(r.code, 0, r.stderr);
     const staged = JSON.parse(r.stdout) as { candidates: Array<{ provenance: Provenance }> };
     const routes = staged.candidates[0]!.provenance.calls.map((call) => call.route);
@@ -121,7 +110,7 @@ test("the same setup without a measured cut for its decisions route exits 2 rout
   const server = await startOpenAiCompatibleServer();
   try {
     const stateDir = await localOnly(server.baseURL, null);
-    const r = await cli(await stageArgs(stillSpec), join(stateDir, "connections.jsonl"));
+    const r = await cli(await stageArgs(stillSpec));
     assert.equal(r.code, 2, r.stderr);
     const error = (JSON.parse(r.stdout) as { error: { code: string; message: string } }).error;
     assert.equal(error.code, "route_unavailable");
@@ -138,8 +127,8 @@ test("the same setup without a measured cut for its decisions route exits 2 rout
 test("a settings cut whose measured rates miss the bars is settings_invalid", async () => {
   const server = await startOpenAiCompatibleServer();
   try {
-    const stateDir = await localOnly(server.baseURL, { ...MEASURED, falseRefusalRate: 0.3 });
-    const r = await cli(await stageArgs(stillSpec), join(stateDir, "connections.jsonl"));
+    await localOnly(server.baseURL, { ...MEASURED, falseRefusalRate: 0.3 });
+    const r = await cli(await stageArgs(stillSpec));
     assert.equal(r.code, 2, r.stderr);
     const error = (JSON.parse(r.stdout) as { error: { code: string; message: string } }).error;
     assert.equal(error.code, "settings_invalid");
@@ -154,7 +143,7 @@ test("a sprite-strip without an edit route exits 2 route_unavailable", async () 
   const server = await startOpenAiCompatibleServer();
   try {
     const stateDir = await localOnly(server.baseURL);
-    const r = await cli(await stageArgs(shelterSpec), join(stateDir, "connections.jsonl"));
+    const r = await cli(await stageArgs(shelterSpec));
     assert.equal(r.code, 2, r.stderr);
     const document = JSON.parse(r.stdout) as { error: { code: string; message: string } };
     assert.equal(document.error.code, "route_unavailable");
