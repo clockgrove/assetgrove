@@ -230,9 +230,9 @@ function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pend
     throw new InputError(String(e));
   }
 }
-const planParts = `This figure becomes a jointed cut-out puppet for a game: flat painted parts, pinned together, seen from the side, facing right, that stands, talks and does the requested movements. Look at its real build and clothes and decide which parts it needs, for those movements to look right: a limb is cut wherever its outline shows a bend in them, as at a trousered knee, an elbow or an animal's heel, and only there. A joint that only clothes hide still bends. So a walking person's leg is always a thigh, a lower leg and a foot, under a long skirt, gown or coat too, or the boot that shows can only slide. A joint buried in one thick mass of the body's own, like an animal's knee inside its furry thigh, shows no bend: that mass is one part with its own taper, from its top down to the bend that does show. A limb begins where its own mass begins: an animal's haunch or shoulder, with the fur on it, is the top of its leg and turns with it, so say so in that part's description, and say in the body's that the body is painted without it. No parts beyond that: what hangs loose over the legs (a coat, a gown, hair long enough to cover them) belongs to the body and hides where the legs turn. Only a long skirt whose top a shawl, apron, belt or jacket covers is a part of its own, in front of the legs, hung at the waist under that cover, so that it sways. And a part that never moves alone is not a part of its own. What the figure carries (a pole, a sack, a basket) is a part of its own, never painted into the body, because it has its own weight and sways. Limbs that come in pairs are listed once; the game draws the far one behind. Only where the far one does something else, as a hand that grips a pole while the near hand hangs, list that piece as well, its name starting with far_. If it has a mouth, include the head twice, with the mouth closed and open. Return {"warnings":[],"parts":[{"name":"id","pictures":[{"name":"unique_id","value":"one sentence saying what it shows, where it begins and ends and what to leave out"}]}]}. Group alternatives under the same part, default first. Use unique ASCII letters, digits, underscores or hyphens for IDs.`;
-const paintPrompt = `The separate parts of ONE jointed cut-out puppet on a fully transparent background: no ground, shadow, words or frame. Wide gaps, nothing touching. The puppet is exactly the figure in the picture: same face, proportions, colours, clothes or coat, and the same way of painting, line and light. Everything in side view facing RIGHT. Every part is drawn once, all to ONE scale, so that laid over each other they give the figure back. Each limb part hangs straight down and ends in a full round end at each joint, longer than what shows, so two parts can overlap there. The round end is exactly as wide as the limb is just there, so that no lump shows at a bent knee or elbow. Where a limb runs into the body with no edge of its own in the picture, as a haunch into a flank, its top thins out softly to nothing, hair by hair, so it melts into the body it lies on. No pins, holes, strings or discs. Paint what other parts hid. Against the body, every part is exactly as thick and as long as in the picture, with the same taper, and the body's lower edge runs where the picture's belly or hem runs, no lower. Alternatives of one part have identical joint ends. Left to right in two rows:`;
-const labelPrompt = `Name every numbered shape on the second image using the requested picture IDs. Several shapes can make one picture. Report missing pictures, shapes joining different pictures and extra shapes as faults. Return {"labels":[{"name":"picture_id","value":[1,2]}],"faults":[],"warnings":[]} with faults and appearance warnings as strings.`;
+export const planParts = `This figure becomes a jointed cut-out puppet for a game: flat painted parts, pinned together, seen from the side, facing right, that stands, talks and does the requested movements. Look at its real build and clothes and decide which parts it needs, for those movements to look right: a limb is cut wherever its outline shows a bend in them, as at a trousered knee, an elbow or an animal's heel, and only there. A joint that only clothes hide still bends. So a walking person's leg is always a thigh, a lower leg and a foot, under a long skirt, gown or coat too, or the boot that shows can only slide. A joint buried in one thick mass of the body's own, like an animal's knee inside its furry thigh, shows no bend: that mass is one part with its own taper, from its top down to the bend that does show. A limb begins where its own mass begins: an animal's haunch or shoulder, with the fur on it, is the top of its leg and turns with it, so say so in that part's description, and say in the body's that the body is painted without it. No parts beyond that: what hangs loose over the legs (a coat, a gown, hair long enough to cover them) belongs to the body and hides where the legs turn. Only a long skirt whose top a shawl, apron, belt or jacket covers is a part of its own, in front of the legs, hung at the waist under that cover, so that it sways. And a part that never moves alone is not a part of its own. What the figure carries (a pole, a sack, a basket) is a part of its own, never painted into the body, because it has its own weight and sways. Limbs that come in pairs are listed once; the game draws the far one behind. Only where the far one does something else, as a hand that grips a pole while the near hand hangs, list that piece as well, its name starting with far_. If it has a mouth, include the head twice, with the mouth closed and open. Return {"warnings":[],"parts":[{"name":"id","pictures":[{"name":"unique_id","value":"one sentence saying what it shows, where it begins and ends and what to leave out"}]}]}. Group alternatives under the same part, default first. Use unique ASCII letters, digits, underscores or hyphens for IDs.`;
+export const paintPrompt = `The separate parts of ONE jointed cut-out puppet on a fully transparent background: no ground, shadow, words or frame. Wide gaps, nothing touching. The puppet is exactly the figure in the picture: same face, proportions, colours, clothes or coat, and the same way of painting, line and light. Everything in side view facing RIGHT. Every part is drawn once, all to ONE scale, so that laid over each other they give the figure back. Each limb part hangs straight down and ends in a full round end at each joint, longer than what shows, so two parts can overlap there. The round end is exactly as wide as the limb is just there, so that no lump shows at a bent knee or elbow. Where a limb runs into the body with no edge of its own in the picture, as a haunch into a flank, its top thins out softly to nothing, hair by hair, so it melts into the body it lies on. No pins, holes, strings or discs. Paint what other parts hid. Against the body, every part is exactly as thick and as long as in the picture, with the same taper, and the body's lower edge runs where the picture's belly or hem runs, no lower. Alternatives of one part have identical joint ends. Left to right in two rows:`;
+export const labelPrompt = `Name every numbered shape on the second image using the requested picture IDs. Several shapes can make one picture. Report missing pictures, shapes joining different pictures and extra shapes as faults. Return {"labels":[{"name":"picture_id","value":[1,2]}],"faults":[],"warnings":[]} with faults and appearance warnings as strings.`;
 export const jointPrompt = `The first image is the approved figure. The second shows its numbered pictures. Use the supplied pixel dimensions, not thumbnail sizes. Return {"height":100,"parts":[{"name":"id","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"offsets":null,"far":false,"soft":false,"bends":false}],"cycles":[{"name":"cycle_id","value":{"travels":true,"moments":[{"angles":[{"name":"id","value":0}],"height":null,"contact":{"part":"id","pin":[0.5,1]}}]}}],"warnings":[]}. Order parts back to front. A coat, gown or hair that hangs loose over a limb in the approved figure goes in front of that limb, near side too, so it hides the limb's top. A near limb whose own top can be seen on the body, like a sleeve on a coat or an animal's haunch, goes in front of the body, so that the whole limb is seen to turn. Set soft true on a limb that grows out of its parent with no edge of its own in the approved figure, as a furry haunch grows out of a flank, and on its far copy: the program then fades its top into the parent. A sleeve, a trouser leg or any part whose own edge shows is not soft. Set bends true on a lower limb where it turns against the limb above it, at a knee, elbow, heel, ankle or wrist, and on its far copy: the program then cuts both pictures to a round end at that joint, so put the pin and attach exactly where the joint bends, even if the paint runs on past it. Only for a part whose picture hangs down from that joint. A head, a tail or a thing carried does not. If fixedParts are supplied, return only requested cycles with warnings, retaining those names and pins. Otherwise use each listed part name exactly once. Keep the exact name of a separately listed far limb. Only for an unlisted far copy of a paired limb prefix its name with far_ and set far true. The program supplies pictures from the list. One root with null parent, other parents by name. Pin and attach are fractions from top left in the first picture of the part and parent respectively. Align every alternative at the same joint ends: set offsets on the part, e.g. [{"name":"open","value":[-10,0]}], giving each alternative crop's top left in pixels relative to the first (negative for extra paint on the left or above). Leave size at 1 unless a part was painted at the wrong size. This positive multiplier scales its picture and attachment points, never its children. Rest and all moment angles are local clockwise degrees relative to parent. Height is pixels above ground to root pin at rest. Make each requested cycle at evenly spaced moments (one moment for a pose), every angle keyed by part name. For locomotion use a travelling cycle, with alternating contacts if applicable. Ground contact holds until next moment, moving backwards relative to root for net forward travel. Use null for absent offsets. For a moment without contact, set contact to null and supply height. A knee can only bend the lower leg backward, an elbow only forward. Its head's pin is the base of its neck, drawn behind a collar or hood that should cover the neck's end. If the figure does not walk as people do, say in warnings how you made it move. The walk suits this figure's own build, clothes, load and character: a body that carries weight keeps the lean that balances it, with shorter steps and softer knees, and the load sways a little behind the step.`;
 export const correctPrompt = `The third image shows your assembly at rest and in each cycle. Look hard for what a viewer would see at once: a limb pinned in the wrong place, a gap or a stump, a part at the wrong size, a limb in front that belongs behind, a knee or elbow bent the wrong way, a stride that does not suit this figure. Keep the top of a limb hidden wherever a coat, gown or hair hangs loose over it in the approved figure, even on the near side, and flag its outline showing on top of that covering as a fault. If too little of such a limb shows, move its attachment point and keep the drawing order. A near limb whose own top shows on the approved figure's body, such as a haunch, is a fault when it is hidden behind the body, or when the body keeps still a shape that should turn with the limb. At rest every limb is as thick, as long and as bent as the approved figure's. Wide stretches a painted picture across only, for a limb of the right length that is too thin or too thick. Set it on the near part, as its far copy shares the picture. It does nothing for a part with several pictures. Return only {"faults":[],"change":{}}. Give short visible faults for the picker, no explanations. If none, leave both empty. Correct only differing values, nested as in the supplied rig, with parts keyed by name and moments by zero-based index, e.g. {"parts":{"shin":{"size":0.9,"wide":1.2}},"cycles":{"walk":{"moments":{"1":{"angles":{"shin":10}}}}}}. Replace pins as pairs. Only to change drawing order give order as all part names back to front. Leave size at 1 unless painted at the wrong size. Never change supplied fixed parts or cycles outside requested.`;
 
@@ -311,22 +311,45 @@ const motion = z.strictObject({
   ),
 });
 const joints = motion.extend({ height: z.number(), parts: jointParts });
-export function sheetPrompts(mark?: string) {
-  if (!mark) return { planParts, differences, paintPrompt, labelPrompt };
-  const detail =
-    "Preserve this detail from the original view on the right-facing puppet: " +
-    mark +
-    ". Turn the figure, never mirror the lettering, digits or design. Keep a one-sided mark on its own side.";
-  return {
-    planParts: planParts + "\n" + detail,
-    differences: differences + "\n" + detail,
-    paintPrompt: detail + "\n" + paintPrompt.replace("words", "added captions"),
-    labelPrompt:
-      labelPrompt +
-      "\n" +
-      detail +
-      " Report a wrong facing or a missing, incorrect or reversed mark on a requested piece as a fault.",
-  };
+const writing =
+  /\b(?:writing|lettering|letters?|digits?|numerals?|numbers?|numbered|text|monogram|inscription|wordmark|slogan|jersey No\.?|\d{2,}(?!\s*(?:px|pixels?|degrees?|cm|%)))\b/i;
+const emblem = /\b(?:badge|patch|crest|logo|emblem|tattoo|insignia|one-sided mark)\b/i;
+const limb = /arm|sleeve|hand|glove|leg|thigh|shin|boot|foot|shoe/i;
+
+// The usual far copy shares its paint. Give a marked limb two pictures so the
+// painter can put the badge on just the anatomical side that wears it.
+function separateMarks(specs: ReturnType<typeof checkList>, cast?: Rig) {
+  const result = [...specs];
+  for (const spec of specs) {
+    if (spec.name.startsWith("far_") || !limb.test(spec.name)) continue;
+    const descriptions = Object.entries(spec.pictures);
+    if (!descriptions.some(([, text]) => emblem.test(text) || writing.test(text))) continue;
+    const name = "far_" + spec.name;
+    const far = cast?.parts.find((p) => p.name === name && p.far);
+    if (cast && (!far || !far.pictures.some((id) => Object.hasOwn(spec.pictures, id)))) continue;
+    if (!cast && specs.some((p) => p.name === name)) continue;
+    const pictures: Record<string, string> = {};
+    for (const [id, text] of descriptions) {
+      let key = "far_" + id;
+      while (
+        result.some((p) =>
+          Object.keys(p.pictures).some((k) => k.toLowerCase() === key.toLowerCase()),
+        )
+      )
+        key = "far_" + key;
+      pictures[key] = "Far (left) limb. " + text;
+      if (far && cast) {
+        far.pictures = far.pictures.map((k) => (k === id ? key : k));
+        cast.images[key] = key + ".png";
+        if (far.offsets?.[id]) {
+          far.offsets[key] = far.offsets[id];
+          delete far.offsets[id];
+        }
+      }
+    }
+    result.push({ name, pictures });
+  }
+  return result;
 }
 
 export async function makePuppet(
@@ -334,13 +357,12 @@ export async function makePuppet(
   side: Raster,
   dir: string,
   vision: Vision,
-  paint: (prompt: string, reference: ReturnType<typeof image>) => Promise<Uint8Array>,
+  paint: (prompt: string) => Promise<Uint8Array>,
   nativeAlpha: boolean,
-  template?: Rig,
-  mark?: { description: string; original: Raster },
+  template: Rig | undefined,
+  source: Raster,
 ) {
-  const { planParts, differences, paintPrompt, labelPrompt } = sheetPrompts(mark?.description);
-  const original = image(mark?.original ?? side, "approved");
+  const reference = image(source, "approved");
   const outline = silhouette(side) ? [outlineNote] : [];
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
@@ -350,7 +372,7 @@ export async function makePuppet(
   const inherited = template
     ? await vision(
         differences + "\n" + JSON.stringify(template.parts),
-        [original],
+        [reference],
         delta.transform((value) => adapt(template, value)),
         "short",
       )
@@ -361,13 +383,13 @@ export async function makePuppet(
       ? undefined
       : await vision(
           planParts + "\n" + JSON.stringify({ requested }),
-          [original],
+          [reference],
           planning,
           "short",
         );
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
-  const specs = inherited?.specs ?? input.specs ?? planned!.parts;
+  const specs = input.specs ?? separateMarks(inherited?.specs ?? planned!.parts, inherited?.rig);
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
   function finish(rig: Rig) {
@@ -387,6 +409,13 @@ export async function makePuppet(
     )
     .map((line, i) => i + 1 + ". " + line)
     .join("\n");
+  const detail =
+    "Turn the figure to face RIGHT. Read lettering and digits left to right exactly as in the approved image, never mirrored. For one-sided designs the near limb is the figure's right and the far limb its left. A mark visible only on the source-facing side belongs on the " +
+    (source === side ? "near" : "far") +
+    " limb alone. Omit it from the opposite side and from shared pictures. This takes precedence over repeated descriptions.";
+  const marked = (text: string) => writing.test(text) || emblem.test(text);
+  let preserve =
+    specs.some((p) => Object.values(p.pictures).some(marked)) || reviewNotes.some(marked);
   const key = nativeAlpha ? undefined : liftKey(side);
   const background = key
     ? paintPrompt.replace(
@@ -399,11 +428,10 @@ export async function makePuppet(
     const bytes = await paint(
       [
         ...(template ? [secondReference] : []),
-        background,
+        ...(preserve ? [detail, background.replace("words", "added captions")] : [background]),
         lines,
         ...faults.map((f) => "Correct this fault: " + f),
       ].join("\n"),
-      original,
     );
     await writeFile(join(dir, "sheet-" + attempt + ".png"), bytes);
     const sheet = decodeImage(bytes);
@@ -412,13 +440,29 @@ export async function makePuppet(
     if (key && !hasTransparency({ ...sheet })) despill(sheet, key);
     const cuts = shapes(sheet);
     const answer = await vision(
-      labelPrompt + "\n" + lines,
-      [original, image(numbered(cuts.map((c) => c.image)), "shapes")],
+      labelPrompt +
+        (preserve
+          ? "\n" +
+            detail +
+            " Flag reversed or missing writing and misplaced designs as faults. A hidden or opposite side must not show a one-sided mark."
+          : "") +
+        "\n" +
+        lines,
+      [reference, image(numbered(cuts.map((c) => c.image)), "shapes")],
       labels,
       "short",
     );
     warnings.push(...answer.warnings);
     faults = answer.faults;
+    for (const warning of answer.warnings) {
+      if (
+        writing.test(warning) &&
+        !/\b(no|not|never|without)\b/i.test(warning) &&
+        /\b(mirrored|backwards?|reversed|missing|omitted|illegible)\b/i.test(warning)
+      )
+        faults.push(warning);
+    }
+    preserve ||= faults.some(marked);
     if (!hasTransparency(sheet)) faults.push("Separate all pictures from the background");
     const used = new Set<number>();
     for (const [key, indices] of Object.entries(answer.labels)) {
@@ -451,8 +495,6 @@ export async function makePuppet(
     finish(input.rig);
     return { rig: input.rig, warnings, reviewNotes };
   }
-  // Joint placement and the outline compare like poses, even when the painter saw a left profile.
-  const reference = mark && mark.original !== side ? image(side, "approved") : original;
   const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
   const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
   if (inherited) {
@@ -464,7 +506,7 @@ export async function makePuppet(
         {
           role: "assembly",
           path: "review.png",
-          bytes: review(rig, finished(rig, parts, missing), side, []),
+          bytes: review(rig, finished(rig, parts, missing), source, [], side),
         },
         {},
       );
@@ -562,7 +604,7 @@ export async function makePuppet(
               {
                 role: "assembly",
                 path: "review.png",
-                bytes: review(current, finished(current, parts, missing), side, []),
+                bytes: review(current, finished(current, parts, missing), source, [], side),
               },
               {},
             ),

@@ -19,12 +19,14 @@ import {
   type DigitalSourceType,
 } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
+import { flipHorizontal } from "../image/resample.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
 
 interface Puppet {
   rig: Rig;
   warnings: string[];
+  sourceLeft?: boolean;
   reviewNotes?: string[];
   profile: TargetProfile;
   profilePath: string;
@@ -47,7 +49,11 @@ function inspect(
   rig: Rig,
   parts: Parts<Raster>,
   side: Raster,
-  { warnings, reviewNotes = warnings }: Pick<Puppet, "warnings" | "reviewNotes">,
+  {
+    warnings,
+    reviewNotes = warnings,
+    sourceLeft,
+  }: Pick<Puppet, "warnings" | "reviewNotes" | "sourceLeft">,
 ) {
   try {
     validate(rig, parts);
@@ -56,7 +62,7 @@ function inspect(
   }
   if (Object.keys(parts).some((id) => !Object.hasOwn(rig.images, id)))
     throw new InputError("Expected the staged picture IDs in the rig");
-  const picture = review(rig, parts, side, reviewNotes);
+  const picture = review(rig, parts, side, reviewNotes, sourceLeft ? flipHorizontal(side) : side);
   const page = animation(rig, parts);
   return {
     picture,

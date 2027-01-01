@@ -59,8 +59,6 @@ const result = await cli([
   bible,
   "--profile",
   profile,
-  "--mark",
-  "large white digits 27 on the blue jersey chest, reading 2 then 7 from left to right",
   "--runs",
   world.runsDir,
   "--cap",
