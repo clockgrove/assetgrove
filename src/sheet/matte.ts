@@ -428,10 +428,12 @@ function blendSample(
   depth: Uint8Array,
   p: number,
   c: Rgb,
+  muted: boolean,
 ) {
   const x = p % width,
     y = Math.floor(p / width);
   let best = -1,
+    nearest = Infinity,
     error = EXPLAINED;
   for (
     let yy = Math.max(0, y - SAMPLE_RADIUS);
@@ -445,6 +447,22 @@ function blendSample(
     ) {
       const q = yy * width + xx;
       if (!mask[q] || depth[q]! <= depth[p]!) continue;
+      if (muted) {
+        // Repeated interior paint wins over a plausible blend of another tone.
+        if (data[4 * q] === c[0] && data[4 * q + 1] === c[1] && data[4 * q + 2] === c[2]) {
+          if (depth[q]! > RIM * RIM) return p;
+          continue;
+        }
+        // Without a key, only the nearest different paint can explain the
+        // strand. A distant feature can otherwise tint it all the way to its tip.
+        const distanceSquared = (xx - x) ** 2 + (yy - y) ** 2;
+        if (distanceSquared > nearest) continue;
+        if (distanceSquared < nearest) {
+          nearest = distanceSquared;
+          best = -1;
+          error = EXPLAINED;
+        }
+      }
       const d = blendError(c, bg, data, q);
       if (d <= error) {
         best = q;
@@ -481,7 +499,7 @@ function strandRoots(
       near[p] = 1;
       continue;
     }
-    if (depth[p]! > RIM * RIM) {
+    if (!figure.mask[p] || depth[p]! > RIM * RIM) {
       roots[p] = p;
       continue;
     }
@@ -490,8 +508,9 @@ function strandRoots(
       roots[p] = p;
       continue;
     }
-    const sample = blendSample(figure, depth, p, c);
-    if (sample >= 0) {
+    const sample = blendSample(figure, depth, p, c, !key);
+    if (sample === p) roots[p] = p;
+    else if (sample >= 0) {
       near[p] = 1;
       roots[p] = sample;
       queue[end++] = p;
@@ -545,7 +564,7 @@ export function matteFigure(
     tolerance?: number;
     strands?: boolean;
     key?: PaintKey;
-    turnaround?: { ground: string; palette: string[] };
+    turnaround?: { ground?: string; palette: string[] };
     /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
     preserveSolidEdges?: boolean;
   } = {},
@@ -559,7 +578,8 @@ export function matteFigure(
   const { tolerance: flat, noise } = hasAlpha
     ? { tolerance: 0, noise: 0 }
     : flatTolerance(crop, figure.mask, excluded, background, tolerance);
-  const keyed = !hasAlpha && options.turnaround && pureKey(options.turnaround.ground);
+  const ground = options.turnaround?.ground ?? toHex(background);
+  const keyed = !hasAlpha && options.turnaround && pureKey(ground);
   const depth =
     !hasAlpha && (options.turnaround || options.strands)
       ? new Uint8Array(width * height)
@@ -568,7 +588,7 @@ export function matteFigure(
   const key =
     options.key ??
     (edge && options.turnaround
-      ? interiorKey(figure, edge, options.turnaround.palette, options.turnaround.ground)
+      ? interiorKey(figure, edge, options.turnaround.palette, ground)
       : undefined);
   const { mask, reclaimed, ...reclaim } = hasAlpha
     ? { mask: figure.mask, reclaimed: 0, flat: undefined }
@@ -586,8 +606,9 @@ export function matteFigure(
       : reclaim.flat
         ? nearOpposite(mask, width, height, band + 2)
         : undefined;
-  const broadOverlap = !!(key && options.turnaround && broadSpill(figure, key));
-  const refused = broadOverlap || (options.turnaround && reclaimed > 0);
+  // Only a requested ground has an overlap check that rejects the whole view.
+  const broadOverlap = !!(key && options.turnaround?.ground && broadSpill(figure, key));
+  const refused = broadOverlap || (options.turnaround?.ground && reclaimed > 0);
   const strands =
     (key || options.turnaround) && depth && reclaim.flat && !refused
       ? strandRoots(

@@ -13,7 +13,7 @@ Turnarounds from scene photos on the `edit` route keep the photo's look and scen
 
 Ask for a transparent background on [capable routes](../models.md#transparent-backgrounds). A painted ground can tint hair, fur and glass. As for pieces, image sheets and cut-out stills, decide with `isCutOut` on the entire reply before slicing. Keep even faint paint far from solid pixels. When slicing a sheet, follow visible pixels in all eight directions before crossing gaps to reach detached paint. Otherwise a nearby pose or discarded label can take the tip of a strand. Alpha 5 and below clears and 250 and above becomes solid before profile styling. Skip `halo`, `background`, `ground-colour` and `ground-overlap` because transparent pixels have no meaningful ground colour.
 
-For an opaque reply, matte the measured background. Only check a requested colour when the prompt named one.
+For every opaque reply, extract strands using the measured background, even when the prompt asked for transparency. Only check a requested colour when the prompt named one.
 
 ## Keep the painted ground clear of coat colours
 
@@ -23,7 +23,7 @@ Check each opaque cell's border median against the request (`ground-colour`). On
 
 Turnarounds and lifted parts share strand extraction and spill removal. Lifts use the approved picture’s limit. Each turnaround takes the greater of the palette reach and the 98th percentile of interior reach to protect thin declared colours without learning isolated ground pixels. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint.
 
-Within four pixels of the outside, keep declared colours and flat 3×3 patches of non-spilling paint solid. A repeated outline can lie on the same colour line as an antialiased edge. For other pixels, unmix a colour within 12 RGB levels of a blend of ground and nearby deeper paint at 10–90% coverage. On both pure and muted grounds, carry the deeper sample along connected blends so long hairs need no opaque core. Keep unmatched paint solid so a contrasting whisker keeps its own colour. Keep other solid paint less than a tenth of the remaining span past the limit opaque, removing its tint only in that rim.
+Within four pixels of the outside, keep declared colours and flat 3×3 patches of non-spilling paint solid. A repeated outline can lie on the same colour line as an antialiased edge. For other pixels, unmix a colour within 12 RGB levels of a blend of ground and nearby deeper paint at 10–90% coverage. On muted grounds, keep exact matches to nearby interior paint solid and sample the nearest different deeper paint. Otherwise a distant feature such as a nose can recolour a whole whisker. On both pure and muted grounds, carry the deeper sample along connected blends so long hairs need no opaque core. Keep unmatched paint solid so a contrasting whisker keeps its own colour. Keep other solid paint less than a tenth of the remaining span past the limit opaque, removing its tint only in that rim.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 
