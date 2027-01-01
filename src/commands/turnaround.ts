@@ -94,7 +94,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   const routes = providers.routes;
   const entry = bible.value.subjects?.[args.subject];
   const description = entry?.description;
-  const layout = turnaroundLayout(entry?.bounds);
+  const layout = turnaroundLayout(entry?.bounds, routes[TURNAROUND_OPERATION]);
   // Each video's candidate frames are judged, one decision each, to choose its frames.
   const frameCalls =
     videos.length > 0 ? planPhotoCheck(videos.length * FRAME_CANDIDATES, routes) : [];
@@ -131,6 +131,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
             }),
             // Video frames are chosen later. Every ground has the same byte length.
             ground: "#000000",
+            layout,
             tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
           }),
     ],
@@ -197,7 +198,8 @@ export const turnaroundCommand = defineCommand<TurnaroundArgs>({
 photos (which may show it in a scene) as one sheet of four views (front, three-quarter, side,
 back) in the bible's look within the cost cap in USD; a flat subject, whose side view would be an
 edge-on line, gets three (no side). The sheet's cells follow the subject's declared bounds in the
-bible. Each sheet is cut on its exact grid and each view is matted; a candidate is rejected, with
+bible. Tiered models draw at 2K unless routes.turnaround.size sets the sheet size.
+Each sheet is cut on its exact grid and each view is matted; a candidate is rejected, with
 its reasons kept, when a cell is empty, a figure touches its cell's edge, the painted ground
 differs from the requested colour or overlaps figure markings, or a matte leaves a
 background edge (--max-halo, default 0.005). One decision per view asks whether it shows the

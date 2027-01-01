@@ -31,7 +31,9 @@ A matte-only check cannot tell a subject from scenery, and one question per shee
 
 ## Very wide subjects use the 2 x 2 sheet of 3:2 cells
 
-A subject whose larger horizontal bound (width or depth) is at least 1.25 times its height gets the 2 x 2 sheet at 1536x1024, so its cells are 3:2. A tall one (at most 0.8) gets 1024x1536 with 2:3 cells; any other subject, or none with bounds, gets 1024x1024 or the route's size. The prompt says the cell's shape, then "fit the whole subject to that shape".
+Tiered models use 2K for every sheet so splitting the image leaves enough pixels for fine details such as hair. A size set on `routes.turnaround` wins. A 2048x2048 square and both rectangular requests select 2K by area. Exact-pixel models keep their [layout sizes](../turnaround.md#proportions-and-the-sheets-layout).
+
+A subject whose larger horizontal bound (width or depth) is at least 1.25 times its height gets 3:2 cells. A tall one (at most 0.8) gets 2:3 cells. Other bounded subjects get square cells and unbounded ones use the route's shape. The prompt says the cell's shape, then "fit the whole subject to that shape".
 
 Measured with a 2.0 × 0.8 × 0.8 m bench in 3 runs of 3 candidates: that sentence passed every check on 7 of 9. Wordings that stated the subject's width:height or its size in pixels passed 4 of 9 or fewer. A one-column layout of four 8:3 cells passed 0 of 3.
 
@@ -41,7 +43,7 @@ Two bounds answer two different questions, so they are separate:
 
 - **The cut's speck bound.** Turnaround's exact-grid cut judges each cell alone (`cellAlone` in the slice options). A cell is empty when its largest matte figure covers less than 0.5% of the cell's area (`SPECK_FRACTION`, `src/sheet/slice.ts`). On a 512x1024 cell that is about 2,600 px: above matte noise and below any real figure. Every other sheet kind keeps the slicer's size drop between neighbouring figures.
 - **The flat rule.** A subject is flat when its depth is under 10% of its width (`FLAT_DEPTH_RATIO`, `src/turnaround.ts`). Its side view is then an edge-on line that shows no shape the other views don't. A panel 2.4 m wide and 0.1 m deep is flat; a counter 2.4 m wide and 0.65 m deep gets four views.
-- **A flat subject's sheet** is one column of three cells (1024x1536) when it is at least as wide as tall, else three columns (1536x1024).
+- **A flat subject's sheet** is one column of three cells (2:3 sheet) when it is at least as wide as tall, else three columns (3:2 sheet).
 
 ## A turnaround's photo check reports and never refuses
 
