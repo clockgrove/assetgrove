@@ -5,13 +5,19 @@
 Turnarounds from scene photos on the `edit` route keep the photo's look and scenery, and matte-only checks pass the wrong subject. So:
 
 - `turnaround` has its own operation (role `edit`), whose default route is `google/gemini-nano-banana-3` at low thinking ([image model choice](image-models.md#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround)).
-- The prompt asks for the named subject alone on the plain background.
+- The prompt asks for the named subject alone without scenery.
 - A subject's `kind` (`subjects.<subject>.kind` or `identities.<subject>.kind`: `character` by default, `prop` or `structure`) decides whether the bible's character notes are sent. It is on `subjects` too, because a new subject has no approved lock.
 - A subject's `bounds` (`widthM`, `heightM`, `depthM`) choose the sheet's layout ([turnaround.md](../turnaround.md#proportions-and-the-sheets-layout)).
 
-## Keep the ground clear of coat colours
+## Keep the painter’s edges
 
-A turnaround asks for a painted sheet even when the route supports transparency. Muted grounds can make a solid outline indistinguishable from a half-covered hair. Choose the pure lift key with the least channel excess in the palette. Break ties by counting visible photo pixels with positive excess, then by lift order. One pixel of grass or sky should have little influence.
+Ask for a transparent background on [capable routes](../models.md#transparent-backgrounds). A painted ground can tint hair, fur and glass. As for pieces, image sheets and cut-out stills, decide with `isCutOut` on the entire reply before slicing. Keep even faint paint far from solid pixels. Alpha 5 and below clears and 250 and above becomes solid before profile styling. Skip `halo`, `background`, `ground-colour` and `ground-overlap` because transparent pixels have no meaningful ground colour.
+
+For an opaque reply, matte the measured background. Only check a requested colour when the prompt named one.
+
+## Keep the painted ground clear of coat colours
+
+On routes without native alpha, muted grounds can make a solid outline indistinguishable from a half-covered hair. Choose the pure lift key with the least channel excess in the palette. Break ties by counting visible photo pixels with positive excess, then by lift order. One pixel of grass or sky should have little influence.
 
 Check each opaque cell's border median against the request (`ground-colour`). On a pure key, cut every pixel within the slice tolerance, including enclosed gaps between tufts. Muted imports still recover markings and fail `ground-overlap` when they do.
 

@@ -237,7 +237,7 @@ Repeat for any other missing routes, then retry the same `pick`. This records yo
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
-- `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions/stills.md#stage-keeps-nano-banana-3s-own-transparency)). Defaults to `true` on Nano Banana 3 and [OpenAI Sunburst and Flare](models.md#openai-image-models).
+- `nativeAlpha`: request a transparent background for cut-out stills, pieces, image sheets and turnarounds. Defaults to `true` on Vercel Nano Banana 3 and OpenAI Sunburst and Flare ([routes](models.md#transparent-backgrounds)). The returned pixels decide whether background removal is needed.
 
 ## Caps and ledger
 
