@@ -3,7 +3,7 @@ import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 import { decodeAudio, encodeWav } from "../audio/engine.ts";
 import { mp3Signature } from "../audio/mp3.ts";
-import { InputError, ProviderError } from "../errors.ts";
+import { InputError, MissingImageError, ProviderError } from "../errors.ts";
 import { sniffMediaType } from "../request.ts";
 import { providerFailure } from "./failure.ts";
 import type {
@@ -387,7 +387,7 @@ export class OpenRouterProvider implements GenerationProvider {
     const ids = requestIdOf(response.headers.get("x-generation-id"), json["id"]);
     const costs = costOf(json["usage"]);
     if (images.length === 0)
-      throw new ProviderError(`openrouter image: ${req.model} returned no image`, {
+      throw new MissingImageError(`openrouter image: ${req.model} returned no image`, {
         ...costs,
         ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }),
       });

@@ -7,7 +7,7 @@ import { directedModel } from "../speech.ts";
 import type * as Ai from "ai";
 import { withoutAuthorization } from "./proxy.ts";
 import type { createGateway } from "ai";
-import { ProviderError } from "../errors.ts";
+import { MissingImageError, ProviderError } from "../errors.ts";
 import { INTERACTIONS_IMAGE_MODELS, MASK_LABEL, sendsMask } from "../image-model.ts";
 import { flattenOnMatte, hasTransparency } from "../image/masked-edit.ts";
 import { createRaster, decodeImage, encodeModelPng, setPixel, sizedTo } from "../image/raster.ts";
@@ -452,7 +452,7 @@ export class VercelGateway implements GenerationProvider {
     const cost = toNumber(gw["cost"]);
     const ids = requestId(gw["generationId"], result.response.id);
     if (images.length === 0)
-      throw new ProviderError(
+      throw new MissingImageError(
         `gateway image: ${req.model} returned no image (finish reason ${result.finishReason})`,
         { costUsd: cost, ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }) },
       );

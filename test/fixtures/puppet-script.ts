@@ -6,7 +6,7 @@ import type { DecisionRequest, ImageRequest } from "../../src/gateway/provider.t
 let malformedSent = false,
   repaints = 0,
   secondReadings = 0;
-export function drawing(animal = false, key = "approved") {
+export function drawing(animal = false, key = "approved", edit = "") {
   const image = animal ? createRaster(1536, 1024) : createRaster(1024, 1536);
   function box(part: string, left: number, top: number, right: number, bottom: number, c: number) {
     if (key !== part && key !== "approved" && key !== "open") return;
@@ -23,7 +23,9 @@ export function drawing(animal = false, key = "approved") {
     box("group", 930, 500, 1080, 924, 80);
   } else {
     box("group", 440, 700, 584, 1475, 40);
-    box("body", 312, 362, 712, 866, 60);
+    if (edit === "small") box("body", 382, 450, 642, 778, 60);
+    else box("body", 312, 362, 712, 866, 60);
+    if (edit === "torso") box("arm", 564, 438, 772, 948, 60);
     box("group", 400, 61, 712, 406, 90);
     box("arm", 460, 438, 564, 948, 80);
   }
@@ -35,13 +37,15 @@ export function reply({ prompt, references, model }: ImageRequest, animal = fals
   assert.equal(side.width, animal ? 1536 : 1024);
   assert.equal(side.height, animal ? 1024 : 1536);
   if (side.data[3] === 255) {
+    if (model === "missing") return { images: [] };
     const ground = liftKey(decodePng(drawing(animal))).rgb;
     assert.deepEqual([...side.data.slice(0, 4)], [...ground, 255]);
     const body = animal || side.data[4 * (450 * side.width + 350)] === 120;
-    const paint = decodePng(drawing(animal, body ? "body" : "arm"));
+    const paint = decodePng(drawing(animal, body ? "body" : "arm", model === "small" ? model : ""));
     const pixel = 4 * (600 * side.width + 500);
     assert.ok([120, 121].includes(side.data[pixel]!));
     paint.data[pixel] = side.data[pixel]! + 1;
+    if (model === "slide") paint.data.copyWithin(20 * 4, 0);
     if (model === "moved") {
       paint.data.copyWithin(0, 300 * 4);
     }
@@ -57,7 +61,11 @@ export function reply({ prompt, references, model }: ImageRequest, animal = fals
   assert.equal(side.data[4 * (200 * side.width + (animal ? 1400 : 660)) + 3], 255);
   const key = prompt.match(/Lift (body|arm|group|open|held)/)?.[1];
   assert.ok(key);
-  return { images: [{ mediaType: "image/png", bytes: drawing(animal, key) }] };
+  return {
+    images: [
+      { mediaType: "image/png", bytes: drawing(animal, key, model === "torso" ? model : "") },
+    ],
+  };
 }
 export const point = (x: number, y: number) => ({ x: x / 1024, y: y / 1536 });
 export default {

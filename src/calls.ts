@@ -26,6 +26,7 @@ import {
   InputError,
   JobStoppedError,
   LocalJobRefusal,
+  MissingImageError,
   ProviderError,
 } from "./errors.ts";
 import { leaving } from "./image/sent.ts";
@@ -1101,7 +1102,7 @@ export class Caller {
       },
     );
     const image = result.images[0];
-    if (!image) throw new ProviderError(`the ${operation} call returned no image`);
+    if (!image) throw new MissingImageError(`the ${operation} call returned no image`);
     // Recorded and settled above; a mismatch is never silently kept.
     raiseOutputMismatches(operation, record.route, record.output?.mismatches ?? []);
     return image;

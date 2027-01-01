@@ -124,6 +124,37 @@ test("unusable replies leave the faulty paint in the puppet", async () => {
   }
 });
 
+for (const edit of ["slide", "small"]) {
+  test(`unusable ${edit} body correction preserves its position and mark`, async () => {
+    const run = await setup("mark", edit);
+    const { state } = await run();
+    assert.equal(state.provenance.corrections[0].used, false);
+    assert.equal(state.bodyMark, true);
+    assert.equal(state.paintHashes.body, sha256(drawing(false, "body")));
+  });
+}
+
+test("unusable missing image keeps the puppet and replays without spending", async () => {
+  const run = await setup("stumps", "missing");
+  const { state, runDir } = await run();
+  assert.deepEqual(state.repaint, ["body"]);
+  assert.equal(state.paintHashes.body, sha256(drawing(true, "body")));
+  assert.equal(state.provenance.corrections[0].used, false);
+  assert.equal(state.provenance.corrections[0].sha256, sha256(new Uint8Array()));
+  const ledger = await readFile(ledgerPath, "utf8");
+  assert.equal((await run()).runDir, runDir);
+  assert.equal(await readFile(ledgerPath, "utf8"), ledger);
+});
+
+test("an arm can shed a larger torso fragment", async () => {
+  const run = await setup("arm", "torso");
+  const { state } = await run();
+  assert.equal(state.provenance.corrections[0].used, true);
+  const arm = decodePng(drawing(false, "arm"));
+  arm.data[4 * (600 * arm.width + 500)] = 121;
+  assert.equal(state.paintHashes.arm, sha256(encodePng(arm)));
+});
+
 test("optional calls are priced and skipped under a tight cap", async () => {
   const run = await setup("arm");
   const { plan, forecastUsd, jobs } = await run("--dry-run");

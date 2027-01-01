@@ -6,7 +6,7 @@ import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "../calls.ts";
-import { InputError } from "../errors.ts";
+import { InputError, MissingImageError } from "../errors.ts";
 import { flattenOnMatte } from "../image/masked-edit.ts";
 import { collectOutputMismatches } from "../image-output.ts";
 import { decodeImage } from "../image/raster.ts";
@@ -409,15 +409,20 @@ export const puppetCommand = defineCommand<Args>({
       }
       const prompt = correct(part, findings);
       const source = pinImage(flattenOnMatte(raw[part]!, background.rgb), part);
-      const { value, mismatches } = await collectCalls(calls, () =>
+      const reply = await collectCalls(calls, () =>
         collectOutputMismatches(() =>
           caller.image("edit", prompt, [source], undefined, { reserveAtLeastUsd: editCost }),
         ),
-      );
-      const paint = mismatches.length
-        ? undefined
-        : correctedPaint(value.bytes, raw[part]!, style, animal, part, background);
-      const hash = sha256(value.bytes);
+      ).catch((error: unknown) => {
+        if (error instanceof MissingImageError) return undefined;
+        throw error;
+      });
+      const bytes = reply?.value.bytes ?? new Uint8Array();
+      const paint =
+        reply && !reply.mismatches.length
+          ? correctedPaint(bytes, raw[part]!, style, animal, part, background)
+          : undefined;
+      const hash = sha256(bytes);
       corrections.push({ round, part, prompt, sha256: hash, used: !!paint });
       editHashes[`correction-${round}-${part}`] = hash;
       if (!paint) {

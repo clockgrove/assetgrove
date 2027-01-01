@@ -99,6 +99,36 @@ export function isolated(
 ): Raster {
   return align(extract(edit, side, style, animal, key, background), side);
 }
+
+// Compare each solid run's ends with edges facing the same way on the original
+// scanline. Removed runs don't vote, even when larger than the part that stays.
+function alignedEdges(before: Raster, after: Raster, vertical: boolean) {
+  const length = vertical ? after.height : after.width;
+  const lines = vertical ? after.width : after.height;
+  const step = vertical ? after.width * 4 : 4;
+  let edges = 0,
+    matches = 0;
+  for (let line = 0; line < lines; line++) {
+    const start = 3 + line * (vertical ? 4 : after.width * 4);
+    const solid = (image: Raster, pos: number) =>
+      pos >= 0 && pos < length && image.data[start + pos * step]! >= 128;
+    let inside = false;
+    for (let pos = 0; pos <= length; pos++) {
+      const next = solid(after, pos);
+      if (inside === next) continue;
+      edges++;
+      for (let old = pos - 3; old <= pos + 3; old++) {
+        if (solid(before, old - 1) === inside && solid(before, old) === next) {
+          matches++;
+          break;
+        }
+      }
+      inside = next;
+    }
+  }
+  return edges ? matches / edges : 0;
+}
+
 export function correctedPaint(
   bytes: Uint8Array,
   before: Raster,
@@ -121,18 +151,20 @@ export function correctedPaint(
     throw error;
   }
   // A removal can lose a second limb but should add little outside the old silhouette.
-  let original = 0,
-    corrected = 0,
+  let corrected = 0,
     shared = 0;
   for (let i = 3; i < before.data.length; i += 4) {
-    const was = before.data[i]! >= 128;
-    if (was) original++;
     if (after.data[i]! >= 128) {
       corrected++;
-      if (was) shared++;
+      if (before.data[i]! >= 128) shared++;
     }
   }
-  if (shared && shared >= original * 0.4 && shared >= corrected * 0.8) return after;
+  if (!shared || shared < corrected * 0.8) return;
+  const horizontal = alignedEdges(before, after, false);
+  const vertical = alignedEdges(before, after, true);
+  // Losing a whole side is fine. A translated or resized copy loses both
+  // edges on one axis, or at least one edge on each.
+  if (Math.min(horizontal, vertical) >= 0.25 && Math.max(horizontal, vertical) > 0.5) return after;
 }
 
 export function lift(

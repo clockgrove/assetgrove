@@ -188,6 +188,9 @@ export class ProviderError extends Error {
   }
 }
 
+/** A completed image request with no image in the reply. */
+export class MissingImageError extends ProviderError {}
+
 /** The adapter rejected the input locally before submitting a billable job. */
 export class LocalJobRefusal extends ProviderError {}
 
