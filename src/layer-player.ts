@@ -131,16 +131,18 @@ function player(footprint: typeof baseLine) {
     for (let i = 0; i < tint.data.length; i += 4) tint.data.set(rgb, i);
     // shadowOf stores maximum channel loss. Recover the fraction of full
     // shade, leaving the binary map only where no crop supplies a sample.
-    const casters = pieces.flatMap((piece) => {
-      if (!piece.shadow) return [];
-      const { width, height } = images[piece.file]!;
-      const base = sun
-        ? footprint({ ...piece, width, height, image: pixels(piece.file) })
-        : piece.groundY;
-      const factors = piece.shadowColour ?? shadowColour;
-      return [
-        {
-          shadow: piece.shadow,
+    const casters = pieces
+      .filter((piece) => piece.shadow)
+      .map((piece, index) => {
+        const { width, height } = images[piece.file]!;
+        const base = sun
+          ? footprint({ ...piece, width, height, image: pixels(piece.file) })
+          : piece.groundY;
+        const factors = piece.shadowColour ?? shadowColour;
+        return {
+          id: index + 1,
+          samples: [] as number[],
+          shadow: piece.shadow!,
           x: piece.x + width / 2,
           base,
           half: width / 2,
@@ -148,42 +150,39 @@ function player(footprint: typeof baseLine) {
           rise: base - piece.y,
           loss: 1 - Math.min(...factors),
           colour: factors.map((f) => Math.round(f * 255)),
-        },
-      ];
-    });
+        };
+      });
     type Caster = (typeof casters)[number];
-    // Flood filling can put several casts in one crop. Match painted pixels
-    // to the nearest projected axis within a swept footprint, allowing a
-    // pixel for rasterisation. Unmatched shade has no reliable exclusion.
-    function source(x: number, y: number) {
-      if (!sun) return;
-      let best: Caster | undefined;
+    // A flood fill may join neighbouring casts. Only transfer a sample
+    // when another swept footprint explains it and the crop's own cannot.
+    // Keep extensions under a foot and deviations from the fitted sun.
+    function source(crop: Caster, x: number, y: number) {
+      if (!sun) return crop;
+      let best = crop;
       let distance = Infinity;
       for (const c of casters) {
-        const dx = x - c.x,
+        const dx = x + 0.5 - c.x,
           dy = y - c.base;
         const sx = sun.x * c.rise,
           sy = sun.y * c.rise;
         if (
-          dx < Math.min(0, sx) - c.half - 1 ||
-          dx > Math.max(0, sx) + c.half + 1 ||
-          dy < Math.min(0, sy) - c.depth - 1 ||
-          dy > Math.max(0, sy) + c.depth + 1
+          dx < Math.min(0, sx) - c.half ||
+          dx > Math.max(0, sx) + c.half ||
+          dy < Math.min(0, sy) - c.depth ||
+          dy > Math.max(0, sy) + c.depth
         )
           continue;
         const cross = Math.abs(dx * sun.y - dy * sun.x);
-        if (
-          cross <= (c.half + 1) * Math.abs(sun.y) + (c.depth + 1) * Math.abs(sun.x) &&
-          cross < distance
-        ) {
+        if (cross > c.half * Math.abs(sun.y) + c.depth * Math.abs(sun.x)) continue;
+        if (c === crop) return crop;
+        if (cross < distance) {
           best = c;
           distance = cross;
         }
       }
       return best;
     }
-    const owner = new Map<Caster, number[]>();
-    const painted = new Uint8Array(w * h);
+    const painted = new Uint32Array(w * h);
     for (const caster of casters) {
       const { file, x, y } = caster.shadow;
       const crop = pixels(file);
@@ -194,50 +193,59 @@ function player(footprint: typeof baseLine) {
         const u = x + (j % width),
           v = y + Math.floor(j / width);
         const p = v * w + u;
-        const match = source(u, v);
-        const { loss, colour } = match ?? caster;
+        const match = source(caster, u, v);
+        const { loss, colour } = match;
         if (loss <= 0) continue;
         const coverage = alpha >= Math.round(255 * loss) ? 255 : Math.round(alpha / loss);
         if (painted[p] && coverage <= tint.data[4 * p + 3]!) continue;
-        if (match && !painted[p]) {
-          if (!owner.has(match)) owner.set(match, []);
-          owner.get(match)!.push(p);
-        }
-        painted[p] = 1;
+        painted[p] = match.id;
         tint.data[4 * p + 3] = coverage;
         tint.data.set(colour, 4 * p);
       }
     }
-    const cuts = Array.from(owner, ([caster, samples]) => {
-      let x = w,
-        y = h,
-        right = 0,
-        bottom = 0;
-      for (const p of samples) {
-        const u = p % w,
-          v = Math.floor(p / w);
-        x = Math.min(x, u);
-        y = Math.min(y, v);
-        right = Math.max(right, u);
-        bottom = Math.max(bottom, v);
+    // The winning coverage, factors and exclusion mask share one owner.
+    if (sun) {
+      for (let p = 0; p < painted.length; p++) {
+        const id = painted[p]!;
+        if (id) casters[id - 1]!.samples.push(p);
       }
-      const width = right - x + 1,
-        height = bottom - y + 1;
-      const cut = buffer(width, height);
-      const mask = cut.getImageData(0, 0, width, height);
-      mask.data.fill(0);
-      for (const p of samples)
-        mask.data[4 * ((Math.floor(p / w) - y) * width + (p % w) - x) + 3] = 255;
-      cut.putImageData(mask, 0, 0);
-      return { caster, x, y, image: cut.canvas };
-    });
+    }
+    const cuts = casters
+      .filter((c) => c.samples.length)
+      .map(({ samples, ...caster }) => {
+        let x = w,
+          y = h,
+          right = 0,
+          bottom = 0;
+        for (const p of samples) {
+          const u = p % w,
+            v = Math.floor(p / w);
+          x = Math.min(x, u);
+          y = Math.min(y, v);
+          right = Math.max(right, u);
+          bottom = Math.max(bottom, v);
+        }
+        const width = right - x + 1,
+          height = bottom - y + 1;
+        const cut = buffer(width, height);
+        const mask = cut.getImageData(0, 0, width, height);
+        mask.data.fill(0);
+        for (const p of samples)
+          mask.data[4 * ((Math.floor(p / w) - y) * width + (p % w) - x) + 3] = 255;
+        cut.putImageData(mask, 0, 0);
+        return { caster, x, y, image: cut.canvas };
+      });
     const filtered = buffer();
     function receiverShade(x: number, y: number) {
       if (!sun) return shade.canvas;
       let copied = false;
       for (const cut of cuts) {
         const { caster } = cut;
-        const along = (x - caster.x) * sun.x + (y - caster.base) * sun.y;
+        // Measure from the nearest point across the base. On the base
+        // itself (or in horizontal light) split the sides at its centre.
+        const dx = x - caster.x;
+        const edge = Math.max(-caster.half, Math.min(dx, caster.half));
+        const along = (dx - edge) * sun.x + (y - caster.base) * sun.y || dx * sun.x;
         if (along >= 0) continue;
         if (!copied) blend(filtered, "copy", shade.canvas, 0, 0);
         copied = true;

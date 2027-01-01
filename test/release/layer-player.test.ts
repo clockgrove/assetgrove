@@ -73,15 +73,10 @@ function fixture(options: Record<string, unknown> = {}, opacity = 179) {
       },
       drawImage(image: Picture, ...args: number[]) {
         if (loading) canvas.data.set(image.data);
-        else
-          calls.push({
-            target: canvas,
-            image,
-            args,
-            mode: this.globalCompositeOperation,
-            alpha: this.globalAlpha,
-            matrix: this.matrix,
-          });
+        else {
+          const { globalAlpha: alpha, globalCompositeOperation: mode, matrix } = this;
+          calls.push({ target: canvas, image, args, mode, alpha, matrix });
+        }
       },
       ...(loading && {
         getImageData(_x: number, _y: number, w: number, h: number) {
@@ -115,6 +110,7 @@ function fixture(options: Record<string, unknown> = {}, opacity = 179) {
     mirror,
     depth,
     background: picture(),
+    empty: { width: 1, height: 1, data: new Uint8ClampedArray(4) },
     lamp: {
       width: 4,
       height: 12,
@@ -172,18 +168,9 @@ function fixture(options: Record<string, unknown> = {}, opacity = 179) {
     );
     return calls.filter((c) => c.target === out.canvas);
   }
-  return {
-    get foot() {
-      return foot;
-    },
-    images,
-    calls,
-    contexts,
-    fills,
-    frame,
-    sizes,
-    index,
-  };
+  const light = () => calls.find((c) => c.mode === "multiply" && c.matrix.length)!;
+  const footOrigin = () => foot;
+  return { footOrigin, images, light, calls, contexts, fills, frame, sizes, index };
 }
 function order(f: ReturnType<typeof fixture>, x: number, y: number) {
   return f
@@ -241,7 +228,7 @@ test("walking past a lamp to the side shades only the projected strip, with loca
   const samples = [];
   for (const x of [5, 6, 7, 8]) {
     f.frame(x);
-    const { matrix, image } = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!;
+    const { matrix, image } = f.light();
     const [a, b, c, d, e, g] = matrix as [number, number, number, number, number, number];
     // Map the two adjacent lit-mask samples back onto the moving torso.
     const hit = [10, 11].find((u) => a * u + c * 12 + e === x && b * u + d * 12 + g === 6);
@@ -253,7 +240,7 @@ test("walking past a lamp to the side shades only the projected strip, with loca
 test("shade multiplies boots and fur while soft outlines retain their coverage", () => {
   const f = fixture();
   const output = f.frame();
-  const tint = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const tint = f.light().image;
   const i = f.index(11, 12);
   const factors = Array.from(tint.data.slice(i, i + 3));
   assert.deepEqual(
@@ -270,16 +257,8 @@ test("without sun only a soft contact patch remains and the foot row supplies sh
   const f = fixture({ sun: undefined });
   f.frame();
   assert.equal(typeof f.fills[0], "object");
-  assert.deepEqual(f.calls.find((c) => c.mode === "multiply" && c.args.length === 8)!.args, [
-    0,
-    10,
-    width,
-    1,
-    0,
-    0,
-    width,
-    height,
-  ]);
+  const row = f.calls.find((c) => c.mode === "multiply" && c.args.length === 8)!;
+  assert.deepEqual(row.args, [0, 10, width, 1, 0, 0, width, height]);
 });
 test("a weaker inverted reflection is clipped to the puddle", () => {
   const f = fixture();
@@ -316,18 +295,18 @@ test("a crop without local factors shades fully outside the binary map", () => {
   const f = fixture({ pieces: [{ ...lamp, shadowColour: undefined }] }, 143);
   f.frame();
   const i = f.index(12, 12);
-  const tint = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const tint = f.light().image;
   assert.deepEqual(Array.from(tint.data.slice(i, i + 4)), [112, 145, 194, 255]);
 });
 test("the light side excludes the lamp from inverse projection", () => {
   const f = fixture({ pieces: [{ ...lamp, x: 5, groundY: 11 }] });
   f.frame(6, 10);
-  const filtered = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const filtered = f.light().image;
   const cut = f.calls.find((c) => c.target === filtered && c.mode === "destination-out")!;
   assert.deepEqual(cut.args, [10, 12]);
   assert.equal(cut.image.data[3], 255);
   f.frame(8, 12);
-  assert.notEqual(f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image, filtered);
+  assert.notEqual(f.light().image, filtered);
 });
 test("casts retain art above and outside the scene", () => {
   const f = fixture();
@@ -335,7 +314,7 @@ test("casts retain art above and outside the scene", () => {
   const cast = f.calls.find((c) => c.matrix[2] === -1)!;
   const [left, top] = cast.args;
   assert.ok(left! < 0 && left! + cast.image.width > 0 && top! <= -30);
-  assert.deepEqual(f.foot, [-left!, -top!]);
+  assert.deepEqual(f.footOrigin(), [-left!, -top!]);
 });
 
 test("a jumping figure and a long pose fit in the same art used for the cast", () => {
@@ -344,14 +323,16 @@ test("a jumping figure and a long pose fit in the same art used for the cast", (
     const output = f.frame(6, 10, 1, radius);
     const cast = f.calls.find((c) => c.matrix[2] === -1)!;
     assert.ok(output.some((c) => c.image === cast.image));
-    assert.ok(f.foot[1]! >= 30 && cast.image.width - f.foot[0]! >= (radius ? 59 : 22));
+    assert.ok(
+      f.footOrigin()[1]! >= 30 && cast.image.width - f.footOrigin()[0]! >= (radius ? 59 : 22),
+    );
   }
 });
 test("oblique shade starts at the centre of a deep lamp base", () => {
   const f = fixture({ pieces: [{ ...lamp, x: 5, groundY: 12 }], sun: { x: 0.57, y: 0.11 } });
   for (const x of [7, 10]) {
     f.frame(x, 11);
-    const shade = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+    const shade = f.light().image;
     assert.equal(shade.data[f.index(12, 12)], 77);
   }
 });
@@ -364,9 +345,45 @@ test("a joined crop keeps the nearer post's shade when the farther post is exclu
     ],
   });
   f.frame(8, 14);
-  const shade = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const shade = f.light().image;
   const cut = f.calls.find((c) => c.target === shade && c.mode === "destination-out")!;
   assert.deepEqual([...cut.args, cut.image.width], [10, 12, 1]);
   const tint = f.calls.find((c) => c.target === shade && c.mode === "copy")!.image;
   assert.equal(tint.data[f.index(12, 12)], 77);
+});
+
+const stall = { ...lamp, file: "arch", groundY: 10 };
+test("oblique light crosses the full width of the stall", () => {
+  for (const y of [0.5, -0.5]) {
+    const f = fixture({ pieces: [stall], sun: { x: 0.4, y } });
+    f.frame(y > 0 ? 5 : 19, 11);
+    const filtered = f.calls.some(
+      (c) => c.target === f.light().image && c.mode === "destination-out",
+    );
+    assert.equal(filtered, y < 0);
+  }
+});
+test("a light-side cut includes painted shade outside the projected strip", () => {
+  const f = fixture({
+    pieces: [{ ...lamp, x: 5, groundY: 11, shadow: { file: "shadow", x: 10, y: 7 } }],
+  });
+  f.frame(4, 9);
+  const cut = f.calls.find((c) => c.target === f.light().image && c.mode === "destination-out");
+  assert.equal(cut?.image.data[3], 255);
+});
+test("a smaller piece inside the stall projection leaves its shade intact", () => {
+  const post = {
+    ...lamp,
+    x: 10,
+    y: 2,
+    groundY: 12,
+    shadowColour: undefined,
+    shadow: { file: "empty", x: 10, y: 12 },
+  };
+  const f = fixture({ pieces: [stall, post] });
+  f.frame(16, 14);
+  const tint = f.light().image;
+  assert.equal(tint.data[f.index(12, 12)], 77);
+  f.frame(10, 11);
+  assert.equal(f.light().image, tint);
 });
