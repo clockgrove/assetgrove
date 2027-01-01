@@ -191,7 +191,7 @@ function flatTolerance(
   excluded: Uint8Array | undefined,
   bg: Rgb,
   cap: number,
-): number {
+): { tolerance: number; uniform: boolean } {
   const { width, height, data } = crop;
   const d: number[] = [];
   const sample = (x: number, y: number) => {
@@ -209,7 +209,7 @@ function flatTolerance(
   }
   d.sort((a, b) => a - b);
   const p99 = d[Math.floor(0.99 * (d.length - 1))] ?? 0;
-  return Math.min(cap, Math.max(FLAT_MIN, p99 + NOISE));
+  return { tolerance: Math.min(cap, Math.max(FLAT_MIN, p99 + NOISE)), uniform: d.at(-1) === 0 };
 }
 
 /**
@@ -254,7 +254,7 @@ function backgroundBlend(crop: Raster, mask: Uint8Array, p: number, bg: Rgb): bo
  */
 function reclaimMarkings(
   figure: Pick<SlicedFigure, "crop" | "mask" | "excluded" | "background">,
-  options: { reach: number; flat: number },
+  options: { reach: number; flat: number; exact: boolean },
 ): { mask: Uint8Array; flat: Uint8Array; reclaimed: number } {
   const { crop, mask, excluded, background: bg } = figure;
   const { width, height, data } = crop;
@@ -263,7 +263,7 @@ function reclaimMarkings(
   for (let p = 0; p < n; p++) {
     if (mask[p] === 1) continue;
     const c = [data[p * 4] ?? 0, data[p * 4 + 1] ?? 0, data[p * 4 + 2] ?? 0];
-    if (distance(c, bg) <= options.flat) flat[p] = 1;
+    if (distance(c, bg) <= (options.exact ? 0 : options.flat)) flat[p] = 1;
   }
   // Regions of non-figure pixels (4-connected); keep the flat pixels of the background ones.
   const region = new Int32Array(n).fill(-1);
@@ -301,7 +301,11 @@ function reclaimMarkings(
         (p) => flat[p] && flat[p - 1] && flat[p + 1] && flat[p - width] && flat[p + width],
       );
       const blends = members.filter((p) => !flat[p] && backgroundBlend(crop, mask, p, bg));
-      const shows = core || flats >= GAP_MIN_FLAT || (flats > 0 && blends.length > 0);
+      const shows =
+        (options.exact && flats > 0) ||
+        core ||
+        flats >= GAP_MIN_FLAT ||
+        (flats > 0 && blends.length > 0);
       if (shows && flats + blends.length >= GAP_FLAT_SHARE * members.length) {
         for (const p of members) if (flat[p]) seed[p] = 1;
         for (const p of blends) seed[p] = 1;
@@ -393,8 +397,11 @@ export function matteFigure(
     tolerance?: number;
     checkBackgroundColour?: boolean;
     strands?: boolean;
+    /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
+    preserveSolidEdges?: boolean;
+    exactIfUniform?: boolean;
   } = {},
-): MattedFigure {
+): MattedFigure & { markingPixels: number } {
   const band = options.band ?? 2;
   const tolerance = options.tolerance ?? 24;
   const { crop, background, excluded } = figure;
@@ -404,10 +411,15 @@ export function matteFigure(
     return false;
   })();
   // On a sheet with real alpha the background is transparency, and the author's holes are meant.
-  const flat = hasAlpha ? 0 : flatTolerance(crop, figure.mask, excluded, background, tolerance);
+  const { tolerance: flat, uniform } = hasAlpha
+    ? { tolerance: 0, uniform: false }
+    : flatTolerance(crop, figure.mask, excluded, background, tolerance);
+  // A uniform keyed border shows no noise. Even a one-step tint inside the figure
+  // is distinct paint. Keep the usual noise allowance for the separate halo check.
+  const exact = uniform && options.exactIfUniform === true;
   const { mask, reclaimed, ...reclaim } = hasAlpha
     ? { mask: figure.mask, reclaimed: 0, flat: undefined }
-    : reclaimMarkings(figure, { reach: band + 1, flat });
+    : reclaimMarkings(figure, { reach: band + 1, flat, exact });
   const near = nearOpposite(mask, width, height, band);
   const strands =
     options.strands && reclaim.flat ? strandRoots(figure, mask, near, reclaim.flat) : undefined;
@@ -469,7 +481,13 @@ export function matteFigure(
       );
       // A solid whisker can have a different colour from every nearby coat sample.
       if (strands && m && !strands.spill(p)) candidates.push(px);
-      const fg = pickForeground(px, background, candidates);
+      const solid =
+        options.preserveSolidEdges &&
+        m &&
+        candidates.some(
+          (sample) => sample[0] === px[0] && sample[1] === px[1] && sample[2] === px[2],
+        );
+      const fg = solid ? px : pickForeground(px, background, candidates);
       const u = unmix(px, background, fg);
       alpha = Math.round(u.alpha * 255);
       colour = u.colour;
@@ -514,6 +532,7 @@ export function matteFigure(
 
   return {
     image: out,
+    markingPixels: reclaimed,
     // Halo and leftover background are the background colour itself (the flat tolerance), so a
     // light marking given back to the figure is not counted as either.
     quality: matteQuality(out, background, hasAlpha ? tolerance : flat, {

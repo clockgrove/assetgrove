@@ -6,7 +6,6 @@ import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { gateOf } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
-import { nativeAlphaRoute } from "../image-output.ts";
 import { loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { ledgerFor } from "../spend.ts";
@@ -131,7 +130,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
               routeSize: routes[TURNAROUND_OPERATION]?.size,
             }),
             // Video frames are chosen later. Every ground has the same byte length.
-            ...(!nativeAlphaRoute(routes[TURNAROUND_OPERATION]!) && { ground: "#000000" }),
+            ground: "#000000",
             tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
           }),
     ],
@@ -199,7 +198,8 @@ photos (which may show it in a scene) as one sheet of four views (front, three-q
 back) in the bible's look within the cost cap in USD; a flat subject, whose side view would be an
 edge-on line, gets three (no side). The sheet's cells follow the subject's declared bounds in the
 bible. Each sheet is cut on its exact grid and each view is matted; a candidate is rejected, with
-its reasons kept, when a cell is empty, a figure touches its cell's edge, or a matte leaves a
+its reasons kept, when a cell is empty, a figure touches its cell's edge, the painted ground
+differs from the requested colour or overlaps figure markings, or a matte leaves a
 background edge (--max-halo, default 0.005). One decision per view asks whether it shows the
 subject alone (turnaround:not-subject); the check is measured, so it rejects a candidate on the
 model it was measured on and stays advisory on any other (docs/decisions/turnaround.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views).

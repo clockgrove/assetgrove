@@ -9,6 +9,12 @@ Turnarounds from scene photos on the `edit` route keep the photo's look and scen
 - A subject's `kind` (`subjects.<subject>.kind` or `identities.<subject>.kind`: `character` by default, `prop` or `structure`) decides whether the bible's character notes are sent. It is on `subjects` too, because a new subject has no approved lock.
 - A subject's `bounds` (`widthM`, `heightM`, `depthM`) choose the sheet's layout ([turnaround.md](../turnaround.md#proportions-and-the-sheets-layout)).
 
+## Keep the ground clear of coat colours
+
+A turnaround asks for a painted sheet even when the route supports transparency. Reserve white for highlights and keep the ground more than 64 RGB units from white and every palette colour. This allows 24 units of paint drift plus the slicer's 40. Rank safe muted colours against palette and photos as for stills. If none fit, use the most distant sample on a six-level RGB grid.
+
+Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Flat gaps stay open because paint identical to the ground cannot be distinguished from an opening. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
+
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 
 A matte-only check cannot tell a subject from scenery, and one question per sheet rejected about half of real candidates on `turnaround:not-subject` although the flagged views showed the subject alone. So:

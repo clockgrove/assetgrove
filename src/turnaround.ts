@@ -17,13 +17,8 @@ import { biblePalette, describedFeatures, loadBible, lockVersion, parseBible } f
 import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
-import { groundColour } from "./image/ground.ts";
-import {
-  nativeAlphaRoute,
-  collectOutputMismatches,
-  outputSettingsReason,
-  thinkingLevelOf,
-} from "./image-output.ts";
+import { clearGrounds, groundColour } from "./image/ground.ts";
+import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import { CELL_MARGIN, FIGURE_ROOM, touchedSides } from "./figure-room.ts";
@@ -32,7 +27,14 @@ import type { DecisionQuestion, GenerationProvider } from "./gateway/provider.ts
 import { readSourceImage, sourceRecord } from "./image/region.ts";
 import type { SourceImage } from "./image/region.ts";
 import type { FrameChoice } from "./turnaround-video.ts";
-import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/raster.ts";
+import {
+  createRaster,
+  decodeImage,
+  encodeModelPng,
+  encodePng,
+  parseHex,
+  toHex,
+} from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { writeAtomic } from "./library/write.ts";
 import type { ReferenceView } from "./model3d/views.ts";
@@ -48,7 +50,7 @@ import type { Route, Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import { matteChecks, matteFigure } from "./sheet/matte.ts";
-import { sliceSheet } from "./sheet/slice.ts";
+import { hasTransparency, sliceSheet } from "./sheet/slice.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { resolveStyle } from "./style.ts";
@@ -252,6 +254,13 @@ export function subjectKind(bible: StyleBible, subject: string): SubjectKind {
   return bible.subjects?.[subject]?.kind ?? "character";
 }
 
+const SLICE_TOLERANCE = 40;
+const GROUND_DRIFT = 24;
+
+function turnaroundGrounds(bible: StyleBible) {
+  return clearGrounds(bible.palette, SLICE_TOLERANCE + GROUND_DRIFT);
+}
+
 /** The sheet request, composed from the bible and the subject, never typed freehand. */
 export function turnaroundPrompt(
   bible: StyleBible,
@@ -280,7 +289,7 @@ export function turnaroundPrompt(
     description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
     ...(kind === "character" ? [] : [`The subject is a ${kind}, not a character.`]),
     `Reference images 1 to ${photoCount} are photos of the subject. They may show it in a scene, among other things.`,
-    `Draw the ${subject} alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the ${subject}${options.ground ? "" : ", on the plain background"}.`,
+    `Draw the ${subject} alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the ${subject}.`,
     `Draw one sheet of ${grid}, holding ${views.length === 3 ? "three" : "four"} views of the subject in reading order (${order}): ${views.join(", ")}.${views.includes("side") ? " The side view shows the subject's own left side, in profile." : ""}`,
     ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
     ...(geometry ? [geometry] : []),
@@ -290,9 +299,7 @@ export function turnaroundPrompt(
     ...(bible.notes ?? [])
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
-    options.ground
-      ? `${groundLine(options.ground)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`
-      : "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
+    `${groundLine(options.ground ?? turnaroundGrounds(bible)[0]!)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
     `Candidate ${candidate} of ${count}.`,
   ].join("\n");
 }
@@ -531,12 +538,14 @@ export function cutTurnaround(
   sheet: Raster,
   style: ResolvedStyle,
   options: {
+    ground?: string;
     maxHaloFraction?: number;
     layout?: Pick<TurnaroundLayout, "columns" | "rows" | "views">;
   } = {},
 ): { views: Partial<Record<TurnaroundView, Raster>>; reasons: Reason[] } {
   const { columns, rows } = options.layout ?? { columns: 2, rows: 2 };
   const sliced = sliceSheet(sheet, {
+    tolerance: SLICE_TOLERANCE,
     cellAlone: true,
     grid: {
       columns,
@@ -558,11 +567,33 @@ export function cutTurnaround(
     const figure = sliced.figures.find(
       (f) => f.cell.row === Math.floor(index / columns) && f.cell.column === index % columns,
     );
+    if (options.ground && !hasTransparency(sheet)) {
+      const [r, g, b] = parseHex(options.ground);
+      const measured = figure?.background ?? sliced.background;
+      const [x, y, z] = measured;
+      reasons.push({
+        check: `${view}:ground-colour`,
+        passed: Math.hypot(r - x, g - y, b - z) <= GROUND_DRIFT,
+        reason: `${view}: requested ${options.ground}, measured ${toHex(measured)} (RGB tolerance ${GROUND_DRIFT})`,
+        source: "deterministic",
+      });
+    }
     if (!figure) {
       reasons.push(fail(`the ${view} cell is empty`));
       return;
     }
-    const matted = matteFigure(figure, style);
+    const matted = matteFigure(figure, style, {
+      preserveSolidEdges: true,
+      exactIfUniform: options.ground !== undefined,
+    });
+    if (options.ground && figure.usesBackgroundColour) {
+      reasons.push({
+        check: `${view}:ground-overlap`,
+        passed: matted.markingPixels === 0,
+        reason: `${view}: ${matted.markingPixels} figure pixels within ${SLICE_TOLERANCE} of the painted ground`,
+        source: "deterministic",
+      });
+    }
     views[view] = matted.image;
     const { box, cell, mask } = figure;
     const sides = touchedSides(
@@ -674,9 +705,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     return record;
   }
   const rows: { number: number; images: Raster[] }[] = [];
-  const ground = nativeAlphaRoute(call.route(TURNAROUND_OPERATION))
-    ? undefined
-    : await groundColour(bible.palette, photos);
+  const ground = await groundColour(bible.palette, photos, turnaroundGrounds(bible));
   const ran = await concurrentCalls(
     Array.from({ length: candidates }, (_, n) => async () => {
       const i = n + 1;
@@ -687,7 +716,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         ...(runRoutes[TURNAROUND_OPERATION]?.size !== undefined && {
           routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
-        ...(ground && { ground }),
+        ground,
         tiered: runRoutes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       });
       const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
@@ -713,6 +742,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         candidate.sheet.sha256 = sha256(image.bytes);
         const sheet = decodeImage(image.bytes);
         const cut = cutTurnaround(sheet, style, {
+          ground,
           layout,
           ...(options.maxHaloFraction !== undefined && {
             maxHaloFraction: options.maxHaloFraction,
