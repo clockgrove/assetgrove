@@ -5,7 +5,9 @@ import { InputError } from "./errors.ts";
 import { plannedMedia } from "./handoff.ts";
 import { drawText } from "./image/digits.ts";
 import type { buildLayers, LayerPiece } from "./image/layers.ts";
-import { createRaster, encodePng, type Raster } from "./image/raster.ts";
+import { createRaster, encodePng, setPixel, type Raster } from "./image/raster.ts";
+import type { sceneDepth } from "./image/scene-depth.ts";
+import type { sceneLight } from "./image/scene-light.ts";
 import { writeRun, type StagedCandidate } from "./loop.ts";
 import { embedDigitalSourceType } from "./metadata.ts";
 import { overContrast } from "./postprocess.ts";
@@ -20,11 +22,80 @@ function png(image: Raster, provenance: Provenance) {
   });
 }
 
+type Scene = ReturnType<typeof sceneDepth> &
+  ReturnType<typeof sceneLight> & {
+    vanish: number;
+    foot: number;
+    person: number;
+  };
+
+// Use three different ground rows and favour open space near each third of the frame.
+function figures(background: Raster, scene: Scene) {
+  const image = { ...background, data: background.data.slice() };
+  const { width, height } = image;
+  const { ground, person, foot, vanish, sun, shadowColour } = scene;
+  const rows: number[] = [];
+  for (let y = Math.max(0, vanish + 1); y < height; y++) {
+    for (let x = 0; x < width; x++)
+      if (ground.data[4 * (y * width + x)]) {
+        rows.push(y);
+        break;
+      }
+  }
+  for (const fraction of [0.2, 0.5, 0.8]) {
+    const y = rows[Math.floor(fraction * rows.length)];
+    if (y === undefined) break;
+    const h = (person * (y - vanish)) / (foot - vanish);
+    const target = width * fraction;
+    let centre = -1;
+    for (let x = 0; x < width; x++)
+      if (
+        ground.data[4 * (y * width + x)] &&
+        (centre < 0 || Math.abs(x - target) < Math.abs(centre - target))
+      )
+        centre = x;
+    // Horizontal sections through legs, torso and head. Limit samples even for extreme scales.
+    function section(t: number, draw: (x: number) => void) {
+      const radius =
+        t < 0.5 ? 0.085 : t < 0.84 ? 0.12 : Math.sqrt(Math.max(0, 0.08 ** 2 - (t - 0.92) ** 2));
+      const half = Math.min(width, Math.round(h * radius));
+      for (let dx = -half; dx <= half; dx++)
+        if (t >= 0.5 || half < 2 || Math.abs(dx) > half / 4) draw(dx);
+    }
+    if (sun) {
+      const steps = Math.min(
+        width + height,
+        Math.ceil(h * Math.max(1, Math.abs(sun.x), Math.abs(sun.y))),
+      );
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const row = y + Math.round(t * h * sun.y);
+        if (row < 0 || row >= height) break;
+        section(t, (dx) => {
+          const x = centre + dx + Math.round(t * h * sun.x);
+          const p = 4 * (row * width + x);
+          if (x >= 0 && x < width && ground.data[p] && !scene.shade.data[p])
+            for (let c = 0; c < 3; c++)
+              image.data[p + c] = Math.round(background.data[p + c]! * shadowColour[c]!);
+        });
+      }
+    }
+    for (let i = 0; i < h && i <= y; i++)
+      section(i / h, (dx) => {
+        const x = centre + dx;
+        if (x >= 0 && x < width) setPixel(image, x, y - i, [242, 91, 35, 255]);
+      });
+  }
+  return image;
+}
+
 export async function reviewLayers(
   dir: string,
   approved: Raster,
   background: Raster,
   result: ReturnType<typeof buildLayers>,
+  geometry: Scene,
   provenance: Provenance,
 ) {
   const path = join(dir, "review.png");
@@ -32,7 +103,7 @@ export async function reviewLayers(
     edge = 448;
   const sheet = createRaster(
     columns * edge,
-    Math.ceil((3 + result.pieces.length) / columns) * (edge + 24),
+    Math.ceil((8 + result.pieces.length) / columns) * (edge + 24),
   );
   sheet.data.fill(255);
   function tile(i: number, label: string, image: Raster, contrast = false) {
@@ -50,9 +121,13 @@ export async function reviewLayers(
   tile(0, "Approved", approved);
   tile(1, "Background", background);
   tile(2, "Rebuilt", result.rebuilt);
-  result.pieces.forEach((piece, i) =>
-    tile(i + 3, piece.depth + 1 + " " + piece.name, piece.image, true),
-  );
+  result.pieces.forEach((piece, i) => tile(i + 3, i + 1 + " " + piece.name, piece.image, true));
+  const offset = 3 + result.pieces.length;
+  tile(offset, "Depth", geometry.depth);
+  tile(offset + 1, "Ground", geometry.ground);
+  tile(offset + 2, "Shade", geometry.shade);
+  tile(offset + 3, "Mirror", geometry.mirror);
+  tile(offset + 4, "Scale and sun", figures(result.rebuilt, geometry));
   await Promise.all([
     writeFile(path, png(sheet, provenance)),
     writeFile(path + ".provenance.json", JSON.stringify(provenance, null, 2)),
@@ -68,6 +143,7 @@ export async function stageLayers(
   target: string,
   background: Raster,
   pieces: LayerPiece[],
+  geometry: Scene,
   provenance: Provenance,
   spentUsd: number,
 ) {
@@ -115,8 +191,18 @@ export async function stageLayers(
     width,
     height,
     background: basename(media),
+    depth: add("depth", png(geometry.depth, provenance)),
+    ground: add("ground", png(geometry.ground, provenance)),
+    shade: add("shade", png(geometry.shade, provenance)),
+    mirror: add("mirror", png(geometry.mirror, provenance)),
+    vanish: geometry.vanish,
+    person: geometry.person,
+    foot: geometry.foot,
+    sun: geometry.sun,
+    shadowColour: geometry.shadowColour,
     pieces: pieces.map(({ image, shadow, ...placement }) => ({
       ...placement,
+      depth: geometry.depths[placement.depth]!,
       file: add("piece" + placement.depth, png(image, provenance)),
       ...(shadow && {
         shadow: {
