@@ -4,7 +4,7 @@ import { matteFigure } from "../sheet/matte.ts";
 import { boxBorder, components, medianColour, wholeImageFigure } from "../sheet/slice.ts";
 import { resolveStyle } from "../style.ts";
 import { cropRaster } from "../transform/raster-engine.ts";
-import type { Box, Point } from "../types.ts";
+import type { Box, Point, SceneFault } from "../types.ts";
 import { createRaster, opaqueBox, parseHex, type Raster } from "./raster.ts";
 
 export interface Thing extends Box {
@@ -520,7 +520,7 @@ function shadowOf(
   shade: number[],
   fallback: number[],
   grounded: boolean,
-  faults: string[],
+  faults: SceneFault[],
 ) {
   const { width, height } = approved;
   const reach = Math.max(piece.width, piece.height);
@@ -590,7 +590,11 @@ function shadowOf(
       (bounds.x + bounds.width === mask.width && x + mask.width < width) ||
       (bounds.y + bounds.height === mask.height && y + mask.height < height)
     ) {
-      if (grounded) faults.push(piece.name + ": shadow extends beyond the search area");
+      if (grounded)
+        faults.push({
+          name: "shadow",
+          detail: piece.name + ": shadow extends beyond the search area",
+        });
       return;
     }
   }
@@ -768,18 +772,19 @@ export function buildLayers(
 ) {
   const { width, height } = approved;
   const pieces: LayerPiece[] = [];
-  const faults: string[] = [];
+  const faults: SceneFault[] = [];
+  const failures: string[] = [];
   const occupied = new Uint8Array(width * height);
   const shifts = new Map<string, number>();
   for (const [depth, thing] of [...things.entries()].reverse()) {
     const cutout = cuts.get(thing);
     if (!cutout) {
-      faults.push(thing.name + ": 0 visible pixels");
+      failures.push(thing.name + ": 0 visible pixels");
       continue;
     }
     const { image } = cutout;
     const { x, y, shift, matched } = align(cutout, approved, background, occupied, thing);
-    if (!matched) faults.push(thing.name + ": cannot align with a single shift");
+    if (!matched) failures.push(thing.name + ": cannot align with a single shift");
     shifts.set(thing.name, shift);
     const piece = {
       name: thing.name,
@@ -882,7 +887,14 @@ export function buildLayers(
         }
       const absent = missing[piece.depth]!;
       if (count && removed / count <= 0.03)
-        faults.push(piece.name + ": " + (100 * removed) / count + "% removed from background");
+        faults.push({
+          name: "removal",
+          detail:
+            piece.name +
+            ": " +
+            ((100 * removed) / count).toFixed(2) +
+            " percent removed from background",
+        });
       return {
         name: piece.name,
         shift: shifts.get(piece.name)!,
@@ -890,10 +902,14 @@ export function buildLayers(
       };
     }),
   };
-  function check(name: string, fraction: number, max: number) {
-    if (fraction > max) faults.push(name + ": " + 100 * fraction + "% different");
+  function check(name: SceneFault["name"], fraction: number, max: number, piece?: string) {
+    if (fraction > max)
+      faults.push({
+        name,
+        detail: (piece ? piece + ": " : "") + (100 * fraction).toFixed(2) + " percent different",
+      });
   }
-  for (const piece of metrics.pieces) check(piece.name, piece.difference, 0.05);
+  for (const piece of metrics.pieces) check("piece", piece.difference, 0.05, piece.name);
   check("background", metrics.background, 0.015);
   check("rebuilt", metrics.rebuilt, 0.015);
   // Score the actual edits above. Only the topmost silhouette gets
@@ -916,5 +932,5 @@ export function buildLayers(
       }
     blit(rebuilt, image, x, y);
   }
-  return { visible, pieces, background: restored, rebuilt, faults, metrics };
+  return { visible, pieces, background: restored, rebuilt, failures, faults, metrics };
 }
