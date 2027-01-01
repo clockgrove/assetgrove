@@ -7,3 +7,13 @@ Keep paid parts when proportions, transparency or coverage fail. Check collar co
 Grant declarations update puppet.json under the run lock so the person can keep the paid take and local edits. Convert provenance paths for the destination before marking the parts so the public rig carries no machine paths and its call digest matches the marks.
 
 Ship the same player that arranges the review poses. Its distance parameter drives the world translation and the swing together. In stance the hip follows an arc above a fixed knee and shin so the painted sole stays planted. Foreshorten the swinging thigh to clear the rotating toe. Shade far limbs by compositing translucent black over their paint so browsers without canvas filters show the same depth.
+
+## Standing animals
+
+On synthetic animals the shortest visible leg below the coat measured 80 of 160 px (long legs), 20 of 100 px (short legs) and 15 of 120 px (coat covering the knees). Shortening the second animal's legs left 2 of 82 px. Require some leg and at least half the approved side's visible fraction so a low coat can pass without excusing a buried leg.
+
+All four painted soles lined up in each sound pose. Raising one far hip by 1 and 4 px gave spreads of 1 and 4 px. Allow one pixel for rounding. Require overlapping paint at each joint. A one-pixel coat hole showed over the belly and disappeared over a leg, so count enclosed transparent pixels only where the standing pose exposes them.
+
+For a quadruped, compare the two readers against 8% of the horizontal body crop width. Both see each segment, so a hidden knee on the approved side need not determine the pivot. Average corresponding points in their own crops. Reuse each pair of leg paintings at separate near and far sockets.
+
+The lateral walk lands hind then fore on one side, then the other. The transverse gallop lands both hind feet in succession, then the forefeet in the same side order, then has a flight phase. During contact, move the knee back relative to the body by the distance travelled and fit the upper segment to it. This plants the whole lower painting, including the toe.

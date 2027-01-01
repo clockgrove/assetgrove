@@ -1,6 +1,8 @@
 import { enclosedAreas } from "../animation/holes.ts";
 import { InputError } from "../errors.ts";
-import { opaqueBox, type Raster } from "../image/raster.ts";
+import { bounds, painted, transform, sample, threshold } from "./geometry.ts";
+import { animalChecks } from "./animal-checks.ts";
+import { type Raster } from "../image/raster.ts";
 import {
   layers,
   makeRig,
@@ -10,22 +12,6 @@ import {
   type Point,
   type Rig,
 } from "./runtime.ts";
-
-const threshold = 128;
-function bounds(image: Raster) {
-  const box = opaqueBox(image, undefined, threshold);
-  if (!box) throw new InputError("Empty puppet part");
-  return box;
-}
-function painted(image: Raster, x: number, y: number) {
-  return (
-    x >= 0 &&
-    x < image.width &&
-    y >= 0 &&
-    y < image.height &&
-    (image.data[(Math.floor(y) * image.width + Math.floor(x)) * 4 + 3] ?? 0) >= threshold
-  );
-}
 
 // At the centre of a semicircular cap the chord first equals twice its depth.
 // Read from each end independently so a tapered or offset limb keeps both centres.
@@ -50,20 +36,6 @@ function pinsOf(image: Raster) {
   return { top, bottom };
 }
 
-type Layer = ReturnType<typeof layers>[number];
-function transform(l: Layer, x: number, y: number) {
-  const cos = Math.cos(l.angle) * l.scale,
-    sin = Math.sin(l.angle) * l.scale;
-  return { x: l.x + x * cos - y * sin, y: l.y + x * sin + y * cos };
-}
-function sample(image: Raster, l: Layer, p: Point) {
-  const dx = (p.x - l.x) / l.scale,
-    dy = (p.y - l.y) / l.scale;
-  const cos = Math.cos(l.angle),
-    sin = Math.sin(l.angle);
-  return painted(image, dx * cos + dy * sin, dy * cos - dx * sin);
-}
-
 function standing(rig: Rig, parts: Parts<Raster>) {
   const pose = layers(rig, parts);
   function bottom(part: Limb) {
@@ -84,22 +56,50 @@ function standing(rig: Rig, parts: Parts<Raster>) {
   return { hand, foot, head: pose.find((l) => l.part === "head")! };
 }
 
-export function measure(parts: Parts<Raster>, a: Joints, b: Joints) {
+export function measure(
+  parts: Parts<Raster>,
+  a: Joints,
+  b: Joints,
+  readings?: [Rig["pins"], Rig["pins"]],
+) {
   const warnings: string[] = [];
-  function mean(key: keyof Joints) {
-    const p = a[key],
-      q = b[key];
+  const length = parts.tail ? parts.body.width : parts.body.height;
+  function mean(key: string, p: Point, q: Point) {
     const difference = Math.hypot(p.x - q.x, p.y - q.y);
-    if (difference > parts.body.height * 0.08) warnings.push(`${key} ${difference.toFixed(2)} px`);
+    // Subtracting two scaled fractions can round an exact 8% up.
+    const roundoff = Number.EPSILON * Math.max(length, p.x, p.y, q.x, q.y) * 4;
+    if (difference > length * 0.08 + roundoff) warnings.push(`${key} ${difference.toFixed(2)} px`);
     return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   }
-  const joints = {
-    head: mean("head"),
-    neck: mean("neck"),
-    shoulder: mean("shoulder"),
-    farShoulder: mean("farShoulder"),
-    hip: mean("hip"),
+  function joint(key: keyof Joints) {
+    return mean(key, a[key]!, b[key]!);
+  }
+  const joints: Joints = {
+    head: joint("head"),
+    neck: joint("neck"),
+    shoulder: joint("shoulder"),
+    farShoulder: joint("farShoulder"),
+    hip: joint("hip"),
   };
+  if (readings) {
+    joints.tail = joint("tail");
+    joints.tailPin = joint("tailPin");
+    joints.farHip = joint("farHip");
+    function segment(key: Limb) {
+      const [first, second] = readings!;
+      const top = mean(key + ".top", first[key].top, second[key].top);
+      const bottom = mean(key + ".bottom", first[key].bottom, second[key].bottom);
+      if (bottom.y <= top.y) throw new InputError("Invalid animal limb pins");
+      return { top, bottom };
+    }
+    const rig = makeRig(joints, {
+      arm: segment("arm"),
+      forearm: segment("forearm"),
+      thigh: segment("thigh"),
+      shin: segment("shin"),
+    });
+    return { rig, warnings };
+  }
   const rig = makeRig(joints, {
     arm: pinsOf(parts.arm),
     forearm: pinsOf(parts.forearm),
@@ -170,6 +170,7 @@ export function checks(
   side: Raster,
   sideLegFraction: number,
 ): Fault[] {
+  if (rig.quadruped) return animalChecks(rig, parts, side, sideLegFraction);
   const faults: Fault[] = [];
   const { neck, shoulder, farShoulder, hip } = rig.joints;
   const { body } = parts;

@@ -11,7 +11,15 @@ import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { measure } from "../puppet/measure.ts";
-import { cut, pinImage, pinPrompt, readPins, validPins, sheetPrompt } from "../puppet/stage.ts";
+import {
+  animalPrompt,
+  cut,
+  pinImage,
+  pinPrompt,
+  readPins,
+  validPins,
+  sheetPrompt,
+} from "../puppet/stage.ts";
 import { currentPuppet, stagePuppet } from "../puppet/store.ts";
 import { loadReference, sha256 } from "../request.ts";
 import { PUPPET_READERS, imageCallEstimateUsd } from "../routes.ts";
@@ -35,6 +43,7 @@ interface Args {
   bible: string;
   profile: string;
   held?: string;
+  quadruped?: boolean;
   cap?: number;
   workItem?: string;
   providerScript?: string;
@@ -72,7 +81,9 @@ async function prepare(args: Args, ctx: RunContext) {
     throw new InputError(
       "Choose distinct vision models for routes.puppet-pins-a and routes.puppet-pins-b",
     );
-  const prompt = sheetPrompt(args.held);
+  if (args.quadruped && args.held) throw new InputError("A quadruped cannot hold an object");
+  const prompt = sheetPrompt(args.held, args.quadruped);
+  const question = args.quadruped ? animalPrompt : pinPrompt;
   const jobs = [
     jobOf("sheet", { ...sheet, estimatedCostUsd: imageCallEstimateUsd(sheet, 1) }),
     ...readers,
@@ -82,7 +93,7 @@ async function prepare(args: Args, ctx: RunContext) {
     inputs: ["bible", "profile"],
     hashes: { side: side.sha256 },
     sends: [{ path: join(doc.dir, ref.path), option: "--bible" }],
-    promptText: [prompt, pinPrompt],
+    promptText: [prompt, question],
     jobs,
     capUsd,
     capSource,
@@ -99,6 +110,7 @@ async function prepare(args: Args, ctx: RunContext) {
     side,
     raster,
     prompt,
+    question,
     readers,
     work,
     jobs,
@@ -127,6 +139,7 @@ export const puppetCommand = defineCommand<Args>({
       subject: { type: "string", description: "approved subject id" },
       bible: { type: "string", description: "style bible with the picked side view" },
       profile: { type: "string", description: "target profile" },
+      quadruped: { type: "boolean", description: "four-legged animal with a tail" },
       held: { type: "string", description: "optional object for the near hand" },
       cap: { type: "number", description: "run cost limit in USD" },
       workItem: { type: "string", description: "spend ledger work item" },
@@ -156,6 +169,7 @@ export const puppetCommand = defineCommand<Args>({
       side,
       raster,
       prompt,
+      question,
       readers,
       work,
       jobs,
@@ -192,17 +206,22 @@ export const puppetCommand = defineCommand<Args>({
     });
     const image = await collectCalls(calls, () => caller.image("sheet", prompt, [side]));
     await writeFile(join(runDir, "sheet.png"), image.bytes);
-    const parts = cut(decodeImage(image.bytes), style, !!args.held);
+    const parts = cut(decodeImage(image.bytes), style, !!args.held, args.quadruped);
     const inputs = [side, pinImage(parts.body, "body"), pinImage(parts.head, "head")];
+    if (parts.tail)
+      inputs.push(
+        pinImage(parts.tail, "tail"),
+        ...(["arm", "forearm", "thigh", "shin"] as const).map((key) => pinImage(parts[key], key)),
+      );
     const answers = await collectCalls(calls, () =>
       concurrentCalls(
         readers.map(
           ({ operation }) =>
             async () =>
               readPins(
-                await caller.vision(operation, pinPrompt, inputs, {
+                await caller.vision(operation, question, inputs, {
                   json: true,
-                  accept: validPins,
+                  accept: (text) => validPins(text, !!parts.tail),
                 }),
                 parts,
               ),
@@ -210,7 +229,12 @@ export const puppetCommand = defineCommand<Args>({
       ),
     );
     const [a, b] = [answers[0]!, answers[1]!];
-    const { rig, warnings } = measure(parts, a.joints, b.joints);
+    const { rig, warnings } = measure(
+      parts,
+      a.joints,
+      b.joints,
+      a.pins && b.pins ? [a.pins, b.pins] : undefined,
+    );
     const staged = await stagePuppet(
       runDir,
       rig,
