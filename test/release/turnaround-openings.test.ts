@@ -9,7 +9,7 @@ test("an enclosed arm gap and an open leg gap show the ground", () => {
   const bg = [48, 48, 48] as const;
   const sheet = figures(bg, (x, y) =>
     (x >= 6 && x < 12 && y >= 12 && y < 30) || (x >= 22 && x < 32 && y >= 40)
-      ? bg
+      ? [49, 48, 48]
       : [255, 241, 212],
   );
   const cut = cutTurnaround(sheet, resolveStyle(undefined), { ground: "#303030" });

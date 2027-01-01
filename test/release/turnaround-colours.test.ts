@@ -20,3 +20,15 @@ test("dark and colourful figures keep their colours and silhouette", () => {
     }
   }
 });
+
+test("noisy pinholes and antialiased slits do not reject a dark coat", () => {
+  const bg = [100, 148, 130] as const;
+  const sheet = figures(bg, (x, y) => {
+    if (x === 10 && y === 10) return bg;
+    if (x === 30 && y >= 20 && y < 30) return [92, 136, 119];
+    return [20, 28, 20];
+  });
+  sheet.data[4 * (16 * sheet.width + 16)] = 101;
+  const cut = cutTurnaround(sheet, resolveStyle(undefined), { ground: "#649482" });
+  assert.ok(cut.reasons.every((r) => r.passed));
+});

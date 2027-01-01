@@ -584,7 +584,7 @@ export function cutTurnaround(
     }
     const matted = matteFigure(figure, style, {
       preserveSolidEdges: true,
-      exactIfUniform: options.ground !== undefined,
+      checkGroundOverlap: options.ground !== undefined,
     });
     if (options.ground && figure.usesBackgroundColour) {
       reasons.push({

@@ -13,7 +13,7 @@ Turnarounds from scene photos on the `edit` route keep the photo's look and scen
 
 A turnaround asks for a painted sheet even when the route supports transparency. Reserve white for highlights and keep the ground more than 64 RGB units from white and every palette colour. This allows 24 units of paint drift plus the slicer's 40. Rank safe muted colours against palette and photos as for stills. If none fit, use the most distant sample on a six-level RGB grid.
 
-Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Flat gaps stay open because paint identical to the ground cannot be distinguished from an opening. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
+Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Compare the median inside an opening, excluding its rim, with the ground. Allow the border’s 99th percentile RGB distance or one step for rounding, whichever is larger. Narrow gaps may show only ground or blends with nearby colours. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 
