@@ -50,6 +50,8 @@ async function prepare(args: Args, ctx: RunContext) {
     loadProfile(args.profile),
     providerSet(args.providerScript, ctx),
   ]);
+  const bible = styleBibleOf(doc);
+  const style = resolveStyle(profile.value.style, bible.palette);
   const lock = doc.data.identities[args.subject];
   const approved = [lock?.turnaround, ...(lock?.references ?? [])];
   const ref = doc.data.anchors.positive.find(
@@ -90,6 +92,8 @@ async function prepare(args: Args, ctx: RunContext) {
   });
   return {
     doc,
+    bible,
+    style,
     profile,
     providers,
     side,
@@ -143,8 +147,21 @@ export const puppetCommand = defineCommand<Args>({
     return { ...stored, fields: { ...stored.fields, ...staged }, human: summary(staged) };
   },
   async run(args, ctx) {
-    const { doc, profile, providers, side, raster, prompt, readers, work, jobs, capUsd, version } =
-      await prepare(args, ctx);
+    const {
+      doc,
+      bible,
+      style,
+      profile,
+      providers,
+      side,
+      raster,
+      prompt,
+      readers,
+      work,
+      jobs,
+      capUsd,
+      version,
+    } = await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
     const perCall = withPolicyCalls(
       work,
@@ -175,7 +192,7 @@ export const puppetCommand = defineCommand<Args>({
     });
     const image = await collectCalls(calls, () => caller.image("sheet", prompt, [side]));
     await writeFile(join(runDir, "sheet.png"), image.bytes);
-    const parts = cut(decodeImage(image.bytes), resolveStyle(profile.value.style), !!args.held);
+    const parts = cut(decodeImage(image.bytes), style, !!args.held);
     const inputs = [side, pinImage(parts.body, "body"), pinImage(parts.head, "head")];
     const answers = await collectCalls(calls, () =>
       concurrentCalls(
@@ -209,7 +226,7 @@ export const puppetCommand = defineCommand<Args>({
           calls,
           prompt,
           { subject: args.subject, held: args.held },
-          styleBibleOf(doc),
+          bible,
           profile.value,
           undefined,
           doc.dir,

@@ -34,7 +34,7 @@ async function setup() {
     b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
   });
   const profile = join(w.dir, "profile.json");
-  await writeFile(profile, JSON.stringify(w.profile));
+  await writeFile(profile, JSON.stringify({ ...w.profile, style: { color: { rule: "palette" } } }));
   const providerScript = fileURLToPath(new URL("../fixtures/puppet-script.ts", import.meta.url));
   approve(providerScript);
   const args = { subject: "fern", profile, bible, held: "cup", runs: w.runsDir };
@@ -83,6 +83,49 @@ test("puppet retries only the malformed reading and accepts zero visible leg", a
   assert.equal(
     (await cli(["pick", "--run", resumed.runDir, "--target", join(w.dir, "unlicensed")])).code,
     7,
+  );
+  const outputGrant = {
+    license: "LicenseRef-studio",
+    plan: "studio",
+    commercial: true,
+    relabel: true,
+  };
+  for (const key of ["a", "b"]) {
+    const operation = "puppet-pins-" + key;
+    const model = "reader-" + key;
+    writeSettings({
+      routes: { [operation]: { provider: "scripted", model, estimatedCostUsd: 0.11, outputGrant } },
+    });
+    const declared = await run(
+      "runs",
+      "declare-grant",
+      resumed.runDir,
+      "--route",
+      "scripted:" + operation + ":" + model,
+      "--by",
+      "Example",
+    );
+    assert.equal(declared.updated, 1);
+  }
+  const target = join(w.dir, "licensed");
+  await run(
+    "pick",
+    "--candidate",
+    "c1",
+    "--run",
+    resumed.runDir,
+    "--target",
+    target,
+    ...resumed.faults.flatMap((f: { name: string }) => ["--accept-fault", f.name]),
+  );
+  const { provenance } = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
+  assert.deepEqual(provenance.requestIds, saved.provenance.requestIds);
+  assert.equal(
+    provenance.calls.filter(
+      (c: { outputGrantDeclaration?: { by: string } }) =>
+        c.outputGrantDeclaration?.by === "Example",
+    ).length,
+    2,
   );
 });
 
@@ -155,6 +198,10 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   const rig = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
   assert.equal(rig.lengths.thigh, 55);
   assert.equal(rig.provenance.calls.length, 3);
+  assert.ok(
+    rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),
+  );
+  for (const ref of rig.provenance.referenceLicenses) assert.equal(ref.path, undefined);
   assert.equal(rig.provenance.license, w.profile.license);
   assert.equal(rig.provenance.outputGrant.commercial, true);
   for (const file of Object.values<string>(rig.images)) {

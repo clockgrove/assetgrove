@@ -6,6 +6,7 @@ import { InputError } from "../errors.ts";
 import { decodePng, encodePng, type Raster } from "../image/raster.ts";
 import { readJson } from "../json.ts";
 import { writeAtomic } from "../library/write.ts";
+import { targetPaths } from "../machine-identity.ts";
 import { puppetPreview } from "../previews.ts";
 import { sha256 } from "../request.ts";
 import { acquireRunLock } from "../runs/lock.ts";
@@ -45,7 +46,8 @@ const names = (held: boolean): (keyof Parts<Raster>)[] => [
   ...(held ? ["held" as const] : []),
 ];
 
-export const isPuppetRun = (dir: string) => existsSync(join(dir, "puppet.json"));
+export const PUPPET_FILE = "puppet.json";
+export const isPuppetRun = (dir: string) => existsSync(join(dir, PUPPET_FILE));
 
 function inspect(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster) {
   const { rig, warnings, sideLegFraction } = state;
@@ -72,7 +74,7 @@ async function save(dir: string, state: Puppet, parts: Parts<Raster>, side: Rast
     writeAtomic(result.animation, animation(state.rig, parts)),
   ]);
   await writeAtomic(
-    join(dir, "puppet.json"),
+    join(dir, PUPPET_FILE),
     JSON.stringify({ ...state, reviewHash: sha256(picture) }, null, 2),
   );
   return { ...result, previews: [puppetPreview(dir)] };
@@ -102,10 +104,13 @@ export async function stagePuppet(
   );
 }
 
+export async function readPuppet(dir: string) {
+  const { value: state } = await readJson<Puppet & { reviewHash: string }>(join(dir, PUPPET_FILE));
+  return state;
+}
+
 async function load(dir: string) {
-  const { value: state } = await readJson<Puppet & { reviewHash: string }>(
-    join(dir, "puppet.json"),
-  );
+  const state = await readPuppet(dir);
   const images = names(state.held);
   const [side, ...bytes] = await Promise.all(
     ["side", ...images].map((key) => readFile(join(dir, key + ".png"))),
@@ -156,8 +161,9 @@ export async function puppetPick(args: {
   const { state, images, bytes, result, labels } = await checked(run);
   const current = await readCurrentProfile(state.profilePath, target, undefined);
   const { profile, record } = pickProfile(state.profile, current, run);
-  const provenance = requireLicensable(profile, state.provenance);
-  if (record) provenance.currentProfile = record;
+  const licensed = requireLicensable(profile, state.provenance);
+  if (record) licensed.currentProfile = record;
+  const provenance = targetPaths(licensed, target, target);
   const acceptFault = args.acceptFault ?? [];
   const faults = result.faults.map((f) => f.name);
   if (acceptFault.some((name) => !faults.includes(name)))
