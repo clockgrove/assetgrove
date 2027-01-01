@@ -84,14 +84,14 @@ Coordinates are pixels from the top left, right and down positive. The body star
 
 | Field                            | Meaning                                                                                                       |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held, tail, armBlend or thighBlend             |
+| `images`                         | PNG paths for head, open, body, arm, forearm, thigh, shin and optional held, tail, armBlend or thighBlend     |
 | `joints`                         | Shared frame points neck, shoulder, elbow, hand, hip, knee, foot and farShoulder. Animals add farHip and tail |
 | `pins`                           | Each limb segment’s two joints in the same frame                                                              |
 | `lengths`                        | Distances between the pins for arm, forearm, thigh and shin                                                   |
 | `stride`                         | World pixels travelled in a complete walking cycle                                                            |
-| `runStride`                      | Gallop distance for a quadruped or the shortened cycle distance under a long garment                                             |
-| `skirt`                          | Optional human hem height and leg swing factor for a long garment |
-| `coat`                           | Optional animal trunk columns that bound the feathered leg images |
+| `runStride`                      | Gallop distance for a quadruped or the shortened cycle distance under a long garment                          |
+| `skirt`                          | Optional human hem height and leg swing factor for a long garment                                             |
+| `coat`                           | Optional animal trunk columns that bound the feathered leg images                                             |
 | `paws`                           | Animal ground level and painted outlines of the hind and front paws                                           |
 | `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride                  |
 | `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                          |
