@@ -2,11 +2,11 @@
 
 ## Light and weather sets
 
-Each named edit starts from the picked version so a bad edit cannot shift later ones. The author marks lettering because a prompt cannot guarantee spelling. Check layout before restoring those pixels so a bright text patch in a dark scene does not create a false edge. Only equal dimensions reach pick, and only a passing layout score reaches the batch pick file.
+Start each named edit from the picked scene so drift cannot accumulate. Scale edits within the shared aspect ratio tolerance to the source dimensions. Drop other shapes because stretching them would move landmarks.
 
-Keep the picked candidate’s transform steps on every version. After measuring layout, apply the same palette operation as a still change and append its step. Restore lettering last so mapping cannot repaint protected pixels. The profile supplies the palette first, then the style bible. A retry’s palette image only guides the provider.
+Keep the source transform steps and append the still edit’s palette step. The profile supplies the palette first, then the style bible. A retry’s palette image only guides the provider. Restore marked lettering last so palette mapping cannot repaint it.
 
-Cosine distance between horizontal and vertical gradients of a 24 by 24 grid of mean premultiplied RGBA values discounts exposure and fine detail. Smaller axes keep their native resolution. On six real scene and sign fixtures, cooling and dimming with rain scored at most 0.01367. Adding a horizontal shift of one sixteenth of the width scored at least 0.33905. The cutoff splits that gap equally (`test/release/weather-layout.test.ts`). This screen can miss small local changes and flag strong shadows. On a painted farm stand, dusk scored 0.082, rain 0.069 and thick snow 0.221 with the layout unchanged in all three. So a high score flags the picture for a person instead of discarding it.
+Compare the finished version with the source through vision. Darkness and precipitation change edges even when every object stays put. Batch only versions with unchanged objects, framing and words. Keep changed and unjudged edits for individual review with a side-by-side preview because a failed or mistaken judgment should never waste a paid edit.
 
 ## Style recipes are opt-in hand-off snapshots
 

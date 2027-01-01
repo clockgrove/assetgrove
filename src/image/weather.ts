@@ -1,48 +1,7 @@
-import type { Box } from "../types.ts";
+import { z } from "zod";
+import type { Caller } from "../calls.ts";
+import type { Box, LoadedReference } from "../types.ts";
 import type { Raster } from "./raster.ts";
-
-// Average before differencing so fine texture and individual rain streaks contribute little.
-// Keep the two directions separate and use premultiplied colour to ignore invisible RGB.
-function edges({ width, height, data }: Raster) {
-  const w = Math.min(width, 24),
-    h = Math.min(height, 24);
-  const cells = new Float64Array(w * h * 4);
-  const counts = new Uint32Array(w * h);
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const cell = Math.floor((y * h) / height) * w + Math.floor((x * w) / width);
-      counts[cell]!++;
-      const p = (y * width + x) * 4;
-      const alpha = data[p + 3]!;
-      for (let c = 0; c < 3; c++) cells[cell * 4 + c]! += (data[p + c]! * alpha) / 255;
-      cells[cell * 4 + 3]! += alpha;
-    }
-  const result: number[] = [];
-  for (let i = 0; i < cells.length; i++) {
-    const cell = Math.floor(i / 4);
-    cells[i]! /= counts[cell]!;
-    if (cell % w) result.push(cells[i]! - cells[i - 4]!);
-    if (cell >= w) result.push(cells[i]! - cells[i - 4 * w]!);
-  }
-  return result;
-}
-
-/** Cosine distance ignores uniform changes of exposure. Compare only equal-sized rasters. */
-export function layoutDrift(source: Raster, edited: Raster) {
-  const a = edges(source),
-    b = edges(edited);
-  let aa = 0,
-    bb = 0,
-    ab = 0;
-  for (const [i, x] of a.entries()) {
-    const y = b[i]!;
-    aa += x * x;
-    bb += y * y;
-    ab += x * y;
-  }
-  if (!aa || !bb) return aa === bb ? 0 : 1;
-  return Math.max(0, 1 - ab / Math.sqrt(aa * bb));
-}
 
 export function restoreWords(source: Raster, edited: Raster, boxes: Box[]) {
   for (const { x, y, width, height } of boxes) {
@@ -53,6 +12,34 @@ export function restoreWords(source: Raster, edited: Raster, boxes: Box[]) {
   }
 }
 
-// Midpoint between the worst unchanged scene and the closest shifted scene, measured as in
-// weather-layout.test.ts on the full-size scenes of test/fixtures/turnaround-subject.
-export const MAX_LAYOUT_DRIFT = (0.013665659993057355 + 0.33905894596017183) / 2;
+const question = `Compare image 1 (source) and image 2 (finished version) for switching between them in a game.
+Check fixed landmarks against the frame edges. Has the whole scene shifted, however slightly, even 1% of its width?
+List what moved, vanished or was added, including small objects and their locations.
+Treat the sun becoming a moon, stars, rain, snow, wet ground, lit windows and lamps as light and weather. Ignore those and changes in brightness, colour and shadows when listing changes.
+Does every painted word still read exactly the same? If there are no words in either picture, answer true.
+Return only JSON: {"shifted":boolean,"changes":string[],"wordsMatch":boolean}. Use an empty array for no object changes.`;
+
+const comparison = z.strictObject({
+  shifted: z.boolean(),
+  changes: z.array(z.string().trim().min(1)),
+  wordsMatch: z.boolean(),
+});
+
+export async function compareWeather(
+  caller: Caller,
+  source: LoadedReference,
+  version: LoadedReference,
+) {
+  try {
+    const text = await caller.vision("vision", question, [source, version], {
+      json: true,
+      requireComplete: true,
+    });
+    return comparison.parse(
+      JSON.parse(text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1")),
+    );
+  } catch {
+    // A paid edit remains available for individual review even if vision fails.
+    return null;
+  }
+}

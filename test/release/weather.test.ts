@@ -18,7 +18,13 @@ import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 
 async function setup(
   t: TestContext,
-  options: { nested?: boolean; origin?: unknown; paid?: boolean; crash?: boolean } = {},
+  options: {
+    nested?: boolean;
+    origin?: unknown;
+    paid?: boolean;
+    crash?: boolean;
+    verdict?: "shift" | "words" | "invalid" | "error" | "resize";
+  } = {},
 ) {
   const project = tempProject();
   t.after(() => project.close());
@@ -55,11 +61,19 @@ import {decodeImage,encodePng,createRaster} from ${JSON.stringify(new URL("../..
 export default {
 paid:${!!options.paid},
 promptPolicy:()=>{appendFileSync("policy","called");return {answer:{type:"boolean",probability:0}}},
-vision:()=>({text:"{}"}),
+vision:({images})=>{
+ const [source,finished]=images.map(i=>decodeImage(i.bytes));
+ const mode=${JSON.stringify(options.verdict)};
+ if(mode==="error") throw Error("comparison unavailable");
+ if(mode==="invalid") return {text:"{}"};
+ if(images.length!==2 || source.data[0]!==200 || finished.data[36]!==200 || finished.width!==8 || finished.height!==8) throw Error("wrong comparison inputs");
+ return {text:JSON.stringify({shifted:mode==="shift",wordsMatch:mode!=="words",changes:finished.data[0]===10?["gate vanished"]:[]})};
+},
 image:({prompt,references})=>{
  const source=decodeImage(references[0].bytes);
  const palette=references[1] && decodeImage(references[1].bytes);
  appendFileSync("edits",JSON.stringify([prompt,palette?.data[0]])+"\\n");
+ if(${options.verdict === "resize"}) return {images:[{bytes:encodePng(createRaster(51,50)),mediaType:"image/png"}]};
  const out=prompt.includes("snow")?createRaster(7,8):createRaster(8,8);
  for(let i=0;i<out.data.length;i++) out.data[i]=i%4===3?255:source.data[prompt.includes("rain")&&!palette?i^16:i]/(palette?4:prompt.includes("moonlight")?5:2);
  if(${!!options.crash}) PNG.sync.read=function versionDecoder(){throw new RangeError()};
@@ -129,6 +143,11 @@ test("a version flagged for its layout is kept for a person and can be picked on
   assert.equal(set["pickFile"], undefined);
   const [wet] = set["results"] as { runDir: string; review: string }[];
   assert.equal(wet!.review, "layout");
+  const run = JSON.parse(await readFile(join(wet!.runDir, "run.json"), "utf8"));
+  const [reason] = run.candidates[0].reasons;
+  assert.equal(reason.source, "vision");
+  assert.ok(reason.reason.includes("gate vanished"));
+  assert.deepEqual((await jsonReport(set)).results[0].comparison.changes, ["gate vanished"]);
   await cli("pick", "--run", wet!.runDir, "--candidate", "c1", "--target", project.dir);
   assert.ok(await readFile(file("assets/scene-wet.png")));
 });
@@ -231,4 +250,49 @@ test("weather resumes a crashed version without another edit", async (t) => {
   assert.match(await readFile(join(doc.runDir, doc.crashes[0].file), "utf8"), /versionDecoder/);
   await cli(...args);
   assert.equal((await readFile(file("edits"), "utf8")).trim().split("\n").length, 1);
+});
+
+async function jsonReport(set: Record<string, unknown>) {
+  return JSON.parse(await readFile(join(String(set["runDir"]), "versions.json"), "utf8"));
+}
+
+for (const verdict of ["shift", "words", "invalid", "error"] as const)
+  test(`weather holds back a finished edit on ${verdict}`, async (t) => {
+    const { cli, vary } = await setup(t, { verdict });
+    const set = await cli(...vary, "--only", "dim");
+    const [result] = (await jsonReport(set)).results;
+    assert.equal(set["pickFile"], undefined);
+    assert.ok(await readFile(join(result.runDir, "c1.png")));
+    if (verdict === "shift" || verdict === "words") {
+      assert.equal(result.review, "layout");
+      assert.equal(result.comparison.shifted, verdict === "shift");
+      assert.equal(result.comparison.wordsMatch, verdict !== "words");
+    } else {
+      assert.equal(result.review, "not compared");
+      assert.equal(result.comparison, null);
+    }
+  });
+
+test("weather scales a matching ratio before restoring words and comparing both pictures", async (t) => {
+  const { cli, vary } = await setup(t, { verdict: "resize" });
+  const set = await cli(...vary, "--only", "dim");
+  const [result] = (await jsonReport(set)).results;
+  assert.ok(set["pickFile"]);
+  assert.deepEqual(result.comparison, { shifted: false, changes: [], wordsMatch: true });
+  const preview = decodeImage(await readFile(result.preview));
+  assert.deepEqual([preview.width, preview.height], [16, 8]);
+  assert.deepEqual(getPixel(preview, 1, 1), getPixel(preview, 9, 1));
+  assert.equal(getPixel(preview, 8, 0)[3], 0);
+});
+
+test("weather forecasts a comparison for each selected name", async (t) => {
+  const { cli, vary } = await setup(t);
+  for (const [args, count] of [
+    [[], 4],
+    [["--only", "dim"], 1],
+  ] as const) {
+    const dry = await cli(...vary, ...args, "--dry-run");
+    const jobs = dry["jobs"] as { operation: string; count: number }[];
+    assert.equal(jobs.find((j) => j.operation === "vision")?.count, count);
+  }
 });

@@ -21,8 +21,10 @@ import {
 } from "../candidate-error.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
-import { layoutDrift, MAX_LAYOUT_DRIFT, restoreWords } from "../image/weather.ts";
+import { decodeImage, encodePng, sizedTo } from "../image/raster.ts";
+import { sameShape } from "../image/masked-edit.ts";
+import { sideBySide } from "../postprocess.ts";
+import { compareWeather, restoreWords } from "../image/weather.ts";
 import { parseJsonFile } from "../json.ts";
 import { loadAsset, locateAsset } from "../library/actions.ts";
 import { reviewAssetId } from "../library/relations.ts";
@@ -32,7 +34,7 @@ import { type RunRecord, type StagedCandidate, writeRun } from "../loop.ts";
 import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
 import type { ProviderSet } from "../providers/index.ts";
 import { bindProvenance } from "../provenance-binding.ts";
-import { loadReference, sha256 } from "../request.ts";
+import { loadReference, partReference, sha256 } from "../request.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import type { Provenance } from "../types.ts";
 import { classify, refusal } from "./result.ts";
@@ -142,7 +144,9 @@ export async function makeWeather(
   const results: {
     name: string;
     asset?: string;
-    drift?: number;
+    comparison?: Awaited<ReturnType<typeof compareWeather>>;
+    preview?: string;
+    reason?: string;
     runDir?: string;
     failed?: string;
     review?: string;
@@ -183,18 +187,15 @@ export async function makeWeather(
     try {
       const raw = decodeImage(image.bytes);
       const { width, height } = raw;
-      if (width !== before.width || height !== before.height) {
-        errors.push(name + ": wrong size " + width + "x" + height);
+      if (!sameShape(before, raw)) {
+        errors.push(name + ": wrong aspect ratio " + width + "x" + height);
         results.push({ name, failed: "size", width, height });
         continue;
       }
-      step = "version layout comparison";
-      const drift = layoutDrift(before, raw);
-      // Snow or hard shadows can score like a moved scene, so a person decides from the picture.
-      const moved = drift > MAX_LAYOUT_DRIFT;
       step = "version styling";
-      const styled = set.style && styleEdit(raw, set.style);
-      const edited = styled?.raster ?? raw;
+      const scaled = sizedTo(raw, before);
+      const styled = set.style && styleEdit(scaled, set.style);
+      const edited = styled?.raster ?? scaled;
       const steps = [...(candidate.provenance.steps ?? [])];
       if (styled) steps.push(styled.step);
       step = "word restoration";
@@ -203,6 +204,25 @@ export async function makeWeather(
       step = "version output preparation";
       const digitalSourceType = modelEditSourceType(candidate.provenance.digitalSourceType);
       const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
+      step = "version layout comparison";
+      const original = references[0]!;
+      const comparison = await compareWeather(
+        caller,
+        original,
+        partReference({ role: "finished version", path: "c1.png", bytes }, original),
+      );
+      const passed =
+        comparison !== null &&
+        !comparison.shifted &&
+        comparison.wordsMatch &&
+        !comparison.changes.length;
+      const reason = comparison
+        ? [
+            comparison.shifted ? "whole scene shifted" : "whole scene aligned",
+            ...comparison.changes,
+            comparison.wordsMatch ? "painted words match" : "painted words differ",
+          ].join("; ")
+        : "not compared";
       const calls = caller.records;
       const promptPolicy = currentPromptPolicy(work.promptPolicy);
       const provenance: Provenance = bindProvenance(
@@ -215,7 +235,7 @@ export async function makeWeather(
           ...(promptPolicy && { promptPolicy }),
           prompt,
           seed,
-          parameters: { words, drift, threshold: MAX_LAYOUT_DRIFT },
+          parameters: { words, width, height, comparison },
           models: [...new Set(calls.map((c) => c.model))],
           route: calls.map((c) => c.route).join(" + "),
           requestIds: calls.map((c) => c.requestId),
@@ -236,6 +256,8 @@ export async function makeWeather(
       const runDir = join(dir, runId);
       await mkdir(runDir, { recursive: true });
       await writeFile(join(runDir, "c1.png"), bytes);
+      const preview = join(runDir, "compare.png");
+      await writeFile(preview, encodePng(sideBySide([before, edited])));
       await writeRun(runDir, {
         runId,
         runDir,
@@ -250,7 +272,8 @@ export async function makeWeather(
         ...(run.profileDir && { profileDir: run.profileDir }),
         bibleVersion: run.bibleVersion,
         capUsd: work.capUsd,
-        estimateUsd: providers.routes["edit"]!.estimatedCostUsd,
+        estimateUsd:
+          providers.routes["edit"]!.estimatedCostUsd + providers.routes["vision"]!.estimatedCostUsd,
         spentUsd: provenance.costUsd ?? 0,
         requested: 1,
         filtered: 0,
@@ -268,17 +291,25 @@ export async function makeWeather(
             reasons: [
               {
                 check: "layout",
-                source: "deterministic",
-                passed: !moved,
-                reason: "drift " + drift,
-                ...(moved && { shadow: true }),
+                source: "vision",
+                passed,
+                reason,
+                ...(!passed && { shadow: true }),
               },
             ],
           },
         ],
       });
-      if (!moved) batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
-      results.push({ name, asset, drift, runDir, ...(moved && { review: "layout" }) });
+      if (passed) batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
+      results.push({
+        name,
+        asset,
+        comparison,
+        reason,
+        preview,
+        runDir,
+        ...(!passed && { review: comparison ? "layout" : "not compared" }),
+      });
     } catch (error) {
       if (!isCandidateCrash(error)) throw error;
       const crash = await recordCrash(dir, index + 1, step, error, caller.records);
@@ -294,7 +325,6 @@ export async function makeWeather(
     versions,
     results,
     errors,
-    threshold: MAX_LAYOUT_DRIFT,
     spentUsd: budget.spentUsd,
   };
   await writeFile(join(dir, "versions.json"), JSON.stringify(fields, null, 2) + "\n");
@@ -304,7 +334,7 @@ export async function makeWeather(
     ...results.flatMap((r) =>
       r.runDir
         ? [
-            `${r.name}: ${r.runDir}${r.review ? " (the layout may have moved: look, then pick it on its own)" : ""}`,
+            `${r.name}: ${r.runDir} — ${r.reason} (${r.preview})${r.review ? " — review and pick individually" : ""}`,
           ]
         : [],
     ),
