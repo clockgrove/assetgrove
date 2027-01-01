@@ -22,18 +22,23 @@ function png(image: Raster, provenance: Provenance) {
   });
 }
 
-type Scene = ReturnType<typeof sceneDepth> &
-  ReturnType<typeof sceneLight> & {
-    vanish: number;
-    foot: number;
-    person: number;
-  };
+type Perspective = ReturnType<typeof sceneDepth> & {
+  vanish: number;
+  foot: number;
+  person: number;
+};
+
+type Scene = ReturnType<typeof sceneLight> & {
+  mirror: Raster;
+  perspective: Perspective | undefined;
+};
 
 // Use three different ground rows and favour open space near each third of the frame.
 function figures(background: Raster, scene: Scene) {
   const image = { ...background, data: background.data.slice() };
   const { width, height } = image;
-  const { ground, person, foot, vanish, sun, shadowColour } = scene;
+  const { ground, person, foot, vanish } = scene.perspective!;
+  const { sun, shadowColour } = scene;
   const rows: number[] = [];
   for (let y = Math.max(0, vanish + 1); y < height; y++) {
     for (let x = 0; x < width; x++)
@@ -103,7 +108,7 @@ export async function reviewLayers(
     edge = 448;
   const sheet = createRaster(
     columns * edge,
-    Math.ceil((8 + result.pieces.length) / columns) * (edge + 24),
+    Math.ceil(((geometry.perspective ? 8 : 5) + result.pieces.length) / columns) * (edge + 24),
   );
   sheet.data.fill(255);
   function tile(i: number, label: string, image: Raster, contrast = false) {
@@ -122,12 +127,14 @@ export async function reviewLayers(
   tile(1, "Background", background);
   tile(2, "Rebuilt", result.rebuilt);
   result.pieces.forEach((piece, i) => tile(i + 3, i + 1 + " " + piece.name, piece.image, true));
-  const offset = 3 + result.pieces.length;
-  tile(offset, "Depth", geometry.depth);
-  tile(offset + 1, "Ground", geometry.ground);
-  tile(offset + 2, "Shade", geometry.shade);
-  tile(offset + 3, "Mirror", geometry.mirror);
-  tile(offset + 4, "Scale and sun", figures(result.rebuilt, geometry));
+  let offset = 3 + result.pieces.length;
+  if (geometry.perspective) {
+    tile(offset++, "Depth", geometry.perspective.depth);
+    tile(offset++, "Ground", geometry.perspective.ground);
+  }
+  tile(offset++, "Shade", geometry.shade);
+  tile(offset++, "Mirror", geometry.mirror);
+  if (geometry.perspective) tile(offset, "Scale and sun", figures(result.rebuilt, geometry));
   await Promise.all([
     writeFile(path, png(sheet, provenance)),
     writeFile(path + ".provenance.json", JSON.stringify(provenance, null, 2)),
@@ -187,28 +194,31 @@ export async function stageLayers(
     writes.push(writeFile(join(runDir, name), data));
     return name;
   }
+  const { perspective } = geometry;
   const scene = {
     width,
     height,
     background: basename(media),
-    depth: add("depth", png(geometry.depth, provenance)),
-    ground: add("ground", png(geometry.ground, provenance)),
+    ...(perspective && {
+      depth: add("depth", png(perspective.depth, provenance)),
+      ground: add("ground", png(perspective.ground, provenance)),
+      vanish: perspective.vanish,
+      person: perspective.person,
+      foot: perspective.foot,
+    }),
     shade: add("shade", png(geometry.shade, provenance)),
     mirror: add("mirror", png(geometry.mirror, provenance)),
-    vanish: geometry.vanish,
-    person: geometry.person,
-    foot: geometry.foot,
     sun: geometry.sun,
     shadowColour: geometry.shadowColour,
-    pieces: pieces.map(({ image, shadow, ...placement }) => ({
+    pieces: pieces.map(({ image, shadow, depth, ...placement }) => ({
       ...placement,
-      depth: geometry.depths[placement.depth]!,
-      file: add("piece" + placement.depth, png(image, provenance)),
+      ...(perspective && { depth: perspective.depths[depth]! }),
+      file: add("piece" + depth, png(image, provenance)),
       ...(shadow && {
         shadow: {
           x: shadow.x,
           y: shadow.y,
-          file: add("shadow" + placement.depth, png(shadow.image, provenance)),
+          file: add("shadow" + depth, png(shadow.image, provenance)),
         },
       }),
     })),

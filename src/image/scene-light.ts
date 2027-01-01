@@ -1,16 +1,21 @@
 import { components } from "../sheet/slice.ts";
-import type { LayerPiece, Thing } from "./layers.ts";
+import { shadowMargin, type LayerPiece, type Thing } from "./layers.ts";
 import { createRaster, type Raster } from "./raster.ts";
 
 // Estimate the edit bias on the same surface used to measure attenuation.
 // A median per channel also handles a colour cast in the cleared plate.
-function correctedPlate(approved: Raster, plate: Raster, ground: Raster, visible: Uint8Array) {
+function correctedPlate(
+  approved: Raster,
+  plate: Raster,
+  ground: Raster | undefined,
+  visible: Uint8Array,
+) {
   const data = plate.data.slice();
   for (let c = 0; c < 3; c++) {
     const bins = new Uint32Array(511);
     let count = 0;
     for (let p = 0; p < visible.length; p++) {
-      if (visible[p] || !ground.data[4 * p]) continue;
+      if (visible[p] || (ground && !ground.data[4 * p])) continue;
       const i = 4 * p + c;
       bins[255 + data[i]! - approved.data[i]!]!++;
       count++;
@@ -25,13 +30,18 @@ function correctedPlate(approved: Raster, plate: Raster, ground: Raster, visible
   return { ...plate, data };
 }
 
-function darkened(approved: Raster, plate: Raster, ground: Raster, visible: Uint8Array) {
+function darkened(
+  approved: Raster,
+  plate: Raster,
+  ground: Raster | undefined,
+  visible: Uint8Array,
+) {
   const mask = new Uint8Array(visible.length);
   const a = approved.data;
   const b = plate.data;
   for (let p = 0; p < mask.length; p++) {
     const i = 4 * p;
-    if (visible[p] || !ground.data[i]) continue;
+    if (visible[p] || (ground && !ground.data[i])) continue;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
     if (loss < Math.max(18, light * 0.1)) continue;
@@ -40,8 +50,9 @@ function darkened(approved: Raster, plate: Raster, ground: Raster, visible: Uint
   return mask;
 }
 
-function touchesFoot(pixels: number[], width: number, piece: LayerPiece, base: number) {
-  const margin = Math.max(2, Math.ceil(piece.height / 20));
+function touchesFoot(pixels: number[], frame: Raster, piece: LayerPiece, base: number) {
+  const { width } = frame;
+  const margin = shadowMargin(frame, piece.height / 20);
   return pixels.some((p) => {
     const x = p % width;
     return (
@@ -59,7 +70,7 @@ function clipped(
   height: number,
   visible: Uint8Array,
   owner: number,
-  ground: Raster,
+  ground: Raster | undefined,
 ) {
   return pixels.some((p) => {
     const x = p % width;
@@ -67,7 +78,7 @@ function clipped(
     for (let dy = -width; dy <= width; dy += width)
       for (let dx = -1; dx <= 1; dx++) {
         const other = visible[p + dy + dx];
-        if (other !== owner && (other || !ground.data[4 * (p + dy + dx)])) return true;
+        if (other !== owner && (other || (ground && !ground.data[4 * (p + dy + dx)]))) return true;
       }
     return false;
   });
@@ -118,10 +129,11 @@ function midpoint(pixels: number[], width: number, line: number, column: boolean
 export function sceneLight(
   approved: Raster,
   rawPlate: Raster,
-  ground: Raster,
+  ground: Raster | undefined,
   pieces: LayerPiece[],
   things: Thing[],
   visible: Uint8Array,
+  light: "one" | "several" | "none" | undefined,
 ) {
   const { width, height } = approved;
   const shade = createRaster(width, height);
@@ -139,7 +151,7 @@ export function sceneLight(
     heightSquared = 0;
   for (const { pixels, box } of components(mask, { x: 0, y: 0, width, height }, width)) {
     if (pixels.length < 3) continue;
-    const owners = casters.filter(({ piece, base }) => touchesFoot(pixels, width, piece, base));
+    const owners = casters.filter(({ piece, base }) => touchesFoot(pixels, approved, piece, base));
     if (!owners.length) continue;
     const { piece, base } = owners[0]!;
     const h = base - piece.y;
@@ -150,7 +162,7 @@ export function sceneLight(
     const down = box.y + box.height - 1 - base;
     // A rim spreads on both sides of the foot. Require a projection
     // outside the contact zone, or a clear extension toward the viewer.
-    const margin = Math.max(2, Math.ceil(h / 20));
+    const margin = shadowMargin(approved, h / 20);
     if (
       Math.max(left, right, up, down) <= margin ||
       (left > 0 &&
@@ -197,11 +209,19 @@ export function sceneLight(
     heightY += h * dy;
     heightSquared += h * h;
   }
+  const length = Math.hypot(heightX, heightY);
+  const consistent =
+    light === "one" &&
+    length > 0 &&
+    [...casts.values()].every(
+      ({ dx, dy }) =>
+        dx * heightX + dy * heightY >= Math.cos(Math.PI / 6) * Math.hypot(dx, dy) * length,
+    );
   const factor = (c: number) => (lit[c] ? shaded[c]! / lit[c]! : 1);
   const shadowColour: [number, number, number] = [factor(0), factor(1), factor(2)];
   return {
     shade,
     shadowColour,
-    ...(heightSquared && { sun: { x: heightX / heightSquared, y: heightY / heightSquared } }),
+    ...(consistent && { sun: { x: heightX / heightSquared, y: heightY / heightSquared } }),
   };
 }

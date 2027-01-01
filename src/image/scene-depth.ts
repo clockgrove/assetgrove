@@ -87,23 +87,12 @@ function groundMask(depth: Raster, visible: Uint8Array, faults: string[]) {
   return ground;
 }
 
-export function sceneDepth(
-  depthEdit: Raster,
-  mirrorEdit: Raster,
-  pieces: LayerPiece[],
-  visible: Uint8Array,
-) {
-  const { width, height } = depthEdit;
-  const depth = createRaster(width, height);
+export function sceneMirror(mirrorEdit: Raster) {
+  const { width, height } = mirrorEdit;
   const mirror = createRaster(width, height);
-  const samples: Samples[] = [];
-  for (const piece of pieces) samples[piece.depth] = new Samples();
   let nonblack = 0;
   let greys = 0;
   for (let p = 0; p < width * height; p++) {
-    const value = grey(depthEdit, p);
-    paint(depth, p, value);
-    if (visible[p]) samples[visible[p]! - 1]!.add(value);
     const mask = grey(mirrorEdit, p);
     if (mask >= 25) {
       nonblack++;
@@ -114,6 +103,25 @@ export function sceneDepth(
 
   const faults: string[] = [];
   if (4 * greys > nonblack) faults.push("mirror: more than a quarter of nonblack pixels are grey");
+  return { mirror, faults };
+}
+
+export function sceneDepth(
+  depthEdit: Raster,
+  mirrorEdit: Raster,
+  pieces: LayerPiece[],
+  visible: Uint8Array,
+) {
+  const { width, height } = depthEdit;
+  const depth = createRaster(width, height);
+  const samples: Samples[] = [];
+  for (const piece of pieces) samples[piece.depth] = new Samples();
+  for (let p = 0; p < width * height; p++) {
+    const value = grey(depthEdit, p);
+    paint(depth, p, value);
+    if (visible[p]) samples[visible[p]! - 1]!.add(value);
+  }
+  const { mirror, faults } = sceneMirror(mirrorEdit);
   const depths: number[] = [];
   for (const piece of pieces) {
     const values = samples[piece.depth]!;

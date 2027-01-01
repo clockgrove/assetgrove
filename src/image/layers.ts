@@ -18,7 +18,12 @@ export interface LayerPiece extends Box {
   groundY: number;
   depth: number;
   image: Raster;
+  shadowColour?: [number, number, number];
   shadow?: Point & { image: Raster };
+}
+
+export function shadowMargin(frame: Raster, distance: number) {
+  return Math.ceil(Math.max(Math.min(frame.width, frame.height) / 80, distance));
 }
 
 export function liftGroups(things: Thing[]) {
@@ -195,7 +200,7 @@ function footGaps(
   for (const piece of pieces) {
     const t = things[piece.depth]!;
     const bottom = piece.y + piece.height;
-    const margin = Math.max(2, Math.ceil(Math.max(t.width, t.height) / 12));
+    const margin = shadowMargin(approved, Math.max(t.width, t.height) / 12);
     if (!t.grounded || t.y + t.height - bottom <= margin) continue;
     const limit = t.y + t.height;
     const start = Math.max(t.y, bottom);
@@ -363,20 +368,24 @@ function sceneShade(
 ) {
   const { width, height, data: a } = approved;
   const b = background.data;
-  const strong = new Set<number>();
-  const weak = new Set<number>();
+  const samples = () => ({ strong: new Set<number>(), weak: new Set<number>() });
+  const all = samples();
+  const colours = new Map<LayerPiece, number[]>();
+  function distance(piece: LayerPiece, x: number, y: number) {
+    return Math.max(0, piece.x - x, x - piece.x - piece.width + 1) ** 2 + (piece.groundY - y) ** 2;
+  }
   function dark(p: number) {
     const i = 4 * p;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
     const { seed } = drift[brightness(background, i)]!;
     if (visible[p] || gaps[p] || loss < 3 * seed) return;
-    return loss >= 0.3 * light ? strong : weak;
+    return loss >= 0.3 * light ? "strong" : "weak";
   }
   for (const piece of pieces) {
-    if (!things[piece.depth]!.grounded) continue;
+    const own = samples();
     const reach = Math.max(piece.width, piece.height);
-    const margin = Math.max(2, Math.ceil(reach / 12));
+    const margin = shadowMargin(approved, reach / 12);
     const above = piece.groundY - Math.ceil(reach / 2);
     for (
       let x = Math.max(0, piece.x - reach);
@@ -403,22 +412,32 @@ function sceneShade(
       }
       for (let y = top; y < stop; y++) {
         const p = y * width + x;
-        dark(p)?.add(4 * p);
+        const kind = dark(p);
+        if (!kind) continue;
+        if (things[piece.depth]!.grounded) all[kind].add(4 * p);
+        const d = distance(piece, x, y);
+        if (!pieces.some((other) => other !== piece && distance(other, x, y) < d))
+          own[kind].add(4 * p);
       }
     }
+    const colour = tint(own);
+    if (colour) colours.set(piece, colour);
   }
-  const samples = strong.size ? strong : weak;
-  if (!samples.size) return [0, 0, 0];
-  const channels = [0, 1, 2];
-  const ratios = channels.map((c) =>
-    median(Array.from(samples, (i) => a[i + c]! / Math.max(1, b[i + c]!))),
-  );
-  const least = Math.min(...ratios);
-  if (least >= 1) return [0, 0, 0];
-  return channels.map((c) => {
-    const ground = median(Array.from(samples, (i) => b[i + c]!));
-    return Math.min(255, Math.round((ground * (ratios[c]! - least)) / (1 - least)));
-  });
+  return { colours, shade: tint(all) ?? [0, 0, 0] };
+  function tint({ strong, weak }: ReturnType<typeof samples>) {
+    const selected = strong.size ? strong : weak;
+    if (!selected.size) return undefined;
+    const channels = [0, 1, 2];
+    const ratios = channels.map((c) =>
+      median(Array.from(selected, (i) => a[i + c]! / Math.max(1, b[i + c]!))),
+    );
+    const least = Math.min(...ratios);
+    if (least >= 1) return [0, 0, 0];
+    return channels.map((c) => {
+      const ground = median(Array.from(selected, (i) => b[i + c]!));
+      return Math.min(255, Math.round((ground * (ratios[c]! - least)) / (1 - least)));
+    });
+  }
 }
 
 // Carry shade in straight lines across the contact edge. Do not grow
@@ -428,17 +447,19 @@ function extendUnderObjects(
   queue: Uint32Array,
   count: number,
   visible: Uint8Array,
-  sceneWidth: number,
+  scene: Raster,
   x: number,
   y: number,
 ) {
+  const { width: sceneWidth } = scene;
+  const extension = Math.ceil((3 * Math.min(scene.width, scene.height)) / 160);
   const { width, height, data } = mask;
   for (let i = 0; i < count; i++) {
     const j = queue[i]!;
     const u = j % width,
       v = Math.floor(j / width);
     function extend(dx: number, dy: number) {
-      for (let step = 1; step <= 3; step++) {
+      for (let step = 1; step <= extension; step++) {
         const col = u + step * dx,
           row = v + step * dy;
         if (col < 0 || col >= width || row < 0 || row >= height) break;
@@ -498,6 +519,7 @@ function shadowOf(
   gaps: Uint8Array,
   drift: PlateDrift,
   shade: number[],
+  fallback: number[],
   grounded: boolean,
   faults: string[],
 ) {
@@ -545,7 +567,7 @@ function shadowOf(
     mask.data[4 * j + 3] = Math.round(255 * alpha);
     queue[end++] = j;
   };
-  const margin = Math.max(2, Math.ceil(reach / 12));
+  const margin = shadowMargin(approved, reach / 12);
   for (let v = top - margin; v <= bottom + margin; v++)
     for (let u = piece.x - margin; u < piece.x + piece.width + margin; u++) visit(u - x, v - y);
   seeding = false;
@@ -573,12 +595,27 @@ function shadowOf(
       return;
     }
   }
+  // Count only exposed, owned pixels before extending or feathering the shadow.
+  const own = end * 10000 >= width * height;
+  const lit = [0, 0, 0],
+    dark = [0, 0, 0];
   for (let i = 0; i < end; i++) {
     const p = queue[i]!;
-    occupied[(y + Math.floor(p / mask.width)) * width + x + (p % mask.width)] = 1;
+    const pixel = (y + Math.floor(p / mask.width)) * width + x + (p % mask.width);
+    occupied[pixel] = 1;
+    if (!own) mask.data.set(fallback, 4 * p);
+    else
+      for (let c = 0; c < 3; c++) {
+        lit[c]! += background.data[4 * pixel + c]!;
+        dark[c]! += approved.data[4 * pixel + c]!;
+      }
   }
-  extendUnderObjects(mask, queue, end, visible, width, x, y);
-  const soft = softenShade(mask, shade, approved, background, x, y);
+  if (own) {
+    const factor = (c: number) => (lit[c] ? Math.min(1, dark[c]! / lit[c]!) : 1);
+    piece.shadowColour = [factor(0), factor(1), factor(2)];
+  }
+  extendUnderObjects(mask, queue, end, visible, approved, x, y);
+  const soft = softenShade(mask, own ? shade : fallback, approved, background, x, y);
   const box = opaqueBox(soft);
   if (!box)
     return { x: piece.x, y: Math.min(height - 1, piece.groundY), image: createRaster(1, 1) };
@@ -766,7 +803,7 @@ export function buildLayers(
   const visible = occupied.slice();
   const gaps = footGaps(pieces, things, approved, background, visible);
   const drift = plateDrift(approved, background, visible);
-  const shade = sceneShade(pieces, things, approved, background, visible, gaps, drift);
+  const { shade, colours } = sceneShade(pieces, things, approved, background, visible, gaps, drift);
   const rebuilt = { ...background, data: background.data.slice() };
   for (const grounded of [true, false])
     for (const piece of pieces) {
@@ -779,6 +816,7 @@ export function buildLayers(
         visible,
         gaps,
         drift,
+        colours.get(piece) ?? shade,
         shade,
         grounded,
         faults,
