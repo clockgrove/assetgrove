@@ -73,6 +73,20 @@ test("video endpoints share motion room and register at the target height and ba
   for (let y = 30; y < 70; y++) roomy.data.fill(255, (160 * y + 60) * 4, (160 * y + 80) * 4);
   const kept = await send("idle", roomy);
   assert.deepEqual(wholeImageFigure(kept, 0).mask, wholeImageFigure(roomy).mask);
+  const opaque = createRaster(160, 90);
+  opaque.data.fill(255);
+  for (let i = 0; i < opaque.data.length; i += 4) opaque.data[i] = 255 - (i % 3);
+  for (let y = 30; y < 60; y++) for (let x = 60; x < 100; x++) opaque.data[(y * 160 + x) * 4] = 0;
+  opaque.data[(45 * 160 + 80) * 4] = 255;
+  assert.deepEqual((await send("idle", opaque)).data, opaque.data);
+  const padded = await send("play", opaque);
+  assert.equal(padded.data.filter((r, i) => i % 4 === 0 && r === 255).length, 1);
+  // Even a supplied pose touching one side should lose the blue backdrop when padded.
+  const blue = createRaster(40, 40);
+  for (let i = 0; i < blue.data.length; i += 4) blue.data.set([0, 0, 255, 255], i);
+  for (let y = 10; y < 30; y++) blue.data.fill(255, y * 160, y * 160 + 80);
+  const extended = await send("idle", blue);
+  assert.equal(extended.data.filter((r, i) => i % 4 === 0 && r === 0).length, 0);
   const noise = createRaster(512, 512);
   for (let i = 0; i < noise.data.length; i++) noise.data[i] = (i * 2654435761) >>> 24;
   assert.ok((await send("idle", full, noise)).height < 512);

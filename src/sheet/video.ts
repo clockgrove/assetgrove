@@ -23,7 +23,8 @@ import type { PlannedCall } from "../generators/generator.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import jpeg from "jpeg-js";
-import { touchedSides } from "../figure-room.ts";
+import { clearBackdrop } from "../image/segment.ts";
+import { opaqueSides, touchedSides } from "../figure-room.ts";
 import { checkPixelCount } from "../image/size.ts";
 import {
   createRaster,
@@ -176,15 +177,12 @@ function pose(reference: LoadedReference) {
   let box = opaqueBox(image);
   let cleared = false;
   if (!image.data.some((a, i) => i % 4 === 3 && a !== 255)) {
-    const { mask } = wholeImageFigure(image, 0);
-    if (
-      mask.includes(1) &&
-      !touchedSides(image, undefined, undefined, (i) => mask[i / 4] === 1).length
-    ) {
-      cleared = true;
-      for (let i = 0; i < mask.length; i++) if (!mask[i]) image.data[i * 4 + 3] = 0;
-      box = opaqueBox(image);
-    }
+    const { mask } = wholeImageFigure(image);
+    const sides = touchedSides(image, undefined, undefined, (i) => mask[i / 4] === 1);
+    cleared = sides.length < 4 && mask.includes(1) && clearBackdrop(image, mask);
+    // Protect the full extent of ambiguous edge-touching art, even when
+    // its backdrop can be extended cleanly onto the padded canvas.
+    if (cleared && !sides.length) box = opaqueBox(image);
   }
   return { image, cleared, box: box ?? { x: 0, y: 0, width: image.width, height: image.height } };
 }
@@ -301,17 +299,7 @@ export function sentFrame(
   }
 }
 
-/** Inspect only the border, using the sheet slicer’s colour distance on opaque video. */
-export function clipEdges(frame: Raster, tolerance = 40) {
-  const [r, g, b] = borderColour(frame);
-  const { data } = frame;
-  return touchedSides(
-    frame,
-    undefined,
-    undefined,
-    (i) => (data[i]! - r) ** 2 + (data[i + 1]! - g) ** 2 + (data[i + 2]! - b) ** 2 > tolerance ** 2,
-  );
-}
+export const clipEdges = opaqueSides;
 
 function hex(colour: readonly number[]): string {
   return `#${colour.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
