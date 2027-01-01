@@ -272,20 +272,31 @@ Every hand-off into a game is commercial use of a modified copy. Reference use i
 
 A card whose origin does not parse fails `origin-terms`. Provider output grants still apply to every call.
 
-## Draw a set of pieces
+## Make a set of pieces
 
-The prompt asks for at least 10% clear on every side of each piece. A piece touching its cell edge is excluded from picks and can be redrawn in the repair pass. The report lists the cell, sides and saved sheet path under `unrecognised`.
+Leave space between pieces. A shape may cross a grid line. The cell containing most of the shape keeps it, including detached details. Pieces touching one another or the sheet edge go to repair. Look under `unrecognised` for the cell, sides and saved sheet.
 
 Give `pieces.json` distinct subjects and states. Use lowercase letters, digits and single hyphens, up to 48 characters per name and 256 pieces total.
 
 ```json
 {
+  "scale": "set",
+  "references": [{ "role": "style", "path": "paint/garden.png" }],
   "subjects": [
-    { "name": "bean", "states": ["young", "grown"] },
+    {
+      "name": "bean",
+      "shows": "Show the plant alone without a pot.",
+      "references": [{ "role": "piece", "path": "approved/bean.png" }],
+      "states": ["young", { "name": "grown", "shows": "Show two pods and no flowers." }]
+    },
     { "name": "soil", "states": ["dry", "wet"] }
   ]
 }
 ```
+
+Use `shows` for what to paint or leave out. A state adds to its subject's description. Paths start beside the pieces file. Use `piece` for an approved likeness, `style` for how the world is painted and `layout` for what stands where. The set's pictures go on every sheet. A subject's pictures go only with that subject.
+
+With `"scale": "set"`, a barrel stays bigger than a flask. Each PNG gets its own dimensions. The manifest's `anchor` is the bottom-centre pixel measured from the top left (`pieceFoot` if the template uses `anchor` for something else). Omit `scale` to keep every PNG in the profile frame.
 
 Set the profile's `frames.width` and `frames.height`, use a still layout keyed by `spec.assetId` and include the `atlas-pack` preset.
 
@@ -293,13 +304,13 @@ Set the profile's `frames.width` and `frames.height`, use a still layout keyed b
 pnpm assetgrove generate-pieces --spec pieces.json --bible BIBLE.md --profile profile.json --target ../game --dry-run
 ```
 
-Remove `--dry-run` after checking the forecast. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
+Check each sheet’s prompt, references and the repair allowance before removing `--dry-run`. Later sheets use the first for style and scale. Even the fullest repair must fit the route’s picture limit, including the old set and palette when supplied. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
 
 In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined.
 
 Before release, generate at least 20 pieces on the default image route and have a person inspect the states, style, transparency and alignment.
 
-### Give a picked set a new look
+### Redraw a set in a new look
 
 Reuse the original inventory, target and profile. Supply a new style bible and optionally a finished picture for its colours.
 
@@ -307,7 +318,7 @@ Reuse the original inventory, target and profile. Supply a new style bible and o
 pnpm assetgrove generate-pieces --restyle --spec pieces.json --bible new/BIBLE.md --profile profile.json --target ../game --palette painting.png --dry-run
 ```
 
-Remove `--dry-run` to draw. Each sheet uses the matching current picks for identity. Missing, changed or differently sized picks stop the request. Check the recognition report for gaps and visible words, then inspect the registered frames at play size. Vision can miss text. The old set stays in place until you confirm `pick --batch` with the new batch file.
+Remove `--dry-run` to draw. Each sheet uses the matching current picks for identity. Missing or changed picks stop the request. Keep `"scale": "set"` for picks at their own sizes. Check the recognition report for gaps and visible words, then inspect the registered frames at play size. Vision can miss text. The old set stays in place until you confirm `pick --batch` with the new batch file.
 
 ### Review at play size
 
