@@ -369,16 +369,25 @@ export function settledAlpha(alpha: number): number {
 
 // A long hair can fill the entire local search with blends. Carry a solid
 // foreground sample out from its base, visiting each pixel at most once.
-function strandRoots(figure: SlicedFigure, mask: Uint8Array, near: Uint8Array, flat: Uint8Array) {
+function strandRoots(
+  figure: SlicedFigure,
+  mask: Uint8Array,
+  near: Uint8Array,
+  flat: Uint8Array,
+  detect: true | ((pixel: number) => boolean),
+) {
   const {
     crop: { width, data },
     background,
     excluded,
   } = figure;
   const key = background.indexOf(Math.max(...background));
-  const spill = (p: number) =>
-    data[p * 4 + key]! >
-    NOISE + Math.max(data[p * 4 + ((key + 1) % 3)]!, data[p * 4 + ((key + 2) % 3)]!);
+  const spill =
+    detect === true
+      ? (p: number) =>
+          data[p * 4 + key]! >
+          NOISE + Math.max(data[p * 4 + ((key + 1) % 3)]!, data[p * 4 + ((key + 2) % 3)]!)
+      : detect;
 
   const roots = new Int32Array(mask.length).fill(-1);
   const queue = new Int32Array(mask.length);
@@ -413,7 +422,7 @@ export function matteFigure(
     band?: number;
     tolerance?: number;
     checkBackgroundColour?: boolean;
-    strands?: boolean;
+    strands?: boolean | ((pixel: number) => boolean);
     /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
     preserveSolidEdges?: boolean;
     checkGroundOverlap?: boolean;
@@ -440,7 +449,9 @@ export function matteFigure(
       });
   const near = nearOpposite(mask, width, height, band);
   const strands =
-    options.strands && reclaim.flat ? strandRoots(figure, mask, near, reclaim.flat) : undefined;
+    options.strands && reclaim.flat
+      ? strandRoots(figure, mask, near, reclaim.flat, options.strands)
+      : undefined;
   // A pixel off the figure that is not the flat background colour, within reach of the figure, is a
   // blend (a strand of fur over the background) and is unmixed too, so a fur fringe is not riddled
   // with transparent specks.

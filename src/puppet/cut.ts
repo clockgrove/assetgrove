@@ -78,6 +78,12 @@ export function liftKey({ data }: Raster) {
   return { colour: keys[index]!, index, limit };
 }
 
+// Opposite casts of 25 in two channels can shift chroma by 50.
+// Reserve that range for solid paint, except for unmistakable key islands.
+function solidSpill(excess: number, limit: number) {
+  return excess > 50 || (excess > 0 && excess >= 0.9 * (255 - limit));
+}
+
 // Matte extraction can leave key islands inside solid paint. Native alpha
 // can also arrive with key already mixed into the edge RGB.
 function despill({ data }: Raster, { index, limit }: ReturnType<typeof liftKey>) {
@@ -86,7 +92,7 @@ function despill({ data }: Raster, { index, limit }: ReturnType<typeof liftKey>)
     data[i + 3] = alpha;
     if (!alpha) continue;
     const excess = chroma(data, i, index) - limit;
-    if (excess <= 0) continue;
+    if (excess <= 0 || (alpha === 255 && !solidSpill(excess, limit))) continue;
     const spill = excess / (255 - limit);
     if (spill >= 0.9) {
       data[i + 3] = 0;
@@ -116,7 +122,15 @@ function extract(
   const transparent = hasTransparency(edit);
   const paint = transparent
     ? structuredClone(edit)
-    : matteFigure(wholeImageFigure(edit), style, { strands: animal }).image;
+    : matteFigure(wholeImageFigure(edit), style, {
+        strands:
+          animal &&
+          ((p) =>
+            solidSpill(
+              chroma(edit.data, 4 * p, background.index) - background.limit,
+              background.limit,
+            )),
+      }).image;
   despill(paint, background);
   if (!opaqueBox(paint)) throw new LiftError("shape", key);
   return paint;
