@@ -197,7 +197,7 @@ type Vision = <T>(
 
 // Native structured output needs closed objects. Keep arbitrary names in
 // arrays on the wire, then restore the maps used by the project and player.
-function named<T extends z.ZodType>(value: T) {
+function named<T>(value: z.ZodType<T>) {
   return z
     .array(z.strictObject({ name: id, value }))
     .refine((entries) => new Set(entries.map((e) => e.name)).size === entries.length)
@@ -337,13 +337,16 @@ export async function makePuppet(
       pictures: ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]),
       ...(input.rig && { fixedParts: input.rig.parts, height: input.rig.height }),
     });
-  const readingSchema = (input.rig ? motion : joints).transform((info) => {
-    const data = "parts" in info ? info : input.rig!;
+  const fixed = input.rig;
+  const reply = fixed
+    ? motion.transform((info) => ({ ...info, height: fixed.height, parts: fixed.parts }))
+    : joints;
+  const readingSchema = reply.transform((info) => {
     const cycles = Object.fromEntries(Object.keys(requested).map((k) => [k, info.cycles[k]!]));
     const next: Rig = {
       images,
-      height: data.height,
-      parts: data.parts,
+      height: info.height,
+      parts: info.parts,
       cycles: { ...input.rig?.cycles, ...cycles },
     };
     checkRig(next, parts);
