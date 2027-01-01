@@ -295,23 +295,15 @@ function paintIslands({ width, height, data }: Raster) {
 }
 
 // A shifted beard can split even where its new tips overlap the old ones.
-// Keep the best continuation of each original island and all paint outside the edit.
-function cleanSpeech(head: Raster, open: Raster, mouth: Box) {
+// Keep the best continuation of each original island even when the cut crosses a tip.
+function cleanSpeech(head: Raster, open: Raster) {
   const islands = paintIslands(open);
   if (!islands.length) return;
   const labels = new Uint32Array(head.width * head.height);
   const keep = new Set<number>();
-  for (const [id, { pixels, box }] of islands.entries()) {
-    if (
-      box.x < Math.floor(mouth.x) ||
-      box.y < Math.floor(mouth.y) ||
-      box.x + box.width > Math.ceil(mouth.x + mouth.width) ||
-      box.y + box.height > Math.ceil(mouth.y + mouth.height)
-    )
-      keep.add(id + 1);
+  for (const [id, { pixels }] of islands.entries()) {
     for (const p of pixels) labels[p] = id + 1;
   }
-  if (keep.size === islands.length) return;
   for (const { pixels } of paintIslands(head)) {
     const counts = new Map<number, number>();
     let best = 0,
@@ -362,7 +354,7 @@ export function finish(side: Raster, lifted: Lifted, mouth: Box, animal: boolean
       if (!head.data[i + 3] && side.data[i + 3]) continue;
       open.data.set(result.open.data.subarray(i, i + 4), i);
     }
-  cleanSpeech(head, open, mouth);
+  cleanSpeech(head, open);
   result.open = open;
   return result;
 }
