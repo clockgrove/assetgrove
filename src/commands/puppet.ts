@@ -30,6 +30,7 @@ import {
   makePuppet,
   image,
 } from "../puppet/stage.ts";
+import { faceQuestions } from "../puppet/faces.ts";
 import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
@@ -156,6 +157,12 @@ async function prepare(args: Args, ctx: RunContext) {
       purpose,
     };
   };
+  // Planning and cast differences can introduce pictures after the forecast.
+  const known = input.specs?.flatMap((spec) => Object.keys(spec.pictures));
+  const pictures = known?.length ?? 32 + Object.keys(template?.rig.images ?? {}).length;
+  const painted = input.paint ? (known?.filter((id) => !input.parts[id]).length ?? pictures) : 0;
+  const standing = input.rig?.parts.length ?? 2 * pictures; // allow shared far copies
+  const faceSlots = input.paint || input.joint ? 2 * painted + standing : 0;
   const each = [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -177,6 +184,14 @@ async function prepare(args: Args, ctx: RunContext) {
       : input.joint
         ? [read("joints"), read("correction 1"), read("correction 2")]
         : []),
+    ...(faceSlots
+      ? [
+          {
+            ...jobOf("puppet-part-face", providers.routes["puppet-part-face"]!, faceSlots),
+            purpose: "part faces",
+          },
+        ]
+      : []),
   ];
   const jobs = batch
     ? members.flatMap((m) =>
@@ -227,6 +242,7 @@ async function prepare(args: Args, ctx: RunContext) {
       : [],
     ...promptsForJobs(jobs, [
       facing.instructions,
+      ...(faceSlots ? Object.values(faceQuestions) : []),
       ...(painting
         ? [differences, secondReference, fitting, outlineNote, JSON.stringify(template.rig)]
         : !input.specs
@@ -255,6 +271,7 @@ async function prepare(args: Args, ctx: RunContext) {
     template,
     jobs,
     editCost,
+    faceSlots,
     capUsd,
   };
 }
@@ -345,17 +362,20 @@ export const puppetCommand = defineCommand<Args>({
       template,
       jobs,
       editCost,
+      faceSlots,
       capUsd,
     } = await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
     const perCall = withPolicyCalls(
       work,
-      jobs.map(({ operation, model, estimatedCostUsd, purpose }) => ({
-        purpose,
-        operation,
-        model,
-        estimatedCostUsd,
-      })),
+      jobs.flatMap(({ operation, model, estimatedCostUsd, purpose, count }) =>
+        Array.from({ length: count }, () => ({
+          purpose,
+          operation,
+          model,
+          estimatedCostUsd,
+        })),
+      ),
     );
     if (args.dryRun) {
       const skipped = members.flatMap((m) =>
@@ -379,8 +399,8 @@ export const puppetCommand = defineCommand<Args>({
     const runDir = ctx.run?.dir ?? work.runDir;
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile.value));
     budget.check(
-      jobs.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
-      "puppet sheets, labels and joint readings",
+      jobs.reduce((sum, j) => sum + j.count * j.estimatedCostUsd, 0),
+      "puppet sheets, labels, face checks and joint readings",
     );
     const sheet = template && !args.copyCycle ? castSheet(template) : undefined;
     async function stage(
@@ -474,6 +494,7 @@ export const puppetCommand = defineCommand<Args>({
             ).bytes;
           },
           !!nativeAlphaRoute(providers.routes["puppet-paint"]!),
+          { caller, slots: faceSlots },
           sheet ? template?.rig : undefined,
         );
         return { ...result, raster };

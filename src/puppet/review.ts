@@ -1,3 +1,4 @@
+import { checkPixelCount } from "../image/size.ts";
 import { drawText, textWidth } from "../image/digits.ts";
 import { createRaster, encodePng, opaqueBox } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -120,9 +121,7 @@ export function silhouette(side: Raster) {
   return box && { shape, box };
 }
 
-/** The approved figure's outline over the standing puppet, both at one scale, feet on one line. */
-function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) {
-  const room = { x: 2 * width, width: 2 * width };
+function alignment(standing: ReturnType<typeof frame>, box: { width: number; height: number }) {
   const boxes = standing.map(({ image, layer }) => bounds(image, layer));
   const left = Math.min(...boxes.map((b) => b.left)),
     bottom = Math.max(...boxes.map((b) => b.bottom));
@@ -130,14 +129,69 @@ function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) 
     width: Math.max(...boxes.map((b) => b.right)) - left,
     height: bottom - Math.min(...boxes.map((b) => b.top)),
   };
+  // One scale for both: the diagonal is steadier than a width a tail or an arm can change.
+  const same = Math.hypot(size.width, size.height) / Math.hypot(box.width, box.height);
+  return { boxes, left, bottom, size, same };
+}
+
+function closeUp(width: number, height: number) {
+  const scale = 360 / Math.min(width, height);
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error("Empty part");
+  const size = { width: Math.ceil(width * scale), height: Math.ceil(height * scale) };
+  checkPixelCount(size);
+  const out = createRaster(size.width, size.height);
+  out.data.fill(128);
+  for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
+  return { out, scale };
+}
+
+export function isolated(image: Raster) {
+  const { out, scale } = closeUp(image.width, image.height);
+  render(out, image, { x: 0, y: 0, angle: 0, scale, far: false });
+  return out;
+}
+
+/** Render both views through one window in rest coordinates, including neighbouring layers. */
+export function partWindows(rig: Rig, parts: Parts<Raster>, side: Raster) {
+  const standing = frame(rig, parts, null, 0);
+  const box = silhouette(side)?.box ?? { x: 0, y: 0, width: side.width, height: side.height };
+  const { boxes, left, bottom, size, same } = alignment(standing, box);
+  const approved = {
+    x: left + size.width / 2 - (box.x + box.width / 2) * same,
+    y: bottom - (box.y + box.height) * same,
+    scale: same,
+    angle: 0,
+    far: false,
+  };
+  return (index: number) => {
+    const b = boxes[index]!;
+    const w = b.right - b.left,
+      h = b.bottom - b.top;
+    function crop(layers: typeof standing) {
+      const { out, scale } = closeUp(1.5 * w, 1.5 * h);
+      for (const { image, layer } of layers)
+        render(out, image, {
+          ...layer,
+          x: (layer.x - b.left + w / 4) * scale,
+          y: (layer.y - b.top + h / 4) * scale,
+          scale: layer.scale * scale,
+        });
+      return out;
+    }
+    return [crop([{ image: side, layer: approved }]), crop(standing)];
+  };
+}
+
+/** The approved figure's outline over the standing puppet, both at one scale, feet on one line. */
+function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) {
+  const room = { x: 2 * width, width: 2 * width };
   const figure = silhouette(side);
   if (!figure) return;
   const { shape, box } = figure;
   drawText(out, "approved outline", room.x + pad, pad, 2, [220, 20, 20, 255]);
   const fit = (s: { width: number; height: number }) =>
     Math.min((room.width - 4 * pad) / s.width, (height - 5 * pad) / s.height);
-  // One scale for both: the diagonal is steadier than a width a tail or an arm can change.
-  const same = Math.hypot(size.width, size.height) / Math.hypot(box.width, box.height);
+  const { left, bottom, size, same } = alignment(standing, box);
   const scale = Math.min(fit(size), fit(box) / same);
   const middle = room.x + room.width / 2;
   const baseline = height - 2 * pad;

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { decodePng } from "../../src/image/raster.ts";
-import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
+import type { DecisionRequest, ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
 import { drawing } from "./painted-script.ts";
 
 const both = Promise.withResolvers<void>();
 const seen = new Set<number>();
 const reply = (data: unknown) => ({ text: JSON.stringify(data) });
 export default {
-  decide() {
+  decide({ question }: DecisionRequest) {
+    if (question.type === "boolean") return { answer: { type: "boolean", probability: 0 } };
     return { answer: { type: "choice", choice: "right" } };
   },
   image({ references, prompt }: ImageRequest) {

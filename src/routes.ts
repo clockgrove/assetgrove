@@ -733,6 +733,15 @@ const openaiGrant: OutputGrant = {
 const openaiTerms = "OpenAI Services Agreement and Usage Policies (as of 2026-11-14)";
 const openaiTermsAsOf = "2026-11-14";
 
+const puppetDecision: Route = {
+  model: "google/gemini-decision-2",
+  estimatedCostUsd: 0.001,
+  outputGrant: { license: "LicenseRef-google-api", plan: "api", commercial: true, relabel: true },
+  providerTerms:
+    "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+  providerTermsAsOf: "2026-11-07",
+};
+
 function puppetPaint(): Route {
   const route: Route = {
     model: "openai/" + DEFAULT_OPENAI_IMAGE,
@@ -1012,14 +1021,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  "puppet-facing": {
-    model: "google/gemini-decision-2",
-    estimatedCostUsd: 0.001,
-    outputGrant: { license: "LicenseRef-google-api", plan: "api", commercial: true, relabel: true },
-    providerTerms:
-      "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
-  },
+  "puppet-facing": { ...puppetDecision },
   "puppet-joints": {
     ...opusVision,
     estimatedCostUsd: 0.45,
@@ -1027,6 +1029,7 @@ export const defaultRoutes: Routes = {
     correctionUsd: 0.15,
   },
   "puppet-paint": puppetPaint(),
+  "puppet-part-face": { ...puppetDecision },
   // Identity as a choice among the whole cast's references: one vision call per candidate.
   [IDENTITY_CAST_OPERATION]: {
     model: "openai/gpt-6.1-terra",
@@ -1323,6 +1326,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   "puppet-facing": "decisions",
   "puppet-joints": "vision",
   "puppet-paint": "edit",
+  "puppet-part-face": "decisions",
   [IDENTITY_CAST_OPERATION]: "vision",
   [IDENTITY_CHECK_OPERATION]: "vision",
   "material-qa": "vision",
@@ -1391,6 +1395,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   "puppet-facing": ["references", "generated"],
   "puppet-joints": ["references", "sources", "library", "generated"],
   "puppet-paint": ["references", "sources", "library", "generated"],
+  "puppet-part-face": ["references", "sources", "library", "generated"],
   [IDENTITY_CAST_OPERATION]: ["references", "sources", "library", "generated"],
   [IDENTITY_CHECK_OPERATION]: ["references"],
   "material-qa": ["sources", "generated"],

@@ -29,7 +29,8 @@ import {
 import { combine, numbered, shapes } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
-import { review, silhouette } from "./review.ts";
+import { checkFaces, type FaceChecks } from "./faces.ts";
+import { isolated, partWindows, review, silhouette } from "./review.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
 
@@ -342,6 +343,7 @@ export async function makePuppet(
   vision: Vision,
   paint: (prompt: string) => Promise<Uint8Array>,
   nativeAlpha: boolean,
+  checks: FaceChecks,
   template?: Rig,
 ) {
   const reference = image(side, "approved");
@@ -374,7 +376,12 @@ export async function makePuppet(
   const specs = inherited?.specs ?? input.specs ?? planned!.parts;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
-  function finish(rig: Rig) {
+  const descriptions = new Map(
+    specs.flatMap(({ name, pictures }) =>
+      Object.entries(pictures).map(([id, description]) => [id, { name, description }] as const),
+    ),
+  );
+  async function finish(rig: Rig, concerns: string[] = []) {
     for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
       if (raster === parts[key]) continue;
       parts[key] = raster;
@@ -382,6 +389,22 @@ export async function makePuppet(
     }
     // It corrected this painting alone. The next one, here or in a cast, must start at its own width.
     for (const part of rig.parts) delete part.wide;
+    if (input.paint || input.joint) {
+      const window = partWindows(rig, parts, side);
+      const issues = await checkFaces(
+        checks,
+        "joined",
+        rig.parts.map((part, i) => ({
+          name: part.name,
+          description: descriptions.get(part.pictures[0]!)!.description,
+          images: () => window(i),
+        })),
+        warnings,
+      );
+      warnings.push(...issues);
+      concerns.unshift(...issues);
+    }
+    return { rig, warnings, reviewNotes: [...concerns, ...reviewNotes] };
   }
   const lines = specs
     .flatMap((p) =>
@@ -436,6 +459,20 @@ export async function makePuppet(
     cuts.forEach((_, i) => {
       if (!used.has(i + 1)) faults.push("Extra shape " + (i + 1));
     });
+    if (!faults.length) {
+      let approved: Raster | undefined;
+      const targets = missing.map((id) => {
+        const { name, description } = descriptions.get(id)!;
+        const picture = combine(answer.labels[id]!.map((i) => cuts[i - 1]!));
+        parts[id] = picture;
+        return {
+          name: name + " / " + id,
+          description,
+          images: () => [(approved ??= isolated(side)), isolated(picture)],
+        };
+      });
+      faults.push(...(await checkFaces(checks, "alone", targets, warnings)));
+    }
     if (faults.length) {
       if (attempt === 2)
         throw new InputError("Puppet sheet failed twice in " + dir + ": " + faults.join(", "));
@@ -444,15 +481,13 @@ export async function makePuppet(
     }
     reviewNotes.push(...answer.warnings);
     for (const key of missing) {
-      parts[key] = combine(answer.labels[key]!.map((i) => cuts[i - 1]!));
       hashes[key] = sha256(encodePng(parts[key]!));
     }
     break;
   }
   if (!input.joint && input.rig) {
     checkRig(input.rig, parts);
-    finish(input.rig);
-    return { rig: input.rig, warnings, reviewNotes };
+    return finish(input.rig);
   }
   const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
   const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
@@ -493,8 +528,7 @@ export async function makePuppet(
       if (!faults.length) break;
       warnings.push(...faults);
     }
-    finish(rig);
-    return { rig, warnings, reviewNotes: [...faults, ...reviewNotes] };
+    return finish(rig, faults);
   }
   const context = JSON.stringify({
     specs,
@@ -594,6 +628,5 @@ export async function makePuppet(
     rig = reading.next;
     if (reading.clean) break;
   }
-  finish(rig!);
-  return { rig: rig!, warnings, reviewNotes: [...concerns, ...reviewNotes] };
+  return finish(rig!, concerns);
 }

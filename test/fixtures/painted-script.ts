@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
-import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
+import type { DecisionRequest, ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
 
 function checkRequiredKeys(schema: unknown) {
   if (!schema || typeof schema !== "object") return;
@@ -23,7 +23,8 @@ export function drawing() {
 }
 export const specs = [{ name: "bud", pictures: { shut: "closed", wide: "open" } }];
 export default {
-  decide() {
+  decide({ question }: DecisionRequest) {
+    if (question.type === "boolean") return { answer: { type: "boolean", probability: 0 } };
     return { answer: { type: "choice", choice: "left" } };
   },
   image({ prompt, references, providerOptions, size, model }: ImageRequest) {
