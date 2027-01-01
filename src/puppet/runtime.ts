@@ -3,7 +3,16 @@ export type Limb = "arm" | "forearm" | "thigh" | "shin";
 export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T; tail?: T };
 export type Joints = Record<"neck" | "head" | "hip" | "shoulder" | "farShoulder", Point> &
   Partial<Record<"farHip" | "tail" | "tailPin", Point>>;
+export interface Build {
+  head: number;
+  legs: number;
+  bodyWidth: number;
+  legWidth: number;
+}
 export interface Rig {
+  approved?: Build;
+  headScale?: number;
+  neckMask?: Point[];
   quadruped?: boolean;
   joints: Joints;
   pins: Record<Limb, { top: Point; bottom: Point }>;
@@ -25,6 +34,7 @@ declare const document: {
 };
 
 export interface Layer extends Point {
+  clip?: { polygon: Point[]; inside: boolean };
   part: keyof Parts<unknown>;
   far: boolean;
   scale: number;
@@ -113,16 +123,24 @@ function player() {
         (gait === "run" ? 0.065 : 0.02)
       : l.thigh - Math.sqrt(l.thigh * l.thigh - offset * offset);
     const world = (point: Point) => ({ x: point.x + travel, y: point.y + drop });
+    const headScale = rig.headScale ?? 1;
     const stack: Record<string, Layer> = {
       body: { part: "body", far: false, ...world({ x: 0, y: 0 }), scale: 1, angle: 0 },
       head: {
         part: talking ? "open" : "head",
         far: false,
-        ...world({ x: j.neck.x - j.head.x, y: j.neck.y - j.head.y }),
-        scale: 1,
+        ...world({ x: j.neck.x - headScale * j.head.x, y: j.neck.y - headScale * j.head.y }),
+        scale: headScale,
         angle: 0,
       },
     };
+    if (rig.neckMask?.length) {
+      const head = stack.head!;
+      const image = parts[talking ? "open" : "head"];
+      const polygon = rig.neckMask.map((p) => ({ x: p.x * image.width, y: p.y * image.height }));
+      stack.neck = { ...head, clip: { polygon, inside: true } };
+      head.clip = { polygon, inside: false };
+    }
     if (rig.quadruped) {
       const root = world(j.tail!);
       const pin = j.tailPin!;
@@ -266,6 +284,12 @@ function player() {
 
   function draw(
     ctx: {
+      beginPath(): void;
+      rect(x: number, y: number, w: number, h: number): void;
+      canvas: Size;
+      getTransform(): { transformPoint(point: Point): Point };
+      resetTransform(): void;
+      clip(rule: "evenodd"): void;
       save(): void;
       restore(): void;
       transform(a: number, b: number, c: number, d: number, x: number, y: number): void;
@@ -285,6 +309,39 @@ function player() {
           b = Math.sin(angle) * scale;
         ctx.save();
         ctx.transform(a, b, -b, a, x, y);
+        if (layer.clip) {
+          const { polygon, inside } = layer.clip;
+          // Complementary antialiased clips leave a translucent seam. Use
+          // device-pixel runs so each sample belongs to exactly one layer.
+          const matrix = ctx.getTransform();
+          const points = polygon.map((p) => matrix.transformPoint(p));
+          const ys = points.map((p) => p.y);
+          const start = Math.max(0, Math.floor(Math.min(...ys)));
+          const stop = Math.min(ctx.canvas.height, Math.max(...ys));
+          ctx.save();
+          ctx.resetTransform();
+          ctx.beginPath();
+          if (!inside) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          for (let row = start; row + 0.5 < stop; row++) {
+            const sample = row + 0.5;
+            const crossings: number[] = [];
+            let prev = points[points.length - 1]!;
+            for (const next of points) {
+              if (prev.y > sample !== next.y > sample) {
+                const x = prev.x + ((sample - prev.y) * (next.x - prev.x)) / (next.y - prev.y);
+                crossings.push(Math.ceil(x - 0.5));
+              }
+              prev = next;
+            }
+            crossings.sort((l, r) => l - r);
+            for (let i = 0; i + 1 < crossings.length; i += 2) {
+              const left = crossings[i]!;
+              ctx.rect(left, row, crossings[i + 1]! - left, 1);
+            }
+          }
+          ctx.restore();
+          ctx.clip("evenodd");
+        }
         ctx.drawImage(layer.far ? darken(image) : image, 0, 0);
         ctx.restore();
       },

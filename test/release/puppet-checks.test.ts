@@ -67,7 +67,7 @@ const cases: Record<string, (p: ReturnType<typeof puppet>) => void> = {
     rig.lengths.arm = 56;
   },
   shoulders: ({ rig }) => {
-    rig.joints.farShoulder.y += 3;
+    rig.joints.farShoulder.y -= 6;
   },
   "shoulder-back": ({ rig }) => {
     rig.joints.shoulder.x = 23;
@@ -104,4 +104,23 @@ test("puppet checks a sloping collar across the neck stump", () => {
   assert.deepEqual(checks(rig, parts, solid(80, 220), 0.4), [
     { name: "collar", part: "neck", value: 6 },
   ]);
+});
+
+test("shoulder estimates within five percent of the torso agree", () => {
+  const { rig, parts } = puppet();
+  for (const [near, far] of [
+    [0.223, 0.185],
+    [0.372, 0.334],
+    [0.24, 0.205],
+    [0.31, 0.34],
+    [0.25, 0.3],
+    [0.25, 0.301],
+  ] as const) {
+    rig.joints.shoulder.y = near * parts.body.height;
+    rig.joints.farShoulder.y = far * parts.body.height;
+    assert.equal(
+      checks(rig, parts, solid(80, 220), 0.4).some((f) => f.name === "shoulders"),
+      far === 0.301,
+    );
+  }
 });

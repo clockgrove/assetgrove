@@ -155,6 +155,13 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
   const edit = ["puppet-edit", "--run", stage.runDir];
+  const wide = await run(...edit, "--limb", "shin", "--length", "58");
+  assert.deepEqual(
+    wide.faults.map((f: { name: string; part: string }) => [f.name, f.part]),
+    [["proportion", "legs"]],
+  );
+  assert.equal((await cli(pick)).code, 2);
+  await run(...edit, "--limb", "shin", "--length", "50");
   await rm(stage.review);
   assert.notEqual((await cli(pick)).code, 0);
   const moved = await run(...edit, "--joint", "shoulder", "--x", "24", "--y", "20");
@@ -197,6 +204,28 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   await run(...pick);
   const rig = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
   assert.equal(rig.lengths.thigh, 55);
+  assert.deepEqual(rig.approved, stage.rig.approved);
+  const player = await import(
+    "data:text/javascript;base64," + (await readFile(join(target, "puppet.js"))).toString("base64")
+  );
+  const image = { width: 40, height: 40 };
+  for (const [distance, talking] of [
+    [undefined, false],
+    [undefined, true],
+    [rig.stride / 3, false],
+  ] as const) {
+    const layers = player.layers(rig, { head: image, open: image, shin: image }, distance, talking);
+    const body = layers.findIndex((l: { part: string }) => l.part === "body");
+    assert.equal(layers[body - 1].clip.inside, true);
+    assert.equal(layers[body + 1].clip.inside, false);
+    assert.equal(layers[body + 1].part, talking ? "open" : "head");
+    assert.deepEqual(layers[body - 1].clip.polygon, [
+      { x: 12, y: 32 },
+      { x: 28, y: 32 },
+      { x: 28, y: 40 },
+      { x: 12, y: 40 },
+    ]);
+  }
   assert.equal(rig.provenance.calls.length, 3);
   assert.ok(
     rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),

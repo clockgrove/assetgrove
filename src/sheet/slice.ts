@@ -876,6 +876,33 @@ function context(sheet: Raster, options: SliceOptions): Context {
   };
 }
 
+/** Whole connected pieces, with a caller-supplied area floor instead of a size
+ * comparison between pieces. Delay the crops until their ownership is known. */
+export function sheetPieces(sheet: Raster, minimumArea: number) {
+  const { whole, sheetBg, hasAlpha, tolerance, sheetComponents, verdicts } = context(sheet, {});
+  const { figures, merged, dropped } = assign(sheetComponents, minimumArea, verdicts);
+  return figures.map((piece, index) => ({
+    pixels: piece.pixels,
+    figure(): SlicedFigure {
+      return {
+        id: index + 1,
+        cell: { row: 0, column: index, box: piece.box },
+        ...build(
+          sheet,
+          { parts: [piece, ...merged.get(piece)!], removed: dropped.length },
+          whole,
+          whole,
+          0,
+          sheetBg,
+          hasAlpha,
+          tolerance,
+          sheetBg,
+        ),
+      };
+    },
+  }));
+}
+
 /** The sheet-wide figures, the judged ones included. */
 function sheetFigures(ctx: Context): Component[] {
   return ctx.sheetComponents.filter((c) => isFigure(c, ctx.cutoff, ctx.verdicts));

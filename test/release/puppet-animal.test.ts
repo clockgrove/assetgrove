@@ -64,7 +64,9 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   assert.equal(state.provenance.answers.length, 2);
   assert.equal(stage.rig.joints.tail.x, 2);
   assert.equal(stage.rig.pins.arm.bottom.y, 55);
-  assert.deepEqual(stage.warnings, ["tail 4.00 px"]);
+  assert.equal(stage.warnings.length, 1);
+  assert.ok(stage.warnings[0].split(" ").includes("tail"));
+  assert.deepEqual(stage.warnings[0].match(/\d+(?:\.\d+)?/g), ["4.0"]);
   assert.ok((await readFile(stage.review)).length);
   for (const key of ["head", "open", "body", "arm", "forearm", "thigh", "shin", "tail"])
     assert.ok((await readFile(join(stage.runDir, key + ".png"))).length);

@@ -16,6 +16,7 @@ import { requireLicensable } from "../license.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { names } from "./stage.ts";
+import { faultLabel, warningLabel } from "./labels.ts";
 import { checks } from "./measure.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, type Parts, type Rig } from "./runtime.ts";
@@ -40,9 +41,14 @@ export const PUPPET_FILE = "puppet.json";
 export const isPuppetRun = (dir: string) => existsSync(join(dir, PUPPET_FILE));
 
 function inspect(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster) {
-  const { rig, warnings, sideLegFraction } = state;
+  const { rig, sideLegFraction } = state;
+  // Older runs stored only the joint key and distance.
+  const warnings = state.warnings.map((line) => {
+    const old = /^(\S+) (\d+\.\d{2}) px$/.exec(line);
+    return old ? warningLabel(old[1]!, Number(old[2])) : line;
+  });
   const faults = checks(rig, parts, side, sideLegFraction);
-  const labels = faults.map((f) => [f.name, f.part, f.value].join(" "));
+  const labels = faults.map(faultLabel);
   const picture = review(rig, parts, side, [...labels, ...warnings]);
   return {
     picture,
@@ -185,7 +191,7 @@ export async function puppetPick(args: {
     question: "Pick this puppet for the browser?",
     summary: "Pick puppet c1 from " + run + " into " + target,
     facts: ["Write a new puppet folder", ...labels.map((l) => "Accept fault " + l)],
-    points: state.warnings,
+    points: result.warnings,
     details: {
       run,
       target,
@@ -194,7 +200,7 @@ export async function puppetPick(args: {
       previews: [puppetPreview(run)],
       candidates: ["c1"],
       faults: result.faults,
-      warnings: state.warnings,
+      warnings: result.warnings,
     },
   };
   return {
