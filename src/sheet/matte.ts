@@ -342,7 +342,7 @@ function reclaimMarkings(
  * An image model's own transparency is not exact: a solid subject comes back at alpha 250 to 254
  * and an empty background at 1 to 4 (measured on OpenAI's image models). Those are solid and clear.
  */
-function settledAlpha(alpha: number): number {
+export function settledAlpha(alpha: number): number {
   return alpha >= 250 ? 255 : alpha <= 5 ? 0 : alpha;
 }
 

@@ -65,3 +65,43 @@ test("browser walk and gallop plant four soles in gait order without sliding", a
     }
   }
 });
+
+test("transparent margins do not limit the exported lower leg bend", async () => {
+  const { measure } = await import("../../src/puppet/measure.ts");
+  const { createRaster } = await import("../../src/image/raster.ts");
+  const player = await import(
+    "data:text/javascript;base64," + Buffer.from(browserSource()).toString("base64")
+  );
+  const leg = createRaster(800, 400);
+  for (let y = 90; y < 315; y++) leg.data.fill(255, 4 * (y * 800 + 390), 4 * (y * 800 + 410));
+  const top = { x: 400, y: 100 },
+    mid = { x: 400, y: 200 },
+    end = { x: 400, y: 300 };
+  const { rig, parts } = measure(
+    { body: leg, head: leg, open: leg, tail: leg, arm: leg, thigh: leg },
+    {
+      neck: top,
+      tail: top,
+      shoulder: top,
+      hip: top,
+      farHip: top,
+      farShoulder: top,
+      elbow: mid,
+      knee: mid,
+      foot: end,
+      hand: end,
+    },
+  );
+  for (const gait of ["walk", "run"] as const) {
+    const pose: Layer[] = player.layers(
+      JSON.parse(JSON.stringify(rig)),
+      parts,
+      rig.stride * 0.8,
+      false,
+      false,
+      gait,
+    );
+    const shin = pose.find((l) => l.part === "shin" && !l.far)!;
+    assert.ok(Math.abs(shin.angle) > (gait === "walk" ? 0.1 : 0.2));
+  }
+});

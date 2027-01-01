@@ -17,12 +17,15 @@ for (const animal of [false, true])
     for (let x = 40; x < 80; x++)
       for (let y = 10; y < 56; y++)
         if (y < 40 || x < 50 || x >= 70) setPixel(side, x, y, [100, 60, 50, 255]);
+    const open = structuredClone(side);
+    for (let x = 70; x < 80; x++)
+      for (let y = 40; y < 56; y++) setPixel(open, x, y, [100, 70, 50, 255]);
     const lifted = finish(
       side,
       {
         head: block(40, 10, 40, 46, 60),
         body: block(40, 40, 40, 70, 80),
-        open: block(40, 10, 40, 46, 70),
+        open,
         arm: block(81, 64, 8, 80, 10),
         ...(!animal ? { held: block(0, 0, 4, 4, 10) } : {}),
         thigh: block(40, 100, 12, 70, 20),

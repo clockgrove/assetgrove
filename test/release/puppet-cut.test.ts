@@ -29,7 +29,7 @@ test("full frame replies scale together and keep the coat hem", () => {
 test("inseparable head and leg or an altered aspect ratio name the failed edit", () => {
   for (const [group, name, part] of [
     [paint(), "shape", "head or leg"],
-    [createRaster(41, 60), "ratio", "group"],
+    [createRaster(42, 60), "ratio", "group"],
   ] as const)
     assert.throws(() => lift(paint(), { group }, style, false), { fault: { name, part } });
 });
@@ -40,7 +40,7 @@ test("a 20-level cast is corrected on visible pixels and only the jaw changes in
   for (let y = 10; y < 50; y++)
     for (let x = 10; x < 30; x++) {
       setPixel(head, x, y, [100, 140, 200, 255]);
-      setPixel(open, x, y, [82, 122, 182, 255]);
+      setPixel(open, x, y, [100, 140, 200, 255]);
     }
   setPixel(open, 27, 40, [0, 0, 0, 255]);
   const blank = createRaster(40, 60);
@@ -51,6 +51,7 @@ test("a 20-level cast is corrected on visible pixels and only the jaw changes in
     false,
   );
   assert.deepEqual(fixed.head, side);
+  assert.deepEqual(getPixel(fixed.open, 26, 40), getPixel(side, 26, 40));
   assert.deepEqual(getPixel(fixed.open, 27, 40), [0, 0, 0, 255]);
   for (let y = 0; y < 60; y++)
     for (let x = 0; x < 40; x++)
@@ -68,4 +69,48 @@ test("left-facing small art is reflected in a padded proportional frame", () => 
   const b = opaqueBox(side, undefined, 128)!;
   assert.ok(Math.abs(2 * b.width - b.height) <= 2);
   assert.deepEqual(getPixel(side, b.x + b.width - 20, b.y + 20), [255, 0, 0, 255]);
+});
+
+test("rounded landscape edits keep centred paint in the common frame", () => {
+  const side = createRaster(1536, 1024);
+  const edit = createRaster(1264, 848);
+  for (const y of [210, 634])
+    for (let dy = -8; dy <= 8; dy++)
+      for (let x = 624; x <= 640; x++) setPixel(edit, x, y + dy, [100, 90, 80, 255]);
+  const parts = lift(side, { group: edit, body: edit, arm: edit, open: edit }, style, false);
+  for (const image of [parts.head, parts.body, parts.thigh]) {
+    assert.equal(image.width, 1536);
+    assert.equal(image.height, 1024);
+    assert.equal(getPixel(image, 768, image === parts.thigh ? 766 : 254)[3], 255);
+  }
+});
+
+test("transparent edits settle empty space and solid paint before separating islands", () => {
+  const group = paint();
+  for (let i = 3; i < group.data.length; i += 4) group.data[i] = group.data[i] ? 252 : 2;
+  for (let x = 10; x < 30; x++) setPixel(group, x, 30, [100, 100, 100, 2]);
+  const parts = lift(paint(), { group, body: group, arm: group, open: group }, style, false);
+  assert.equal(getPixel(parts.thigh, 15, 40)[3], 255);
+  assert.equal(getPixel(parts.body, 15, 30)[3], 0);
+});
+
+test("a noisy sleeve stays intact and the coat underneath loses its colour cast", () => {
+  const arm = paint(),
+    body = paint(),
+    side = paint(),
+    blank = createRaster(40, 60);
+  for (let y = 10; y < 50; y++)
+    for (let x = 10; x < 30; x++) {
+      setPixel(body, x, y, [100, 140, 200, 255]);
+      if (x < 20) setPixel(arm, x, y, [80 + (y % 2), 120, 180, 255]);
+      else setPixel(arm, x, y, [0, 0, 0, 0]);
+    }
+  const parts = finish(
+    side,
+    { body, arm, open: paint(), head: blank, thigh: blank },
+    { x: 0, y: 0, width: 0, height: 0 },
+    false,
+  );
+  assert.deepEqual(parts.arm, arm);
+  assert.deepEqual(parts.body, side);
 });

@@ -3,7 +3,15 @@ import { InputError } from "../errors.ts";
 import { bounds, painted, transform, sample, threshold } from "./geometry.ts";
 import { createRaster, opaqueBox, type Raster } from "../image/raster.ts";
 import type { Lifted } from "./cut.ts";
-import { layers, makeRig, type Joints, type Parts, type Point, type Rig } from "./runtime.ts";
+import {
+  layers,
+  makeRig,
+  motion,
+  type Joints,
+  type Parts,
+  type Point,
+  type Rig,
+} from "./runtime.ts";
 
 export function soleProfile(image: Raster) {
   const points: Point[] = [];
@@ -45,7 +53,7 @@ function covered(parts: Parts<Raster>, rig: Rig) {
 }
 
 // Cut across the limb, keeping the inscribed joint disc in both halves.
-function split(image: Raster, root: Point, joint: Point, end: Point, body?: Raster) {
+function split(image: Raster, root: Point, joint: Point, end: Point) {
   const upper = createRaster(image.width, image.height);
   const lower = createRaster(image.width, image.height);
   const length = Math.hypot(joint.x - root.x, joint.y - root.y);
@@ -71,28 +79,101 @@ function split(image: Raster, root: Point, joint: Point, end: Point, body?: Rast
       const disc = u * u + v * v <= radius * radius;
       const above = u * dx + v * dy < 0;
       const pixels = image.data.subarray(i, i + 4);
-      if (above || disc) {
-        upper.data.set(pixels, i);
-        if (body?.data[i + 3] === 255) {
-          const distance =
-            ((x + 0.5 - root.x) * (joint.x - root.x) + (y + 0.5 - root.y) * (joint.y - root.y)) /
-            length;
-          upper.data[i + 3] = Math.round(
-            alpha * Math.min(1, Math.max(0, distance / (0.2 * length))),
-          );
-        }
-      }
+      if (above || disc) upper.data.set(pixels, i);
       if (!above || (disc && alpha === 255)) lower.data.set(pixels, i);
       if (!above && alpha < 255) upper.data[i + 3] = 0;
     }
   return [upper, lower] as const;
 }
 
+function radius(image: Raster, pivot: Point) {
+  const box = opaqueBox(image);
+  if (!box) throw new InputError("Empty lower limb");
+  return Math.hypot(
+    Math.max(pivot.x - box.x, box.x + box.width - pivot.x),
+    Math.max(pivot.y - box.y, box.y + box.height - pivot.y),
+  );
+}
+
+// Summed area of non-solid coat for constant-time swept rectangle queries.
+function coatCoverage(body: Raster) {
+  const pitch = body.width + 1;
+  const sum = new Uint32Array(pitch * (body.height + 1));
+  for (let y = 0; y < body.height; y++) {
+    let row = 0;
+    for (let x = 0; x < body.width; x++) {
+      if (body.data[4 * (y * body.width + x) + 3] !== 255) row++;
+      const i = y * pitch + x + 1;
+      sum[i + pitch] = sum[i]! + row;
+    }
+  }
+  return (left: number, top: number, right: number, bottom: number) => {
+    // Reserve a pixel around the sweep for edge interpolation.
+    const x = Math.floor(left) - 1,
+      y = Math.floor(top) - 1,
+      r = Math.floor(right) + 2,
+      b = Math.floor(bottom) + 2;
+    return (
+      x >= 0 &&
+      y >= 0 &&
+      r <= body.width &&
+      b <= body.height &&
+      sum[b * pitch + r]! + sum[y * pitch + x]! === sum[b * pitch + x]! + sum[y * pitch + r]!
+    );
+  };
+}
+
+function fade(
+  image: Raster,
+  rig: Rig,
+  part: "arm" | "thigh",
+  covered: ReturnType<typeof coatCoverage>,
+) {
+  const { top, bottom } = rig.pins[part];
+  const far = part === "arm" ? rig.joints.farShoulder : rig.joints.farHip!;
+  const length = rig.lengths[part];
+  const dx = (bottom.x - top.x) / length,
+    dy = (bottom.y - top.y) / length;
+  const roots = [top, far];
+  const ranges = Object.values(motion).map(({ stance, rise, drop }) => ({
+    swing: (rig.stride * stance) / (2 * length),
+    high: 1 + (drop * rig.stride) / length,
+    low: 1 - rise,
+  }));
+  const box = bounds(image);
+  for (let y = box.y; y < box.y + box.height; y++)
+    for (let x = box.x; x < box.x + box.width; x++) {
+      const i = 4 * (y * image.width + x) + 3;
+      if (!image.data[i]) continue;
+      const u = x + 0.5 - top.x,
+        v = y + 0.5 - top.y;
+      const along = u * dx + v * dy,
+        across = u * dy - v * dx;
+      if (along >= 0.2 * length) continue;
+      // The segment maps (across, along) by the knee vector (stride offset,
+      // length - rise - drop) divided by length. Bound every phase, including
+      // the original angled stance, for both copies of this painting.
+      const safe = roots.every((root) => {
+        if (!covered(root.x + u, root.y + v, root.x + u, root.y + v)) return false;
+        return ranges.every(({ swing, high, low }) => {
+          const w = Math.abs(along) * swing,
+            h = Math.abs(across) * swing;
+          return covered(
+            root.x + Math.min(across * low, across * high) - w,
+            root.y + Math.min(along * low, along * high) - h,
+            root.x + Math.max(across * low, across * high) + w,
+            root.y + Math.max(along * low, along * high) + h,
+          );
+        });
+      });
+      if (safe) image.data[i] = Math.round(image.data[i]! * Math.max(0, along / (0.2 * length)));
+    }
+}
+
 export function measure(lifted: Lifted, joints: Joints) {
   const { shoulder, elbow, hand, hip, knee, foot } = joints;
-  const coat = lifted.tail ? lifted.body : undefined;
-  const [arm, forearm] = split(lifted.arm, shoulder, elbow, hand, coat);
-  const [thigh, shin] = split(lifted.thigh, hip, knee, foot, coat);
+  const [arm, forearm] = split(lifted.arm, shoulder, elbow, hand);
+  const [thigh, shin] = split(lifted.thigh, hip, knee, foot);
   const parts = { ...lifted, arm, forearm, thigh, shin };
   const rig = makeRig(
     joints,
@@ -104,6 +185,12 @@ export function measure(lifted: Lifted, joints: Joints) {
     },
     soleProfile(shin),
   );
+  if (rig.quadruped) {
+    rig.radii = { forearm: radius(forearm, elbow), shin: radius(shin, knee) };
+    const covered = coatCoverage(lifted.body);
+    fade(arm, rig, "arm", covered);
+    fade(thigh, rig, "thigh", covered);
+  }
   return { rig, parts };
 }
 

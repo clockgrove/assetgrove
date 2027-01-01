@@ -8,6 +8,7 @@ export type Joints = Record<
   Partial<Record<"farHip" | "tail", Point>>;
 export interface Rig {
   quadruped?: boolean;
+  radii?: Record<"forearm" | "shin", number>;
   joints: Joints;
   pins: Record<Limb, { top: Point; bottom: Point }>;
   lengths: Record<Limb, number>;
@@ -120,6 +121,10 @@ export function fitWalk(rig: Rig, sole: Point[]) {
 
 // This function travels with the art. Keep all runtime dependencies inside it.
 function player() {
+  const motion = {
+    walk: { stance: 0.6, rise: 0.14, drop: 0.02 },
+    run: { stance: 0.24, rise: 0.28, drop: 0.065 },
+  };
   const rad = Math.PI / 180;
   const thighs = [
     21, 20, 20, 15, 10, 4, -2, -7, -11, -15, -18, -19, -15, -6, 4, 13, 19, 22, 22, 21, 21,
@@ -198,7 +203,7 @@ function player() {
       ? -1 *
         Math.sin(phase * Math.PI * (gait === "run" ? 1 : 2)) ** 2 *
         rig.stride *
-        (gait === "run" ? 0.065 : 0.02)
+        motion[gait].drop
       : (pelvis?.body ?? 0);
     const world = (point: Point) => ({ x: point.x + travel + correction, y: point.y + drop });
     const stack: Record<string, Layer> = {
@@ -254,7 +259,7 @@ function player() {
         // Lateral walk: near hind, near fore, far hind, far fore.
         // Transverse gallop: far hind, near hind, far fore, near fore, flight.
         const running = gait === "run";
-        const stance = running ? 0.24 : 0.6;
+        const { stance } = motion[gait];
         for (const front of [false, true]) {
           const beat = running
             ? (far ? 0 : 0.14) + (front ? 0.42 : 0)
@@ -271,7 +276,7 @@ function player() {
             ? 0
             : rig.stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
 
-          const rise = l[upper] * lift * (running ? 0.28 : 0.14);
+          const rise = l[upper] * lift * motion[gait].rise;
           const dy = l[upper] - rise - drop;
           const knee = segment(upper, world(origin), Math.atan2(dx, dy), Math.hypot(dx, dy));
           // Even the farthest corner must travel a shorter arc than the knee rises.
@@ -280,7 +285,9 @@ function player() {
           const { width, height } = parts[lower];
           const scale = l[lower] / Math.hypot(bottom.x - top.x, bottom.y - top.y);
           const radius =
-            scale * Math.hypot(Math.max(top.x, width - top.x), Math.max(top.y, height - top.y));
+            scale *
+            (rig.radii?.[lower] ??
+              Math.hypot(Math.max(top.x, width - top.x), Math.max(top.y, height - top.y)));
           const bend = Math.min(lift * (running ? 0.65 : 0.35), (0.9 * rise) / radius);
           segment(lower, knee, front ? -bend : bend, l[lower]);
         }
@@ -373,11 +380,11 @@ function player() {
       gait,
     );
   }
-  return { layers, paint, draw, leg, depth, transfer };
+  return { layers, paint, draw, leg, depth, transfer, motion };
 }
 
-const { layers, paint, leg, depth, transfer } = player();
-export { layers, paint };
+const { layers, paint, leg, depth, transfer, motion } = player();
+export { layers, paint, motion };
 export function browserSource(): string {
   return `export const {layers,paint,draw} = (${player.toString()})();\n`;
 }
