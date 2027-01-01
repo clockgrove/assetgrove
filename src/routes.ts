@@ -21,6 +21,7 @@ import {
   imageForecastUsd,
   INTERACTIONS_IMAGE_MODELS,
   languageImageSettings,
+  ownImageOption,
 } from "./image-model.ts";
 import { directedModel, stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
@@ -186,8 +187,6 @@ export interface Route {
    */
   outputGrant?: OutputGrant;
   size?: string;
-  /** An explicit routes.turnaround size takes precedence over automatic tiered sizing. */
-  fixedTurnaroundSize?: boolean;
   /** Whether the model accepts a seed; only then is one sent and recorded. */
   supportsSeed?: boolean;
   /**
@@ -1725,9 +1724,21 @@ export function resolveRoute(
   if (override?.useLimits)
     route.useLimits = [...(route.useLimits ?? []), ...structuredClone(override.useLimits)];
   if (override) delete route.smallMesh;
-  if (operation === TURNAROUND_OPERATION && route.imageModel) {
-    if (settings.routes[operation]?.size !== undefined) route.fixedTurnaroundSize = true;
-    else route.size = TURNAROUND_SQUARE;
+  if (
+    operation === TURNAROUND_OPERATION &&
+    route.imageModel &&
+    settings.routes[operation]?.size === undefined
+  ) {
+    const options = route.providerOptions;
+    if (ownImageOption(route.model, options, "imageSize") !== undefined) {
+      // An inherited pixel size would mask both settings in the project's image options.
+      delete route.size;
+    } else if (ownImageOption(route.model, options, "aspectRatio") !== undefined) {
+      delete route.size;
+      const google = options!["google"]!;
+      const config = google["imageConfig"];
+      google["imageConfig"] = { ...(typeof config === "object" && config), imageSize: "2K" };
+    } else route.size = TURNAROUND_SQUARE;
   }
   withModelOutput(route, role);
   // A background named in settings takes precedence over the cut-out default.
@@ -1829,7 +1840,7 @@ export function resolveRoute(
     if ("refused" in sent) throw refuse(sent.refused);
     // An explicit smaller tier replaces the default 2K reservation. Keep any declared floor.
     const floor =
-      route.fixedTurnaroundSize && tierForecast(route)
+      operation === TURNAROUND_OPERATION && tierForecast(route)
         ? (override?.estimatedCostUsd ?? 0)
         : route.estimatedCostUsd;
     route.estimatedCostUsd = Math.max(

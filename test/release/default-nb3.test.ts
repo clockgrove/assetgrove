@@ -222,9 +222,9 @@ test("a Gemini 3 Pro Image route set for lookdev or turnaround keeps its own bou
   assert.equal(restyle.estimatedCostUsd, 0.231296);
   // A restyle's 4 images: the route's bound.
   assert.equal(imageCallEstimateUsd(restyle, 4), 0.231296);
-  // An explicit square size wins even for a wide subject.
+  // The explicit 1K tier keeps the wide subject's 3:2 ratio.
   const wide = turnaroundRoute(at("turnaround"), { size: "1536x1024" });
-  assert.deepEqual([wide.size, round(wide.estimatedCostUsd)], ["1024x1024", 0.231296]);
+  assert.deepEqual([wide.size, round(wide.estimatedCostUsd)], ["768x512", 0.231296]);
   // Nano Banana 3 at the wide size and references: its own forecast.
   assert.equal(round(imageCallEstimateUsd(defaultRoutes["lookdev"]!, 4)), 0.114048);
   assert.equal(

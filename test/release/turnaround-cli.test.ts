@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile } from "../fixtures/env.ts";
+import { approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { cli } from "../../src/testing/cli.ts";
@@ -108,6 +108,12 @@ test("the help and docs/turnaround.md give the shot list the dry run returns", a
 
 test("--check-photos reports each wanted view as covered or missing, with its cost, and makes no sheet", async (t) => {
   const w = await world();
+  // A refused sheet ratio must not prevent checking the photos alone.
+  writeSettings({
+    routes: {
+      turnaround: { provider: "scripted", model: "google/gemini-3-pro-image", size: "111x223" },
+    },
+  });
   const args = ["turnaround", ...w.base, "--check-photos", "--provider-script", SCRIPT_PHOTOS];
   // Its forecast is the check's alone: policy and one decision per photo, no sheet call.
   const planned = await cli([...args, "--dry-run", "--json"]);
@@ -201,6 +207,7 @@ test("--check-photos reports each wanted view as covered or missing, with its co
     lines.reduce((sum, line) => sum + line.estimatedCostUsd, 0),
     forecast.estimateUsd,
   );
+  writeSettings({});
   const sheet = await cli([
     "turnaround",
     ...w.base,

@@ -41,7 +41,7 @@ Each call asks for one sheet of the views in reading order: front, three-quarter
 
 ## Proportions and the sheet's layout
 
-On models with size tiers, the sheet uses **2K** at every ratio, including a square sheet with no bounds. A size set in `routes.turnaround.size` overrides this choice, including its ratio. The model chooses the pixel dimensions at that tier. The table gives pixel sizes for models that accept exact dimensions.
+On models with size tiers, the sheet uses **2K** at every ratio, including a square sheet with no bounds. On `routes.turnaround`, `size` selects the tier, or `providerOptions` can set it when `size` is absent. Bounds choose the ratio. Without bounds the route's ratio applies. The model chooses the pixel dimensions at that tier. The table gives pixel sizes for models that accept exact dimensions.
 
 The cells take the subject's declared shape from `subjects.<subject>.bounds` (or `identities.<subject>.bounds`): `widthM`, `heightM` and `depthM`. The ratio is the wider of width and depth over height:
 

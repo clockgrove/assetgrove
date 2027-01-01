@@ -40,6 +40,7 @@ import type { Raster } from "./image/raster.ts";
 import { writeAtomic } from "./library/write.ts";
 import type { ReferenceView } from "./model3d/views.ts";
 import { groundLine, referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
+import { languageImageSettings } from "./image-model.ts";
 import { TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION } from "./routes.ts";
 import { currentRunScope } from "./runs/journal.ts";
 import type { Route, Routes } from "./routes.ts";
@@ -325,14 +326,29 @@ function pixels(size: string | undefined): number | undefined {
 }
 
 function sheetSize(route: Route, size: string): string {
-  if (route.imageModel && (route.fixedTurnaroundSize || size === "1024x1024"))
-    return route.size ?? size;
-  return size;
+  if (!route.imageModel) return size;
+  const sent = languageImageSettings(
+    route.model,
+    route.imageModel,
+    route.size,
+    route.providerOptions,
+  );
+  if ("refused" in sent) return size;
+  const tier = route.imageModel.sizeTiers.find((t) => t.tier === sent.settings.imageSize);
+  if (!tier) return size;
+  // Preserve the layout's ratio. A 3:2 or 2:3 rectangle uses 3/8 of the tier's
+  // square area, above the next smaller tier's 1/4 and within this tier.
+  const edge = tier.edgePx;
+  const [width, height] = size.split("x").map(Number) as [number, number];
+  if (width === height) return `${edge}x${edge}`;
+  const long = (3 * edge) / 4;
+  const short = edge / 2;
+  return width > height ? `${long}x${short}` : `${short}x${long}`;
 }
 
 /**
- * Tiered routes start at 2K square. Both rectangular layouts already select 2K by area,
- * so changing their ratio keeps the same reservation. Exact-pixel routes scale by area.
+ * A bounded layout changes the ratio within the route's reserved tier.
+ * Exact-pixel routes scale by area.
  */
 export function turnaroundRoute<R extends Route>(
   route: R,

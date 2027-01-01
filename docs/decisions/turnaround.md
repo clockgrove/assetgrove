@@ -31,7 +31,7 @@ A matte-only check cannot tell a subject from scenery, and one question per shee
 
 ## Very wide subjects use the 2 x 2 sheet of 3:2 cells
 
-Tiered models use 2K for every sheet so splitting the image leaves enough pixels for fine details such as hair. A size set on `routes.turnaround` wins. A 2048x2048 square and both rectangular requests select 2K by area. Exact-pixel models keep their [layout sizes](../turnaround.md#proportions-and-the-sheets-layout).
+Tiered models use 2K for every sheet so splitting the image leaves enough pixels for fine details such as hair. The size on `routes.turnaround` (or its provider options when size is absent) selects the tier. Only an unbounded subject takes the route's ratio. A 2048x2048 square and both rectangular requests select 2K by area. Exact-pixel models keep their [layout sizes](../turnaround.md#proportions-and-the-sheets-layout).
 
 A subject whose larger horizontal bound (width or depth) is at least 1.25 times its height gets 3:2 cells. A tall one (at most 0.8) gets 2:3 cells. Other bounded subjects get square cells and unbounded ones use the route's shape. The prompt says the cell's shape, then "fit the whole subject to that shape".
 
