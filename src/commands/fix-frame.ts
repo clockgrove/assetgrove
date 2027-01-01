@@ -2,7 +2,6 @@ import { recordLocation } from "../library/picked.ts";
 import { editStyleReferences } from "../style-references.ts";
 import { loadSourceReference } from "../image/region.ts";
 import { runCapParts } from "../budget.ts";
-import type { AssetSpec } from "../types.ts";
 import { dirname, resolve } from "node:path";
 import {
   DEFAULT_FIX_CAP_USD,
@@ -12,8 +11,10 @@ import {
   directStripTarget,
 } from "../animation/commands.ts";
 import { formatReport } from "../animation/run.ts";
+import { checkCommandSpec } from "../kind-schemas.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { InputError } from "../errors.ts";
-import { readJson, specForQa, loadProfile, loadStyleBible } from "../inputs.ts";
+import { specForQa, loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { dryRunOutcome, withPolicyCalls, formatCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -65,6 +66,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   const profile = await loadProfile(args.profile);
   const anchor = parseAnchor(args.anchor);
   const spec = await specForQa(args.spec);
+  if (spec.raw) checkCommandSpec(spec.raw, profile.value, ctx.extensions ?? CORE_REGISTRY);
   const subject = args.subject ?? spec.subject;
   const target = await directStripTarget({
     path: args.strip,
@@ -84,9 +86,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   const choice = await editStyleReferences({
     route: routes["edit"],
     spec: {
-      ...(args.spec
-        ? (await readJson<AssetSpec>(args.spec)).value
-        : { kind: "sprite-strip", assetId: target.subject }),
+      ...(spec.raw ?? { kind: "sprite-strip", assetId: target.subject }),
       ...(subject && { subject }),
     },
     stateDir: ctx.settings.stateDir,

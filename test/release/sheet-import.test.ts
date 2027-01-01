@@ -433,23 +433,29 @@ test("sheet generation: one request for the whole cycle within the cap, then the
     families: [{ name: "walk-right", count: 6, facing: 1, walk: true }],
     columns: 3,
   });
-  const spec: AssetSpec = {
+  const spec: AssetSpec & { region: string } = {
     kind: "sprite-sheet",
     assetId: "fern",
     animationFamily: "walk",
     frames: { count: 6 },
+    region: "north",
     // Target fields the spec carries for its family; write-families must hand them to the templates.
     fields: {
       semantic: { role: "actor", entity: "grove.fern" },
       accessibilityLabel: "Fern walking",
     },
   };
+  const profile = painterlyProfile();
+  profile.manifest = {
+    ...(profile.manifest as Record<string, unknown>),
+    region: "{{spec.region?}}",
+  };
   const options = {
     spec,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
-    profile: painterlyProfile(),
+    profile,
     routes: defaultRoutes,
     providerName: "scripted",
     importsDir,
@@ -527,6 +533,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
   assert.equal(provenance.costUsd, 0.22);
   assert.equal(provenance.frames[0].tool, defaultRoutes.sheet.model);
   // The spec's fields reach the family it asked for, not a generic default.
+  assert.equal(manifest.region, "north");
   assert.equal(manifest.accessibilityLabel, "Fern walking");
   assert.deepEqual(manifest.semantic, { role: "actor", entity: "grove.fern" });
 });

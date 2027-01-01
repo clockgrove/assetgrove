@@ -18,7 +18,7 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 
 - `kind` selects the generator: `sprite-strip` (frame edits of an approved key pose), `still`, `prop-3d` ([props-3d.md](props-3d.md)), `character-3d` ([characters-3d.md](characters-3d.md)), or `sfx`, `ambience` and `music` ([Audio specs](#audio-specs)). Packs add kinds.
 - `subject` names the bible subject. Default: `assetId`.
-- `description` (still) says what this picture shows, including what to leave out. Both `stage` and `plan` check it against prompt policy and give it precedence over conflicting bible subject details. Use `--note` for an additional direction. A perspective sample supplies only eye height, angle and distance.
+- `description` (still) says what this picture shows, including what to leave out. Both `stage` and `plan` check it against prompt policy and give it precedence over conflicting bible subject details. Use `--note` for an additional direction that also counts in contents review. On sprite strips, `description` guides the animation without adding a contents check. A perspective sample supplies only eye height, angle and distance.
 - `likeness` controls how a still follows subject references. Use `exact` (default) to preserve the design. Use `concept` for a fresh composition, pose and drawing that keeps the subject and its named features, for example `{"kind":"still","assetId":"lantern-icon","subject":"brass-lantern","likeness":"concept"}`. Identity locks and animation frames require `exact`.
 - `look` names one of the bible's `looks`, whose notes and references the asset gets too. An unknown look is refused before any spend.
 - `frames.width` and `frames.height` default to the profile's frame size; `frames.count` to 1.

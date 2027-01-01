@@ -5,7 +5,7 @@ import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
-import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA, STILL_SPEC_SCHEMA } from "./spec-schema.ts";
+import { CORE_PROFILE_SCHEMA, IMAGE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { CandidateOutputError, InputError, ProviderError } from "../errors.ts";
 import {
   createRaster,
@@ -416,19 +416,21 @@ function reviewPicture(
   grid: FrameGrid,
   candidate: LoadedReference,
   refs: LoadedReference[],
-  fullFrame = false,
+  format: "single" | "strip" | "scene",
 ) {
   const { spec, bible } = ctx;
   const subject = subjectOf(spec);
   const subjectDescription = bible.subjects?.[subject]?.description;
-  const pictureDescription = spec.kind === "still" ? spec.description : undefined;
-  const contents = spec.kind === "still" && Boolean(subjectDescription || pictureDescription);
+  const fullFrame = format === "scene";
+  const pictureDescription = spec.description;
+  const contents = format !== "strip" && Boolean(subjectDescription || pictureDescription);
   const checks = fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
   const images = [candidate, ...refs];
   const visionPrompt = buildVisionPrompt({
     subject,
     subjectDescription,
     pictureDescription,
+    note: ctx.note,
     contents,
     fullFrame,
     likeness: spec.likeness,
@@ -472,6 +474,7 @@ function reviewPicture(
 
 async function finish(
   ctx: GeneratorContext,
+  format: "single" | "strip",
   grid: FrameGrid,
   frames: Raster[],
   refs: LoadedReference[],
@@ -562,7 +565,7 @@ async function finish(
   const subject = subjectOf(spec);
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let holed: Reason[] = [];
-  const review = reviewPicture(ctx, strip, grid, candidate, refs);
+  const review = reviewPicture(ctx, strip, grid, candidate, refs, format);
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -674,7 +677,7 @@ async function finishFullFrame(
   deterministic.push(fullFrameReason(strip, why, flattened));
   const bytes = encodePng(strip);
   const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
-  const review = reviewPicture(ctx, strip, grid, candidate, refs, true);
+  const review = reviewPicture(ctx, strip, grid, candidate, refs, "scene");
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -791,7 +794,7 @@ export const stillGenerator: Generator = {
   deliveryColor: frameColor,
   frames: "single",
   usesStillInputs: true,
-  specSchema: STILL_SPEC_SCHEMA,
+  specSchema: IMAGE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: {
     still: "image",
@@ -895,6 +898,7 @@ export const stillGenerator: Generator = {
     const nativeAlphaAsked = used?.output?.requested?.background === "transparent";
     return finish(
       ctx,
+      "single",
       grid,
       [raster],
       qaRefs,
@@ -937,7 +941,7 @@ export const spriteStripGenerator: Generator = {
   planRequest: planImageRequest,
   deliveryColor: frameColor,
   frames: "strip",
-  specSchema: CORE_SPEC_SCHEMA,
+  specSchema: IMAGE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: { edit: "edit", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
   planCandidate(spec, profile, routes) {
@@ -976,7 +980,7 @@ export const spriteStripGenerator: Generator = {
     if (sents[0] !== undefined && sents[0].prompt !== first) prompt = sents[0].prompt;
     const frames = sents.map((sent, i) => asRaster(sent.image, `frame ${i + 1}`));
     const qaRefs = [...inputs.subject, inputs.perspective];
-    const candidate = await finish(ctx, grid, frames, qaRefs, prompt, {
+    const candidate = await finish(ctx, "strip", grid, frames, qaRefs, prompt, {
       keyPose: referenceRecord(keyPose),
     });
     return { ...candidate, editSourceType: editSourceType(keyPose) };

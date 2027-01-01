@@ -24,6 +24,8 @@ import {
 } from "../animation/commands.ts";
 import type { StripTarget } from "../animation/commands.ts";
 import { FLICKER_LOG, formatReport, profileFrame } from "../animation/run.ts";
+import { checkCommandSpec } from "../kind-schemas.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { InputError } from "../errors.ts";
 import { specForQa, loadProfile } from "../inputs.ts";
 import { runCapParts } from "../budget.ts";
@@ -166,6 +168,8 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
       }),
     ];
   }
+  if (spec.raw && targets[0])
+    checkCommandSpec(spec.raw, targets[0].profile, ctx.extensions ?? CORE_REGISTRY);
   for (const t of targets) {
     if (subject !== undefined) t.subject = subject;
     if (spec.gait !== undefined) t.gait = spec.gait;

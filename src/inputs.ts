@@ -133,7 +133,13 @@ export async function lockFor(
  */
 export async function specForQa(
   specPath: string | undefined,
-): Promise<{ subject?: string; gait?: string; family?: string; template?: string }> {
+): Promise<{
+  raw?: AssetSpec;
+  subject?: string;
+  gait?: string;
+  family?: string;
+  template?: string;
+}> {
   if (specPath === undefined) return {};
   const spec = (await readJson<AssetSpec>(specPath)).value;
   if (spec.gait !== undefined && typeof spec.gait !== "string") {
@@ -143,6 +149,7 @@ export async function specForQa(
     throw new InputError(`the spec's template must be a motion template's name, or "none"`);
   }
   return {
+    raw: spec,
     ...(typeof spec.subject === "string" && { subject: spec.subject }),
     ...(spec.gait !== undefined && { gait: spec.gait }),
     ...(typeof spec.animationFamily === "string" && { family: spec.animationFamily }),

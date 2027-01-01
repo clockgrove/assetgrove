@@ -206,6 +206,16 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     ];
   });
   for (const d of directionSpecs) checkFamilySpec(d, profile.value);
+  if (!directionSpecs.length && steps[0])
+    checkFamilySpec(
+      {
+        ...spec.value,
+        action,
+        facing: steps[0].facing,
+        animationFamily: `${action}-${steps[0].facing}`,
+      },
+      profile.value,
+    );
   // Each library family a facing mirrors is read now, at its own frame size and count, so a
   // source the mirror cannot be made from refuses the request (and its dry run) before any spend.
   const grid = frameGrid(spec.value, profile.value, 1);
@@ -647,6 +657,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       }
       try {
         const made = await mirrorImport({
+          spec: p.spec.value,
           strip: from.strip as string,
           read: p.mirrorSources.get(facing) as MirrorSourceStrip,
           source: { assetId: from.assetId as string, facing: from.facing },

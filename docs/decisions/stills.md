@@ -61,9 +61,9 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 
 ## What belongs in a picture
 
-A still's `description` goes through prompt policy and travels beside the bible subject in stage and plan, even with a pictured subject. It wins where the two conflict so one scene can differ without changing the subject everywhere. An author's note adds direction. Reject unread top-level keys before spending and suggest the nearest spelling so a typo cannot silently lose direction. Count core and kind fields, spec rules and active profile template reads.
+A still's `description` goes through prompt policy and travels beside the bible subject in stage and plan, even with a pictured subject. It wins where the two conflict so one scene can differ without changing the subject everywhere. The contents judge takes the author's note as additional direction, including changes to the description. A strip description guides its frames without enabling still checks. Reject unread top-level keys before spending and suggest the nearest spelling so a typo cannot silently lose direction. Count core and kind fields, spec rules and active profile template reads. Carry template values into the requested sheet family. For another round of a historical audio or 3D run, report and omit obsolete fields from the new spec so the original remains usable.
 
-One shared sentence limits the perspective sample to eye height, angle and distance. Its objects, people, setting and light can otherwise leak into unrelated pictures. Full frames ask for a scene without sprite scaling or silhouette advice.
+One shared sentence limits the perspective sample to eye height, angle and distance. Its objects, people, setting and light can otherwise leak into unrelated pictures. When a subject anchor doubles as the sample, keep its separate identity role in generation and review. Full frames ask for a scene without sprite scaling or silhouette advice.
 
 For either description, stage asks the existing vision judge for three lists of discrepancies. The `contents` check filters on any missing, forbidden or unrequested copied detail and names each in review. Require all three lists so an incomplete response cannot pass. A still with neither description has no contents check.
 

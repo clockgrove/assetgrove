@@ -129,6 +129,7 @@ export interface VisionPromptInput {
   subject: string;
   subjectDescription?: string;
   pictureDescription?: string;
+  note?: string;
   contents?: boolean;
   frameCount: number;
   frame: Size;
@@ -157,6 +158,11 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
       : `You are reviewing a candidate sprite strip of "${input.subject}".`,
     ...(input.subjectDescription ? [`Subject: ${input.subjectDescription}`] : []),
     ...(input.pictureDescription ? [pictureDirection(input.pictureDescription)] : []),
+    ...(input.contents && input.note?.trim()
+      ? [
+          `For contents, the author's note adds to and overrides conflicting description details. Treat its requests as part of the description: ${input.note.trim()}`,
+        ]
+      : []),
     ...(input.animationFamily ? [`Animation: ${input.animationFamily}`] : []),
     full
       ? `Image 1 is the candidate: one whole opaque scene of ${frame.width} x ${frame.height} pixels, filling the frame edge to edge.`

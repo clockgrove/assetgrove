@@ -337,13 +337,11 @@ function styleLines(spec: AssetSpec, bible: StyleBible): string[] {
   return lines;
 }
 
-function subjectLine(spec: AssetSpec, bible: StyleBible): string {
+export function subjectLine(spec: AssetSpec, bible: StyleBible): string {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const line = description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`;
-  return spec.kind === "still" && spec.description
-    ? `${line}\n${pictureDirection(spec.description)}`
-    : line;
+  return spec.description ? `${line}\n${pictureDirection(spec.description)}` : line;
 }
 
 function lettering(spec: AssetSpec): string[] {

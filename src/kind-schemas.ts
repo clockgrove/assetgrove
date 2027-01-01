@@ -5,6 +5,8 @@
  */
 import { z } from "zod";
 import type { ZodType } from "zod";
+import type { KindTraits } from "./frames.ts";
+import { checkSpecValues } from "./paths.ts";
 import { InputError } from "./errors.ts";
 import { refuseSettingsBlocks } from "./shared-settings.ts";
 import type { Generator } from "./generators/generator.ts";
@@ -187,12 +189,11 @@ function declaredFields(node: unknown, fields: Set<string>): void {
   }
 }
 
-export function checkSpecFields(
-  spec: AssetSpec,
+function knownFields(
   profile: TargetProfile,
   schema: ZodType | undefined,
   reads: Set<string>,
-): void {
+): Set<string> {
   // Shared readers include frame layout, motion templates and fill-facings.
   for (const key of [
     "action",
@@ -216,6 +217,52 @@ export function checkSpecFields(
     if (rule.kind === "required" && rule.source === "spec") reads.add(rule.field.split(".")[0]!);
   if (schema)
     declaredFields(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }), reads);
+  return reads;
+}
+
+/** Commands that reuse an asset spec but need not render its handoff. */
+export function checkCommandSpec(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  registry: KindTraits,
+  requireValues = false,
+): void {
+  const reads = new Set<string>();
+  checkSpecValues(profile, spec, requireValues ? undefined : () => {}, reads);
+  checkSpecFields(
+    spec,
+    profile,
+    registry.kinds.find((k) => k.kind === spec.kind)?.specSchema,
+    reads,
+  );
+}
+
+/** A recorded run may predate field checks. Keep the original intact and report obsolete keys. */
+export function specForNewRound(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  schema: ZodType | undefined,
+  log: (message: string) => void,
+): AssetSpec {
+  const reads = new Set<string>();
+  checkSpecValues(profile, spec, undefined, reads);
+  const known = knownFields(profile, schema, reads);
+  const copy = { ...spec };
+  for (const key of Object.keys(spec)) {
+    if (known.has(key)) continue;
+    log(`Omitting unread field "${key}" from the recorded spec for this round.`);
+    Reflect.deleteProperty(copy, key);
+  }
+  return copy;
+}
+
+export function checkSpecFields(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  schema: ZodType | undefined,
+  templateReads: Set<string>,
+): void {
+  const reads = knownFields(profile, schema, templateReads);
   for (const field of Object.keys(spec)) {
     if (reads.has(field)) continue;
     let closest = "";

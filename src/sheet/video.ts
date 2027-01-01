@@ -46,7 +46,7 @@ import {
   loadReference,
   sha256,
   styleNotes,
-  subjectOf,
+  subjectLine,
   withNote,
   partReference,
 } from "../request.ts";
@@ -147,10 +147,8 @@ export function buildVideoPrompt(
   motion: string[] = [],
   loop = true,
 ): string {
-  const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
   return [
-    description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
+    subjectLine(spec, bible),
     loop
       ? `Animate the character in the first frame through a "${spec.animationFamily}" animation cycle, performed in place.`
       : `Animate the character in the first frame through one "${spec.animationFamily}" action, performed in place, once over the whole clip.`,

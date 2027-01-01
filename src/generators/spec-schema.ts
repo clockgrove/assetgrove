@@ -37,7 +37,7 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
   fields: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const STILL_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
+export const IMAGE_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
   description: z.string().trim().min(1).optional(),
 });
 

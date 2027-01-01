@@ -36,6 +36,7 @@ import {
   sha256,
   styleNotes,
   styleText,
+  subjectLine,
   subjectOf,
   withNote,
 } from "../request.ts";
@@ -49,7 +50,7 @@ import {
 } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, LoadedReference, StyleBible, TargetProfile } from "../types.ts";
-import { importSheet } from "./import.ts";
+import { familyFields, importSheet } from "./import.ts";
 import { isFacing } from "../animation/facing.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
 import { planGroupingCall } from "./group.ts";
@@ -292,8 +293,6 @@ export function buildSheetPrompt(
   directionRoles?: string[],
   loop = true,
 ): string {
-  const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
   const { draw, continuity } = sheetInstructions(spec, grid, loop, "a sprite sheet");
   const roles = [
     ...(keyPose ? ["approved key pose"] : []),
@@ -304,7 +303,7 @@ export function buildSheetPrompt(
   ];
   return [
     `Animation contact sheet for the style bible version ${bible.version}.`,
-    description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
+    subjectLine(spec, bible),
     draw,
     ...(directionRoles ? facingLines(spec) : []),
     ...(directionRoles && directionRoles.length > 0
@@ -345,8 +344,6 @@ export function sheetLayout(
   note?: string,
   loop = true,
 ): PromptLayout {
-  const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
   const { draw, continuity } = sheetInstructions(spec, grid, loop, "one sheet");
   return {
     style: styleText(spec, bible, [
@@ -373,7 +370,7 @@ export function sheetLayout(
     ],
     subject: withNote(
       [
-        description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
+        subjectLine(spec, bible),
         draw,
         // Every faced sheet states its facing on this route, and restates it last.
         ...facingLines(spec),
@@ -627,6 +624,7 @@ export async function importGenerated(
   const { call, budget, inputs, grid, choice, recordCheck } = made;
   const template = choice.template;
   const description = bible.subjects?.[subjectOf(spec)]?.description;
+  const fields = familyFields(spec, profile);
   let imported: Awaited<ReturnType<typeof importSheet>>;
   try {
     imported = await importSheet({
@@ -644,10 +642,10 @@ export async function importGenerated(
       ...(choice.source === "judged" && {
         judgedTemplates: { [spec.animationFamily as string]: template?.name ?? NO_TEMPLATE },
       }),
-      ...((spec.fields !== undefined || spec.facing !== undefined) && {
+      ...((fields !== undefined || spec.facing !== undefined) && {
         spec: {
           animationFamily: spec.animationFamily as string,
-          ...(spec.fields !== undefined && { fields: spec.fields }),
+          ...(fields !== undefined && { fields }),
           ...(spec.action !== undefined &&
             isFacing(spec.facing) && { action: spec.action, facing: spec.facing }),
         },

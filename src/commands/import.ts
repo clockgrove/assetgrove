@@ -1,6 +1,7 @@
 import { parseOrigin } from "../origin.ts";
 import type { OriginRecord } from "../origin.ts";
 import { InputError } from "../errors.ts";
+import { checkCommandSpec } from "../kind-schemas.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { importMedia } from "../sheet/media-import.ts";
 import { readJson } from "../json.ts";
@@ -22,6 +23,7 @@ import { readSourceImage } from "../image/region.ts";
 import {
   CONTACT_FILE,
   GROUPING_FILE,
+  familyFields,
   importSheet,
   readImport,
   writeImport,
@@ -266,7 +268,6 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     if (fields !== undefined) {
       if (fields === null || typeof fields !== "object" || Array.isArray(fields))
         throw new InputError(`${args.spec}: the spec's fields must be an object`);
-      stripFields = fields as Record<string, unknown>;
     }
   }
   if (spec !== undefined) {
@@ -287,6 +288,10 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const slice = sliceOptions(args.grid, args.components, args.frames);
   const profile = await loadProfile(args.profile);
+  if (read) {
+    checkCommandSpec(read.value, profile.value, registry);
+    if (stripSpec) stripFields = familyFields(read.value, profile.value);
+  }
   const bible = args.bible ? await loadStyleBible(args.bible) : undefined;
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.
   const lockBible = args.lockBible ?? args.bible;

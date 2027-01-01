@@ -60,6 +60,7 @@ test("stage and plan give the picture precedence alongside the bible and policy 
     assert.ok(text.includes(request.PERSPECTIVE_ONLY));
   }
   assert.ok(image.includes(note));
+  assert.ok(vision[0]!.request.prompt.includes(note));
   assert.ok(
     (await promptPartsOf("spec", specPath)).some(
       (p) => p.label === "spec" && p.text === description,
@@ -94,6 +95,18 @@ test("scene and sheet layouts share the camera restriction and scenes omit sprit
       (s) => typeof s === "string" && s.includes(request.PERSPECTIVE_ONLY),
     ),
   );
+});
+
+test("both planned prompts retain a subject anchor that supplies the view", async (t) => {
+  const { options, plan } = await setup(t);
+  await syntheticBibleMd(options, (bible) => {
+    bible.perspective = "refs/fern-sheet.png";
+  });
+  const { prompts } = (await plan(spec)).plan;
+  for (const text of [prompts.generation, prompts.qa]) {
+    assert.ok(text.includes("positive:character sheet"));
+    assert.ok(text.includes(request.PERSPECTIVE_ONLY));
+  }
 });
 
 test("unread keys stop stage and plan before spend while a manifest key is allowed", async (t) => {

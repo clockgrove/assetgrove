@@ -1,5 +1,5 @@
 import { checkSpecFields } from "../kind-schemas.ts";
-import { CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
+import { IMAGE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
 import { checkSpecValues } from "../paths.ts";
 import { declarer } from "../machine-identity.ts";
 import { markTarget, targetOf } from "../spend.ts";
@@ -1011,11 +1011,25 @@ function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): AssetSpe
   };
 }
 
+/** Carry template inputs through the same fields map that familyHandoff renders.
+ * Family geometry and names come from slicing, never from the original sheet. */
+export function familyFields(spec: AssetSpec, profile: TargetProfile, reads = new Set<string>()) {
+  const family = familyHandoffStandIn(spec, profile);
+  checkSpecValues(profile, family, () => {}, reads);
+  const extra = Object.entries(spec).filter(
+    ([key]) => reads.has(key) && !Object.hasOwn(family, key),
+  );
+  return extra.length ? { ...spec.fields, ...Object.fromEntries(extra) } : spec.fields;
+}
+
 /** Before generation, check both the original keys and the values the family will hand off. */
 export function checkFamilySpec(spec: AssetSpec, profile: TargetProfile): void {
   const reads = new Set<string>();
-  checkSpecValues(profile, familyHandoffStandIn(spec, profile), undefined, reads);
-  checkSpecFields(spec, profile, CORE_SPEC_SCHEMA, reads);
+  const fields = familyFields(spec, profile, reads);
+  checkSpecValues(profile, { ...familyHandoffStandIn(spec, profile), fields });
+  checkSpecFields(spec, profile, IMAGE_SPEC_SCHEMA, reads);
+  if (!IMAGE_SPEC_SCHEMA.shape.description.safeParse(spec.description).success)
+    throw new InputError("spec.description must be nonempty text");
 }
 
 export interface WriteFamiliesOptions {
