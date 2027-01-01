@@ -4,9 +4,9 @@ import { digestOf } from "../confirm/index.ts";
 import type { Raster } from "../image/raster.ts";
 import { validate, type Cycle, type Parts, type Rig } from "./runtime.ts";
 
-export const differences = `Compare the approved figure with the supplied puppet parts before painting. Keep every useful part, including far copies. Report only parts that are missing or unnecessary for this figure, never redesign the rig. Return JSON {"add":[],"remove":[],"descriptions":[{"name":"picture_id","value":"description"}]}. Each removal is a part name. Each addition is {"name":"tail","parent":"body","after":"body","rest":0,"far":false,"pin":[0.5,0],"attach":[0,0.5]}. A new picture takes the part name as its ID. A far copy uses the same pictures as its near part and takes its name prefixed with far_. Use after:null for the back layer. Describe each picture by ID in descriptions for the painter using only the approved figure's appearance. Use unique ASCII letters, digits, hyphens or underscores for IDs.`;
+export const differences = `Compare the approved figure with the supplied puppet parts before painting. Keep every useful part, including far copies. Report only parts that are missing or unnecessary for this figure, never redesign the rig. Return JSON {"add":[],"remove":[],"descriptions":[{"name":"picture_id","value":"description"}]}. Each removal is a part name. Each addition is {"name":"tail","parent":"body","after":"body","rest":0,"far":false,"soft":false,"bends":false,"pin":[0.5,0],"attach":[0,0.5]}. Set soft true only for a limb that grows out of its parent with no edge of its own, as a furry haunch: the program fades its top into the parent. Set bends true for a lower limb at its knee, elbow, heel, ankle or wrist: the program rounds off both pieces there. A new picture takes the part name as its ID. A far copy uses the same pictures as its near part and takes its name prefixed with far_. Use after:null for the back layer. Describe each picture by ID in descriptions for the painter using only the approved figure's appearance. Use unique ASCII letters, digits, hyphens or underscores for IDs.`;
 export const secondReference = `Take from the second picture only which parts there are, their order, that each hangs straight and faces right, and how each ends at its joints. Follow the updated list for any differences. Shape, size, build, length of clothes and hair, face, colours and the way of painting come only from the first picture, all parts at ONE scale, so that laid over each other they give exactly that figure back. Ignore numbers.`;
-export const fitting = `The first picture is the approved figure, the second its numbered new pictures, the third the assembly at rest and in motion using the supplied rig. Check for gaps, wrong sizes, misplaced joints, misaligned alternatives and movement unsuited to this build. Correct only what needs changing. Return JSON {"height":100,"parts":{"partName":{"pin":[0.5,0.5],"attach":[0,0],"size":1,"offsets":{}}},"cycles":{},"reason":"","faults":[]}. Omit unchanged fields. Height is pixels to the root pin. Pin and attach are fractions in the part and parent respectively. Offsets are pixel pairs for alternative pictures relative to the first. Size scales only this picture, never its children. Only if movement does not fit, supply complete replacements for affected cycles in the given format with a reason why. List specific visible faults still remaining AFTER correction in faults, empty if none.`;
+export const fitting = `The first picture is the approved figure, the second its numbered new pictures, the third the assembly at rest and in motion using the supplied rig. Check for gaps, wrong sizes, misplaced joints, misaligned alternatives and movement unsuited to this build. Correct only what needs changing. Return JSON {"height":100,"parts":{"partName":{"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"wide":1,"offsets":{}}},"cycles":{},"reason":"","faults":[]}. Omit unchanged fields. Height is pixels to the root pin. Pin and attach are fractions in the part and parent respectively. Offsets are pixel pairs for alternative pictures relative to the first. Size scales only this picture, never its children. Wide stretches it across only, for a limb of the right length that is too thin or too thick. It does nothing for a part with several pictures. Rest is its angle when standing. Only if movement does not fit, supply complete replacements for affected cycles in the given format with a reason why. List specific visible faults still remaining AFTER correction in faults, empty if none.`;
 
 const name = z
   .string()
@@ -17,10 +17,14 @@ const pair = z
   .array(z.number())
   .length(2)
   .transform(([x, y]): [number, number] => [x!, y!]);
+/** How much a painted picture may be stretched across. More than this is another limb. */
+export const stretch = z.number().min(0.25).max(4);
 const adjustment = z.object({
   pin: pair.optional(),
   attach: pair.optional(),
   size: z.number().positive().optional(),
+  wide: stretch.optional(),
+  rest: z.number().optional(),
   offsets: z.record(name, pair).optional(),
 });
 export const delta = z.strictObject({
@@ -31,6 +35,8 @@ export const delta = z.strictObject({
       after: name.nullable(),
       rest: z.number(),
       far: z.boolean(),
+      soft: z.boolean(),
+      bends: z.boolean(),
       pin: pair,
       attach: pair,
     }),

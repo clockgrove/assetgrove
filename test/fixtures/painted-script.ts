@@ -104,6 +104,8 @@ export default {
           size: null,
           offsets: null,
           far: true,
+          soft: false,
+          bends: false,
         },
       ],
       cycles: ["walk", "wave"].map((name) => ({ name, value: still })),

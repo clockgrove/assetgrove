@@ -1,6 +1,13 @@
 import { drawText, textWidth } from "../image/digits.ts";
 import { createRaster, encodePng, opaqueBox } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
+import {
+  boxBorder,
+  components,
+  hasTransparency,
+  LABEL_FRACTION,
+  wholeImageFigure,
+} from "../sheet/slice.ts";
 import { browserSource, pose } from "./runtime.ts";
 import type { Parts, Rig } from "./runtime.ts";
 
@@ -82,6 +89,104 @@ function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: numb
   });
 }
 
+/**
+ * The approved figure as one solid shape, lifted off its ground: every piece but specks, and on a
+ * transparent picture everything that shows, however faint. Nothing if the ground cannot be told
+ * from the figure, as with a textured or shaded one that reaches along the picture's border.
+ */
+export function silhouette(side: Raster) {
+  const { width, height, data } = side;
+  const whole = { x: 0, y: 0, width, height };
+  const clear = hasTransparency(side);
+  let mask = new Uint8Array(width * height);
+  if (clear) for (let p = 0; p < mask.length; p++) mask[p] = data[4 * p + 3]! >= 32 ? 1 : 0;
+  else {
+    mask = new Uint8Array(wholeImageFigure(side).mask);
+    const border = boxBorder(side, whole);
+    if (border.filter((p) => mask[p]).length > border.length / 4) return;
+    // On a flat ground a stricter reading finds the same figure. Shade and grain fall away.
+    const area = (m: Uint8Array) => m.reduce((n, v) => n + (v ? 1 : 0), 0);
+    const found = area(mask);
+    if (found - area(wholeImageFigure(side, 60).mask) > found / 20) return;
+  }
+  const pieces = components(mask, whole, width);
+  const most = pieces.reduce((n, piece) => Math.max(n, piece.pixels.length), 0);
+  // A cut-out has no labels or dirt around it, so there only specks are dropped.
+  const least = most * (clear ? LABEL_FRACTION / 8 : LABEL_FRACTION);
+  const shape = createRaster(width, height);
+  for (const { pixels } of pieces)
+    if (pixels.length >= least) for (const p of pixels) shape.data.fill(255, 4 * p, 4 * p + 4);
+  const box = opaqueBox(shape);
+  return box && { shape, box };
+}
+
+/** The approved figure's outline over the standing puppet, both at one scale, feet on one line. */
+function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) {
+  const room = { x: 2 * width, width: 2 * width };
+  const boxes = standing.map(({ image, layer }) => bounds(image, layer));
+  const left = Math.min(...boxes.map((b) => b.left)),
+    bottom = Math.max(...boxes.map((b) => b.bottom));
+  const size = {
+    width: Math.max(...boxes.map((b) => b.right)) - left,
+    height: bottom - Math.min(...boxes.map((b) => b.top)),
+  };
+  const figure = silhouette(side);
+  if (!figure) return;
+  const { shape, box } = figure;
+  drawText(out, "approved outline", room.x + pad, pad, 2, [220, 20, 20, 255]);
+  const fit = (s: { width: number; height: number }) =>
+    Math.min((room.width - 4 * pad) / s.width, (height - 5 * pad) / s.height);
+  // One scale for both: the diagonal is steadier than a width a tail or an arm can change.
+  const same = Math.hypot(size.width, size.height) / Math.hypot(box.width, box.height);
+  const scale = Math.min(fit(size), fit(box) / same);
+  const middle = room.x + room.width / 2;
+  const baseline = height - 2 * pad;
+  for (const { image, layer } of standing)
+    render(out, image, {
+      ...layer,
+      x: middle + (layer.x - left - size.width / 2) * scale,
+      y: baseline + (layer.y - bottom) * scale,
+      scale: layer.scale * scale,
+    });
+  const mask = createRaster(out.width, height);
+  render(mask, shape, {
+    angle: 0,
+    scale: scale * same,
+    far: false,
+    x: middle - (box.x + box.width / 2) * scale * same,
+    y: baseline - (box.y + box.height) * scale * same,
+  });
+  // Only the outer edge: a pale marking taken for ground inside the figure draws no line.
+  const outside = new Uint8Array(out.width * height);
+  const stack = [0];
+  outside[0] = 1;
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % out.width;
+    for (const q of [
+      x ? p - 1 : -1,
+      x < out.width - 1 ? p + 1 : -1,
+      p - out.width,
+      p + out.width,
+    ]) {
+      if (q < 0 || q >= outside.length || outside[q] || mask.data[4 * q]! >= 128) continue;
+      outside[q] = 1;
+      stack.push(q);
+    }
+  }
+  for (let y = 1; y < height - 1; y++)
+    for (let x = room.x + 1; x < out.width - 1; x++) {
+      const p = y * out.width + x;
+      if (!outside[p] && [p - 1, p + 1, p - out.width, p + out.width].some((q) => outside[q]))
+        for (const [dx, dy] of [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ] as const)
+          out.data.set([220, 20, 20, 255], 4 * ((y + dy) * out.width + x + dx));
+    }
+}
+
 export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: string[]) {
   const cycles = Object.keys(rig.cycles);
   const frames = [
@@ -129,6 +234,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
     x: width / 2 - (box.x + box.width / 2) * fit,
     y: baseline - (box.y + box.height) * fit,
   });
+  overlay(out, side, frames[0]!.layers);
   frames.forEach(({ name, layers }, i) => {
     const col = i === 0 ? width : ((i - 1) % 4) * width,
       row = Math.ceil(i / 4) * height;
