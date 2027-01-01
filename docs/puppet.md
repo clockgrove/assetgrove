@@ -1,6 +1,6 @@
 # A jointed puppet
 
-Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Five trial figures cost $0.23–$0.46 each. A sprite sheet suits top-down views and thick fur that would expose seams (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
+Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Trial figures with two or three movements cost $0.47–$0.72 and took three to five minutes each. A sprite sheet suits top-down views and thick fur that would expose seams (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
 
 ## Make and review
 
@@ -25,7 +25,7 @@ assetgrove pick --run "$RUN" --target game/fern
 
 ## Make a cast
 
-Take time over the first figure’s joints and walk, then pick it into a folder named for its subject, such as `game/fern` above. Approve each new figure’s side view. In one trial the first puppet cost $0.29 and took 167 seconds. Three more of different builds cost $0.16–$0.19 each in about 100 seconds apiece. Forecast your own routes first.
+Take time over the first figure’s joints and walk, then pick it into a folder named for its subject, such as `game/fern` above. Approve each new figure’s side view. In one trial, a stout man and a child started from a tall figure in a coat cost $0.36 each and took three minutes together, about half the cost of starting fresh. Forecast your own routes first.
 
 ```sh
 assetgrove puppet --like fern --cast game --subject oak,ash,elm --bible art/BIBLE.md --profile art/target-profile.json --cap 5 --dry-run

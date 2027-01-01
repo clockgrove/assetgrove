@@ -98,8 +98,8 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `lookdev`            | `cloudflare`        | `google/nano-banana-3`               | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-22 |
 | `audio`              | `cloudflare`        | `elevenlabs/eleven-text-to-sound-v3` | generation      | 0.06     |         |           |            | 0.06        |               |          | 2026-12-22 |
 | `video`              | `cloudflare`        | `klingai/kling-v4`                   | clip            | 0.785    |         |           |            | 0.785       |               |          | 2026-12-22 |
-| `compare`            | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `vision`             | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `compare`            | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `lookdev-locate`     | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `lookdev-groom`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `lookdev-markings`   | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |

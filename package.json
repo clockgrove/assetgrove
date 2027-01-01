@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "description": "Generates game assets through generation models and hands them to a game's own asset pipeline with full provenance.",
   "keywords": [
     "game-assets",
@@ -175,7 +175,7 @@
     "@babel/parser": "8.1.9",
     "@babel/types": "8.1.8",
     "@biomejs/biome": "2.6.11",
-    "@clockgrove/groveconvert": "1.11.3",
+    "@clockgrove/groveconvert": "1.12.0",
     "@elevenlabs/elevenlabs-js": "2.85.0",
     "@fontsource/roboto": "5.3.1",
     "@modelcontextprotocol/client": "2.6.0",

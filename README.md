@@ -8,7 +8,7 @@
 [![Node](https://img.shields.io/node/v/@clockgrove/assetgrove)](https://www.npmjs.com/package/@clockgrove/assetgrove)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
 
-Make game assets (stills, sprite strips, walking puppets, layered scenes, 3D models, voices and sounds) with your own model keys, checked against your game's spec and written into your repository with their provenance.
+Make game assets (stills, sets of props, sprite strips, jointed puppets, layered scenes, 3D models, voices and sounds) with your own model keys, checked against your game's spec and written into your repository with their provenance.
 
 <img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/nugget-video-to-3d.png" alt="Left: a phone video frame of Nugget, a small cream long-haired dog, on a bed. Middle: a painted turnaround sheet of him from front, three-quarter, side and back. Right: the rigged 3D model, repainted in the same cream coat." width="100%">
 

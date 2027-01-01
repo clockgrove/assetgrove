@@ -1269,7 +1269,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "elevenlabs/eleven-text-to-sound-v3": "2026-12-22",
   ...Object.fromEntries(Array.from(OPENAI_IMAGE_PRICES.keys(), (model) => [model, "2026-12-27"])),
   "google/gemini-nano-banana-3": "2026-12-09",
-  "google/gemini-3.8-flash": "2026-12-30",
+  "google/gemini-3.8-flash": "2027-01-01",
   "google/gemini-decision-2": "2026-12-31",
   "google/gemini-3-flash": "2026-12-04",
   "google/gemini-3-flash-preview": "2026-12-16",

@@ -26,6 +26,7 @@ For `stage` or `plan`, leave `likeness` at `exact` to match an existing design. 
 | Reference views of a subject, from photos or a video | `turnaround` |
 | An approved scene split into a background and things to walk behind | `layer-scene` |
 | More like one candidate | `vary` |
+| The same scene at another hour or in other weather | `vary --versions` |
 | A marked part of a picked asset changed | `request-change` |
 
 `stage`, `generate-sheet`, `import` with `--bible` and `look-dev` send reference images: at least one positive anchor or identity lock naming the subject and, for 2D, the bible's `perspective` sample. A bible fresh from `init` has neither. A 3D spec needs only the subject's `front` view. A dry run refuses when one is missing, and names it and the command that adds it.
@@ -144,7 +145,7 @@ MCP tool: `stage`, arguments `model`, `spec`, `bible`, `profile`, `candidates`, 
 generate-pieces --spec <pieces.json> [--restyle [--palette <image>]] --bible <BIBLE.md> --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-To make a set of pieces, give each entry in `subjects` a `name` and a list of `states`. Use lowercase slugs with single hyphens. A state can also be `{"name":"lit","shows":"A flame, no smoke."}`. Its `shows` adds to the subject's. Give the set or a subject `references` such as `[{"role":"piece","path":"lamp.png"}]` beside the pieces file. Use `piece` for the approved object, `style` for how to paint and `layout` for what goes where. Add `"scale":"set"` to keep relative sizes and a foot point per piece, or omit it for profile-sized frames. Check each prompt and picture list with `--dry-run` before paying. Allow for one repair pass. In the report, `pairs` are pieces that look alike and `faint` ones that vanish on a background: look at those yourself. Show the person the cutouts and reports before batch pick. Only a complete set gets a batch file.
+To make a set of pieces, give each entry in `subjects` a `name` and a list of `states`. Use lowercase slugs with single hyphens. A state can also be `{"name":"lit","shows":"A flame, no smoke."}`. Its `shows` adds to the subject's. Give the set or a subject `references` such as `[{"role":"piece","path":"lamp.png"}]` beside the pieces file. Use `piece` for the approved object, `style` for how to paint and `layout` for what goes where. Add `"scale":"set"` to keep relative sizes and a foot point per piece, or omit it for profile-sized frames. A model then says how tall each subject stands beside the others. Give a subject a `height` to fix its own. Each manifest carries the result as `drawHeight`. Check each prompt and picture list with `--dry-run` before paying. Allow for one repair pass. In the report, `pairs` are pieces that look alike and `faint` ones that vanish on a background: look at those yourself. Show the person the cutouts and reports before batch pick. Only a complete set gets a batch file.
 
 To redraw a set in a new look, use `--restyle` with the same inventory, profile and target and a new style bible. The old pieces guide identity only. Optionally give `--palette` a finished picture for colours. The library keeps the old set until the person picks the replacement batch.
 
