@@ -15,6 +15,17 @@ import { readJson } from "../json.ts";
 import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
+import {
+  adapt,
+  correct,
+  delta,
+  fit,
+  differences,
+  fitting,
+  partPictures,
+  pictureIds,
+  secondReference,
+} from "./cast.ts";
 import { combine, numbered, shapes } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
@@ -48,8 +59,9 @@ function checkList(value: unknown) {
 }
 
 type Bundle = Rig & {
-  confirmation?: unknown;
+  confirmation?: { kind: string; digest: string };
   provenance?: Provenance & {
+    subject?: string;
     pictureSources?: Record<string, DigitalSourceType>;
     answers?: unknown[];
   };
@@ -80,6 +92,7 @@ export async function project(args: {
   const rig = source?.value;
   if (source && (!rig || !rig.images || !rig.cycles))
     throw new InputError("Expected a complete puppet rig");
+  const confirmation = rig?.confirmation;
   const [stagedRig, pictureProvenance] = await Promise.all([
     stagedSource(source?.dir),
     pictureHistory(args.pictures),
@@ -160,6 +173,7 @@ export async function project(args: {
   );
   return {
     rig,
+    confirmation,
     sources,
     supplied,
     requested,
@@ -172,6 +186,29 @@ export async function project(args: {
   };
 }
 
+export async function picked(folder: string, subject: string) {
+  if (!/^[A-Za-z0-9_-]+$/.test(subject)) throw new InputError("Expected a cast subject ID");
+  const input = await project({ rig: resolve(folder, subject, "rig.json") });
+  const {
+    rig,
+    confirmation,
+    sources: [provenance],
+  } = input;
+  if (
+    !rig ||
+    input.paint ||
+    confirmation?.kind !== "pick" ||
+    !confirmation.digest ||
+    provenance?.subject !== subject
+  )
+    throw new InputError("Expected a complete picked puppet for " + subject);
+  return { ...input, rig, provenance, confirmation };
+}
+
+export function castSheet(source: Awaited<ReturnType<typeof picked>>) {
+  return image(numbered(pictureIds(source.rig).map((k) => source.parts[k]!)), "cast");
+}
+
 function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pending = false) {
   try {
     validate(pending ? { ...rig, cycles: {} } : rig, parts);
@@ -182,7 +219,7 @@ function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pend
 export const planParts = `This figure becomes a jointed cut-out puppet for a game: flat painted parts, pinned together, seen from the side, facing right, that stands, talks and does the requested movements. Look at its real build and clothes and decide which parts it needs, for those movements to look right: a limb is cut wherever this figure bends it in them, and only a limb with no bend to see stays whole. No parts beyond that: what hangs over the legs (a coat, gown or long fur) belongs to the body and hides where the legs turn, and a part that never moves alone is not a part of its own. Limbs that come in pairs are listed once; the game draws the far one behind. If it has a mouth, include the head twice, with the mouth closed and open. Return {"warnings":[],"parts":[{"name":"id","pictures":[{"name":"unique_id","value":"one sentence saying what it shows, where it begins and ends and what to leave out"}]}]}. Group alternatives under the same part, default first. Use unique ASCII letters, digits, underscores or hyphens for IDs.`;
 export const paintPrompt = `The separate parts of ONE jointed cut-out puppet on a fully transparent background: no ground, shadow, words or frame. Wide gaps, nothing touching. The puppet is exactly the figure in the picture: same face, proportions, colours, clothes or coat, and the same way of painting, line and light. Everything in side view facing RIGHT. Every part is drawn once, all to ONE scale, so that laid over each other they give the figure back. Each limb part hangs straight down and ends in a full round end at each joint, longer than what shows, so two parts can overlap there. No pins, holes, strings or discs. Paint what other parts hid. Alternatives of one part have identical joint ends. Left to right in two rows:`;
 export const labelPrompt = `Name every numbered shape on the second image using the requested picture IDs. Several shapes can make one picture. Report missing pictures, shapes joining different pictures and extra shapes as faults. Return {"labels":[{"name":"picture_id","value":[1,2]}],"faults":[],"warnings":[]} with faults and appearance warnings as strings.`;
-export const jointPrompt = `The first image is the approved figure. The second shows its numbered pictures. Use the supplied pixel dimensions, not thumbnail sizes. Return {"height":100,"parts":[{"name":"id","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"offsets":null,"far":false,"pictures":["picture_id"]}],"cycles":[{"name":"cycle_id","value":{"travels":true,"moments":[{"angles":[{"name":"id","value":0}],"height":null,"contact":{"part":"id","pin":[0.5,1]}}]}}],"warnings":[]}. Order parts back to front. Body, coat, gown or fur that hangs over a limb in the approved figure goes in front of that limb, near side too, so it hides the limb's top. A limb goes in front of the body only where the approved figure shows its whole top, like a sleeve on a coat. If fixedParts are supplied, return only requested cycles with warnings, retaining those names and pins. Otherwise use each listed part and its alternatives in order, add far copies with unique names sharing pictures and set far true for them. One root with null parent, other parents by name. Pin and attach are fractions from top left in the first picture of the part and parent respectively. Align every alternative at the same joint ends: set offsets on the part, e.g. [{"name":"open","value":[-10,0]}], giving each alternative crop's top left in pixels relative to the first (negative for extra paint on the left or above). Leave size at 1 unless a part was painted at the wrong size. This positive multiplier scales its picture and attachment points, never its children. Rest and all moment angles are local clockwise degrees relative to parent. Height is pixels above ground to root pin at rest. Make each requested cycle at evenly spaced moments (one moment for a pose), every angle keyed by part name. For locomotion use a travelling cycle, with alternating contacts if applicable. Ground contact holds until next moment, moving backwards relative to root for net forward travel. Use null for absent offsets. For a moment without contact, set contact to null and supply height. A knee can only bend the lower leg backward, an elbow only forward. Its head's pin is the base of its neck, drawn behind a collar or hood that should cover the neck's end. The walk suits this figure's own build, clothes and character.`;
+export const jointPrompt = `The first image is the approved figure. The second shows its numbered pictures. Use the supplied pixel dimensions, not thumbnail sizes. Return {"height":100,"parts":[{"name":"id","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"offsets":null,"far":false}],"cycles":[{"name":"cycle_id","value":{"travels":true,"moments":[{"angles":[{"name":"id","value":0}],"height":null,"contact":{"part":"id","pin":[0.5,1]}}]}}],"warnings":[]}. Order parts back to front. Body, coat, gown or fur that hangs over a limb in the approved figure goes in front of that limb, near side too, so it hides the limb's top. A limb goes in front of the body only where the approved figure shows its whole top, like a sleeve on a coat. If fixedParts are supplied, return only requested cycles with warnings, retaining those names and pins. Otherwise use each listed part name exactly once. For a far copy of a paired limb prefix its name with far_ and set far true. The program supplies pictures from the list. One root with null parent, other parents by name. Pin and attach are fractions from top left in the first picture of the part and parent respectively. Align every alternative at the same joint ends: set offsets on the part, e.g. [{"name":"open","value":[-10,0]}], giving each alternative crop's top left in pixels relative to the first (negative for extra paint on the left or above). Leave size at 1 unless a part was painted at the wrong size. This positive multiplier scales its picture and attachment points, never its children. Rest and all moment angles are local clockwise degrees relative to parent. Height is pixels above ground to root pin at rest. Make each requested cycle at evenly spaced moments (one moment for a pose), every angle keyed by part name. For locomotion use a travelling cycle, with alternating contacts if applicable. Ground contact holds until next moment, moving backwards relative to root for net forward travel. Use null for absent offsets. For a moment without contact, set contact to null and supply height. A knee can only bend the lower leg backward, an elbow only forward. Its head's pin is the base of its neck, drawn behind a collar or hood that should cover the neck's end. The walk suits this figure's own build, clothes and character.`;
 export const correctPrompt = `The third image shows your assembly at rest and in each cycle. Look hard for what a viewer would see at once: a limb pinned in the wrong place, a gap or a stump, a part at the wrong size, a limb in front that belongs behind, a knee or elbow bent the wrong way, a stride that does not suit this figure. Keep the top of a limb hidden wherever the approved figure's body, coat, gown or fur covers it, even on the near side. Flag its outline showing on top of that covering as a fault. If too little of the limb shows, move its attachment point and keep the drawing order. Return only {"faults":[],"change":{}}. Give short visible faults for the picker, no explanations. If none, leave both empty. Correct only differing values, nested as in the supplied rig, with parts keyed by name and moments by zero-based index, e.g. {"parts":{"shin":{"size":0.9}},"cycles":{"walk":{"moments":{"1":{"angles":{"shin":10}}}}}}. Replace pins as pairs. Only to change drawing order give order as all part names back to front. Leave size at 1 unless painted at the wrong size. Never change supplied fixed parts or cycles outside requested.`;
 
 export function image(raster: Raster, path: string) {
@@ -232,7 +269,6 @@ const jointParts = z.array(
     size: nullable(z.number()),
     offsets: nullable(named(pair)),
     far: z.boolean(),
-    pictures: z.array(id),
   }),
 );
 const motion = z.strictObject({
@@ -258,22 +294,33 @@ export async function makePuppet(
   vision: Vision,
   paint: (prompt: string) => Promise<Uint8Array>,
   nativeAlpha: boolean,
+  template?: Rig,
 ) {
   const reference = image(side, "approved");
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
   const { parts, hashes, requested } = input;
-  const planned = input.specs
-    ? undefined
-    : await vision(
-        planParts + "\n" + JSON.stringify({ requested }),
+  const inherited = template
+    ? await vision(
+        differences + "\n" + JSON.stringify(template.parts),
         [reference],
-        planning,
+        delta.transform((value) => adapt(template, value)),
         "short",
-      );
+      )
+    : undefined;
+  if (inherited) warnings.push(...inherited.changes);
+  const planned =
+    input.specs || inherited
+      ? undefined
+      : await vision(
+          planParts + "\n" + JSON.stringify({ requested }),
+          [reference],
+          planning,
+          "short",
+        );
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
-  const specs = input.specs ?? planned!.parts;
+  const specs = inherited?.specs ?? input.specs ?? planned!.parts;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
   const lines = specs
@@ -294,7 +341,12 @@ export async function makePuppet(
   let faults: string[] = [];
   for (let attempt = 1; missing.length && attempt <= 2; attempt++) {
     const bytes = await paint(
-      [background, lines, ...faults.map((f) => "Correct this fault: " + f)].join("\n"),
+      [
+        ...(template ? [secondReference] : []),
+        background,
+        lines,
+        ...faults.map((f) => "Correct this fault: " + f),
+      ].join("\n"),
     );
     await writeFile(join(dir, "sheet-" + attempt + ".png"), bytes);
     const sheet = decodeImage(bytes);
@@ -343,6 +395,41 @@ export async function makePuppet(
   }
   const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
   const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
+  if (inherited) {
+    let rig = inherited.rig;
+    let faults: string[] = [];
+    const dimensions = ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]);
+    for (let look = 0; look < 2; look++) {
+      const assembly = partReference(
+        { role: "assembly", path: "review.png", bytes: review(rig, parts, side, []) },
+        {},
+      );
+      const result = await vision(
+        fitting + "\n" + JSON.stringify({ rig, dimensions, faults }),
+        [reference, pictures, assembly],
+        fit.transform((value) => correct(rig, parts, value)),
+        "correction",
+        look > 0,
+      ).catch((error: unknown) => {
+        if (
+          !look ||
+          !(
+            error instanceof InvalidReading ||
+            (error instanceof ProviderError && error.providerCode === "length")
+          )
+        )
+          throw error;
+        warnings.push("Rejected second fit: " + error.message);
+      });
+      if (!result) break;
+      rig = result.rig;
+      if (result.reason) warnings.push(result.reason);
+      faults = result.faults;
+      if (!faults.length) break;
+      warnings.push(...faults);
+    }
+    return { rig, warnings, reviewNotes: [...faults, ...reviewNotes] };
+  }
   const context = JSON.stringify({
     specs,
     requested,
@@ -353,7 +440,17 @@ export async function makePuppet(
   const fixed = input.rig;
   const reply = fixed
     ? motion.transform((info) => ({ ...info, height: fixed.height, parts: fixed.parts }))
-    : joints;
+    : joints.transform((info) => {
+        const lists = new Map(specs.map((spec) => [spec.name, Object.keys(spec.pictures)]));
+        const missing = new Set(lists.keys());
+        const parts = info.parts.map((part) => {
+          const pictures = partPictures(lists, part);
+          if (!part.far) missing.delete(part.name);
+          return { ...part, pictures };
+        });
+        if (missing.size) throw new InputError("Missing parts " + [...missing].join(", "));
+        return { ...info, parts };
+      });
   const readingSchema = reply.transform((info) => {
     const cycles = Object.fromEntries(Object.keys(requested).map((k) => [k, info.cycles[k]!]));
     const next: Rig = {
@@ -363,12 +460,6 @@ export async function makePuppet(
       cycles: { ...input.rig?.cycles, ...cycles },
     };
     checkRig(next, parts);
-    if (!input.rig)
-      for (const spec of specs) {
-        const part = next.parts.find((p) => p.name === spec.name);
-        if (!part || JSON.stringify(part.pictures) !== JSON.stringify(Object.keys(spec.pictures)))
-          throw new InputError("Expected pictures for " + spec.name);
-      }
     return { next, notes: info.warnings, report: info.warnings, clean: false };
   });
   let rig: Rig | undefined;

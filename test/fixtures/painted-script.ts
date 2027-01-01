@@ -104,7 +104,6 @@ export default {
           size: null,
           offsets: null,
           far: false,
-          pictures: ["shut", "wide"],
         },
       ],
       cycles: ["walk", "wave"].map((name) => ({ name, value: still })),
