@@ -112,13 +112,20 @@ test("a planted pin holds through varying speed and a transition starts at the l
   assert.equal(instance.pose()[0]!.angle, 60);
   assert.equal(instance.pose()[0]!.x, before[0]!.x);
 });
-test("a flight uses the given height and a non-advancing cycle fails by name", () => {
+test("a flight is one arc from leaving to landing and a non-advancing cycle fails by name", () => {
   const rig = figure("frame", ["first", "second"]);
   const cycle = rig.cycles.walk!;
   cycle.moments[1]!.contact = null;
-  cycle.moments[1]!.height = 92;
+  cycle.moments[1]!.rise = 9;
   player.validate(rig, images);
-  assert.equal(player.pose(rig, images, "walk", 0.5).at(-1)!.y, -92);
+  const height = (phase: number) => -player.pose(rig, images, "walk", phase).at(-1)!.y;
+  const ground = height(0);
+  assert.ok(Math.abs(height(0.5 - 1e-9) - height(0.5)) < 1e-6, "no step as the foot leaves");
+  assert.ok(Math.abs(height(1 - 1e-9) - ground) < 1e-6, "no step as it lands");
+  assert.ok(Math.abs(height(0.75) - (height(0.5) + ground) / 2 - 9) < 1e-6);
+  cycle.moments[1]!.rise = -1;
+  assert.throws(() => player.validate(rig, images));
+  cycle.moments[1]!.rise = 9;
   assert.equal(Math.round(player.stride(rig, images, "walk")), 100);
   const instance = player.createPlayer(rig, images);
   instance.play("walk");
@@ -133,6 +140,120 @@ test("a flight uses the given height and a non-advancing cycle fails by name", (
   cycle.moments.reverse();
   cycle.moments[0]!.contact = { part: "first", pin: [0.5, 1] };
   assert.throws(() => player.validate(rig, images), { cycle: "walk" });
+});
+
+test("a running body follows one smooth path while the standing leg keeps its foot planted", () => {
+  const limb = (name: string, parent: string, far: boolean): Part => ({
+    name,
+    parent,
+    pin: [0.5, 0],
+    attach: parent === "trunk" ? [0.5, 0.9] : [0.5, 1],
+    rest: 0,
+    far,
+    pictures: ["link"],
+  });
+  const leg = (side: string) => ["thigh", "shin", "foot"].map((name) => side + name);
+  const parts = ["far_", "near_"].flatMap((side) =>
+    leg(side).map((name, i) => limb(name, i ? leg(side)[i - 1]! : "trunk", side === "far_")),
+  );
+  const root = figure("trunk", []).parts[0]!;
+  const gait = [
+    [-25, 16, 9],
+    [-19, 46, -27],
+    [13, 27, -40],
+    [30, 22, -52],
+    [17, 74, -91],
+    [-13, 115, -102],
+    [-39, 97, -58],
+    [-35, 40, -5],
+  ];
+  const rig: Rig = {
+    height: 180,
+    images: { panel: "panel.png", link: "link.png" },
+    parts: [...parts, root],
+    cycles: {
+      run: {
+        travels: true,
+        moments: gait.map((_, i) => ({
+          angles: Object.fromEntries([
+            ["trunk", 0],
+            ...leg("near_").map((name, j) => [name, gait[i]![j]!]),
+            ...leg("far_").map((name, j) => [name, gait[(i + 4) % 8]![j]!]),
+          ]),
+          ...(i % 4 < 2
+            ? {
+                contact: {
+                  part: i < 4 ? "near_foot" : "far_foot",
+                  pin: [0.5, 1] as [number, number],
+                },
+              }
+            : { contact: null, rise: 6 }),
+        })),
+      },
+    },
+  };
+  player.validate(rig, images);
+  const at = (phase: number) => player.pose(rig, images, "run", phase);
+  const sole = (phase: number) => {
+    const foot = at(phase).find((p) => p.name === "near_foot")!;
+    const a = (foot.angle * Math.PI) / 180;
+    return [foot.x - 50 * Math.sin(a), foot.y + 50 * Math.cos(a)];
+  };
+  for (const start of [0, 1 / 8])
+    for (const t of [0.03, 0.06, 0.09])
+      sole(start + t).forEach((v, i) => assert.ok(Math.abs(v - sole(start)[i]!) < 1e-6));
+  const height = (phase: number) => -at(phase).at(-1)!.y;
+  const heights = Array.from({ length: 96 }, (_, i) => height(i / 96));
+  const turns = heights.filter((h, i) => {
+    const before = heights.at(i - 1)!,
+      after = heights[(i + 1) % 96]!;
+    return (h - before) * (after - h) < 0;
+  });
+  assert.equal(turns.length, 4, "one low and one high for each of the two steps");
+
+  // Where the weight rolls from heel to toe, the two disagree on the body's height.
+  const roll = rig.cycles.run!;
+  const pin = (i: number): [number, number] => [i % 4 < 2 ? 0 : 1, 1];
+  for (const [i, moment] of roll.moments.entries()) {
+    moment.contact = { part: i < 4 ? "near_foot" : "far_foot", pin: pin(i) };
+    delete moment.rise;
+  }
+  const planted = () => {
+    for (let i = 0; i < 8; i++) {
+      const edge = i / 8;
+      assert.ok(Math.abs(height((edge + 1 - 1e-9) % 1) - height(edge)) < 1e-4, "no step at " + i);
+      const across = (pin(i)[0] - 0.5) * images.link!.width;
+      const [start, ...later] = [0, 0.04, 0.08, 0.12].map((t) => {
+        const foot = at(edge + t).find((p) => p.name === (i < 4 ? "near_foot" : "far_foot"))!;
+        const a = (foot.angle * Math.PI) / 180;
+        return {
+          x: foot.x + across * Math.cos(a) - images.link!.height * Math.sin(a),
+          y: foot.y + across * Math.sin(a) + images.link!.height * Math.cos(a),
+        };
+      });
+      for (const point of [start!, ...later]) {
+        assert.ok(Math.abs(point.y) < 1e-6, "floats " + i);
+        assert.ok(Math.abs(point.x - start!.x) < 1e-6, "slides " + i);
+      }
+    }
+  };
+  const swing = (i: number, side: string, thigh: number) =>
+    Object.assign(roll.moments[i]!.angles, {
+      [side + "thigh"]: thigh,
+      [side + "shin"]: 0,
+      [side + "foot"]: -thigh,
+    });
+  // A straight trailing leg has nothing left to reach further with.
+  swing(4, "near_", 40);
+  swing(0, "far_", 40);
+  planted();
+  // Straight legs at very different angles carry the smooth path out of reach.
+  for (let i = 0; i < 8; i++) {
+    const thigh = [-30, -60, 30, 60][i % 4]!;
+    swing(i, "near_", i < 4 ? thigh : -thigh);
+    swing(i, "far_", i < 4 ? -thigh : thigh);
+  }
+  planted();
 });
 
 test("alternative crops use the first picture's joint frame", () => {

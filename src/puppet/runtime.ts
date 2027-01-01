@@ -19,7 +19,14 @@ export interface Part {
 }
 type Angles = Record<string, number>;
 type Contact = { part: string; pin: Pin };
-type Moment = { angles: Angles; contact?: Contact | null; height?: number };
+type Moment = {
+  angles: Angles;
+  contact?: Contact | null;
+  /** The root pin above ground, in a cycle that never touches the ground. */
+  height?: number;
+  /** On the moment the last foot leaves the ground: how far the flight's arc rises. */
+  rise?: number;
+};
 export interface Cycle {
   travels: boolean;
   moments: Moment[];
@@ -125,6 +132,7 @@ function player() {
         !cycle.moments.length
       )
         throw invalid();
+      const grounded = cycle.moments.some((m) => m?.contact != null);
       for (const m of cycle.moments) {
         if (
           !m ||
@@ -135,8 +143,8 @@ function player() {
           throw invalid();
         if (m.contact != null && (!byName.has(m.contact.part) || !validPin(m.contact.pin)))
           throw invalid();
-        if ((m.contact == null || m.height !== undefined) && !Number.isFinite(m.height))
-          throw invalid();
+        if ((!grounded || m.height !== undefined) && !Number.isFinite(m.height)) throw invalid();
+        if (m.rise !== undefined && !(Number.isFinite(m.rise) && m.rise >= 0)) throw invalid();
       }
       if (cycle.travels && !(stride(rig, parts, name) > 0))
         throw Object.assign(Error("Contacts do not advance puppet cycle " + name), { cycle: name });
@@ -183,6 +191,70 @@ function player() {
     );
   }
 
+  /** The knee, or what stands for it, and the hip above a planted foot. Undefined for a shorter leg. */
+  function legOf(rig: Rig, foot: string) {
+    const up = (name: string) => rig.parts.find((p) => p.name === name)!.parent;
+    const knee = up(foot);
+    const hip = knee === null ? null : up(knee);
+    return knee === null || hip === null || up(hip) === null ? undefined : { knee, hip };
+  }
+  // Turn the hip and the knee so that the foot, at its own angle, meets the ground point.
+  // A body out of the leg's reach gives way towards where the unturned leg would carry it.
+  function plant(
+    rig: Rig,
+    parts: Parts<Size>,
+    frame: Frame,
+    { part, pin }: Contact,
+    ground: { x: number; y: number },
+  ): Frame {
+    const { knee, hip } = legOf(rig, part)!;
+    const { place, point } = layout(rig, parts, frame);
+    const h = place(hip),
+      k = place(knee),
+      a = place(part),
+      sole = point(part, pin);
+    const upper = Math.hypot(k.x - h.x, k.y - h.y),
+      lower = Math.hypot(a.x - k.x, a.y - k.y);
+    const moved = { x: sole.x - ground.x, y: sole.y - ground.y };
+    const far = moved.x ** 2 + moved.y ** 2,
+      along = (h.x - a.x) * moved.x + (h.y - a.y) * moved.y,
+      own = (h.x - a.x) ** 2 + (h.y - a.y) ** 2;
+    const root = (radius: number, sign: number) =>
+      (-along + sign * Math.sqrt(Math.max(0, along ** 2 - far * (own - radius ** 2)))) / far;
+    let share = 1;
+    if (far > 0) {
+      share = Math.min(1, Math.max(0, root(upper + lower, 1)));
+      const near = Math.abs(upper - lower);
+      if (along < 0 && along ** 2 > far * (own - near ** 2))
+        share = Math.min(share, Math.max(0, root(near, -1)));
+    }
+    const dx = a.x - h.x - moved.x * share,
+      dy = a.y - h.y - moved.y * share;
+    const reach = Math.hypot(dx, dy);
+    const body = { x: frame.x - moved.x * (1 - share), y: frame.y - moved.y * (1 - share) };
+    if (!(upper > 0 && lower > 0 && reach > 0))
+      return { angles: frame.angles, x: frame.x - moved.x, y: frame.y - moved.y };
+    const bend = (k.x - h.x) * (a.y - h.y) - (k.y - h.y) * (a.x - h.x) < 0 ? -1 : 1;
+    const cos = (upper ** 2 + reach ** 2 - lower ** 2) / (2 * upper * reach);
+    const line = Math.atan2(dy, dx);
+    const thigh = line - bend * Math.acos(Math.min(1, Math.max(-1, cos)));
+    const shin = Math.atan2(
+      reach * Math.sin(line) - upper * Math.sin(thigh),
+      reach * Math.cos(line) - upper * Math.cos(thigh),
+    );
+    const turn = (to: number, from: number) =>
+      (Math.atan2(Math.sin(to - from), Math.cos(to - from)) * 180) / Math.PI;
+    const first = turn(thigh, Math.atan2(k.y - h.y, k.x - h.x)),
+      second = turn(shin, Math.atan2(a.y - k.y, a.x - k.x));
+    const angles = {
+      ...frame.angles,
+      [hip]: frame.angles[hip]! + first,
+      [knee]: frame.angles[knee]! + second - first,
+      [part]: frame.angles[part]! - second,
+    };
+    return { angles, ...body };
+  }
+
   // A contact owns the interval starting at its moment. Integrate each whole
   // interval once and solve the current one from the rotated pin, not time.
   function motion(rig: Rig, parts: Parts<Size>, name: string | null) {
@@ -196,14 +268,34 @@ function player() {
       layout(rig, parts, { angles, x: 0, y: 0 }).point(c.part, c.pin);
     let grounded = 0,
       contacts = 0;
-    const steps = moments.map(({ angles, contact, height }, i) => {
+    const steps = moments.map(({ angles, contact, height = 0, rise = 0 }, i) => {
       const next = moments[(i + 1) % moments.length]!;
       const start = contact ? point(angles, contact) : null;
       const advance = travels && start && contact ? start.x - point(next.angles, contact).x : 0;
       if (contact) contacts++;
       grounded += advance;
-      return { angles, next, contact, start, advance, x: 0, y: start ? -start.y : -height! };
+      const y = start ? -start.y : -height;
+      const end = contact ? -point(next.angles, contact).y : y;
+      return { angles, next, contact, start, advance, x: 0, y, end, rise, at: 0, of: 0 };
     });
+    // A flight is one arc from where the last foot leaves to where the next one
+    // lands, so the body can neither drop nor jump between ground and air.
+    if (contacts)
+      steps.forEach((step, i) => {
+        const before = steps.at(i - 1)!;
+        if (step.contact || !before.contact) return;
+        let of = 1;
+        while (!steps[(i + of) % steps.length]!.contact) of++;
+        const land = steps[(i + of) % steps.length]!.y;
+        for (let at = 0; at < of; at++)
+          Object.assign(steps[(i + at) % steps.length]!, {
+            y: before.end,
+            end: land,
+            rise: step.rise,
+            at,
+            of,
+          });
+      });
     // Moments have equal duration. Carry the mean planted speed through flight.
     const flight = contacts ? grounded / contacts : 0;
     let distance = 0;
@@ -211,6 +303,46 @@ function player() {
       step.x = distance;
       distance += step.contact ? step.advance : flight;
     }
+    // Joints that turn evenly lift and drop the body between two moments. Where the
+    // legs can take it up, the body follows a smooth path and the leg keeps the foot down.
+    const smooth = steps.every((step) => !step.contact || legOf(rig, step.contact.part));
+    // Heel and toe, or two feet, seldom agree on the body's height at a moment: take the lower, which both can reach.
+    if (smooth)
+      steps.forEach((step, i) => {
+        const after = steps[(i + 1) % steps.length]!;
+        if (step.contact && after.contact) step.end = after.y = Math.max(step.end, after.y);
+      });
+    const speeds = steps.map((step, i) => {
+      const before = steps.at(i - 1)!;
+      const air = step.of ? step : before.of ? before : undefined;
+      if (air)
+        return {
+          x: flight,
+          y:
+            (air.end -
+              air.y +
+              (air.rise * 4 * (2 * (step.of ? step.at : air.of) - air.of)) / air.of) /
+            air.of,
+        };
+      const after = steps[(i + 1) % steps.length]!;
+      return {
+        x:
+          ((step.contact ? step.advance : flight) + (before.contact ? before.advance : flight)) / 2,
+        y: (after.y - before.y) / 2,
+      };
+    });
+    // What a leg takes up at either end of its contact. It eases in before and out after.
+    const taken = steps.map(({ contact, start, angles, next, advance, y, end }) => {
+      const turns = (angles: Angles, x: number, y: number) => {
+        if (!smooth || !contact) return [];
+        const ground = { x: travels ? start!.x : x + point(angles, contact).x, y: 0 };
+        const held = plant(rig, parts, { angles, x, y }, contact, ground).angles;
+        return Object.entries(held).map(([name, angle]) => [name, angle - angles[name]!] as const);
+      };
+      return { start: turns(angles, 0, y), end: turns(next.angles, advance, end) };
+    });
+    const curve = (a: number, b: number, from: number, to: number, t: number) =>
+      a + (b - a) * t * t * (3 - 2 * t) + from * t * (1 - t) ** 2 - to * t * t * (1 - t);
     function sample(phase: number) {
       const loops = Math.floor(phase);
       const position = (phase - loops) * steps.length;
@@ -218,10 +350,30 @@ function player() {
       const t = position - index;
       const step = steps[index]!;
       const angles = interpolate(rig, step.angles, step.next.angles, t);
+      for (const [name, turn] of taken.at(index - 1)!.end) angles[name]! += turn * (1 - t) ** 2;
+      for (const [name, turn] of taken[(index + 1) % steps.length]!.start)
+        angles[name]! += turn * t ** 2;
+      if (smooth && step.contact) {
+        const from = speeds[index]!,
+          to = speeds[(index + 1) % steps.length]!;
+        const y = curve(step.y, step.end, from.y, to.y, t);
+        const ahead = travels ? curve(0, step.advance, from.x, to.x, t) : 0;
+        const x = loops * distance + step.x + ahead;
+        const ground = {
+          x: travels ? x - ahead + step.start!.x : x + point(angles, step.contact).x,
+          y: 0,
+        };
+        return plant(rig, parts, { angles, x, y }, step.contact, ground);
+      }
       const anchor = step.contact && point(angles, step.contact);
       const x =
         loops * distance + step.x + (travels && anchor ? step.start!.x - anchor.x : flight * t);
-      const y = anchor ? -anchor.y : step.y + (steps[(index + 1) % steps.length]!.y - step.y) * t;
+      const u = (step.at + t) / step.of;
+      const y = anchor
+        ? -anchor.y
+        : step.of
+          ? step.y + (step.end - step.y) * u - step.rise * 4 * u * (1 - u)
+          : step.y + (steps[(index + 1) % steps.length]!.y - step.y) * t;
       return { angles, x, y };
     }
     return { distance, sample };
