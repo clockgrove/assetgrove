@@ -80,7 +80,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   // Disagreement, short note, then three lines including the split word.
   assert.equal(picture.height, 800 + 5 * 22 + 12);
   for (let row = 1; row < 5; row++) {
-    const start = (800 + row * 22) * picture.width * 4;
+    const start: number = (800 + row * 22) * picture.width * 4;
     assert.ok(picture.data.subarray(start, start + picture.width * 4 * 10).includes(161));
   }
   for (const key of ["head", "open", "body", "arm", "forearm", "thigh", "shin", "tail"])
