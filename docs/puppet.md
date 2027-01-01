@@ -33,7 +33,9 @@ assetgrove puppet --like fern --cast game --subject oak,ash,elm --bible art/BIBL
 
 Remove `--dry-run` to run them together under that one cap. Use one subject for a single stage. `--cast` defaults to the current directory. The pick supplies the parts, parents, order, rest and cycles, so leave out `--parts`, `--pictures`, `--rig` and `--cycles`. Before painting, the model reports additions or removals for this figure. The second reference shows part order, orientation and joint ends. Appearance and proportions come from the new figure alone. Check the assembly, fit corrections and reasons for any movement changes. Only a remaining fault gets a second look.
 
-A batch lists each subject’s run folder or error. Even on a failed batch, inspect and pick successful members individually, for example into `game/oak`. To share a revised walk, edit and review Fern, pick into a new directory and put that pick at `game/fern`, keeping the old folder separately. Then run
+A batch lists each subject’s run folder or error. Even on a failed batch, inspect and pick successful members individually, for example into `game/oak`. Repeating the same failed request keeps completed stages and their edits. Use the individual member folder for `runs declare-grant` if a grant is missing.
+
+To share a revised walk, edit and review Fern, pick into a new directory and put that pick at `game/fern`, keeping the old folder separately. Then run
 
 ```sh
 assetgrove puppet --like fern --cast game --subject oak,ash --copy-cycle walk --bible art/BIBLE.md --profile art/target-profile.json

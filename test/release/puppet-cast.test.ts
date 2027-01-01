@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { approve } from "../fixtures/env.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import { drawing } from "../fixtures/painted-script.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -57,8 +57,8 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
     assert.equal(r.code, code, r.stderr + r.stdout.slice(0, 800));
     return JSON.parse(r.stdout);
   }
-  const pick = (dir: string, id: string) =>
-    run(["pick", "--candidate", "c1", "--run", dir, "--target", join(folder, id)]);
+  const pick = (dir: string, id: string, code = 0) =>
+    run(["pick", "--candidate", "c1", "--run", dir, "--target", join(folder, id)], code);
   const first = command("fern", false);
   const original = await run(first);
   await pick(original.runDir, "fern");
@@ -78,13 +78,21 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   const result = await run(batch, 1);
   const [oak, elm, ash] = result.members;
   assert.ok(elm.error);
+  assert.deepEqual(result.previews, [...oak.previews, ...ash.previews]);
+  await run(["puppet-edit", "--run", oak.runDir, "--path", "parts.1.rest", "--value", "33"]);
+  const resumed = await run(batch, 1);
+  assert.equal(resumed.members[0].rig.parts[1].rest, 33);
+  assert.equal(resumed.spentUsd, result.spentUsd);
   assert.deepEqual(
     oak.rig.parts.map((p: { name: string }) => p.name),
     ["tail", "bud"],
   );
   assert.equal(oak.rig.cycles.walk.moments[0].angles.tail, 12);
-  assert.deepEqual(ash.rig.parts, [{ ...original.rig.parts[0], size: 1.1, pin: [0.3, 0.4] }]);
+  assert.deepEqual(ash.rig.parts, [
+    { ...original.rig.parts[0], size: 1.1, pin: [0.3, 0.4], offsets: { wide: [2, 1] } },
+  ]);
   assert.ok(ash.warnings.includes("short legs"));
+  await run(["puppet-edit", "--run", oak.runDir, "--path", "height", "--value", "9"]);
   for (const [member, count] of [
     [oak, 3],
     [ash, 4],
@@ -118,5 +126,41 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   );
   assert.equal(copied.members[1].rig.cycles.walk.moments[0].angles.tail, 12);
   assert.equal(copied.members[1].rig.cycles.walk.moments[0].angles.bud, 45);
+  assert.equal(copied.members[1].rig.cycles.walk.moments[0].height, 10);
+  assert.deepEqual(copied.previews, [...updated.previews, ...copied.members[1].previews]);
+  const replay = await run([...command("ash,oak"), "--copy-cycle", "walk"]);
+  assert.deepEqual(replay.previews, copied.previews);
+  const path = join(updated.runDir, "puppet.json");
+  const state = JSON.parse(await readFile(path, "utf8"));
+  const paint = state.provenance.calls.find(
+    (c: { operation: string }) => c.operation === "puppet-paint",
+  );
+  delete paint.outputGrant;
+  await writeFile(path, JSON.stringify(state));
+  assert.equal((await pick(updated.runDir, "ash-new", 7)).error.code, "license_refused");
+  writeSettings({
+    routes: {
+      "puppet-paint": {
+        provider: "scripted",
+        model: paint.model,
+        outputGrant: {
+          license: "LicenseRef-studio",
+          plan: "studio",
+          commercial: true,
+          relabel: true,
+        },
+      },
+    },
+  });
+  const declared = await run([
+    "runs",
+    "declare-grant",
+    updated.runDir,
+    "--route",
+    paint.route,
+    "--by",
+    "Example",
+  ]);
+  assert.equal(declared.updated, 1);
   await pick(updated.runDir, "ash-new");
 });

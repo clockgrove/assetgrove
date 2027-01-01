@@ -43,7 +43,7 @@ export function pictureIds(rig: Rig) {
   return [...new Set(rig.parts.flatMap((p) => p.pictures))];
 }
 
-function transfer(cycle: Cycle, target: Rig, previous?: Cycle): Cycle {
+function transfer(cycle: Cycle, target: Rig, previous?: Cycle, heightScale = 1): Cycle {
   return {
     ...cycle,
     moments: cycle.moments.map((moment, i) => {
@@ -53,6 +53,7 @@ function transfer(cycle: Cycle, target: Rig, previous?: Cycle): Cycle {
         previous?.moments[Math.floor((i * previous.moments.length) / cycle.moments.length)];
       return {
         ...moment,
+        ...(moment.height !== undefined && { height: moment.height * heightScale }),
         angles: Object.fromEntries(
           target.parts.map((p) => [p.name, moment.angles[p.name] ?? old?.angles[p.name] ?? p.rest]),
         ),
@@ -63,12 +64,18 @@ function transfer(cycle: Cycle, target: Rig, previous?: Cycle): Cycle {
 
 export function copyCycle(source: Rig, target: Rig, key: string) {
   if (!Object.hasOwn(source.cycles, key)) throw new InputError("Unknown source cycle " + key);
-  target.cycles[key] = transfer(source.cycles[key]!, target, target.cycles[key]);
+  target.cycles[key] = transfer(
+    source.cycles[key]!,
+    target,
+    target.cycles[key],
+    target.height / source.height,
+  );
 }
 
 export function partPictures(lists: Map<string, string[]>, part: { name: string; far: boolean }) {
-  const key = part.far ? (part.name.startsWith("far_") ? part.name.slice(4) : "") : part.name;
-  const pictures = lists.get(key);
+  const pictures =
+    lists.get(part.name) ??
+    (part.far && part.name.startsWith("far_") ? lists.get(part.name.slice(4)) : undefined);
   if (!pictures) throw new InputError("Unknown part " + part.name);
   return pictures;
 }
@@ -136,7 +143,9 @@ export function correct(current: Rig, parts: Parts<Raster>, patch: z.output<type
   for (const [key, changes] of Object.entries(patch.parts)) {
     const part = rig.parts.find((p) => p.name === key);
     if (!part) throw new InputError("Unknown part " + key);
-    Object.assign(part, changes);
+    const { offsets, ...fields } = changes;
+    Object.assign(part, fields);
+    if (offsets) part.offsets = { ...part.offsets, ...offsets };
   }
   for (const [key, cycle] of Object.entries(patch.cycles)) {
     if (!Object.hasOwn(current.cycles, key)) throw new InputError("Unknown cycle " + key);

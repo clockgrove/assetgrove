@@ -29,7 +29,8 @@ import {
   image,
 } from "../puppet/stage.ts";
 import { frame } from "../puppet/cut.ts";
-import { currentPuppet, stagePuppet } from "../puppet/store.ts";
+import { puppetMemberDir } from "../runs/dir.ts";
+import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
 import { loadReference } from "../request.ts";
 import { imageCallEstimateUsd } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
@@ -554,11 +555,28 @@ export const puppetCommand = defineCommand<Args>({
         human: summary(staged),
       };
     }
+    // Charge completed members before any sibling can reserve more. Paid cast
+    // stages prepend the template's history. Cycle copies have no new calls.
+    const completed = await Promise.all(
+      members.map(async (_, i) => {
+        const dir = puppetMemberDir(runDir, i);
+        if (!isPuppetRun(dir)) return false;
+        if (!args.copyCycle) {
+          const { provenance } = await readPuppet(dir);
+          for (const call of provenance.calls.slice(template?.provenance.calls?.length ?? 0))
+            budget.addPrior(call.costUsd ?? 0, "previously staged puppet");
+        }
+        return true;
+      }),
+    );
     const results = await runConcurrently<Member>(
       members.map(({ subject, data, error }, i) => async () => {
         if (!data) return { subject, error };
         try {
-          return await stage(subject, data, join(runDir, "member-" + (i + 1)), i);
+          const dir = puppetMemberDir(runDir, i);
+          if (completed[i])
+            return { subject, runDir: dir, candidate: "c1", ...(await currentPuppet(dir)) };
+          return await stage(subject, data, dir, i);
         } catch (error) {
           return { subject, error: classify(error) };
         }

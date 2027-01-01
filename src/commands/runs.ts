@@ -234,12 +234,19 @@ missing grants in run.json, staged provenance files or puppet.json. It leaves th
     const by = args.by.trim();
     if (!by) throw new InputError("--by needs the name of the person declaring the grant");
     const runDir = resolve(args.run);
-    if (!existsSync(join(runDir, RUN_RECORD_FILE)))
+    const member =
+      /^member-[1-9]\d*$/.test(basename(runDir)) &&
+      isPuppetRun(runDir) &&
+      !existsSync(join(runDir, RUN_RECORD_FILE));
+    const recordDir = member ? dirname(runDir) : runDir;
+    if (!existsSync(join(recordDir, RUN_RECORD_FILE)))
       throw new InputError(`no staged run in ${runDir}`);
     const lock = await waitForLock(join(runDir, LOCK_FILE));
     try {
-      const run = await readRun(runDir);
+      const run = await readRun(recordDir);
       const puppet = isPuppetRun(runDir) ? await readPuppet(runDir) : undefined;
+      if (member && (!("command" in run) || run.command !== "puppet" || !puppet))
+        throw new InputError("Expected a staged puppet member");
       if (!puppet && !Array.isArray(run.candidates))
         throw new InputError("expected a staged run with candidates");
       const at = new Date().toISOString();

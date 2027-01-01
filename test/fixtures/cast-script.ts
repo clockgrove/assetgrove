@@ -55,10 +55,13 @@ export default {
     const { rig, faults } = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
     assert.equal(rig.parts.at(-1).rest, 20);
     if (width === 82 && !faults.length)
-      return reply({ parts: { bud: { size: 1.2 } }, faults: ["pin too low"] });
+      return reply({
+        parts: { bud: { size: 1.2, offsets: { wide: [2, 1] } } },
+        faults: ["pin too low"],
+      });
     if (width === 82) assert.equal(rig.parts[0].size, 1.2);
     return reply({
-      parts: { bud: { pin: [0.3, 0.4], size: 1.1 } },
+      parts: { bud: { pin: [0.3, 0.4], size: 1.1, offsets: {} } },
       ...(width === 82 && {
         cycles: { walk: { travels: false, moments: [{ angles: { bud: 10 }, height: 20 }] } },
         reason: "short legs",
