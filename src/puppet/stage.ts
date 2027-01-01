@@ -467,9 +467,7 @@ export async function makePuppet(
     .map((line, i) => i + 1 + ". " + line)
     .join("\n");
   const detail =
-    "Turn the figure to face RIGHT. Copy lettering and digits left to right from the approved image, never mirrored. Trust that image over any transcription in the right-facing plan. For one-sided designs the near limb is the figure's right and the far limb its left. A mark visible only on the source-facing side belongs on the " +
-    (source === side ? "near" : "far") +
-    " limb alone. Omit it from the opposite side and from shared pictures. This takes precedence over repeated descriptions.";
+    "Turn the figure to face RIGHT. Copy lettering and digits left to right from the approved image, never mirrored. Trust that image over any transcription in the right-facing plan. Otherwise the puppet is the approved shot seen in a mirror: what the camera sees on the near side there stays on the near side here, and what is on the far side stays far. So a mark on a near limb belongs on the near limb. Leave it off the far limb unless it is seen there too. This takes precedence over repeated descriptions.";
   let preserve =
     specs.some((p) => Object.values(p.pictures).some(marked)) || reviewNotes.some(marked);
   const original = () => (source === side ? aligned : image(source, "approved"));
@@ -503,7 +501,7 @@ export async function makePuppet(
         (preserve
           ? "\n" +
             detail +
-            " Flag reversed or missing writing and misplaced designs as faults. Check each separate limb even if hidden in assembly. Expect a plain opposite limb or shared picture."
+            " Flag reversed or missing writing and misplaced designs as faults. Check each separate limb even if hidden in assembly."
           : "") +
         "\n" +
         lines,

@@ -28,7 +28,8 @@ function inside({ width, height, data }: Raster) {
 
 /**
  * Round off a limb at a joint: past the joint only half a disc as wide as the limb is there stays,
- * so nothing sticks out when it bends. `way` points from the limb into the joint.
+ * so nothing sticks out when it bends. `way` points from the limb into the joint. Paint past the
+ * joint that does not touch the limb there, such as a tall load in a hand, is no stub and stays.
  */
 function round(image: Raster, at: { x: number; y: number }, way: { x: number; y: number }) {
   const long = Math.hypot(way.x, way.y);
@@ -53,15 +54,34 @@ function round(image: Raster, at: { x: number; y: number }, way: { x: number; y:
   const cx = at.x - (ay * (a - b)) / 2,
     cy = at.y + (ax * (a - b)) / 2;
   const out = { ...image, data: image.data.slice() };
-  for (let y = 0; y < image.height; y++)
-    for (let x = 0; x < image.width; x++) {
-      const dx = x + 0.5 - cx,
-        dy = y + 0.5 - cy;
-      if (dx * ax + dy * ay <= 0) continue;
-      const keep = Math.max(0, Math.min(1, radius - Math.hypot(dx, dy) + 0.5));
-      const i = 4 * (y * image.width + x) + 3;
-      out.data[i] = Math.round(out.data[i]! * keep);
-    }
+  const seen = new Uint8Array(image.width * image.height);
+  const open: number[] = [];
+  const visit = (x: number, y: number) => {
+    const p = y * image.width + x;
+    if (x < 0 || y < 0 || x >= image.width || y >= image.height || seen[p]) return;
+    const past = (x + 0.5 - cx) * ax + (y + 0.5 - cy) * ay;
+    if (past <= 0 || !image.data[4 * p + 3]) return;
+    seen[p] = 1;
+    open.push(p);
+  };
+  // The stub starts where the limb crosses the joint.
+  for (let d = -radius; d <= radius; d += 0.5)
+    for (const past of [0.5, 1.5])
+      visit(Math.floor(cx - ay * d + ax * past), Math.floor(cy + ax * d + ay * past));
+  while (open.length) {
+    const p = open.pop()!,
+      x = p % image.width,
+      y = (p - x) / image.width;
+    const keep = Math.max(0, Math.min(1, radius - Math.hypot(x + 0.5 - cx, y + 0.5 - cy) + 0.5));
+    out.data[4 * p + 3] = Math.round(out.data[4 * p + 3]! * keep);
+    for (const [i, j] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ] as const)
+      visit(x + i, y + j);
+  }
   return out;
 }
 
