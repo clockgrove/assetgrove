@@ -128,10 +128,19 @@ const gptImage2Edit: Routes = {
 };
 
 test("flat routes and the default routes: the still, sheet and edit requests are pinned", async () => {
+  const defaults = (await requests(defaultRoutes)).sent;
+  assert.deepEqual(
+    defaults.map((r) => r.providerOptions?.["google"]?.["responseFormat"]),
+    [
+      [{ type: "image", background: "transparent" }],
+      undefined,
+      [{ type: "image", background: "transparent" }],
+    ],
+  );
   const got = {
     "openai/gpt-image-2.6-sunburst": (await requests(gptImage2Edit)).sent.map(pinned),
     flat: (await requests(flat)).sent.map(pinned),
-    default: (await requests(defaultRoutes)).sent.map(pinned),
+    default: defaults.map(pinned),
   };
   assert.deepEqual(got, JSON.parse(readFileSync(PINNED, "utf8")));
 });

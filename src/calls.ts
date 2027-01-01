@@ -906,9 +906,9 @@ export class Caller {
       /** A full-frame still: the route's `background` options ask `opaque` for this call. */
       opaque?: boolean;
       /**
-       * A cut-out still: on a route with `nativeAlpha` whose model draws a transparent
+       * A cut-out: on a route with `nativeAlpha` whose model draws a transparent
        * background, ask for one (`nativeAlphaRoute`); any other route asks as it always did. An
-       * opaque answer is no mismatch: stage removes the background itself.
+       * opaque answer is no mismatch: the caller removes the background itself.
        */
       transparent?: boolean;
     } = {},
@@ -1085,7 +1085,7 @@ export class Caller {
             ? []
             : compareOutput(requested, r.reported, returned, route.imageModel)
         ).filter(
-          // A transparent background asked natively and an opaque image returned: stage mattes it.
+          // A transparent background asked natively and an opaque image returned: the caller mattes it.
           (m) =>
             native === undefined ||
             m.setting !== "background" ||

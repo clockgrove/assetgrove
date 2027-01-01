@@ -100,9 +100,7 @@ export function sheetPrompt(
         ]
       : []),
   ];
-  const background = ground
-    ? `. ${groundLine(ground)}`
-    : " on a plain, flat, evenly lit pale grey (#e8e8e8) background.";
+  const background = ground ? `. ${groundLine(ground)}` : " on a transparent background.";
   const prompt = [
     style,
     `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. ${FIGURE_ROOM} No text, labels, grid lines, shadows or scenery.`,
@@ -298,7 +296,10 @@ export async function drawPieces(request: Request) {
         ...(picked?.palette ? [picked.palette] : []),
         ...(firstSheet ? [firstSheet] : []),
       ];
-      const sent = await caller.imageSent("sheet", prompt, refs, seed, { layout });
+      const sent = await caller.imageSent("sheet", prompt, refs, seed, {
+        layout,
+        transparent: true,
+      });
       const sheet = decodeImage(sent.image.bytes);
       const sheetId = `pass-${pass}-sheet-${1 + start / capacity}`;
       const reference = {

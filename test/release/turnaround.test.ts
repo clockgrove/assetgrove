@@ -191,6 +191,11 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
   assert.deepEqual(record.layout, { columns: 2, rows: 2, size: "1536x1024" });
   assert.equal(requests[0]?.size, "1536x1024");
   // The same cell sentence as every layout: 7 of 9 passed live with it, 4 of 9 with the ratio.
+  assert.deepEqual(requests[0]?.providerOptions?.["google"]?.["responseFormat"], [
+    { type: "image", background: "transparent" },
+  ]);
+  assert.doesNotMatch(requests[0]!.prompt, /uniform #[a-f0-9]{6} background/i);
+  assert.ok(!record.candidates[0]!.reasons.some((r) => r.check.includes("ground-")));
   assert.match(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
   assert.doesNotMatch(requests[0]?.prompt ?? "", /2\.5:1/);
   // Nano Banana 3 draws at its 2K tier, not at 1536 x 1024: the grid as shares of the sheet.

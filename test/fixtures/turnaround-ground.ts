@@ -15,6 +15,7 @@ export function requested(prompt: string): Rgb {
 }
 
 export function painted(prompt: string, sheet: Raster) {
+  if (prompt.includes("Use a transparent background.")) return encodePng(sheet);
   const ground = requested(prompt);
   const data = sheet.data.slice();
   for (let i = 0; i < data.length; i += 4)
@@ -45,7 +46,7 @@ export async function generate(palette: string[], draw: (ground: Rgb) => Raster)
     biblePath: doc.path,
     bibleSha256: doc.hash,
     profile: w.profile,
-    routes: defaultRoutes,
+    routes: { ...defaultRoutes, turnaround: { ...defaultRoutes.turnaround!, nativeAlpha: false } },
     capUsd: 1,
     runDir: w.runsDir,
     candidates: 1,

@@ -19,7 +19,12 @@ import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
 import { decodeAs } from "./image/decode.ts";
 import { countPhotoPixels, turnaroundKeys } from "./sheet/key.ts";
-import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
+import {
+  nativeAlphaRoute,
+  collectOutputMismatches,
+  outputSettingsReason,
+  thinkingLevelOf,
+} from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import { CELL_MARGIN, FIGURE_ROOM, touchedSides } from "./figure-room.ts";
@@ -315,7 +320,7 @@ export function turnaroundPrompt(
     ...(bible.notes ?? [])
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
-    `${groundLine(options.ground ?? turnaroundKeys(bible.palette)[0]!.colour)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
+    `${options.ground ? groundLine(options.ground) : "Use a transparent background."} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
     `Candidate ${candidate} of ${count}.`,
   ].join("\n");
 }
@@ -741,7 +746,9 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     return record;
   }
   const rows: { number: number; images: Raster[] }[] = [];
-  const ground = await turnaroundGround(bible, photos);
+  const ground = nativeAlphaRoute(call.route(TURNAROUND_OPERATION))
+    ? undefined
+    : await turnaroundGround(bible, photos);
   const ran = await concurrentCalls(
     Array.from({ length: candidates }, (_, n) => async () => {
       const i = n + 1;
@@ -753,7 +760,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
           routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
         layout,
-        ground,
+        ...(ground && { ground }),
         tiered: runRoutes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       });
       const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
@@ -772,14 +779,16 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       try {
         // Other settings than asked fail the candidate's `output-settings` check.
         const { value: image, mismatches } = await collectOutputMismatches(() =>
-          collectCalls(calls, () => call.image(TURNAROUND_OPERATION, prompt, photos, seed)),
+          collectCalls(calls, () =>
+            call.image(TURNAROUND_OPERATION, prompt, photos, seed, { transparent: true }),
+          ),
         );
         const failedOutput = outputSettingsReason(mismatches);
         await writeFile(join(dir, "sheet.png"), image.bytes);
         candidate.sheet.sha256 = sha256(image.bytes);
         const sheet = decodeImage(image.bytes);
         const cut = cutTurnaround(sheet, style, {
-          ground,
+          ...(ground && { ground }),
           palette: bible.palette,
           layout,
           ...(options.maxHaloFraction !== undefined && {
