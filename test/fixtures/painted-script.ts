@@ -1,3 +1,4 @@
+import { flipHorizontal } from "../../src/image/resample.ts";
 import assert from "node:assert/strict";
 import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
@@ -31,7 +32,7 @@ export default {
     if (prompt.includes("Correct this fault")) assert.ok(prompt.includes("joined"));
     assert.equal(size, "1536x1024");
     assert.equal(providerOptions?.["openai"]?.["background"], "transparent");
-    assert.equal(decodePng(references[0]!.bytes).data[4 * (2 * 96 + 93) + 3], 255);
+    assert.deepEqual(decodePng(references[0]!.bytes), flipHorizontal(decodePng(drawing())));
     return { images: [{ mediaType: "image/png", bytes: drawing() }] };
   },
   vision({ images, prompt, model, responseSchema, json }: VisionRequest) {
