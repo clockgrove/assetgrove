@@ -63,7 +63,7 @@ async function pick(target: string, run: string) {
 }
 
 async function change(dir: string, address: string, frame = "", expected = 0) {
-  const { path: providerScript, calls } = await script(dir);
+  const { path: providerScript, calls } = await script(dir, { inset: true });
   const region = [`0,0,16,16 ${frame} : brighten the edge`];
   const runs = join(dir, ".assetgrove/runs");
   const result = await runCommand(

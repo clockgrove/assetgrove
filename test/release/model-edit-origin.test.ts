@@ -25,7 +25,7 @@ async function stage(t: TestContext, mode: string, type = "digitalCreation") {
     return result.json!;
   };
   const strip = mode === "frame";
-  const provider = await script(project.dir, { mask: mode !== "whole" });
+  const provider = await script(project.dir, { mask: mode !== "whole", inset: true });
   const { hash, kind, argv } = scriptIdentity(provider.path);
   project.writeSettings({ commands: { approved: [{ hash, kind, argv }] } });
   await writeFile(file(".gitattributes"), BLOCK);

@@ -82,7 +82,8 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   await run(["puppet-edit", "--run", oak.runDir, "--path", "parts.1.rest", "--value", "33"]);
   const resumed = await run(batch, 1);
   assert.equal(resumed.members[0].rig.parts[1].rest, 33);
-  assert.equal(resumed.spentUsd, result.spentUsd);
+  // Members finish in any order, and so do the additions.
+  assert.ok(Math.abs(resumed.spentUsd - result.spentUsd) < 1e-9);
   assert.deepEqual(
     oak.rig.parts.map((p: { name: string }) => p.name),
     ["tail", "bud"],

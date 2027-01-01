@@ -27,7 +27,8 @@ import {
 } from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
-import { CELL_MARGIN, FIGURE_ROOM, touchedSides } from "./figure-room.ts";
+import { CELL_MARGIN, FIGURE_ROOM } from "./figure-margin.ts";
+import { touchedSides } from "./figure-room.ts";
 import type { PlannedCall } from "./generators/generator.ts";
 import type { DecisionQuestion, GenerationProvider } from "./gateway/provider.ts";
 import { readSourceImage, sourceRecord } from "./image/region.ts";

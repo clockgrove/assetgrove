@@ -4,7 +4,7 @@ import { libraryProfile } from "../fixtures/library.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { mirrorImport, readMirrorSource, readSourceStrip } from "../../src/animation/fill.ts";
 import { after, test } from "node:test";
-import { FIGURE_ROOM } from "../../src/figure-room.ts";
+import { FIGURE_ROOM } from "../../src/figure-margin.ts";
 import assert from "node:assert/strict";
 import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";

@@ -366,9 +366,14 @@ export function fixBaseProvenance(
   return value as Provenance;
 }
 
-export async function fixFrame(
-  options: FixFrameOptions,
-): Promise<{ strip: Raster; frame: Raster; provenance: FixedProvenance; fix: FrameFix }> {
+export async function fixFrame(options: FixFrameOptions): Promise<{
+  strip: Raster;
+  frame: Raster;
+  provenance: FixedProvenance;
+  fix: FrameFix;
+  /** Where a masked repair still meets the edge the frame met before. */
+  edge?: Reason;
+}> {
   const { style, call, index } = options;
   const now = options.now ?? (() => new Date());
   const frames = splitStrip(options.strip, options.frame);
@@ -468,8 +473,11 @@ export async function fixFrame(
   const keepBottom =
     options.anchor.y === bad.height - 1 &&
     measureFrame(bad, threshold)?.baseline === options.anchor.y;
-  const edge = frameEdge(edited, index, maskRef ? options.mask : undefined, keepBottom);
-  if (edge) throw new FrameEdgeError(edge);
+  // A masked repair keeps the rest of the frame, so it answers only for a side it newly touches.
+  const edge = maskRef
+    ? frameEdge(edited, index, options.mask, bad, keepBottom)
+    : frameEdge(edited, index, undefined, undefined, keepBottom);
+  if (edge && !edge.passed) throw new FrameEdgeError(edge);
   if (options.mask !== undefined && maskRef !== undefined) {
     if (!fitsMaskedFrame(bad, edited, record.output?.requested))
       throw new ProviderError(
@@ -493,7 +501,7 @@ export async function fixFrame(
     );
     steps.push(styled.step);
     const fixed = spliceMasked(bad, (styled.items[0] as ImageItem).raster, options.mask);
-    return finishFix(options, {
+    const done = finishFix(options, {
       frames,
       bad,
       fixed,
@@ -505,6 +513,7 @@ export async function fixFrame(
       steps,
       mask: { path: maskRef.path, sha256: maskRef.sha256 },
     });
+    return { ...done, ...(edge && { edge }) };
   }
   let item: ImageItem = {
     name: "fixed-frame",

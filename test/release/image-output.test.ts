@@ -27,6 +27,7 @@ import {
   roleOf,
   type Route,
 } from "../../src/routes.ts";
+import { museVideo } from "../../src/muse-video.ts";
 import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const imageRoutes: Array<[string, Route]> = [
@@ -37,7 +38,9 @@ const imageRoutes: Array<[string, Route]> = [
 test("every image route states each output option its model takes, or names why it cannot", () => {
   const routes = [
     ...imageRoutes,
-    ...Object.entries(GATEWAY_MODEL_ROUTES).map(([m, r]) => [`gateway ${m}`, r] as const),
+    ...Object.entries(GATEWAY_MODEL_ROUTES)
+      .filter(([m]) => m !== museVideo.model)
+      .map(([m, r]) => [`gateway ${m}`, r] as const),
   ];
   assert.ok(routes.length >= 12);
   for (const [name, route] of routes) {

@@ -6,10 +6,6 @@ import { sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import type { AssetSpec, Box, Reason, Size } from "./types.ts";
 
-export const CELL_MARGIN = 0.1;
-const percent = Math.round(CELL_MARGIN * 100);
-export const FIGURE_ROOM = `One whole, uncropped figure per cell, centred in its cell with a clear margin: at least ${percent}% of the cell's width clear on its left and right and ${percent}% of its height clear above and below the figure, never touching or crossed by the cell's edge.`;
-
 /** Inspect only the border of the original frame. The predicate takes an RGBA byte offset. */
 export function touchedSides(
   image: Raster,
@@ -53,27 +49,44 @@ export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster) {
   );
 }
 
-/** Check a generated frame in its original coordinates, before registration hides a cutoff. */
+function contactSides(frame: Raster, region?: Raster): string[] {
+  return isCutOut(frame)
+    ? touchedSides(frame, undefined, undefined, undefined, region)
+    : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
+}
+
+/**
+ * Check a generated frame in its original coordinates, before registration hides a cutoff.
+ * `before` is the picture an edit started from. A side it already met passes with a note, since
+ * feet on the last row and legs cut at the shin meet it alike: whoever picks looks.
+ */
 export function frameEdge(
   frame: Raster,
   number: number,
   region?: Raster,
+  before?: Raster,
   keepBottom = false,
 ): Reason | undefined {
-  const contacts = isCutOut(frame)
-    ? touchedSides(frame, undefined, undefined, undefined, region)
-    : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
-  const sides = keepBottom ? contacts.filter((side) => side !== "bottom") : contacts;
+  const sides = contactSides(frame, region).filter((side) => !keepBottom || side !== "bottom");
   if (!sides.length) return undefined;
+  const met = before ? contactSides(before, region) : [];
+  const fresh = sides.filter((side) => !met.includes(side));
   return {
     check: "figure-edge",
-    passed: false,
-    reason: `Frame ${number} touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
+    passed: !fresh.length,
+    reason: fresh.length
+      ? `Frame ${number} touches the picture edge (${fresh.join(", ")}). The figure may be cut off.`
+      : `Frame ${number} touches the picture edge (${sides.join(", ")}), as the picture it was edited from does. Look there for anything newly cut off.`,
     source: "deterministic",
   };
 }
 
-export function figureEdges(spec: AssetSpec, frames: Raster[], region?: Raster): Reason[] {
+export function figureEdges(
+  spec: AssetSpec,
+  frames: Raster[],
+  region?: Raster,
+  before?: Raster,
+): Reason[] {
   if (spec.composition !== undefined || fullFrameOf(spec) !== undefined) return [];
-  return frames.flatMap((frame, index) => frameEdge(frame, index + 1, region) ?? []);
+  return frames.flatMap((frame, index) => frameEdge(frame, index + 1, region, before) ?? []);
 }

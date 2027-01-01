@@ -244,7 +244,7 @@ test("a staged strip's row shows the frames animation QA flags on it, through st
   const w = await world();
   const spec: AssetSpec = { ...shelterSpec, frames: { count: 12 } };
   const provider = scriptedProvider({
-    drawFrame: (frame) => drawSubject(96, frame === 2 ? 30 : 0),
+    drawFrame: (frame) => drawSubject(96, frame === 2 ? 16 : 0),
   });
   const { run, runDir } = await stage(options(w, spec, { candidates: 1, provider }));
   const candidate = run.candidates[0]!;

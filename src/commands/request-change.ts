@@ -662,11 +662,14 @@ function selectorOf(
   if (region.shape.kind !== "box") return undefined;
   const { unit, x, y, width, height } = region.shape;
   const pct = (value: number, of: number) => Number(((value * 100) / of).toFixed(4));
+  // From both ends, so a box that stops at the edge doesn't round past 100.
+  const span = (from: number, length: number, of: number) =>
+    Number((pct(from + length, of) - pct(from, of)).toFixed(4));
   const value =
     unit === "percent"
       ? `xywh=percent:${x},${y},${width},${height}`
       : size !== undefined && size.width > 0 && size.height > 0
-        ? `xywh=percent:${pct(x, size.width)},${pct(y, size.height)},${pct(width, size.width)},${pct(height, size.height)}`
+        ? `xywh=percent:${pct(x, size.width)},${pct(y, size.height)},${span(x, width, size.width)},${span(y, height, size.height)}`
         : `xywh=pixel:${x},${y},${width},${height}`;
   return { type: "FragmentSelector", conformsTo: MEDIA_FRAGMENTS, value };
 }
@@ -823,6 +826,8 @@ interface Made {
   image?: Raster;
   /** A still edit fitted to its frame: the fitted subject's box, the staged `bounds`. */
   bounds?: Box;
+  /** What a frame repair's own checks noted. */
+  reasons?: Reason[];
 }
 
 export const requestChangeCommand = defineCommand<RequestChangeArgs>({
@@ -1129,6 +1134,7 @@ version is appended with answers naming the requests. The run that made the asse
                 let provenance: Provenance | undefined = sourceProvenance;
                 const choice = await choose();
                 const pin = registrationPin(choice.template, source.profile, source.spec.gait);
+                const edges: Reason[] = [];
                 // Serial within the candidate: each frame is fixed from the strip the last one left.
                 for (const f of frames) {
                   const count = splitStrip(strip, frame).length;
@@ -1168,6 +1174,7 @@ version is appended with answers naming the requests. The run that made the asse
                   });
                   strip = fixed.strip;
                   provenance = fixed.provenance;
+                  if (fixed.edge) edges.push(fixed.edge);
                 }
                 let worst: Comparison | undefined;
                 for (const f of frames) {
@@ -1186,6 +1193,7 @@ version is appended with answers naming the requests. The run that made the asse
                     provenance: provenance!,
                     ...(worst !== undefined && { comparison: worst }),
                     image: strip,
+                    reasons: edges,
                   },
                 };
               } else {
@@ -1258,10 +1266,12 @@ version is appended with answers naming the requests. The run that made the asse
           }
           if ("error" in done) throw done.error;
           let made: Made;
-          let checkReasons: Reason[] = [];
+          let checkReasons: Reason[];
           let filtered = false;
-          if ("made" in done) made = done.made;
-          else {
+          if ("made" in done) {
+            made = done.made;
+            checkReasons = made.reasons ?? [];
+          } else {
             step = "edit fitting";
             let { image, decoded } = done;
             const seed = seedOf(`${runId}:${index}`);
@@ -1281,6 +1291,8 @@ version is appended with answers naming the requests. The run that made the asse
                   "the fit maps it onto the style bible's palette; give the bible with --bible",
                 );
               const result = fitEditedStill(decoded, {
+                before: original,
+                region,
                 spec: source.spec,
                 profile: source.profile,
                 palette: prepared.bible?.value.palette ?? [],
@@ -1335,7 +1347,7 @@ version is appended with answers naming the requests. The run that made the asse
               !fitted &&
               (subjectEdit || (source.spec.kind === stillGenerator.kind && isCutOut(decoded)))
             ) {
-              fitReasons.push(...figureEdges(source.spec, [decoded], appliedRegion));
+              fitReasons.push(...figureEdges(source.spec, [decoded], appliedRegion, original));
             }
             step = "edit QA";
             checkReasons = fitReasons;
@@ -1538,7 +1550,7 @@ version is appended with answers naming the requests. The run that made the asse
         file: c.file,
         sha256: c.sha256,
         ...outside.find((o) => o["id"] === c.id),
-        ...(changeQa && { reasons: c.reasons }),
+        ...((changeQa || c.reasons.length > 0) && { reasons: c.reasons }),
       })),
       errors: run.errors,
       ...(run.rejections && { rejections: run.rejections }),
@@ -1551,10 +1563,10 @@ version is appended with answers naming the requests. The run that made the asse
       `${run.candidates.length} of ${candidates} candidate(s) for ${asset.assetId} (${job}), $${run.spentUsd.toFixed(4)} spent${estimateClause(run.credits)}`,
       ...(run.credits ?? []).map(creditLine),
       `requests ${answers.join(", ")} on version ${asset.record.versions.length} (${recorded.state})`,
-      ...fields.candidates.map(
-        (c) =>
-          `  ${c.file}${"outsideChange" in c ? `  outsideChange ${String(c.outsideChange)}` : ""}`,
-      ),
+      ...fields.candidates.flatMap((c) => [
+        `  ${c.file}${"outsideChange" in c ? `  outsideChange ${String(c.outsideChange)}` : ""}`,
+        ...(c.reasons ?? []).map((r) => `    ${r.check}: ${r.reason}`),
+      ]),
       ...run.errors,
       ...formatRejections(run, dir),
       ...(run.candidates.length > 0

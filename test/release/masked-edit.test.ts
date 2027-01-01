@@ -201,7 +201,7 @@ test("a masked edit of a cut-out delivers a candidate that differs from the vers
   writeSettings({ routes: {} }); // the default edit route, Nano Banana 3
   const version = cutOut(40);
   const p = await project(undefined, version);
-  const s = await script(p.dir, { outside: 200 });
+  const s = await script(p.dir, { outside: 200, inset: true });
   await inProject(p.dir, async () => {
     const done = await runCommand(
       requestChangeCommand,
@@ -237,7 +237,7 @@ test("a masked edit of a cut-out delivers a candidate that differs from the vers
         if (x < 20 && y < 20) continue;
         assert.deepEqual(getPixel(out, x, y), getPixel(version, x, y), `(${x}, ${y})`);
       }
-    assert.deepEqual(getPixel(out, 0, 0), [250, 10, 10, 255]);
+    assert.deepEqual(getPixel(out, 1, 1), [250, 10, 10, 255]);
     assert.deepEqual(getPixel(out, 9, 9), [250, 10, 10, 255]);
   });
 });
