@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, getPixel, setPixel, opaqueBox } from "../../src/image/raster.ts";
-import { frame, finish, lift } from "../../src/puppet/cut.ts";
+import { frame, finish, lift, isolated, liftKey } from "../../src/puppet/cut.ts";
 import { resolveStyle } from "../../src/style.ts";
 
 function paint() {
@@ -102,8 +102,10 @@ test("a noisy sleeve stays intact and the coat underneath loses its colour cast"
   for (let y = 10; y < 50; y++)
     for (let x = 10; x < 30; x++) {
       setPixel(body, x, y, [100, 140, 200, 255]);
-      if (x < 20) setPixel(arm, x, y, [80 + (y % 2), 120, 180, 255]);
-      else setPixel(arm, x, y, [0, 0, 0, 0]);
+      if (x < 20) {
+        const noise = ((y % 5) - 2) * 3;
+        setPixel(arm, x, y, [100 + noise, 140 - noise, 200 + noise, 255]);
+      } else setPixel(arm, x, y, [0, 0, 0, 0]);
     }
   const parts = finish(
     side,
@@ -111,6 +113,31 @@ test("a noisy sleeve stays intact and the coat underneath loses its colour cast"
     { x: 0, y: 0, width: 0, height: 0 },
     false,
   );
-  assert.deepEqual(parts.arm, arm);
+  for (let y = 10; y < 50; y++)
+    for (let x = 10; x < 20; x++) {
+      const noise = ((y % 5) - 2) * 3;
+      assert.deepEqual(getPixel(parts.arm, x, y), [80 + noise, 120 - noise, 180 + noise, 255]);
+    }
   assert.deepEqual(parts.body, side);
+});
+
+test("transparent and flat edits lose key islands and spill without losing a green cap", () => {
+  const side = paint();
+  setPixel(side, 12, 12, [0, 255, 0, 255]);
+  assert.notEqual(liftKey(side).colour, "#00FF00");
+  assert.deepEqual(getPixel(isolated(side, side, style, false, "head"), 12, 12), [0, 255, 0, 255]);
+  for (const flat of [true, false]) {
+    const edit = paint();
+    if (flat)
+      for (let i = 0; i < edit.data.length; i += 4)
+        if (!edit.data[i + 3]) edit.data.set([0, 255, 0, 255], i);
+    for (let x = 12; x < 20; x++) setPixel(edit, x, 24, [0, 255, 0, 255]);
+    setPixel(edit, 16, 37, [0, 255, 0, 255]);
+    setPixel(edit, 10, 16, [40, 188, 90, 255]);
+    const clean = isolated(edit, paint(), style, false, "body");
+    for (let x = 12; x < 20; x++) assert.equal(getPixel(clean, x, 24)[3], 0);
+    assert.equal(getPixel(clean, 16, 37)[3], 0);
+    const [r, g, b, a] = getPixel(clean, 10, 16);
+    assert.ok(g <= Math.max(r, b) + 1 && a > 0 && a < 255);
+  }
 });

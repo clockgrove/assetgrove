@@ -53,15 +53,71 @@ export function frame(image: Raster, left: boolean) {
   );
 }
 
-function extract(edit: Raster, side: Raster, style: ResolvedStyle, animal: boolean, key: string) {
+// A primary key exceeds both other channels. A secondary key has the
+// same property in the negative. Leave room for every approved colour.
+const keys = ["#FF0000", "#00FF00", "#0000FF", "#00FFFF", "#FF00FF", "#FFFF00"];
+function chroma(data: Uint8Array, i: number, key: number) {
+  const a = data[i + (key % 3)]!,
+    b = data[i + ((key + 1) % 3)]!,
+    c = data[i + ((key + 2) % 3)]!;
+  return key < 3 ? a - Math.max(b, c) : Math.min(b, c) - a;
+}
+export function liftKey({ data }: Raster) {
+  let index = 1,
+    limit = Infinity;
+  for (const k of [1, 4, 2, 0, 3, 5]) {
+    let peak = 0;
+    for (let i = 0; i < data.length && peak < limit; i += 4)
+      if (data[i + 3]) peak = Math.max(peak, chroma(data, i, k));
+    if (peak < limit) {
+      index = k;
+      limit = peak;
+    }
+    if (!limit) break;
+  }
+  return { colour: keys[index]!, index, limit };
+}
+
+// Matte extraction can leave key islands inside solid paint. Native alpha
+// can also arrive with key already mixed into the edge RGB.
+function despill({ data }: Raster, { index, limit }: ReturnType<typeof liftKey>) {
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = settledAlpha(data[i + 3]!);
+    data[i + 3] = alpha;
+    if (!alpha) continue;
+    const excess = chroma(data, i, index) - limit;
+    if (excess <= 0) continue;
+    const spill = excess / (255 - limit);
+    if (spill >= 0.9) {
+      data[i + 3] = 0;
+      continue;
+    }
+    for (let c = 0; c < 3; c++) {
+      const key = (c === index % 3) === index < 3 ? 255 : 0;
+      data[i + c] = Math.max(
+        0,
+        Math.min(255, Math.round((data[i + c]! - spill * key) / (1 - spill))),
+      );
+    }
+    data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));
+  }
+}
+
+function extract(
+  edit: Raster,
+  side: Raster,
+  style: ResolvedStyle,
+  animal: boolean,
+  key: string,
+  background: ReturnType<typeof liftKey>,
+) {
   if (!matchesRatio(edit.width, edit.height, side.width / side.height))
     throw new LiftError("ratio", key);
   const transparent = hasTransparency(edit);
   const paint = transparent
     ? structuredClone(edit)
     : matteFigure(wholeImageFigure(edit), style, { strands: animal }).image;
-  if (transparent)
-    for (let i = 3; i < paint.data.length; i += 4) paint.data[i] = settledAlpha(paint.data[i]!);
+  despill(paint, background);
   if (!opaqueBox(paint)) throw new LiftError("shape", key);
   return paint;
 }
@@ -84,24 +140,26 @@ export function isolated(
   style: ResolvedStyle,
   animal: boolean,
   key: string,
+  background = liftKey(side),
 ): Raster {
-  return align(extract(edit, side, style, animal, key), side);
+  return align(extract(edit, side, style, animal, key, background), side);
 }
 export function lift(
   side: Raster,
   edits: Partial<Record<PaintKey, Raster>>,
   style: ResolvedStyle,
   animal: boolean,
+  background = liftKey(side),
 ): Lifted {
   function read(key: PaintKey) {
     const edit = edits[key];
     if (!edit) throw new LiftError("shape", key);
-    return isolated(edit, side, style, animal, key);
+    return isolated(edit, side, style, animal, key, background);
   }
   // Split before interpolation so a one-pixel gap survives enlargement.
   if (!edits.group) throw new LiftError("shape", "group");
   const { width, height } = edits.group;
-  const group = extract(edits.group, side, style, animal, "group");
+  const group = extract(edits.group, side, style, animal, "group", background);
   const mask = new Uint8Array(width * height);
   for (let i = 0; i < mask.length; i++) if (group.data[4 * i + 3]) mask[i] = 1;
   const pieces = components(mask, { x: 0, y: 0, width, height }, width).sort(
@@ -140,11 +198,15 @@ export function lift(
 
 // Estimate a colour cast on exposed paint only. A median tolerates shifted
 // edges and new paint that once lay under a far limb.
-function correct(paint: Raster, side: Raster, coverage?: Uint8Array) {
+function correct(paint: Raster, side: Raster, visible?: Uint8Array, layer?: number) {
   const hist = Array.from({ length: 3 }, () => new Uint32Array(511));
   let n = 0;
   for (let i = 0; i < paint.data.length; i += 4) {
-    if ((coverage && coverage[i / 4] !== 1) || paint.data[i + 3]! < 128 || side.data[i + 3]! < 128)
+    if (
+      (visible && visible[i / 4] !== layer) ||
+      paint.data[i + 3]! < 128 ||
+      side.data[i + 3]! < 128
+    )
       continue;
     n++;
     for (let c = 0; c < 3; c++) hist[c]![255 + side.data[i + c]! - paint.data[i + c]!]!++;
@@ -159,41 +221,52 @@ function correct(paint: Raster, side: Raster, coverage?: Uint8Array) {
         paint.data[i + c] = Math.max(0, Math.min(255, paint.data[i + c]! + offset[c]!));
 }
 
+// Integral image of the difference in RGB errors. Only the head is
+// masked, and only where the coat fits a neighbourhood better.
+function overlap(side: Raster, head: Raster, body: Raster) {
+  const { width, height } = side;
+  const stride = width + 1;
+  const sum = new Float64Array(stride * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x);
+      if (side.data[i + 3]! >= 128 && head.data[i + 3]! >= 128 && body.data[i + 3]! >= 128)
+        for (let c = i; c < i + 3; c++)
+          row += Math.abs(head.data[c]! - side.data[c]!) - Math.abs(body.data[c]! - side.data[c]!);
+      sum[(y + 1) * stride + x + 1] = sum[y * stride + x + 1]! + row;
+    }
+  }
+  const radius = Math.max(1, Math.round(height * 0.005));
+  for (let y = 0; y < height; y++) {
+    const top = Math.max(0, y - radius) * stride,
+      bottom = Math.min(height, y + radius + 1) * stride;
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x) + 3;
+      if (!head.data[i] || body.data[i]! < 128 || side.data[i]! < 128) continue;
+      const left = Math.max(0, x - radius),
+        right = Math.min(width, x + radius + 1);
+      if (sum[bottom + right]! - sum[bottom + left]! > sum[top + right]! - sum[top + left]!)
+        head.data[i] = 0;
+    }
+  }
+}
+
 export function finish(side: Raster, lifted: Lifted, mouth: Box, animal: boolean): Lifted {
   const result = structuredClone(lifted);
   const { head, arm, body, tail, thigh } = result;
   const layers = animal ? [tail!, body, thigh, arm, head] : [thigh, body, head, arm];
-  const coverage = new Uint8Array(side.width * side.height);
-  for (const image of layers)
-    for (let i = 0; i < coverage.length; i++) if (image.data[4 * i + 3]! >= 128) coverage[i]!++;
-  for (const layer of layers) correct(layer, side, coverage);
+  // Sample frontmost paint even if a sleeve lies entirely within a coat.
+  // Leave the ambiguous neck boundary out of both colour estimates.
+  const visible = new Uint8Array(side.width * side.height);
+  for (const [k, image] of layers.entries())
+    for (let p = 0; p < visible.length; p++) {
+      const a = 4 * p + 3;
+      if (image.data[a]! >= 128) visible[p] = image === head && body.data[a]! >= 128 ? 0 : k + 1;
+    }
+  for (const [k, layer] of layers.entries()) correct(layer, side, visible, k + 1);
   correct(result.open, side);
-  for (let i = 0; i < side.data.length; i += 4) {
-    if (side.data[i + 3]! < 128) continue;
-    let winner = -1,
-      best = Infinity;
-    for (let k = layers.length - 1; k >= 0; k--) {
-      const data = layers[k]!.data;
-      if (data[i + 3]! < 128) continue;
-      let error = 0;
-      for (let c = 0; c < 3; c++) error += Math.abs(data[i + c]! - side.data[i + c]!);
-      // Preserve the front layer through ordinary edit noise (three levels per channel).
-      if (error + 9 < best) {
-        winner = k;
-        best = error;
-      }
-    }
-    if (winner < 0) continue;
-    // Bound the residual on exposed paint while keeping texture painted into newly
-    // revealed regions. A foreground layer may pass behind another locally.
-    const visible = layers[winner]!.data;
-    for (let c = 0; c < 3; c++) {
-      const target = side.data[i + c]!;
-      const corrected = visible[i + c]!;
-      visible[i + c] = Math.max(0, target - 8, Math.min(255, target + 8, corrected));
-    }
-    for (let k = winner + 1; k < layers.length; k++) layers[k]!.data[i + 3] = 0;
-  }
+  overlap(side, head, body);
   const open = structuredClone(head);
   for (
     let y = Math.max(0, Math.floor(mouth.y));
