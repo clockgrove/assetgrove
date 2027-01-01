@@ -199,13 +199,14 @@ function player() {
     return knee === null || hip === null || up(hip) === null ? undefined : { knee, hip };
   }
   // Turn the hip and the knee so that the foot, at its own angle, meets the ground point.
+  // A body out of the leg's reach gives way towards where the unturned leg would carry it.
   function plant(
     rig: Rig,
     parts: Parts<Size>,
     frame: Frame,
     { part, pin }: Contact,
     ground: { x: number; y: number },
-  ): Angles {
+  ): Frame {
     const { knee, hip } = legOf(rig, part)!;
     const { place, point } = layout(rig, parts, frame);
     const h = place(hip),
@@ -214,10 +215,25 @@ function player() {
       sole = point(part, pin);
     const upper = Math.hypot(k.x - h.x, k.y - h.y),
       lower = Math.hypot(a.x - k.x, a.y - k.y);
-    const dx = ground.x - sole.x + a.x - h.x,
-      dy = ground.y - sole.y + a.y - h.y;
-    const reach = Math.min(upper + lower, Math.max(Math.abs(upper - lower), Math.hypot(dx, dy)));
-    if (!(upper > 0 && lower > 0 && reach > 0)) return frame.angles;
+    const moved = { x: sole.x - ground.x, y: sole.y - ground.y };
+    const far = moved.x ** 2 + moved.y ** 2,
+      along = (h.x - a.x) * moved.x + (h.y - a.y) * moved.y,
+      own = (h.x - a.x) ** 2 + (h.y - a.y) ** 2;
+    const root = (radius: number, sign: number) =>
+      (-along + sign * Math.sqrt(Math.max(0, along ** 2 - far * (own - radius ** 2)))) / far;
+    let share = 1;
+    if (far > 0) {
+      share = Math.min(1, Math.max(0, root(upper + lower, 1)));
+      const near = Math.abs(upper - lower);
+      if (along < 0 && along ** 2 > far * (own - near ** 2))
+        share = Math.min(share, Math.max(0, root(near, -1)));
+    }
+    const dx = a.x - h.x - moved.x * share,
+      dy = a.y - h.y - moved.y * share;
+    const reach = Math.hypot(dx, dy);
+    const body = { x: frame.x - moved.x * (1 - share), y: frame.y - moved.y * (1 - share) };
+    if (!(upper > 0 && lower > 0 && reach > 0))
+      return { angles: frame.angles, x: frame.x - moved.x, y: frame.y - moved.y };
     const bend = (k.x - h.x) * (a.y - h.y) - (k.y - h.y) * (a.x - h.x) < 0 ? -1 : 1;
     const cos = (upper ** 2 + reach ** 2 - lower ** 2) / (2 * upper * reach);
     const line = Math.atan2(dy, dx);
@@ -230,12 +246,13 @@ function player() {
       (Math.atan2(Math.sin(to - from), Math.cos(to - from)) * 180) / Math.PI;
     const first = turn(thigh, Math.atan2(k.y - h.y, k.x - h.x)),
       second = turn(shin, Math.atan2(a.y - k.y, a.x - k.x));
-    return {
+    const angles = {
       ...frame.angles,
       [hip]: frame.angles[hip]! + first,
       [knee]: frame.angles[knee]! + second - first,
       [part]: frame.angles[part]! - second,
     };
+    return { angles, ...body };
   }
 
   // A contact owns the interval starting at its moment. Integrate each whole
@@ -319,7 +336,7 @@ function player() {
       const turns = (angles: Angles, x: number, y: number) => {
         if (!smooth || !contact) return [];
         const ground = { x: travels ? start!.x : x + point(angles, contact).x, y: 0 };
-        const held = plant(rig, parts, { angles, x, y }, contact, ground);
+        const held = plant(rig, parts, { angles, x, y }, contact, ground).angles;
         return Object.entries(held).map(([name, angle]) => [name, angle - angles[name]!] as const);
       };
       return { start: turns(angles, 0, y), end: turns(next.angles, advance, end) };
@@ -346,7 +363,7 @@ function player() {
           x: travels ? x - ahead + step.start!.x : x + point(angles, step.contact).x,
           y: 0,
         };
-        return { angles: plant(rig, parts, { angles, x, y }, step.contact, ground), x, y };
+        return plant(rig, parts, { angles, x, y }, step.contact, ground);
       }
       const anchor = step.contact && point(angles, step.contact);
       const x =

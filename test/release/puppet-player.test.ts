@@ -218,28 +218,42 @@ test("a running body follows one smooth path while the standing leg keeps its fo
     moment.contact = { part: i < 4 ? "near_foot" : "far_foot", pin: pin(i) };
     delete moment.rise;
   }
-  // A straight trailing leg has nothing left to reach further with.
-  for (const [i, side] of [
-    [4, "near_"],
-    [0, "far_"],
-  ] as const)
-    Object.assign(roll.moments[i]!.angles, {
-      [side + "thigh"]: 40,
-      [side + "shin"]: 0,
-      [side + "foot"]: -40,
-    });
-  for (let i = 0; i < 8; i++) {
-    const edge = i / 8;
-    assert.ok(Math.abs(height((edge + 1 - 1e-9) % 1) - height(edge)) < 1e-4, "no step at " + i);
-    for (const t of [0, 0.04, 0.08, 0.12]) {
-      const foot = at(edge + t).find((p) => p.name === (i < 4 ? "near_foot" : "far_foot"))!;
-      const size = images.link!,
-        a = (foot.angle * Math.PI) / 180;
-      const across = (pin(i)[0] - 0.5) * size.width * foot.size,
-        down = size.height * foot.size;
-      assert.ok(Math.abs(foot.y + across * Math.sin(a) + down * Math.cos(a)) < 1e-6, "floats " + i);
+  const planted = () => {
+    for (let i = 0; i < 8; i++) {
+      const edge = i / 8;
+      assert.ok(Math.abs(height((edge + 1 - 1e-9) % 1) - height(edge)) < 1e-4, "no step at " + i);
+      const across = (pin(i)[0] - 0.5) * images.link!.width;
+      const [start, ...later] = [0, 0.04, 0.08, 0.12].map((t) => {
+        const foot = at(edge + t).find((p) => p.name === (i < 4 ? "near_foot" : "far_foot"))!;
+        const a = (foot.angle * Math.PI) / 180;
+        return {
+          x: foot.x + across * Math.cos(a) - images.link!.height * Math.sin(a),
+          y: foot.y + across * Math.sin(a) + images.link!.height * Math.cos(a),
+        };
+      });
+      for (const point of [start!, ...later]) {
+        assert.ok(Math.abs(point.y) < 1e-6, "floats " + i);
+        assert.ok(Math.abs(point.x - start!.x) < 1e-6, "slides " + i);
+      }
     }
+  };
+  const swing = (i: number, side: string, thigh: number) =>
+    Object.assign(roll.moments[i]!.angles, {
+      [side + "thigh"]: thigh,
+      [side + "shin"]: 0,
+      [side + "foot"]: -thigh,
+    });
+  // A straight trailing leg has nothing left to reach further with.
+  swing(4, "near_", 40);
+  swing(0, "far_", 40);
+  planted();
+  // Straight legs at very different angles carry the smooth path out of reach.
+  for (let i = 0; i < 8; i++) {
+    const thigh = [-30, -60, 30, 60][i % 4]!;
+    swing(i, "near_", i < 4 ? thigh : -thigh);
+    swing(i, "far_", i < 4 ? -thigh : thigh);
   }
+  planted();
 });
 
 test("alternative crops use the first picture's joint frame", () => {
