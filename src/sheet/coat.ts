@@ -192,12 +192,27 @@ export function coatEdge(
   // Classify solid detail before any neighbour changes colour or coverage.
   // A thin limb may have no deep sample. Its clean antialiased edge still
   // matches the opaque paint beside it, even when the body is another colour.
+  const patch = 1,
+    marking = 2;
   const solid = new Uint8Array(n);
   for (let i = 0; i < head; i++) {
     const p = queue[i]!;
-    if (data[4 * p + 3] !== 255 || chroma(data, 4 * p, key.index) > key.limit) continue;
-    if (depth[p] === 1 && solidLine(p)) solid[p] = 2;
-    else if (solidPatch({ width, height, data }, p, distances.solid)) solid[p] = 1;
+    if (data[4 * p + 3] !== 255) continue;
+    const over = chroma(data, 4 * p, key.index) - key.limit;
+    if (over > 0) {
+      // A uniform turnaround marking below the refusal threshold can fill
+      // the entire rim. A cast continuing into the inside still needs cleanup.
+      if (
+        key.minimum &&
+        over < key.minimum &&
+        colourId(data, 4 * p) !== colourId(data, 4 * root[p]!) &&
+        solidPatch({ width, height, data }, p, distances.patch)
+      )
+        solid[p] = marking;
+      continue;
+    }
+    if (depth[p] === 1 && solidLine(p)) solid[p] = marking;
+    else if (solidPatch({ width, height, data }, p, distances.solid)) solid[p] = patch;
   }
   function matchesSolid(p: number) {
     let matches = false;
@@ -215,7 +230,7 @@ export function coatEdge(
     if (value <= allowed || ownPaint(data, offset, key)) continue;
     const share = (value - allowed) / (255 - allowed);
     if (
-      solid[p] === 2 ||
+      solid[p] === marking ||
       (share >= 0.1 && (solid[p] || (data[offset + 3] !== 255 && matchesSolid(p))))
     )
       continue;
