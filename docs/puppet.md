@@ -10,7 +10,7 @@ Start with an approved side view in the style bible. A picture of your own works
 assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --cycles walk,run,sit,hammer --dry-run
 ```
 
-For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose.
+For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose. A person's walk starts from joint angles measured on 42 adults, scaled for age, load and clothes. To ask for another walk, describe it: `--cycles '{"walk":"A slow, stiff shuffle."}'`. With `--rig` and its pictures this replaces only that movement, without painting again.
 
 The run mirrors a left-facing picture. It plans the parts around visible bends in the requested movements, paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. The default joint route allows $0.45 for placement and $0.10 each for parts planning and sheet labeling, with $0.15 per correction or cast fit. A clean review stops corrections. Each correction returns only changed values. The picture shows up to three lines to check before picking. The run reports all corrections and warnings. The forecast budgets both correction slots at the full placement rate because an invalid placement uses the next slot to try again. Once a rig exists, each correction reserves only the correction rate. The last valid rig survives a failed correction. Repeat a failed command with the same options to reuse paid answers. Rejected joint readings replay in order so later corrections still match. If all three failed, the last reading is retried. Settings can change `puppet-paint` and `puppet-joints` independently.
 
@@ -47,7 +47,7 @@ This costs nothing. It keeps each target’s pins and other cycles, matches angl
 
 - `--parts parts.json` supplies the list. For example, `[{"name":"bud","pictures":{"closed":"Full bud with folded petals.","open":"Same bud with petals spread, same base."}}]`. Name each picture once and describe its extent and exclusions. The first is the default.
 - `--pictures dir` supplies finished transparent PNGs named by picture ID. With a list, only missing pictures are painted. Without a list or rig, each PNG defines one part. Keep one scale and align alternative pictures at the joints.
-- `--rig dir/rig.json` uses the project's tree, angles and cycles. Pictures default to that directory. A complete bundle needs no model. An explicit cycle request adds only missing names.
+- `--rig dir/rig.json` uses the project's tree, angles and cycles. Pictures default to that directory. A complete bundle needs no model. A name in `--cycles` adds only a missing movement. A description replaces the one the rig has and takes a paid reading, so leave out the movements to keep.
 
 ## Rig format
 

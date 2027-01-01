@@ -25,6 +25,7 @@ import {
   jointPrompt,
   correctPrompt,
   outlineNote,
+  gaitNote,
   project,
   makePuppet,
   image,
@@ -233,7 +234,7 @@ async function prepare(args: Args, ctx: RunContext) {
           : []),
       ...(input.paint ? [paintPrompt, labelPrompt] : []),
       ...(!painting && input.joint
-        ? [jointPrompt, correctPrompt, outlineNote, JSON.stringify(input.requested)]
+        ? [jointPrompt, correctPrompt, gaitNote, outlineNote, JSON.stringify(input.requested)]
         : []),
     ]),
     jobs,
@@ -304,7 +305,7 @@ export const puppetCommand = defineCommand<Args>({
       cycles: {
         type: "string",
         description:
-          "comma-separated cycle names or JSON description file (default walk for a new rig)",
+          'comma-separated names, or descriptions as JSON or a .json file, such as {"walk":"A slow shuffle."} (default walk for a new rig; a description replaces the movement a rig has)',
       },
       cap: { type: "number", description: "run cost limit in USD" },
       workItem: { type: "string", description: "spend ledger work item" },

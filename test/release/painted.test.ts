@@ -64,7 +64,10 @@ async function setup() {
 test("forecast bounds one sheet retry and two joint corrections for all cycles, MCP stages and pick binds edited pictures", async () => {
   const { w, args, run, command, providerScript } = await setup();
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
-  const result = await run(...command, "--dry-run");
+  // Descriptions can be typed in place of names.
+  const typed = JSON.stringify({ walk: "walk", wave: "wave" });
+  const result = await run(...command.map((v) => (v === args.cycles ? typed : v)), "--dry-run");
+  assert.equal((await cli([...command, "--cycles", "{walk"])).code, 2);
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation.startsWith("puppet-"))
@@ -146,6 +149,10 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   const local = await run(...command, "--rig", file);
   assert.equal(local.spentUsd, 0);
   assert.deepEqual(local.rig, { ...moved.rig, height: 19 });
+  const other = command.map((v) => (v === args.cycles ? '{"walk":"A slow shuffle."}' : v));
+  const { plan } = await run(...other, "--rig", file, "--dry-run");
+  const purposes = plan.perCall.map((c: { purpose: string }) => c.purpose);
+  assert.ok(purposes.includes("joints") && !purposes.includes("sheet"), purposes.join());
   const project = target + "-project";
   await run("pick", "--candidate", "c1", "--run", local.runDir, "--target", project);
   const external = JSON.parse(await readFile(join(project, "rig.json"), "utf8"));
