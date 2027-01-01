@@ -12,12 +12,13 @@ assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profi
 
 For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose.
 
-The run mirrors a left-facing picture. It paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. Settings can change `puppet-paint` and `puppet-joints` independently.
+The run mirrors a left-facing picture. It paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. Invalid joint answers use the remaining correction attempts. The last valid rig survives a failed correction. Repeat a failed command with the same options to reuse valid answers and retry malformed readings. Settings can change `puppet-paint` and `puppet-joints` independently.
 
 Inspect the approved picture, standing pose and four samples per cycle in `review.png`. Open `walk.html` offline to play cycles and change pictures. Check warnings and corrections before picking. Editing a value (a JSON literal at a dotted path) or replacing the rig redraws both previews locally.
 
 ```sh
 assetgrove puppet-edit --run "$RUN" --path parts.0.rest --value 12
+assetgrove puppet-edit --run "$RUN" --path parts.0.size --value 0.9
 assetgrove puppet-edit --run "$RUN" --rig edited.json
 assetgrove pick --run "$RUN" --target game/fern
 ```
@@ -30,7 +31,7 @@ assetgrove pick --run "$RUN" --target game/fern
 
 ## Rig format
 
-The staged `parts/rig.json` and picked `rig.json` each sit beside the pictures. Pick adds provenance and confirmation. A minimal example is
+The staged `parts/rig.json` and picked `rig.json` each sit beside the pictures. Pick adds provenance and confirmation. Reusing a picked rig carries forward its calls and grants. Supplied PNGs keep their source declaration or remain undeclared. A minimal example is
 
 ```json
 {
@@ -57,7 +58,11 @@ Use letters A–Z or a–z, digits, underscores and hyphens for IDs, avoiding Ob
 
 `pin` is the pivot in this picture and `attach` its position in the parent. Both use fractions from the top left, right and down positive. `rest` and each moment's complete `angles` map use clockwise degrees relative to the parent. The top-level height is the resting root pivot's distance above ground in pixels.
 
-Moments are evenly spaced around a loop. A mark such as `"contact":{"part":"wheel","pin":[0.5,1]}` grounds that point until the next moment. Otherwise give the root `height` in pixels. With `travels` true the player holds each planted point still and requires positive net travel. False keeps the root at the same horizontal position.
+The optional positive `size` defaults to 1. Use it to correct a painting error. It scales this part and the points where its children attach. Each child keeps its own size. Cutting always keeps the painted pixels at their original scale.
+
+All pins use the first picture's frame. If an alternative extends 30 pixels farther left and 2 higher, add `"offsets":{"open":[-30,-2]}` to that part. Each offset places an alternative's top left in the first picture's unscaled pixels. Omitted offsets are zero.
+
+Moments are evenly spaced around a loop. A mark such as `"contact":{"part":"wheel","pin":[0.5,1]}` grounds that point until the next moment. Otherwise give the root `height` in pixels. With `travels` true the player holds each planted point still and requires positive net travel. In flight it continues at the mean horizontal speed of the planted intervals. False keeps the root at the same horizontal position.
 
 ## Browser page
 

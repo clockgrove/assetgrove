@@ -77,18 +77,17 @@ function wrapLabel(label: string) {
 function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: number) {
   const positions = pose(rig, parts, cycle, phase);
   const offset = positions[rig.parts.findIndex((p) => p.parent === null)]!.x;
-  return positions.map(({ picture, x, y, angle, far }, i) => {
-    const [u, v] = rig.parts[i]!.pin;
+  return positions.map(({ picture, x, y, angle, far, left, top, size }) => {
     const image = parts[picture]!;
     const radians = (angle * Math.PI) / 180,
       c = Math.cos(radians),
       s = Math.sin(radians);
     const layer = {
-      x: x - offset - u * image.width * c + v * image.height * s,
-      y: y - u * image.width * s - v * image.height * c,
+      x: x - offset + size * (left * c - top * s),
+      y: y + size * (left * s + top * c),
       angle: radians,
       far,
-      scale: 1,
+      scale: size,
     };
     return { image, layer };
   });
@@ -148,7 +147,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
         ...layer,
         x: col + width / 2 + (layer.x - (left + right) / 2) * scale,
         y: row + baseline + (layer.y - bottom) * scale,
-        scale,
+        scale: layer.scale * scale,
       });
   });
   lines.forEach((line, i) => drawText(out, line, pad, footer + i * 22, 2, [161, 38, 11, 255]));
@@ -199,10 +198,10 @@ function tick(now){
  if(!paused)player.advance((now-last)/1000);
  last=now;
  const layers=player.pose(choices), offset=layers[root].x;
- for(const [i,{picture,x,y,angle}] of layers.entries()){
-   const {width,height}=parts[picture], [u,v]=rig.parts[i].pin;
+ for(const {picture,x,y,angle,left,top,size} of layers){
+   const {width,height}=parts[picture];
    const s=Math.sin(angle*Math.PI/180), c=Math.cos(angle*Math.PI/180);
-   for(const dx of [-u*width,(1-u)*width])for(const dy of [-v*height,(1-v)*height])
+   for(const dx of [left*size,(left+width)*size])for(const dy of [top*size,(top+height)*size])
      scale=Math.min(scale,580/Math.abs(x-offset+c*dx-s*dy),290/Math.abs(y+rig.height/2+s*dx+c*dy));
  }
  ctx.clearRect(0,0,1200,620);

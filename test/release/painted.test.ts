@@ -3,17 +3,18 @@ import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { Routes } from "../../src/routes.ts";
 import script from "../fixtures/painted-script.ts";
-import { decodePng } from "../../src/image/raster.ts";
+import { decodePng, encodePng } from "../../src/image/raster.ts";
 import { drawing } from "../fixtures/painted-script.ts";
 import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
 import {
+  embedDigitalSourceType,
   readDigitalSourceType,
   DIGITAL_SOURCE_TYPES,
   readMarkedCallsSha256,
 } from "../../src/metadata.ts";
 import { callsSha256 } from "../../src/library/canonical.ts";
-import { approve } from "../fixtures/env.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import { Client } from "@modelcontextprotocol/client";
 import assert from "node:assert/strict";
 import { readFile, writeFile, rm } from "node:fs/promises";
@@ -100,6 +101,8 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   assert.notEqual((await cli(pick)).code, 0);
   await rm(stage.review);
   assert.notEqual((await cli(pick)).code, 0);
+  const resized = await run(...edit, "--path", "parts.0.size", "--value", "1.2");
+  assert.equal(resized.rig.parts[0].size, 1.2);
   const moved = await run(...edit, "--path", "parts.0.rest", "--value", "45");
   assert.equal(moved.rig.parts[0].rest, 45);
   assert.notDeepEqual(await readFile(stage.review), before);
@@ -128,6 +131,14 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   const local = await run(...command, "--rig", file);
   assert.equal(local.spentUsd, 0);
   assert.deepEqual(local.rig, { ...moved.rig, height: 19 });
+  const project = target + "-project";
+  await run("pick", "--candidate", "c1", "--run", local.runDir, "--target", project);
+  const external = JSON.parse(await readFile(join(project, "rig.json"), "utf8"));
+  assert.equal(external.provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.undeclared);
+  assert.equal(
+    readDigitalSourceType(await readFile(join(project, "shut.png")), "image/png"),
+    undefined,
+  );
   assert.ok(
     rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),
   );
@@ -140,6 +151,71 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     assert.equal(readMarkedCallsSha256(image, "image/png"), callsSha256(rig.provenance));
   }
   assert.ok((await readFile(join(target, "puppet.js"))).length);
+});
+
+test("a mixed puppet keeps the supplied picture's declaration and marks the painted ones", async () => {
+  const { w, run, command } = await setup();
+  const file = join(w.dir, "rig.json");
+  const base = { pin: [0.5, 0.5], attach: [0, 0], rest: 0, far: false };
+  const pose = { travels: false, moments: [{ angles: { bud: 0, stem: 0 }, height: 20 }] };
+  await writeFile(
+    file,
+    JSON.stringify({
+      images: { shut: "shut.png", wide: "wide.png", stem: "stem.png" },
+      height: 18,
+      parts: [
+        { ...base, name: "bud", parent: null, pictures: ["shut", "wide"] },
+        { ...base, name: "stem", parent: "bud", pictures: ["stem"] },
+      ],
+      cycles: { walk: pose, wave: pose },
+    }),
+  );
+  await writeFile(
+    join(w.dir, "stem.png"),
+    embedDigitalSourceType(drawing(), "image/png", DIGITAL_SOURCE_TYPES.human),
+  );
+  const mixed = await run(...command, "--rig", file);
+  const target = join(w.dir, "mixed");
+  await run("pick", "--candidate", "c1", "--run", mixed.runDir, "--target", target);
+  const source = async (key: string) =>
+    readDigitalSourceType(await readFile(join(target, key + ".png")), "image/png");
+  assert.equal(await source("stem"), DIGITAL_SOURCE_TYPES.human);
+  assert.equal(await source("shut"), DIGITAL_SOURCE_TYPES.generated);
+  assert.equal(
+    JSON.parse(await readFile(join(target, "rig.json"), "utf8")).provenance.digitalSourceType,
+    DIGITAL_SOURCE_TYPES.composite,
+  );
+});
+
+test("reusing a picked rig preserves generation calls and enforces their grants", async () => {
+  const { w, run, command } = await setup();
+  const staged = await run(...command);
+  const target = join(w.dir, "picked");
+  await run("pick", "--candidate", "c1", "--run", staged.runDir, "--target", target);
+  const file = join(target, "rig.json");
+  const bundle = JSON.parse(await readFile(file, "utf8"));
+  const imported = await run(...command, "--rig", file);
+  assert.equal(imported.spentUsd, 0);
+  const record = JSON.parse(await readFile(join(imported.runDir, "puppet.json"), "utf8"));
+  assert.deepEqual(record.provenance.calls, bundle.provenance.calls);
+  assert.deepEqual(record.provenance.outputGrant, bundle.provenance.outputGrant);
+  const paint = bundle.provenance.calls.find(
+    (c: { operation: string }) => c.operation === "puppet-paint",
+  );
+  paint.outputGrant = { ...paint.outputGrant, commercial: false, relabel: false };
+  await writeFile(file, JSON.stringify(bundle));
+  const restricted = await run(...command, "--rig", file);
+  await run("puppet-edit", "--run", restricted.runDir, "--path", "height", "--value", "23");
+  const pick = await cli([
+    "pick",
+    "--candidate",
+    "c1",
+    "--run",
+    restricted.runDir,
+    "--target",
+    target + "-restricted",
+  ]);
+  assert.equal(pick.code, 7);
 });
 
 test("a supplied list bypasses planning and both failed sheets survive the refusal", async () => {
@@ -179,4 +255,66 @@ test("a length stop is reported before interpreting incomplete JSON", async () =
     caller.vision("puppet-joints", "pins", [], { json: true, requireComplete: true }),
     { providerCode: "length" },
   );
+});
+
+test("keyed sheets succeed without paying for a repaint", async (t) => {
+  const { run, command } = await setup();
+  writeSettings({
+    routes: { "puppet-paint": { provider: "scripted", model: "keyed", estimatedCostUsd: 0.1 } },
+  });
+  const raster = decodePng(drawing());
+  for (let i = 0; i < raster.data.length; i += 4)
+    if (!raster.data[i + 3]) raster.data.set([0, 255, 0, 255], i);
+  const paints = t.mock.method(ScriptedProvider.prototype, "generateImage", async () => ({
+    requestId: "paint",
+    images: [{ mediaType: "image/png", bytes: encodePng(raster) }],
+  }));
+  const stage = await run(...command);
+  assert.equal(paints.mock.callCount(), 1);
+  assert.equal(decodePng(await readFile(join(stage.runDir, "parts", "shut.png"))).width, 15);
+});
+
+test("malformed labels are read again without repainting", async (t) => {
+  const { run, command } = await setup();
+  const paints = t.mock.method(ScriptedProvider.prototype, "generateImage");
+  const read = ScriptedProvider.prototype.analyzeImages;
+  let labels = 0;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      if (request.prompt.includes("labels") && !labels++) return { requestId: "broken", text: "{" };
+      return read.call(this, request);
+    },
+  );
+  assert.equal((await cli(command)).code, 2);
+  await run(...command);
+  assert.equal(labels, 2);
+  assert.equal(paints.mock.callCount(), 1);
+});
+
+test("invalid joints use the correction allowance and retain the last valid rig", async (t) => {
+  const { run, command } = await setup();
+  const read = ScriptedProvider.prototype.analyzeImages;
+  let joints = 0;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      const result = await read.call(this, request);
+      if (request.images.length > 1 && !request.prompt.includes("labels")) {
+        if (++joints === 1) return { ...result, text: "{" };
+        if (joints === 3) {
+          const data = JSON.parse(result.text);
+          data.cycles.walk.travels = true;
+          return { ...result, text: JSON.stringify(data) };
+        }
+      }
+      return result;
+    },
+  );
+  const stage = await run(...command);
+  assert.equal(joints, 3);
+  assert.equal(stage.rig.parts[0].rest, 0);
+  assert.equal(stage.rig.cycles.walk.travels, false);
 });

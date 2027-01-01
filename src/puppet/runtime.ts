@@ -6,6 +6,8 @@ export interface Part {
   pin: Pin;
   attach: Pin;
   rest: number;
+  size?: number;
+  offsets?: Parts<Pin>;
   far: boolean;
   pictures: string[];
 }
@@ -68,12 +70,26 @@ function player() {
         !validPin(pin) ||
         !validPin(attach) ||
         !Number.isFinite(rest) ||
+        (part.size !== undefined && (!Number.isFinite(part.size) || part.size <= 0)) ||
         typeof far !== "boolean" ||
         !Array.isArray(pictures) ||
         !pictures.length ||
         new Set(pictures).size !== pictures.length
       )
         throw Error("Invalid puppet part " + name);
+      if (
+        part.offsets !== undefined &&
+        (!record(part.offsets) ||
+          Object.entries(part.offsets).some(
+            ([key, offset]) =>
+              !pictures.includes(key) ||
+              key === pictures[0] ||
+              !Array.isArray(offset) ||
+              offset.length !== 2 ||
+              !offset.every(Number.isFinite),
+          ))
+      )
+        throw Error("Invalid puppet picture offsets for " + name);
       for (const key of pictures) {
         const image = parts[key];
         if (
@@ -144,8 +160,8 @@ function player() {
       const { x, y, angle } = place(name);
       const part = nodes.get(name)!;
       const image = parts[part.pictures[0]!]!;
-      const dx = (pin[0] - part.pin[0]) * image.width,
-        dy = (pin[1] - part.pin[1]) * image.height;
+      const dx = (pin[0] - part.pin[0]) * image.width * (part.size ?? 1),
+        dy = (pin[1] - part.pin[1]) * image.height * (part.size ?? 1);
       const a = (angle * Math.PI) / 180;
       return {
         x: x + dx * Math.cos(a) - dy * Math.sin(a),
@@ -172,14 +188,23 @@ function player() {
     const { moments, travels } = rig.cycles[name]!;
     const point = (angles: Angles, c: Contact) =>
       layout(rig, parts, { angles, x: 0, y: 0 }).point(c.part, c.pin);
-    let distance = 0;
+    let grounded = 0,
+      contacts = 0;
     const steps = moments.map(({ angles, contact, height }, i) => {
       const next = moments[(i + 1) % moments.length]!;
       const start = contact ? point(angles, contact) : null;
-      const x = distance;
-      if (travels && start && contact) distance += start.x - point(next.angles, contact).x;
-      return { angles, next, contact, start, x, y: start ? -start.y : -height! };
+      const advance = travels && start && contact ? start.x - point(next.angles, contact).x : 0;
+      if (contact) contacts++;
+      grounded += advance;
+      return { angles, next, contact, start, advance, x: 0, y: start ? -start.y : -height! };
     });
+    // Moments have equal duration. Carry the mean planted speed through flight.
+    const flight = contacts ? grounded / contacts : 0;
+    let distance = 0;
+    for (const step of steps) {
+      step.x = distance;
+      distance += step.contact ? step.advance : flight;
+    }
     function sample(phase: number) {
       const loops = Math.floor(phase);
       const position = (phase - loops) * steps.length;
@@ -188,7 +213,8 @@ function player() {
       const step = steps[index]!;
       const angles = interpolate(rig, step.angles, step.next.angles, t);
       const anchor = step.contact && point(angles, step.contact);
-      const x = loops * distance + step.x + (travels && anchor ? step.start!.x - anchor.x : 0);
+      const x =
+        loops * distance + step.x + (travels && anchor ? step.start!.x - anchor.x : flight * t);
       const y = anchor ? -anchor.y : step.y + (steps[(index + 1) % steps.length]!.y - step.y) * t;
       return { angles, x, y };
     }
@@ -199,10 +225,14 @@ function player() {
   }
   function layers(rig: Rig, parts: Parts<Size>, frame: Frame, choices: Parts<string> = {}) {
     const { place } = layout(rig, parts, frame);
-    return rig.parts.map(({ name, far, pictures }) => {
+    return rig.parts.map(({ name, far, pictures, pin, offsets, size = 1 }) => {
       const picture = choices[name] ?? pictures[0]!;
       if (!pictures.includes(picture)) throw Error("Unknown picture for " + name);
-      return { ...place(name), name, far, picture };
+      const frame = parts[pictures[0]!]!;
+      const [dx, dy] = offsets?.[picture] ?? [0, 0];
+      const left = dx - pin[0] * frame.width;
+      const top = dy - pin[1] * frame.height;
+      return { ...place(name), name, far, picture, size, left, top };
     });
   }
   function pose(
@@ -229,15 +259,14 @@ function player() {
     shaded.set(image, canvas);
     return canvas;
   }
-  function render(ctx: Context, rig: Rig, parts: Parts<Size>, placed: ReturnType<typeof layers>) {
-    placed.forEach(({ x, y, angle, picture, far }, index) => {
+  function render(ctx: Context, _rig: Rig, parts: Parts<Size>, placed: ReturnType<typeof layers>) {
+    placed.forEach(({ x, y, angle, picture, far, size, left, top }) => {
       const a = Math.cos((angle * Math.PI) / 180),
         b = Math.sin((angle * Math.PI) / 180);
       const image = parts[picture]!;
-      const [px, py] = rig.parts[index]!.pin;
       ctx.save();
-      ctx.transform(a, b, -b, a, x, y);
-      ctx.drawImage(far ? darken(image) : image, -px * image.width, -py * image.height);
+      ctx.transform(a * size, b * size, -b * size, a * size, x, y);
+      ctx.drawImage(far ? darken(image) : image, left, top);
       ctx.restore();
     });
   }

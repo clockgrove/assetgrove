@@ -119,7 +119,70 @@ test("a flight uses the given height and a non-advancing cycle fails by name", (
   cycle.moments[1]!.height = 92;
   player.validate(rig, images);
   assert.equal(player.pose(rig, images, "walk", 0.5).at(-1)!.y, -92);
+  assert.equal(Math.round(player.stride(rig, images, "walk")), 100);
+  const instance = player.createPlayer(rig, images);
+  instance.play("walk");
+  for (const [dt, x] of [
+    [0.5, 50],
+    [0.25, 75],
+    [0.25, 100],
+  ] as const) {
+    instance.advance(dt);
+    assert.equal(Math.round(instance.pose().at(-1)!.x), x);
+  }
   cycle.moments.reverse();
   cycle.moments[0]!.contact = { part: "first", pin: [0.5, 1] };
   assert.throws(() => player.validate(rig, images), { cycle: "walk" });
+});
+
+test("alternative crops use the first picture's joint frame", () => {
+  const rig = figure("frame", ["arm"]);
+  const parts = { ...images, lit: { width: 100, height: 190 } };
+  rig.parts[0]!.pin = [0.5, 0.1];
+  const origins: number[][] = [];
+  const draw = () =>
+    player.createPlayer(rig, parts).draw(
+      {
+        save() {},
+        restore() {},
+        transform() {},
+        drawImage(image, x, y) {
+          if (image === parts.lit) origins.push([x, y]);
+        },
+      },
+      { arm: "lit" },
+    );
+  draw();
+  rig.parts[0]!.offsets = { lit: [-30, -2] };
+  draw();
+  assert.deepEqual(origins, [
+    [-5, -5],
+    [-35, -7],
+  ]);
+});
+
+test("size changes child anchors and travel without multiplying child size", () => {
+  const rig = figure("frame", ["first", "second"]);
+  rig.parts[2]!.size = 2;
+  rig.parts[0]!.size = 0.5;
+  const instance = player.createPlayer(rig, images);
+  assert.equal(instance.pose()[0]!.y, -30);
+  assert.equal(Math.round(player.stride(rig, images, "walk")), 75);
+  const scales: number[] = [];
+  player.render(
+    {
+      save() {},
+      restore() {},
+      drawImage() {},
+      transform(a) {
+        scales.push(a);
+      },
+    },
+    rig,
+    images,
+    [instance.pose()[0]!],
+  );
+  assert.deepEqual(scales, [0.5]);
+  rig.parts[0]!.size = 0;
+  assert.throws(() => player.validate(rig, images));
 });

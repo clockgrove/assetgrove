@@ -13,7 +13,11 @@ import { acquireRunLock } from "../runs/lock.ts";
 import { pickProfile, readCurrentProfile } from "../handoff/current-profile.ts";
 import { callsSha256 } from "../library/canonical.ts";
 import { requireLicensable } from "../license.ts";
-import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
+  type DigitalSourceType,
+} from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
@@ -29,6 +33,7 @@ interface Puppet {
     side: string;
     editHashes: Record<string, string>;
     answers: unknown[];
+    pictureSources: Record<string, DigitalSourceType>;
   };
 }
 
@@ -193,9 +198,12 @@ export async function puppetPick(args: { run: string; target?: string; candidate
         confirmation,
       };
       const mark = { models: provenance.models, callsSha256: callsSha256(provenance) };
-      const parts = bytes.map((b) =>
-        embedDigitalSourceType(b, "image/png", DIGITAL_SOURCE_TYPES.generated, mark),
-      );
+      const parts = bytes.map((b, i) => {
+        const source = state.provenance.pictureSources[images[i]!]!;
+        const generated =
+          source === DIGITAL_SOURCE_TYPES.generated || source === DIGITAL_SOURCE_TYPES.composite;
+        return embedDigitalSourceType(b, "image/png", source, generated ? mark : {});
+      });
       await mkdir(dirname(target), { recursive: true });
       await mkdir(target);
       await Promise.all([

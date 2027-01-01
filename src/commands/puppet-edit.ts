@@ -26,7 +26,13 @@ function changeAt(path: string, value: string) {
       if (
         !parent ||
         typeof parent !== "object" ||
-        !Object.prototype.propertyIsEnumerable.call(parent, key)
+        (!Object.prototype.propertyIsEnumerable.call(parent, key) &&
+          !(
+            index === 2 &&
+            steps.length === 3 &&
+            steps[0] === "parts" &&
+            (key === "size" || key === "offsets")
+          ))
       )
         throw new InputError("Expected an existing rig path");
       const record = parent as Record<string, unknown>;

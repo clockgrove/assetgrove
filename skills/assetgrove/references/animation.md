@@ -67,7 +67,7 @@ puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--cycles <nam
 
 Paint missing pictures together, then join and animate them. Give comma-separated names (default `walk`) or a JSON map from names to sentences. A complete [project rig](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#rig-format) beside its pictures needs no model.
 
-MCP tool `puppet` takes `subject`, `bible`, `profile`, `parts`, `pictures`, `rig`, `cycles`, `cap`, `runs`, `round`, `workItem`.
+MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `parts`, `pictures`, `rig`, `cycles`, `cap`, `runs`, `round`, `workItem`.
 
 ### `puppet-edit`
 
@@ -75,7 +75,9 @@ MCP tool `puppet` takes `subject`, `bible`, `profile`, `parts`, `pictures`, `rig
 puppet-edit --run <dir> (--path parts.0.rest --value 15 | --rig <edited.json>) [--json]
 ```
 
-Redraw both previews for free. Give a dotted path to an existing value and a JSON literal, or replace the rig using the same picture IDs. MCP tool `puppet_edit` takes `run`, `path`, `value`, `rig`.
+Redraw both previews for free. Give a dotted path to an existing value and a JSON literal, or replace the rig using the same picture IDs.
+
+MCP tool: `puppet_edit`, arguments `run`, `path`, `value`, `rig`.
 
 ### `generate-sheet`
 

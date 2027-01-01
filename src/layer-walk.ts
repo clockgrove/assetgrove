@@ -6,31 +6,33 @@ export function walkingFigure(
   parts: Parts<{ width: number; height: number }>,
 ) {
   const cycle = Object.hasOwn(rig.cycles, "walk") ? "walk" : null;
-  const stride = player.stride(rig, parts, cycle);
+  const distancePerCycle = player.stride(rig, parts, cycle);
   const standing = player.pose(rig, parts, null, 0);
   let size = rig.height;
-  for (const [i, { picture, y, angle }] of standing.entries()) {
+  for (const { picture, y, angle, size: factor, left, top } of standing) {
     const image = parts[picture]!;
-    const [px, py] = rig.parts[i]!.pin;
     const a = (angle * Math.PI) / 180;
     for (const u of [0, 1])
       for (const v of [0, 1])
         size = Math.max(
           size,
-          -y - (u - px) * image.width * Math.sin(a) - (v - py) * image.height * Math.cos(a),
+          -y -
+            (left + u * image.width) * factor * Math.sin(a) -
+            (top + v * image.height) * factor * Math.cos(a),
         );
   }
   return (travel: number) => {
     const distance = travel * size;
-    const phase = stride ? distance / stride : travel;
-    const offset = stride ? distance : 0;
+    const phase = distancePerCycle ? distance / distancePerCycle : travel;
+    const offset = distancePerCycle ? distance : 0;
     const layers = player.pose(rig, parts, cycle, phase);
     let radius = 1;
-    for (const { x, y, picture } of layers) {
+    for (const { x, y, picture, size: factor } of layers) {
       const image = parts[picture]!;
       radius = Math.max(
         radius,
-        (Math.max(Math.abs(x - offset), Math.abs(y)) + Math.hypot(image.width, image.height)) /
+        (Math.max(Math.abs(x - offset), Math.abs(y)) +
+          factor * Math.hypot(image.width, image.height)) /
           size,
       );
     }
