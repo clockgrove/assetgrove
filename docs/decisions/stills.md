@@ -94,7 +94,7 @@ The 20 test 1 subjects, twice per arm, went through stage's pixel matte, judged 
 | Native alpha | 0/40           | 2/40          | 38/40  | $0.044346     |
 | Matting      | 1/40           | 4/40          | 36/40  | $0.049082     |
 
-All four Sunburst and Flare models returned RGBA PNGs with `openai.background` set to `transparent`. They share Nano Banana 3’s `nativeAlpha: true` default ([settings](../settings.md#route-options)). Stage's cut-out stills ask for transparency, keep the returned alpha and matte only an opaque answer. Each candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that cannot draw transparency, or a route with `nativeAlpha` off, is never asked for transparency. The returned pixels still decide whether to matte. Full-frame stills stay opaque.
+All four Sunburst and Flare models returned RGBA PNGs with `openai.background` set to `transparent`. They share Nano Banana 3’s `nativeAlpha: true` default ([settings](../settings.md#route-options)). Cut-out stills from stage and plan/apply ask for transparency, keep the returned alpha and matte only an opaque answer. Each stage candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that cannot draw transparency, or a route with `nativeAlpha` off, is never asked for transparency. The returned pixels still decide whether to matte. Full-frame stills stay opaque.
 
 ## An edit changes only the pixels inside its region
 

@@ -692,7 +692,7 @@ async function prepare(
           ),
         );
   // Remove the stock clause before interpolation so brief and constitution text stay intact.
-  const body = ground ? templateBody.replace(", on a plain background", "") : templateBody;
+  const body = strip ? templateBody : templateBody.replace(", on a plain background", "");
   const rendered = body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_all, key: string) => {
     if (!(key in fields)) throw new InputError(`unknown prompt template field ${key}`);
     return fields[key] as string;
@@ -1643,6 +1643,7 @@ export async function applyPlan(
   const runDir = resolve(options.outDir ?? ".assetgrove/runs", runId);
   await mkdir(runDir, { recursive: true });
   const check = prepared.identityCheck;
+  const still = !isStripKind(prepared.spec.kind, options.kinds ?? CORE_REGISTRY);
   const callRoutes: Routes = {
     ...routesOf(options),
     planned: prepared.routes.generation,
@@ -1733,6 +1734,7 @@ export async function applyPlan(
                 withNote(prompt, options.note),
                 refs,
                 seed === undefined ? undefined : seed + frameIndex,
+                { transparent: still },
               );
               return decodeImage(source.bytes);
             }),
@@ -1776,6 +1778,7 @@ export async function applyPlan(
         y: frameSize.height - 1,
       };
       const styled = styleFrames(frames, {
+        ...(still && { backgroundTolerance: 40 }),
         frame: frameSize,
         anchor,
         style,

@@ -170,7 +170,7 @@ const slice: OperationImpl = ([item], p) => {
 function figureHash(figure: SlicedFigure): string {
   const h = createHash("sha256");
   h.update(`figure ${figure.crop.width}x${figure.crop.height} ${toHex(figure.background)}\n`);
-  if (figure.usesBackgroundColour === false) h.update("transparent background\n");
+  if (figure.sourceAlpha !== undefined) h.update(`source alpha ${figure.sourceAlpha}\n`);
   h.update(figure.mask);
   if (figure.excluded) h.update("excluded\n").update(figure.excluded);
   return h.digest("hex");

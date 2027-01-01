@@ -34,6 +34,8 @@ export interface SlicedFigure {
   background: Rgb;
   /** Whether slicing separated the figure by colour instead of sheet transparency. */
   usesBackgroundColour?: boolean;
+  /** Whole-picture decision for generated artwork. Imports retain their local matte rules. */
+  sourceAlpha?: boolean;
   /** What slicing did to reach this figure, for provenance: crop, label and speck removal. */
   transforms: Transform[];
 }

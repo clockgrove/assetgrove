@@ -550,10 +550,7 @@ export function matteFigure(
   const tolerance = options.tolerance ?? 24;
   const { crop, background, excluded } = figure;
   const { width, height } = crop;
-  const hasAlpha =
-    figure.usesBackgroundColour === undefined
-      ? crop.data.some((v, i) => i % 4 === 3 && v < 255)
-      : !figure.usesBackgroundColour;
+  const hasAlpha = figure.sourceAlpha ?? crop.data.some((v, i) => i % 4 === 3 && v < 255);
   // On a sheet with real alpha the background is transparency, and the author's holes are meant.
   const { tolerance: flat, noise } = hasAlpha
     ? { tolerance: 0, noise: 0 }
@@ -576,7 +573,7 @@ export function matteFigure(
           flat,
           ...(options.turnaround && { noise }),
         });
-  const near = hasAlpha ? mask : nearOpposite(mask, width, height, band);
+  const near = figure.sourceAlpha ? mask : nearOpposite(mask, width, height, band);
   const wide =
     edge && !reclaimed
       ? edge
@@ -624,7 +621,8 @@ export function matteFigure(
     if (!m && (excluded?.[p] === 1 || keyed)) {
       // On a pure key the entire area outside the slice is ground, even in enclosed gaps.
     } else if (hasAlpha) {
-      alpha = settledAlpha(crop.data[i + 3] ?? 0);
+      // Imports can have a translucent marking on opaque ground. Keep their mask and band.
+      if (figure.sourceAlpha || m || near[p]) alpha = settledAlpha(crop.data[i + 3] ?? 0);
       colour = px;
     } else if (((refused || strands?.[p] === p) && m) || (!near[p] && (m || !blend(p)))) {
       if (m) {
@@ -706,8 +704,8 @@ export function matteFigure(
     // Halo and leftover background are the background colour itself (the flat tolerance), so a
     // light marking given back to the figure is not counted as either.
     quality: matteQuality(out, background, hasAlpha ? tolerance : flat, {
-      interior: !hasAlpha,
-      halo: !hasAlpha,
+      interior: figure.usesBackgroundColour ?? !hasAlpha,
+      halo: figure.usesBackgroundColour ?? !hasAlpha,
     }),
     transforms,
   };

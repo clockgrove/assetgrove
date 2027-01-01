@@ -5,7 +5,7 @@
  */
 import { InputError } from "../errors.ts";
 import { largest } from "../extremes.ts";
-import { opaqueBox, type Raster } from "../image/raster.ts";
+import type { Raster } from "../image/raster.ts";
 import type { Box, Point, Rgb, Size, Transform } from "../types.ts";
 import { MIN_VISIBLE_ALPHA } from "./key.ts";
 import type { BlobVerdict, SliceOptions, SliceResult, SlicedFigure } from "./types.ts";
@@ -535,6 +535,70 @@ function clipBox(box: Box, within: Box): Box {
   return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
 }
 
+/**
+ * Grow all solid components together, including rejected ones so their fringes stay
+ * rejected. Cross clear space to reach detached wisps, but add only visible paint.
+ * Work in the supplied cell for explicit cuts and across the sheet for inferred ones.
+ */
+function includeSoftPaint(sheet: Raster, area: Box, groups: Found[], rejected: Component[]) {
+  if (!groups.length) return;
+  const { x, y, width, height } = area;
+  const owner = new Int32Array(width * height);
+  const queue = new Uint32Array(owner.length);
+  const seed = (part: Component, id: number) => {
+    for (const p of part.pixels)
+      owner[(Math.floor(p / sheet.width) - y) * width + (p % sheet.width) - x] = id;
+  };
+  for (const part of rejected) seed(part, -1);
+  groups.forEach(({ parts }, i) => {
+    for (const part of parts) seed(part, i + 1);
+  });
+  let end = 0;
+  const soft: number[] = [];
+  for (let p = 0; p < owner.length; p++) {
+    if (owner[p]) queue[end++] = p;
+    else {
+      const index = (y + Math.floor(p / width)) * sheet.width + x + (p % width);
+      if (sheet.data[index * 4 + 3]! >= MIN_VISIBLE_ALPHA) soft.push(p);
+    }
+  }
+  if (!soft.length) return;
+  const visit = (p: number, from: number) => {
+    if (owner[p]) return;
+    owner[p] = owner[from]!;
+    queue[end++] = p;
+  };
+  for (let head = 0; head < end; head++) {
+    const p = queue[head]!;
+    if (p % width) visit(p - 1, p);
+    if (p % width < width - 1) visit(p + 1, p);
+    if (p >= width) visit(p - width, p);
+    if (p + width < owner.length) visit(p + width, p);
+  }
+  const extras = groups.map(
+    (): Component => ({ pixels: [], box: { x: 0, y: 0, width: 0, height: 0 } }),
+  );
+  for (const p of soft) {
+    const part = extras[owner[p]! - 1];
+    if (!part) continue;
+    const xx = x + (p % width);
+    const yy = y + Math.floor(p / width);
+    const b = part.box;
+    if (!part.pixels.length) {
+      b.x = xx;
+      b.y = yy;
+    }
+    const right = Math.max(b.x + b.width, xx + 1);
+    b.x = Math.min(b.x, xx);
+    b.width = right - b.x;
+    b.height = yy - b.y + 1;
+    part.pixels.push(yy * sheet.width + xx);
+  }
+  extras.forEach((part, i) => {
+    if (part.pixels.length) groups[i]!.parts.push(part);
+  });
+}
+
 function build(
   sheet: Raster,
   found: Found,
@@ -546,18 +610,9 @@ function build(
   tolerance: number,
   /** The background that other foreground in the crop (labels, specks, neighbours) is found against. */
   segment: Background,
-  keepCell = false,
+  sourceAlpha?: boolean,
 ): Omit<SlicedFigure, "id" | "cell"> {
-  let extent = unionBox(found.parts.map((p) => p.box));
-  // Locate figures with solid pixels, then include even detached soft paint in their cell.
-  if (keepCell) {
-    const visible = opaqueBox(sheet, cellBox, MIN_VISIBLE_ALPHA);
-    if (visible)
-      extent = unionBox([
-        extent,
-        { ...visible, x: visible.x + cellBox.x, y: visible.y + cellBox.y },
-      ]);
-  }
+  const extent = unionBox(found.parts.map((p) => p.box));
   const box = clipBox(
     {
       x: extent.x - padding,
@@ -565,7 +620,7 @@ function build(
       width: extent.width + 2 * padding,
       height: extent.height + 2 * padding,
     },
-    keepCell ? cellBox : limit,
+    limit,
   );
   const crop = {
     width: box.width,
@@ -578,15 +633,17 @@ function build(
   }
   const transforms: Transform[] = [
     { op: "crop", box, cell: cellBox },
-    { op: "strip-labels", removed: keepCell ? 0 : found.removed },
+    { op: "strip-labels", removed: found.removed },
   ];
-  const fg = foreground(sheet, hasAlpha, segment, tolerance, box);
-  const mask = keepCell ? fg : cropMask(found.parts, box, sheet.width);
+  const mask = cropMask(found.parts, box, sheet.width);
   return {
     box,
     crop,
     mask,
-    ...(!keepCell && { excluded: excludedMask(mask, fg, box) }),
+    excluded: sourceAlpha
+      ? Uint8Array.from(mask, (m) => 1 - m)
+      : excludedMask(mask, foreground(sheet, hasAlpha, segment, tolerance, box), box),
+    ...(sourceAlpha !== undefined && { sourceAlpha }),
     background: bg.colour,
     usesBackgroundColour: bg.usesColour,
     transforms,
@@ -598,7 +655,7 @@ interface Context {
   sheet: Raster;
   whole: Box;
   hasAlpha: boolean;
-  sourceAlpha: boolean;
+  sourceAlpha: boolean | undefined;
   tolerance: number;
   labelFraction: number;
   cellAlone: boolean;
@@ -680,22 +737,18 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
     }
     // Anything else in the cell that is figure-sized is dropped, as another figure is not ours.
     const own = [main, ...(merged.get(main) as Component[])];
-    const removed = parts.length - own.length;
+    const selected = new Set(own);
+    const rejected = parts.filter((part) => !selected.has(part));
+    // A turnaround cell is one view, including detached strokes too small to stand alone.
+    if (ctx.sourceAlpha && ctx.cellAlone) {
+      for (const part of rejected) if (!ctx.verdicts.has(blobId(part))) own.push(part);
+    }
+    const found = { parts: own, removed: parts.length - own.length };
+    if (ctx.sourceAlpha) includeSoftPaint(sheet, box, [found], rejected);
     figures.push({
       id: 0,
       cell: { row, column, box },
-      ...build(
-        sheet,
-        { parts: own, removed },
-        box,
-        box,
-        padding,
-        bg,
-        hasAlpha,
-        tolerance,
-        bg,
-        ctx.sourceAlpha,
-      ),
+      ...build(sheet, found, box, box, padding, bg, hasAlpha, tolerance, bg, ctx.sourceAlpha),
     });
   }
   figures.forEach((f, i) => (f.id = i + 1));
@@ -726,6 +779,7 @@ function sliceDetectedGrid(ctx: Context, grid: GridSpec): Sliced {
     }).length;
     return { row, column, parts: [f, ...(merged.get(f) as Component[])], removed };
   });
+  if (ctx.sourceAlpha) includeSoftPaint(sheet, whole, placed, dropped);
   placed.sort((a, b) => a.row - b.row || a.column - b.column);
   const figures: SlicedFigure[] = placed.map((p) => {
     const box = cellBoxOf(grid, p.row, p.column, whole);
@@ -798,6 +852,7 @@ function sliceComponents(ctx: Context): Sliced {
     return { parts, extent, bg, removed: ownership.get(f) as number };
   });
 
+  if (ctx.sourceAlpha) includeSoftPaint(sheet, whole, placed, dropped);
   // Rows by vertical overlap of boxes; columns by x within a row.
   placed.sort((a, b) => centre(a.extent).y - centre(b.extent).y);
   const rowsOf: Array<{ top: number; bottom: number; members: typeof placed }> = [];
@@ -827,7 +882,7 @@ function sliceComponents(ctx: Context): Sliced {
         hasAlpha,
         tolerance,
         p.bg,
-        ctx.sourceAlpha && big.length === 1,
+        ctx.sourceAlpha,
       );
       figures.push({ id: 0, cell: { row: rowIndex, column, box: built.box }, ...built });
     });
@@ -900,7 +955,7 @@ function context(sheet: Raster, options: SliceOptions, sourceAlpha?: boolean): C
     sheet,
     whole,
     hasAlpha,
-    sourceAlpha: sourceAlpha === true,
+    sourceAlpha,
     tolerance,
     labelFraction,
     cellAlone: options.cellAlone ?? false,
@@ -1212,7 +1267,7 @@ export function wholeImageFigure(
     crop: image,
     mask: foreground(image, hasAlpha, bg, tolerance, whole),
     background: bg.colour,
-    ...(sourceAlpha !== undefined && { usesBackgroundColour: !sourceAlpha }),
+    ...(sourceAlpha !== undefined && { sourceAlpha, usesBackgroundColour: !sourceAlpha }),
     transforms: [],
   };
 }
