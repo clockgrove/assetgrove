@@ -86,7 +86,7 @@ Coordinates are pixels from the top left, right and down positive. The body star
 | `joints`                         | Shared frame points neck, shoulder, elbow, hand, hip, knee, foot and farShoulder. Animals add farHip and tail |
 | `pins`                           | Each limb segment’s two joints in the same frame                                                              |
 | `lengths`                        | Distances between the pins for arm, forearm, thigh and shin                                                   |
-| `stride`                         | World pixels travelled in a complete walking cycle                                                           |
+| `stride`                         | World pixels travelled in a complete walking cycle                                                            |
 | `runStride`                      | World pixels travelled in a complete gallop cycle for a quadruped                                             |
 | `paws`                           | Animal ground level and painted outlines of the hind and front paws                                           |
 | `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride                  |
