@@ -36,23 +36,30 @@ export function cut(image: Raster, ground: string, palette: string[] = []) {
   };
 }
 
-export function hair(scale: number, ground: string, transparent = false) {
+export function hair(scale: number, ground: string, transparent = false, shade?: string) {
   const bg = parseHex(ground);
-  const coats = ["#fff1d4", "#99502d", "#ffffff"].map(parseHex);
+  const coats = (shade ? [shade] : ["#fff1d4", "#99502d", "#ffffff"]).map(parseHex);
   return picture(
     scale,
     ground,
     (x, y) => {
-      const coat = coats[Math.floor(x / (300 * scale))]!;
-      const d = Math.min(
-        x,
-        900 * scale - 1 - x,
-        600 * scale - 1 - y,
-        y - (Math.floor(x / (6 * scale)) % 3) * 8 * scale,
-      );
+      const coat = coats[Math.floor(x / (300 * scale)) % coats.length]!;
+      const strand = Math.floor(x / (10 * scale)),
+        u = x % (10 * scale);
+      const tip = shade && y < 60 * scale;
+      const brightness = tip ? 1 - (strand % 6) / 10 : 1;
+      const d = tip
+        ? Math.min(y - ((strand * 37) % 40) * scale, u, (3 + (strand % 5)) * scale - u - 1)
+        : Math.min(
+            x,
+            900 * scale - 1 - x,
+            600 * scale - 1 - y,
+            y - (Math.floor(x / (6 * scale)) % 3) * 8 * scale,
+          );
       if (d < 0) return;
       const share = d < scale ? 0.35 : d < 2 * scale ? 0.12 : d < 4 * scale ? 0.055 : 0;
-      const channel = (c: 0 | 1 | 2) => Math.round(coat[c] * (1 - share) + bg[c] * share);
+      const channel = (c: 0 | 1 | 2) =>
+        Math.round(coat[c] * brightness * (1 - share) + bg[c] * share);
       return [channel(0), channel(1), channel(2)];
     },
     transparent,

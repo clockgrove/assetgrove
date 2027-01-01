@@ -6,7 +6,7 @@
  * them, are background. The style profile then decides whether alpha stays soft or is thresholded,
  * and whether colours are snapped to a palette. Nothing here assumes a style.
  */
-import { coatDistances, colourId, solidPatch } from "./coat.ts";
+import { coatDistances, excess, ownPaint, solidPatch } from "./coat.ts";
 import { createRaster, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
@@ -108,6 +108,23 @@ function unmix(
   }
   if (a < MIN_ALPHA / 255) return { alpha: 0, colour: [0, 0, 0] };
   return { alpha: a, colour: [clamp(c[0] ?? 0), clamp(c[1] ?? 0), clamp(c[2] ?? 0)] };
+}
+
+// A shaded strand may have no solid centre. Projecting onto the brighter
+// body then removes too much ground and leaves the complementary colour.
+// In that case estimate coverage from the sample's excess alone, so the
+// strand can have its own brightness.
+function unmixStrand(px: number[], bg: Rgb, fg: readonly number[], key: PaintKey) {
+  const result = unmix(px, bg, fg);
+  const target = excess(fg, 0, key.index);
+  if (result.alpha === 0 || excess(result.colour, 0, key.index) >= target - 6) return result;
+  const span = excess(bg, 0, key.index) - target;
+  const spill = excess(px, 0, key.index) - target;
+  if (spill <= 0 || spill >= span) return result;
+  const alpha = 1 - spill / span;
+  const channel = (k: 0 | 1 | 2) =>
+    Math.min(255, Math.max(0, Math.round((px[k]! - (1 - alpha) * bg[k]) / alpha)));
+  return { alpha, colour: [channel(0), channel(1), channel(2)] };
 }
 
 /**
@@ -441,7 +458,7 @@ function strandRoots(
   flat: Uint8Array,
   key: PaintKey,
   depth: Uint32Array,
-  { rim, sample: radius }: ReturnType<typeof coatDistances>,
+  { rim, solid, sample: radius }: ReturnType<typeof coatDistances>,
 ) {
   const {
     crop: { width, data },
@@ -454,6 +471,10 @@ function strandRoots(
   for (let p = 0; p < mask.length; p++) {
     // Adjacent antialiased hairs can fill the mask all the way across a tuft.
     if (!mask[p]) continue;
+    if (depth[p]! <= rim * rim && ownPaint(data, 4 * p, key)) {
+      roots[p] = p;
+      continue;
+    }
     if (spills(data, p, key)) {
       near[p] = 1;
       continue;
@@ -463,7 +484,7 @@ function strandRoots(
       continue;
     }
     const c: Rgb = [data[4 * p]!, data[4 * p + 1]!, data[4 * p + 2]!];
-    if (key.own.has(colourId(data, 4 * p)) || solidPatch(figure.crop, p)) {
+    if (solidPatch(figure.crop, p, solid)) {
       roots[p] = p;
       continue;
     }
@@ -506,7 +527,7 @@ function strandRoots(
   spread(true);
   end = 0;
   for (let p = 0; p < mask.length; p++) {
-    if (!mask[p] || spills(data, p, key)) continue;
+    if (!mask[p] || (roots[p] !== p && spills(data, p, key))) continue;
     if (roots[p] === -1) roots[p] = p;
     queue[end++] = p;
   }
@@ -614,7 +635,10 @@ export function matteFigure(
       alpha = inRegion ? settledAlpha(crop.data[i + 3] ?? 0) : 0;
       colour = px;
     } else if (
-      ((refused || strands?.[p] === p || options.key?.own.has(colourId(crop.data, i))) && m) ||
+      ((refused ||
+        strands?.[p] === p ||
+        (options.key && near[p] && ownPaint(crop.data, i, options.key))) &&
+        m) ||
       (!near[p] && (m || !blend(p)))
     ) {
       if (m) {
@@ -645,7 +669,7 @@ export function matteFigure(
           (sample) => sample[0] === px[0] && sample[1] === px[1] && sample[2] === px[2],
         );
       const fg = solid ? px : pickForeground(px, background, candidates);
-      const u = unmix(px, background, fg);
+      const u = key && fg ? unmixStrand(px, background, fg, key) : unmix(px, background, fg);
       alpha = Math.round(u.alpha * 255);
       colour = u.colour;
     }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, getPixel, setPixel } from "../../src/image/raster.ts";
-import { picture } from "../fixtures/coat.ts";
+import { cut, picture } from "../fixtures/coat.ts";
 import { isolated, liftKey } from "../../src/puppet/cut.ts";
 import { resolveStyle } from "../../src/style.ts";
 
@@ -67,4 +67,29 @@ test("lifts retain approved olive paint and thin solid details without refusing 
           getPixel(edit, 174 + x + i, 116 + y + i),
         );
   }
+});
+
+test("a repainted two-pixel outline stays opaque above the approved key limit", () => {
+  const draw = (g: number, transparent: boolean) =>
+    picture(1, "#00ff00", (x) => (x < 2 ? [30, g, 30] : [255, 255, 255]), transparent);
+  const side = draw(30, true);
+  for (const transparent of [false, true]) {
+    const clean = isolated(draw(32, transparent), side, resolveStyle(undefined), true, "body");
+    for (const x of [174, 175]) assert.deepEqual(getPixel(clean, x, 200), [30, 32, 30, 255]);
+  }
+});
+
+test("a grey limb keeps its half-covered edges against a red body", () => {
+  const arm = (x: number, y: number) =>
+    x < 800 ? ([200, 30, 30] as const) : y < 6 ? ([200, 200, 200] as const) : undefined;
+  const edit = picture(1, "#00ff00", arm, true);
+  const flat = picture(1, "#00ff00", arm);
+  for (let x = 974; x < 1074; x++) {
+    setPixel(edit, x, 116, [200, 200, 200, 128]);
+    setPixel(flat, x, 116, [100, 228, 100, 255]);
+  }
+  const side = picture(1, "#00ff00", () => [200, 30, 30], true);
+  const lift = isolated(edit, side, resolveStyle(undefined), true, "body");
+  assert.deepEqual(getPixel(lift, 1030, 116), [200, 200, 200, 128]);
+  assert.deepEqual(getPixel(cut(flat, "#00ff00").image, 860, 4), [200, 200, 200, 127]);
 });

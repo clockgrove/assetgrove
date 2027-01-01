@@ -12,6 +12,7 @@ export function coatDistances({ width, height }: Size) {
     sample: pixels(12, 4),
     local: pixels(4, 2),
     cast: pixels(3),
+    solid: pixels(3, 3),
   };
 }
 
@@ -19,16 +20,32 @@ export function colourId(data: ArrayLike<number>, i: number) {
   return (data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!;
 }
 
+// Paint can drift slightly between the palette or approved view and the edit.
+// Probe a bounded RGB neighbourhood even when the side has many distinct colours.
+export function ownPaint(data: Uint8Array, i: number, key: PaintKey) {
+  if (!key.own.size || chroma(data, i, key.index) > key.limit + 4) return false;
+  if (key.own.has(colourId(data, i))) return true;
+  const r = data[i]!,
+    g = data[i + 1]!,
+    b = data[i + 2]!;
+  for (let a = Math.max(0, r - 2); a <= Math.min(255, r + 2); a++)
+    for (let c = Math.max(0, g - 2); c <= Math.min(255, g + 2); c++)
+      for (let d = Math.max(0, b - 2); d <= Math.min(255, b + 2); d++)
+        if (key.own.has((a << 16) | (c << 8) | d)) return true;
+  return false;
+}
+
 // A flat outline can lie exactly on a blend line. Look across the rim as well as along it.
-export function solidPatch({ width, height, data }: Raster, p: number) {
+export function solidPatch({ width, height, data }: Raster, p: number, size: number) {
   const x = p % width,
     y = Math.floor(p / width);
-  for (let top = Math.max(0, y - 2); top <= Math.min(y, height - 3); top++) {
-    square: for (let left = Math.max(0, x - 2); left <= Math.min(x, width - 3); left++) {
-      for (let row = top; row < top + 3; row++)
-        for (let col = left; col < left + 3; col++) {
+  for (let top = Math.max(0, y - size + 1); top <= Math.min(y, height - size); top++) {
+    square: for (let left = Math.max(0, x - size + 1); left <= Math.min(x, width - size); left++) {
+      for (let row = top; row < top + size; row++)
+        for (let col = left; col < left + size; col++) {
           const q = row * width + col;
           if (
+            data[4 * q + 3] !== 255 ||
             data[4 * q] !== data[4 * p] ||
             data[4 * q + 1] !== data[4 * p + 1] ||
             data[4 * q + 2] !== data[4 * p + 2]
@@ -48,7 +65,7 @@ export function chroma(data: ArrayLike<number>, i: number, key: number) {
   return key < 3 ? a - Math.max(b, c) : Math.min(b, c) - a;
 }
 
-function excess(data: Uint8Array, p: number, index: number) {
+export function excess(data: ArrayLike<number>, p: number, index: number) {
   const i = 4 * p;
   const d =
     data[i + (index % 3)]! - (data[i + ((index + 1) % 3)]! + data[i + ((index + 2) % 3)]!) / 2;
@@ -153,30 +170,53 @@ export function coatEdge(
     allowances.set(q, allowed);
     return allowed;
   }
+  // A whisker can be too narrow for a square sample. Across its width
+  // there is only the same opaque paint and transparency on both sides.
+  function solidLine(p: number) {
+    const id = colourId(data, 4 * p);
+    const x = p % width;
+    function at(dx: number, dy: number) {
+      if (x + dx < 0 || x + dx >= width) return -1;
+      return p + dx + dy * width;
+    }
+    const same = (q: number) => data[4 * q + 3] === 255 && colourId(data, 4 * q) === id;
+    function clear(dx: number, dy: number) {
+      const q = at(dx, dy);
+      return !data[4 * q + 3] || (same(q) && !data[4 * at(2 * dx, 2 * dy) + 3]);
+    }
+    return (
+      ((same(at(-1, 0)) || same(at(1, 0))) && clear(0, -1) && clear(0, 1)) ||
+      ((same(at(0, -1)) || same(at(0, 1))) && clear(-1, 0) && clear(1, 0))
+    );
+  }
+  // Classify solid detail before any neighbour changes colour or coverage.
+  // A thin limb may have no deep sample. Its clean antialiased edge still
+  // matches the opaque paint beside it, even when the body is another colour.
+  const solid = new Uint8Array(n);
+  for (let i = 0; i < head; i++) {
+    const p = queue[i]!;
+    if (data[4 * p + 3] !== 255 || chroma(data, 4 * p, key.index) > key.limit) continue;
+    if (depth[p] === 1 && solidLine(p)) solid[p] = 2;
+    else if (solidPatch({ width, height, data }, p, distances.solid)) solid[p] = 1;
+  }
+  function matchesSolid(p: number) {
+    let matches = false;
+    neighbours(p, (t) => {
+      if (solid[t] && colourId(data, 4 * t) === colourId(data, 4 * p)) matches = true;
+    });
+    return matches;
+  }
   for (let i = 0; i < head; i++) {
     const p = queue[i]!,
       q = root[p]!;
     const offset = 4 * p;
-    if (data[offset + 3] === 255 && key.own.has(colourId(data, offset))) continue;
     const value = excess(data, p, key.index);
     const allowed = allowance(q);
-    if (value <= allowed) continue;
+    if (value <= allowed || ownPaint(data, offset, key)) continue;
     const share = (value - allowed) / (255 - allowed);
     if (
-      data[offset + 3] === 255 &&
-      share >= 0.1 &&
-      chroma(data, offset, key.index) <= key.limit &&
-      solidPatch({ width, height, data }, p)
-    )
-      continue;
-    // A contrasting solid marking cannot be explained by adding ground to the coat.
-    if (
-      data[offset + 3] === 255 &&
-      value <= key.limit + 50 &&
-      [0, 1, 2].some(
-        (c) =>
-          Math.abs(data[offset + c]! - (data[4 * q + c]! * (1 - share) + key.rgb[c]! * share)) > 24,
-      )
+      solid[p] === 2 ||
+      (share >= 0.1 && (solid[p] || (data[offset + 3] !== 255 && matchesSolid(p))))
     )
       continue;
     if (share >= 0.9) {
