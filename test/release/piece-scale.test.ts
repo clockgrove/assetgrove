@@ -13,7 +13,7 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 function sheet(cell: number, edge: number) {
   const r = createRaster(cell * 2, cell);
-  r.data.fill(255);
+  setPixel(r, cell - 2, cell - 2, [40, 80, 120, 8]);
   for (let y = 8; y < edge + 8; y++)
     for (let x = 8; x < edge + 8; x++) setPixel(r, x, y, [40, 80, 120, 255]);
   return Buffer.from(encodePng(r)).toString("base64");

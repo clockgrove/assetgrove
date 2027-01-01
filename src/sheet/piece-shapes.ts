@@ -2,19 +2,26 @@ import { touchedSides } from "../figure-room.ts";
 import { createRaster, type Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
 import { matteFigure } from "./matte.ts";
-import { components, wholeImageFigure } from "./slice.ts";
+import { components, includeSoftPaint, wholeImageFigure } from "./slice.ts";
 
 export function pieceShapes(
   sheet: Raster,
   sourceAlpha: boolean,
   { columns, rows }: { columns: number; rows: number },
   style: ResolvedStyle,
+  labels: readonly (string | number | null)[] = [],
 ) {
   const figure = wholeImageFigure(sheet, undefined, sourceAlpha);
   const { image } = matteFigure(figure, style);
   const { width, height, data } = image;
   const mask = new Uint8Array(width * height);
-  for (let p = 0; p < mask.length; p++) if (data[4 * p + 3]) mask[p] = 1;
+  let soft = false;
+  for (let p = 0; p < mask.length; p++) {
+    const alpha = data[4 * p + 3]!;
+    if (alpha >= 128) mask[p] = 1;
+    else if (alpha) soft = true;
+  }
+  const solid = components(mask, figure.box, width);
 
   const cells = Array.from({ length: rows * columns }, (_, i) => {
     const column = i % columns;
@@ -26,17 +33,16 @@ export function pieceShapes(
     return {
       x,
       y,
-      left: x,
-      top: y,
       right,
       bottom,
-      centerX: (x + right) / 2,
-      centerY: (y + bottom) / 2,
-      parts: [] as number[][],
+      independent: false,
+      parts: [] as typeof solid,
       sides: new Set<string>(),
     };
   });
-  for (const { pixels, box } of components(mask, figure.box, width)) {
+  const crossings: { owner: number; other: number }[] = [];
+  for (const part of solid) {
+    const { pixels, box } = part;
     const counts = new Map<number, number>();
     for (const p of pixels) {
       // Invert the floor-rounded grid boundaries, including the last partial pixel.
@@ -52,35 +58,51 @@ export function pieceShapes(
         most = count;
         owner = i;
       }
-      // A continuous shape spanning both cell centres suggests two pieces have joined.
-      const cell = cells[i]!;
-      if ((i % columns) + 1 < columns && counts.has(i + 1)) {
-        const next = cells[i + 1]!;
-        if (box.x <= cell.centerX && box.x + box.width >= next.centerX) {
-          cell.sides.add("right");
-          next.sides.add("left");
-        }
-      }
-      if (counts.has(i + columns)) {
-        const next = cells[i + columns]!;
-        if (box.y <= cell.centerY && box.y + box.height >= next.centerY) {
-          cell.sides.add("bottom");
-          next.sides.add("top");
-        }
-      }
     }
     const cell = cells[owner]!;
-    cell.parts.push(pixels);
-    cell.left = Math.min(cell.left, box.x);
-    cell.top = Math.min(cell.top, box.y);
-    cell.right = Math.max(cell.right, box.x + box.width);
-    cell.bottom = Math.max(cell.bottom, box.y + box.height);
+    cell.parts.push(part);
+    if (counts.size === 1) cell.independent = true;
+    // A stroke lying entirely on the outer border already fails the sheet-edge check.
+    if (
+      box.x + box.width <= 1 ||
+      box.y + box.height <= 1 ||
+      box.x >= width - 1 ||
+      box.y >= height - 1
+    )
+      continue;
+    for (const other of counts.keys()) if (other !== owner) crossings.push({ owner, other });
   }
 
-  return cells.map(({ x, y, left, top, right, bottom, parts, sides }) => {
+  // A shared silhouette can be the only trace of a small piece or contain
+  // a detached part of its neighbour. Decide after seeing all solid shapes.
+  for (const { owner, other } of crossings) {
+    const a = cells[owner]!,
+      b = cells[other]!;
+    if (labels[other] === null && !b.parts.length) continue;
+    if (a.independent && b.independent) continue;
+    if (a.x !== b.x) {
+      a.sides.add(a.x < b.x ? "right" : "left");
+      b.sides.add(a.x < b.x ? "left" : "right");
+    }
+    if (a.y !== b.y) {
+      a.sides.add(a.y < b.y ? "bottom" : "top");
+      b.sides.add(a.y < b.y ? "top" : "bottom");
+    }
+  }
+
+  if (soft && solid.length) includeSoftPaint(image, figure.box, cells, []);
+  return cells.map(({ x, y, right, bottom, parts, sides }) => {
     if (!parts.length && !sides.size) return;
+    let left = x,
+      top = y;
+    for (const { box } of parts) {
+      left = Math.min(left, box.x);
+      top = Math.min(top, box.y);
+      right = Math.max(right, box.x + box.width);
+      bottom = Math.max(bottom, box.y + box.height);
+    }
     const cut = createRaster(right - left, bottom - top);
-    for (const pixels of parts) {
+    for (const { pixels } of parts) {
       for (const p of pixels) {
         const to = (Math.floor(p / width) - top) * cut.width + (p % width) - left;
         cut.data.set(data.subarray(4 * p, 4 * p + 4), 4 * to);

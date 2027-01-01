@@ -228,12 +228,10 @@ function register(
 ) {
   const source = decodePng(png);
   if (setScale) {
-    const extent = opaqueBox(source)!;
     frame = {
-      width: Math.max(1, Math.round(extent.width * scale)),
-      height: Math.max(1, Math.round(extent.height * scale)),
+      width: Math.max(1, Math.round(box.width * scale)),
+      height: Math.max(1, Math.round(box.height * scale)),
     };
-    box = extent;
   }
   const anchor = { x: Math.floor(frame.width / 2), y: frame.height - 1 };
   const offset = {
@@ -391,7 +389,7 @@ export async function drawPieces(request: Request) {
       const calls = caller.records.slice(first);
       const width = Math.floor(sheet.width / columns),
         height = Math.floor(sheet.height / rows);
-      const shapes = pieceShapes(sheet, sourceAlpha, grid, style);
+      const shapes = pieceShapes(sheet, sourceAlpha, grid, style, ids);
       let retained: string | undefined;
       for (let i = 0; i < rows * columns; i++) {
         const id = ids[i];

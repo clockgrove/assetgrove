@@ -6,9 +6,9 @@ A sheet holds as many profile frames as its route guarantees. For tiered images,
 
 Append both subject and state descriptions to each requested cell, including repairs. Bind the pictures to confirmation and send each subject’s list once per sheet. Budget the fullest repair from the largest subject lists up to grid capacity, plus set pictures, first sheet and restyle inputs. Its longest text can belong to different pieces.
 
-Ask for 10% clear on every side. Matte once and give each connected shape to the cell with most pixels, breaking ties in reading order. This keeps detached details and overhangs intact. Infer contact when one shape spans adjacent cell centres along the crossing axis. Send both cells or a piece touching the sheet edge to repair and retain the sheet and provenance for inspection.
+Ask for 10% clear on every side. Matte once and give each connected shape to the cell with most pixels, breaking ties in reading order. This keeps detached details and overhangs intact. Count solid shapes at alpha 128 and restore soft paint afterwards so a faint bridge cannot join neighbours. Allow overhangs into cells identified as empty and detached details crossing between two independently drawn bodies. Otherwise a shared silhouette could hide a small piece or a neighbour’s flame. Send both cells or a piece touching the sheet edge to repair and retain the sheet and provenance for inspection.
 
-Set scale shares the smallest cell fit across all subjects and repairs, then removes clear padding. Record each frame and its bottom-centre anchor so a game can place different sizes on one baseline. Use a common canvas for display comparisons.
+Set scale shares the smallest cell fit across all subjects and repairs, then crops to the alpha-128 box so faint dust cannot move the foot. Record each frame and its bottom-centre anchor so a game can place different sizes on one baseline. Use a common canvas for display comparisons.
 
 Locate the figure on the sheet at alpha 128 so faint edges do not shift its placement. Measure the finished frame at the style’s visibility threshold so cropping by the recorded bounds preserves the same pixels as staging the PNG as a still.
 
