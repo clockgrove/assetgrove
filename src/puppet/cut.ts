@@ -13,7 +13,7 @@ import type { ResolvedStyle } from "../style.ts";
 import { bounds, distances, threshold } from "./geometry.ts";
 import type { Parts } from "./runtime.ts";
 export { liftKey };
-export const names = (held: boolean, quadruped = false): (keyof Parts<Raster>)[] => [
+export const names = (held: boolean, quadruped = false, coat = false): (keyof Parts<Raster>)[] => [
   "head",
   "open",
   "body",
@@ -21,10 +21,11 @@ export const names = (held: boolean, quadruped = false): (keyof Parts<Raster>)[]
   "forearm",
   "thigh",
   "shin",
+  ...(coat ? ["armBlend" as const, "thighBlend" as const] : []),
   ...(quadruped ? ["tail" as const] : held ? ["held" as const] : []),
 ];
 
-export type Lifted = Omit<Parts<Raster>, "forearm" | "shin">;
+export type Lifted = Omit<Parts<Raster>, "forearm" | "shin" | "armBlend" | "thighBlend">;
 export type GroupPart = "head" | "arm" | "thigh" | "tail";
 export const groupParts = (animal: boolean): GroupPart[] =>
   animal ? ["head", "arm", "thigh", "tail"] : ["head", "thigh"];

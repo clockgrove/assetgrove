@@ -38,9 +38,16 @@ function render(out: Raster, image: Raster, layer: Layer) {
   const c = Math.cos(angle) / scale,
     s = Math.sin(angle) / scale;
   const { left, top, right, bottom } = bounds(image, layer);
+  const bands = layer.clip;
   for (let row = Math.max(0, Math.floor(top)); row < Math.min(out.height, bottom); row++) {
     if (layer.clipY !== undefined && row + 0.5 < layer.clipY) continue;
+    let band = 0;
     for (let col = Math.max(0, Math.floor(left)); col < Math.min(out.width, right); col++) {
+      if (bands) {
+        while (band < bands.length && bands[band]!.x + bands[band]!.width <= col + 0.5) band++;
+        const b = bands[band];
+        if (!b || col + 0.5 < b.x || row + 0.5 < b.y || row + 0.5 >= b.y + b.height) continue;
+      }
       const dx = col + 0.5 - x,
         dy = row + 0.5 - y;
       const u = Math.floor(dx * c + dy * s),
@@ -95,7 +102,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
       pose.talking,
       pose.holding,
     );
-    return { name: pose.name, layers };
+    return { name: pose.name, layers, pose };
   });
   const boxes = frames.flatMap((frame) =>
     frame.layers.map(({ image, layer }) => bounds(image, layer)),
@@ -126,7 +133,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
     x: width / 2 - ((left + right) * scale) / 2,
     y: baseline - bottom * scale,
   });
-  frames.forEach(({ name, layers }, i) => {
+  frames.forEach(({ name, layers, pose }, i) => {
     const col = ((i + 1) % 4) * width,
       row = Math.floor((i + 1) / 4) * height;
     title(name, col, row);
@@ -138,6 +145,12 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
         ...(layer.clipY === undefined
           ? {}
           : { clipY: row + baseline + (layer.clipY - bottom) * scale }),
+        clip: layer.clip?.map((b) => ({
+          x: col + width / 2 + (b.x - (pose.distance ?? 0) - (left + right) / 2) * scale,
+          y: row + baseline + (b.y - bottom) * scale,
+          width: b.width * scale,
+          height: b.height * scale,
+        })),
         scale: layer.scale * scale,
       });
   });

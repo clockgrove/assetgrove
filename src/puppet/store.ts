@@ -70,7 +70,7 @@ function inspect(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster)
 async function save(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster) {
   const { picture, result } = inspect(dir, state, parts, side);
   await Promise.all([
-    ...names(state.held, state.rig.quadruped).map((key) =>
+    ...names(state.held, state.rig.quadruped, !!state.rig.coat).map((key) =>
       writeAtomic(join(dir, key + ".png"), encodePng(parts[key]!)),
     ),
     writeAtomic(result.review, picture),
@@ -160,7 +160,7 @@ export async function readPuppet(dir: string) {
 
 async function load(dir: string) {
   const state = await readPuppet(dir);
-  const images = names(state.held, state.rig.quadruped);
+  const images = names(state.held, state.rig.quadruped, !!state.rig.coat);
   const [side, ...bytes] = await Promise.all(
     ["side", ...images].map((key) => readFile(join(dir, key + ".png"))),
   );

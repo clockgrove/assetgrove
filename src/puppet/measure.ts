@@ -1,6 +1,6 @@
 import { enclosedAreas } from "../animation/holes.ts";
 import { InputError } from "../errors.ts";
-import { bounds, painted, transform, sample, threshold } from "./geometry.ts";
+import { distances, bounds, painted, transform, sample, threshold } from "./geometry.ts";
 import { createRaster, opaqueBox, type Raster } from "../image/raster.ts";
 import type { Lifted } from "./cut.ts";
 import {
@@ -146,6 +146,38 @@ function radius(image: Raster, pivot: Point) {
   );
 }
 
+// Adjacent columns with the same back and belly form one clip rectangle.
+function coatProfile(body: Raster, joints: Joints) {
+  const { hip, shoulder } = joints;
+  const middle = Math.floor((hip.x + shoulder.x) / 2);
+  let belly = body.height;
+  while (belly > 0 && !painted(body, middle, belly - 1)) belly--;
+  if (!belly) return;
+  const bands: NonNullable<Rig["coat"]> = [];
+  for (let x = 0; x < body.width; x++) {
+    let top = 0,
+      bottom = body.height;
+    while (top < bottom && !painted(body, x, top)) top++;
+    while (bottom > top && !painted(body, x, bottom - 1)) bottom--;
+    if (top === bottom) top = bottom = belly;
+    const previous = bands.at(-1);
+    if (previous && previous.top === top && previous.bottom === bottom) previous.width++;
+    else bands.push({ x, width: 1, top, bottom });
+  }
+  return bands;
+}
+
+function feather(upper: Raster, whole: Raster, height: number) {
+  const result = structuredClone(upper);
+  const edge = distances(whole, (p) => whole.data[p * 4 + 3]! < threshold);
+  for (let i = 3; i < result.data.length; i += 4)
+    if (result.data[i]) {
+      const distance = Math.max(0, Math.sqrt(edge[i >> 2]!) - 1);
+      result.data[i] = Math.round(result.data[i]! * Math.min(1, distance / (0.08 * height)));
+    }
+  return result;
+}
+
 // Summed area of non-solid coat for constant-time swept rectangle queries.
 function coatCoverage(body: Raster) {
   const pitch = body.width + 1;
@@ -275,7 +307,7 @@ export function measure(lifted: Lifted, readings: Joints, centre = true) {
     if (a.x === b.x && a.y === b.y) throw new InputError("Puppet limb joints must be distinct");
   const [arm, forearm] = split(lifted.arm, sleeve, human);
   const [thigh, shin] = split(lifted.thigh, leg, human);
-  const parts = { ...lifted, arm, forearm, thigh, shin };
+  const parts: Parts<Raster> = { ...lifted, arm, forearm, thigh, shin };
   const rig = makeRig(
     joints,
     {
@@ -290,6 +322,16 @@ export function measure(lifted: Lifted, readings: Joints, centre = true) {
   );
   if (rig.quadruped) {
     rig.radii = { forearm: radius(forearm, elbow), shin: radius(shin, knee) };
+    rig.coat = coatProfile(lifted.body, joints);
+    if (rig.coat) {
+      const boxes = [lifted.body, lifted.arm, lifted.thigh, lifted.head, lifted.tail!].flatMap(
+        (image) => opaqueBox(image, undefined, threshold) ?? [],
+      );
+      const height =
+        Math.max(...boxes.map((b) => b.y + b.height)) - Math.min(...boxes.map((b) => b.y));
+      parts.armBlend = feather(arm, lifted.arm, height);
+      parts.thighBlend = feather(thigh, lifted.thigh, height);
+    }
     const covered = coatCoverage(lifted.body);
     fade(arm, rig, "arm", covered);
     fade(thigh, rig, "thigh", covered);

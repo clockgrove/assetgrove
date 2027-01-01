@@ -1,6 +1,11 @@
 export type Point = { x: number; y: number };
 export type Limb = "arm" | "forearm" | "thigh" | "shin";
-export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T; tail?: T };
+export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & {
+  held?: T;
+  tail?: T;
+  armBlend?: T;
+  thighBlend?: T;
+};
 export type Joints = Record<
   "neck" | "elbow" | "hand" | "knee" | "foot" | "hip" | "shoulder" | "farShoulder",
   Point
@@ -8,6 +13,7 @@ export type Joints = Record<
   Partial<Record<"farHip" | "tail", Point>>;
 export interface Rig {
   quadruped?: boolean;
+  coat?: { x: number; width: number; top: number; bottom: number }[];
   paws?: { ground: number; shin: Point[]; forearm: Point[] };
   radii?: Record<"forearm" | "shin", number>;
   joints: Joints;
@@ -39,6 +45,7 @@ export interface Layer extends Point {
   part: keyof Parts<unknown>;
   far: boolean;
   clipY?: number;
+  clip?: { x: number; y: number; width: number; height: number }[];
   scale: number;
   angle: number;
 }
@@ -507,7 +514,40 @@ function player() {
     holding = false,
     gait: "walk" | "run" = "walk",
   ) {
-    for (const layer of layers(rig, parts, distance, talking, holding, gait)) {
+    const pose = layers(rig, parts, distance, talking, holding, gait);
+    const body = pose.find((l) => l.part === "body")!;
+    for (const layer of pose) {
+      if (rig.coat && (layer.part === "arm" || layer.part === "thigh")) {
+        const part = layer.part === "arm" ? "armBlend" : "thighBlend";
+        const blend = parts[part];
+        if (!layer.far && blend)
+          render(blend, {
+            ...layer,
+            part,
+            clip: rig.coat
+              .filter((b) => b.top < b.bottom)
+              .map((b) => ({
+                x: body.x + b.x,
+                y: body.y + b.top,
+                width: b.width,
+                height: b.bottom - b.top,
+              })),
+          });
+        // Far legs disappear behind the trunk. The solid near painting
+        // takes over from its feathered copy at the moving belly.
+        const extent = Math.hypot(parts.body.width, parts.body.height) * 2;
+        const clip = rig.coat.map((b) => ({
+          x: body.x + b.x,
+          y: Math.max(body.y + b.bottom, layer.clipY ?? -Infinity),
+          width: b.width,
+          height: extent,
+        }));
+        clip[0]!.x -= extent;
+        clip[0]!.width += extent;
+        clip.at(-1)!.width += extent;
+        render(parts[layer.part], { ...layer, clip });
+        continue;
+      }
       const image = parts[layer.part];
       if (image) render(image, layer);
     }
@@ -549,7 +589,11 @@ function player() {
         const a = Math.cos(angle) * scale,
           b = Math.sin(angle) * scale;
         ctx.save();
-        if (layer.clipY !== undefined) {
+        if (layer.clip) {
+          const path = new Path2D();
+          for (const b of layer.clip) path.rect(b.x, b.y, b.width, b.height);
+          ctx.clip(path);
+        } else if (layer.clipY !== undefined) {
           const extent = Math.hypot(image.width, image.height);
           const clip = new Path2D();
           clip.rect(x - extent, layer.clipY, 2 * extent, Math.max(0, y + extent - layer.clipY));
