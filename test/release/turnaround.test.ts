@@ -62,17 +62,23 @@ test("planTurnaround plans one sheet per candidate and one subject decision per 
   assert.throws(() => planTurnaround(defaultRoutes, 0), /at least 1/);
 });
 
-test("a wide layout's larger sheet raises the turnaround sheet's planned cost bound", () => {
+test("wide and square sheets share a tier while exact pixels scale the planned cost", () => {
   const square = defaultRoutes["turnaround"]!;
   const wide = turnaroundLayout({ widthM: 3, depthM: 2, heightM: 2 });
   assert.equal(wide.size, "1536x1024");
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
-  assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
+  assert.equal(sheet.estimatedCostUsd, square.estimatedCostUsd);
   // Nano Banana 3: the worst case at the wide size's tier, 2K.
   assert.equal(sheet.estimatedCostUsd, 0.147648);
   // A route priced by area: its bound scaled by the larger size's pixel count.
-  const area = { ...square, model: "vendor/area-priced-image", estimatedCostUsd: 0.1 };
+  const area = {
+    ...square,
+    imageModel: undefined,
+    size: "1024x1024",
+    model: "vendor/area-priced-image",
+    estimatedCostUsd: 0.1,
+  };
   const scaled = planTurnaround({ ...defaultRoutes, turnaround: area }, 1, wide)[0]!;
   assert.equal(scaled.estimatedCostUsd, 0.15);
   const subject = plan.find((p) => p.operation === "turnaround-subject")!;
