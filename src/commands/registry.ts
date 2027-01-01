@@ -7,6 +7,7 @@ import { auditCommand } from "./audit.ts";
 import { bibleCommand } from "./bible.ts";
 import { catCommand, lsCommand } from "./browse.ts";
 import { compareCommand } from "./compare.ts";
+import { layerSceneCommand } from "./layer-scene.ts";
 import { lineupCommand } from "./lineup.ts";
 import { confirmCommand } from "./confirm.ts";
 import { atlasCheckCommand } from "./atlas.ts";
@@ -127,6 +128,7 @@ export const commands: readonly CommandSpec[] = [
   animationQaCommand,
   fixFrameCommand,
   compareCommand,
+  layerSceneCommand,
   lineupCommand,
   varyCommand,
   editTrackCommand,

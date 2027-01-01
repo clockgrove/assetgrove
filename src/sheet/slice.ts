@@ -77,7 +77,7 @@ function median(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)] as number;
 }
 
-function medianColour(
+export function medianColour(
   sheet: Raster,
   hasAlpha: boolean,
   indices: Iterable<number>,
@@ -102,7 +102,7 @@ function medianColour(
   };
 }
 
-function boxBorder(sheet: Raster, box: Box): number[] {
+export function boxBorder(sheet: Raster, box: Box): number[] {
   const out: number[] = [];
   for (let x = box.x; x < box.x + box.width; x++) {
     out.push(box.y * sheet.width + x, (box.y + box.height - 1) * sheet.width + x);
@@ -208,7 +208,7 @@ function foreground(
 }
 
 /** 8-connected components of a mask over `box`; pixel indices and boxes in sheet coordinates. */
-function components(mask: Uint8Array, box: Box, sheetWidth: number): Component[] {
+export function components(mask: Uint8Array, box: Box, sheetWidth: number): Component[] {
   const seen = new Uint8Array(mask.length);
   const out: Component[] = [];
   for (let start = 0; start < mask.length; start++) {

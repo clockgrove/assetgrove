@@ -8,11 +8,17 @@
 import { encodePng } from "../../src/image/raster.ts";
 import { syntheticStrip } from "./strip.ts";
 
-const figure = syntheticStrip({ count: 8, style: "painterly", motion: "walk" }).frames[2];
+// A raw edit needs room below the feet. Registration places them on the strip baseline.
+const figure = syntheticStrip({
+  count: 8,
+  style: "painterly",
+  motion: "walk",
+  floatFrame: 3,
+}).frames[2]!;
 
 export default {
   image: () => ({
-    images: [{ mediaType: "image/png", bytes: encodePng(figure as never) }],
+    images: [{ mediaType: "image/png", bytes: encodePng(figure) }],
     costUsd: 0.04,
   }),
   decide: (request: { prompt: string; operation?: string }) => {
