@@ -824,6 +824,17 @@ const rows: Row[] = [
   { tool: "runs_result", prepare: keptTask },
   {
     tool: "layer_scene",
+    script: () =>
+      moduleScript(
+        "scene-provider.mjs",
+        `
+      export default {
+        image: () => { throw Error("proposal must stop before edits") },
+        vision: () => ({text:JSON.stringify({things:[
+          {name:"lamp", x:10,y:40,width:80,height:200,grounded:true}
+        ]}),costUsd:0.01})
+      }`,
+      ),
     prepare: async () => {
       const target = await library();
       const source = join(target, "assets", "big.png");
@@ -840,7 +851,7 @@ const rows: Row[] = [
           }),
         ),
       );
-      return { target, source, profile: join(target, ".assetgrove", "profile.json"), dryRun: true };
+      return { target, source, profile: join(target, ".assetgrove", "profile.json") };
     },
   },
   { tool: "status", prepare: async () => ({ target: await library() }) },
