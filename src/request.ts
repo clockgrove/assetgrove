@@ -8,7 +8,7 @@ import { checkPixelCount, checkStripSize, imageSize } from "./image/size.ts";
 import { sentImage } from "./image/sent.ts";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
-import { FIGURE_ROOM } from "./figure-room.ts";
+import { FIGURE_ROOM } from "./figure-margin.ts";
 import { lfsPullCommand } from "./library/lfs.ts";
 import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";

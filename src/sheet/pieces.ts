@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { FIGURE_ROOM } from "../figure-room.ts";
+import { FIGURE_ROOM } from "../figure-margin.ts";
 import { decodePng, decodeImage, encodePng, opaqueBox, stripBounds } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
 import { provenanceOf, writeRun } from "../loop.ts";

@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MAX_KEY_FRAMES, keyIndexes, writeContactRows } from "../contact.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { FIGURE_ROOM } from "../figure-room.ts";
+import { FIGURE_ROOM } from "../figure-margin.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import { resolveStyle } from "../style.ts";

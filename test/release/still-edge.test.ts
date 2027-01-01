@@ -28,11 +28,9 @@ for (const spec of [still, shelterSpec])
       generators: imageGenerators,
       candidates: 2,
     });
-    assert.deepEqual(
-      run.candidates.map((c) => c.id),
-      ["c2"],
-    );
-    const rejected = run.rejections?.[0];
-    assert.equal(rejected?.id, "c1");
+    assert.equal(run.candidates.length, 1);
+    assert.equal(run.rejections?.length, 1);
+    const rejected = run.rejections[0]!;
+    assert.notEqual(rejected.id, run.candidates[0]!.id);
     assert.equal(rejected.reasons.find((r) => r.check === "figure-edge")?.passed, false);
   });

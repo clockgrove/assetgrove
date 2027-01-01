@@ -1281,6 +1281,7 @@ version is appended with answers naming the requests. The run that made the asse
                   "the fit maps it onto the style bible's palette; give the bible with --bible",
                 );
               const result = fitEditedStill(decoded, {
+                before: original,
                 spec: source.spec,
                 profile: source.profile,
                 palette: prepared.bible?.value.palette ?? [],
@@ -1335,7 +1336,7 @@ version is appended with answers naming the requests. The run that made the asse
               !fitted &&
               (subjectEdit || (source.spec.kind === stillGenerator.kind && isCutOut(decoded)))
             ) {
-              fitReasons.push(...figureEdges(source.spec, [decoded], appliedRegion));
+              fitReasons.push(...figureEdges(source.spec, [decoded], appliedRegion, original));
             }
             step = "edit QA";
             checkReasons = fitReasons;

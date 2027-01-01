@@ -217,16 +217,20 @@ test("a still's holes check flags at the profile's holeCutoff", async () => {
   assert.deepEqual([await at(0.5), await at(0.8)], [false, true]);
 });
 
-test("under pixel rendering, a still regridded onto non-square cells keeps its bottom row in the holes request's before view", async () => {
+test("under pixel rendering, a still regridded onto non-square cells keeps its bottom rows in the holes request's before view", async () => {
   // Art 24 columns by 22 rows on cells 42.67 wide and 46.55 tall: a square image on a non-square
-  // grid, the art's bottom row red across its whole width.
+  // grid, the art's last row but one red, a column clear on each side.
   const [art, rows, red] = [pixelSprite(24, 3), 22, [255, 0, 0, 255]];
   const image = createRaster(SIZE, SIZE);
   const cell = (v: number, n: number) => Math.floor((v * n) / SIZE);
   for (let i = 0; i < SIZE * SIZE; i++) {
     const [ax, ay] = [cell(i % SIZE, 24), cell(Math.floor(i / SIZE), rows)];
     const at = (ay * 24 + ax) * 4;
-    image.data.set(ay === rows - 1 ? red : art.data.subarray(at, at + 4), i * 4);
+    const line = ay === rows - 2 && ax > 0 && ax < 23;
+    image.data.set(
+      line ? red : ay > rows - 3 ? art.data.subarray(0, 4) : art.data.subarray(at, at + 4),
+      i * 4,
+    );
   }
   const s = await staged(nativeRoutes, () => image, {
     style: { rendering: "pixel" },
@@ -239,13 +243,17 @@ test("under pixel rendering, a still regridded onto non-square cells keeps its b
   assert.equal(s.holeRequests.length, 1);
   const [before, after] = s.holeRequests[0]!.images.map((i) => decodePng(i.bytes));
   // The before view is the regridded frame the matte read, at the matte's size and shape (24 by
-  // 22 cells, not the model's square image): every row, the red one last.
+  // 22 cells, not the model's square image): every row, the red one last but one.
   const { width, height } = before!;
   assert.deepEqual([width, height], [after!.width, after!.height]);
   assert.ok(Math.abs(width / height - 24 / rows) < 0.02, `${width}x${height}`);
-  const last = (height - 1) * width * 4;
-  for (let x = 0; x < width; x++)
-    assert.deepEqual([...before!.data.subarray(last + x * 4, last + x * 4 + 4)], red, `x ${x}`);
+  const colour = (ax: number, ay: number) => {
+    const at =
+      Math.floor(((ay + 0.5) * height) / rows) * width + Math.floor(((ax + 0.5) * width) / 24);
+    return [...before!.data.subarray(at * 4, at * 4 + 4)];
+  };
+  for (let x = 1; x < 23; x++) assert.deepEqual(colour(x, rows - 2), red, `x ${x}`);
+  assert.deepEqual(colour(12, rows - 1), [...art.data.subarray(0, 4)]);
 });
 
 test("a provider script with neither a holes nor a decide handler fails a holes decision, as before", async () => {

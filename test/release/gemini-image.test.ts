@@ -264,8 +264,9 @@ test("the gateway sends a labelled Gemini image request's parts in order, each i
 
 test("through the gateway, a reported thinking level other than the one asked fails output-settings on lookdev and turnaround", async () => {
   let level = "high";
+  let size = 1024;
   const answer = () => ({
-    bytes: encodePng(createRaster(1024, 1024)),
+    bytes: encodePng(createRaster(size, size)),
     usage: { inputTokens: { total: 9 }, outputTokens: { total: 1309, reasoning: 189 } },
     providerMetadata: {
       gateway: { cost: "0.04", generationId: "gen_think" },
@@ -288,6 +289,7 @@ test("through the gateway, a reported thinking level other than the one asked fa
     for (const op of ["lookdev", "turnaround"]) {
       const caller = new Caller({ provider, providerName: "gw", budget: new Budget(10), routes });
       level = "high";
+      size = op === "turnaround" ? 2048 : 1024;
       const refused = await caller.image(op, "a fern", []).catch((error: unknown) => error);
       assert.ok(refused instanceof OutputSettingsError, `${op}: ${String(refused)}`);
       assert.deepEqual(

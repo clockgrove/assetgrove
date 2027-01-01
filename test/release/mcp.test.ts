@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { cp, rename, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { cpSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
@@ -41,6 +41,7 @@ import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { lodModel } from "../fixtures/lod.ts";
+import { drawing } from "../fixtures/painted-script.ts";
 import { quadrupedTemplate, syntheticQuadruped, walkGait } from "../fixtures/quadruped.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
@@ -51,6 +52,7 @@ import {
   syntheticProfile,
   syntheticWorld,
   writeStyleBible,
+  syntheticBibleMd,
 } from "../fixtures/synthetic.ts";
 
 type Args = Record<string, unknown>;
@@ -822,6 +824,40 @@ const rows: Row[] = [
   })),
   { tool: "runs_status", prepare: keptTask },
   { tool: "runs_result", prepare: keptTask },
+  {
+    tool: "puppet",
+    script: async () => {
+      const path = fileURLToPath(new URL("../fixtures/painted-script.ts", import.meta.url));
+      approve(path);
+      return path;
+    },
+    prepare: async () => {
+      const w = await syntheticWorld();
+      await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing());
+      await syntheticBibleMd(w, (b) => {
+        b.identities["fern"] = {
+          approved: true,
+          version: "1",
+          turnaround: "refs/fern-turnaround.png",
+          references: ["refs/fern-sheet.png"],
+          signatureFeatures: ["scarf"],
+          proportions: "two heads tall",
+          palette: ["#c86432"],
+        };
+        b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
+      });
+      await writeFile(join(w.dir, "profile.json"), JSON.stringify(w.profile));
+      const dir = join(work, "puppet");
+      await cp(w.dir, dir, { recursive: true });
+      await rm(w.dir, { recursive: true, force: true });
+      const bible = join(dir, relative(w.dir, w.bibleDir), "BIBLE.md");
+      return { subject: "fern", bible, profile: join(dir, "profile.json"), cycles: "walk,wave" };
+    },
+  },
+  {
+    tool: "puppet_edit",
+    prepare: async (previous) => ({ run: previous["runDir"], path: "parts.0.rest", value: "45" }),
+  },
   {
     tool: "layer_scene",
     script: () =>

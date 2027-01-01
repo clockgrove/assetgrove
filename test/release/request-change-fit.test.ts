@@ -24,7 +24,14 @@ import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { libraryProfile } from "../fixtures/library.ts";
-import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
+import {
+  context,
+  flat,
+  inProject,
+  project,
+  script,
+  walkStrip,
+} from "../fixtures/request-change.ts";
 
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 
@@ -241,6 +248,19 @@ async function repair(strip = walkStrip(), mask = false, inset = false) {
   const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
   return inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
 }
+
+test("an edit of art that already reaches the edge is offered, in a region or whole", async () => {
+  const art = flat(40, 40);
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 20; x++) setPixel(art, x, y, [0, 0, 0, 0]);
+  for (const mask of [true, false]) {
+    const p = await project(undefined, art);
+    const { path } = await script(p.dir, { mask, inset: true });
+    const region = ["0,0,40,40 : redder"];
+    const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
+    const done = await inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
+    assert.equal(done.exitCode, 0, `mask ${mask}: ${done.error?.message}`);
+  }
+});
 
 test("a frame repair touching the edge is rejected before registration", async () => {
   const done = await repair();
