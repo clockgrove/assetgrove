@@ -86,6 +86,28 @@ function checked(input: unknown, { width, height }: Raster): Thing[] {
   return things;
 }
 
+// A proposal is a draft. Preserve even an unusable answer for correction
+// without another paid call. Only --things must pass checked().
+function proposalFrom(text: string) {
+  for (const [open, close] of [
+    ["{", "}"],
+    ["[", "]"],
+  ] as const) {
+    const start = text.indexOf(open),
+      end = text.lastIndexOf(close);
+    if (start < 0 || end <= start) continue;
+    try {
+      const value: unknown = JSON.parse(text.slice(start, end + 1));
+      if (Array.isArray(value)) return { things: value };
+      if (value && typeof value === "object" && "things" in value && Array.isArray(value.things))
+        return { things: value.things };
+    } catch {
+      // Try a bare array before falling back to the raw reply.
+    }
+  }
+  return { things: [], rawAnswer: text };
+}
+
 // Pick a saturated key least represented inside the requested boxes.
 function keyFor(frame: Raster, things: Thing[]) {
   const choices = ["#ff00ff", "#00ff00", "#00ffff", "#ff0000"];
@@ -292,13 +314,7 @@ export const layerSceneCommand = defineCommand<Args>({
       });
       const proposal = join(runDir, "things.json");
       await writeFile(proposal + ".provenance.json", JSON.stringify(provenance(), null, 2));
-      let answer: unknown;
-      try {
-        answer = JSON.parse(text);
-      } catch {
-        throw new InputError("Vision did not return a JSON list");
-      }
-      const list = { things: checked(answer, frame) };
+      const list = proposalFrom(text);
       await writeFile(proposal, JSON.stringify(list, null, 2) + "\n");
       return {
         exitCode: 0,

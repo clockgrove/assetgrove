@@ -1,7 +1,7 @@
 import { InputError } from "../errors.ts";
 import { blit } from "../sheet/import.ts";
 import { matteFigure } from "../sheet/matte.ts";
-import { wholeImageFigure } from "../sheet/slice.ts";
+import { boxBorder, components, medianColour, wholeImageFigure } from "../sheet/slice.ts";
 import { resolveStyle } from "../style.ts";
 import { cropRaster } from "../transform/raster-engine.ts";
 import type { Box, Point } from "../types.ts";
@@ -21,12 +21,20 @@ export interface LayerPiece extends Box {
   shadow?: Point & { image: Raster };
 }
 
-// The sheet slicer samples its border. Supply that border ourselves so an object
-// cut by the original frame (or filling its entire box) still has a known key.
-function cut(sheet: Raster, thing: Thing, key: string) {
-  const { width, height, x, y } = thing;
-  const padded = cropRaster(sheet, { x: x - 1, y: y - 1, width: width + 2, height: height + 2 });
-  const colour = [...parseHex(key), 255];
+// Sample the returned ground outside the boxes. Padding preserves clipped
+// objects even when they cover most of the frame border.
+function foreground(sheet: Raster, things: Thing[], key: string, owners: Uint8Array) {
+  const { width, height } = sheet;
+  for (const [depth, t] of things.entries())
+    for (let y = t.y; y < t.y + t.height; y++)
+      owners.fill(depth + 1, y * width + t.x, y * width + t.x + t.width);
+  const samples: number[] = [];
+  const step = Math.max(1, Math.floor(owners.length / 8192));
+  for (let p = 0; p < owners.length; p += step) if (!owners[p]) samples.push(p);
+  const frame = { x: 0, y: 0, width, height };
+  const ground = medianColour(sheet, true, samples.length ? samples : boxBorder(sheet, frame));
+  const colour = [...(ground.count ? ground.colour : parseHex(key)), 255];
+  const padded = cropRaster(sheet, { x: -1, y: -1, width: width + 2, height: height + 2 });
   for (let row = 0; row < padded.height; row++) {
     const stride = row === 0 || row === height + 1 ? 1 : width + 1;
     for (let col = 0; col < padded.width; col += stride)
@@ -42,9 +50,43 @@ function cut(sheet: Raster, thing: Thing, key: string) {
     padded.data[i + 3] = 255;
   }
   const { image } = matteFigure(wholeImageFigure(padded), resolveStyle(undefined));
+  const matted = cropRaster(image, { ...frame, x: 1, y: 1 });
+  const mask = new Uint8Array(owners.length);
+  for (let p = 0; p < mask.length; p++) mask[p] = matted.data[p * 4 + 3]!;
+
+  // Prefer the tightest enclosing box for each separate shape. Where
+  // touching shapes span multiple boxes, keep the frontmost pixel owner.
+  for (const { box, pixels } of components(mask, frame, width)) {
+    let area = Infinity,
+      owner = 0;
+    for (const [depth, t] of things.entries()) {
+      if (
+        t.x > box.x ||
+        t.y > box.y ||
+        t.x + t.width < box.x + box.width ||
+        t.y + t.height < box.y + box.height ||
+        t.width * t.height > area
+      )
+        continue;
+      area = t.width * t.height;
+      owner = depth + 1;
+    }
+    if (owner) for (const p of pixels) owners[p] = owner;
+  }
+  return matted;
+}
+
+function cut(sheet: Raster, thing: Thing, owners: Uint8Array, depth: number) {
+  const image = cropRaster(sheet, thing);
+  for (let y = 0; y < thing.height; y++)
+    for (let x = 0; x < thing.width; x++)
+      if (owners[(thing.y + y) * sheet.width + thing.x + x] !== depth + 1) {
+        const start = 4 * (y * thing.width + x);
+        image.data.fill(0, start, start + 4);
+      }
   const box = opaqueBox(image);
   if (!box) return;
-  return { x: x + box.x - 1, y: y + box.y - 1, image: cropRaster(image, box) };
+  return { x: thing.x + box.x, y: thing.y + box.y, image: cropRaster(image, box) };
 }
 
 function blur(image: Raster) {
@@ -76,15 +118,23 @@ function blur(image: Raster) {
 }
 
 // Recover black alpha from darkening, then grow only connected patches
-// starting beside the foot. Never claim an object pixel or another shadow.
-function shadowOf(piece: LayerPiece, approved: Raster, background: Raster, occupied: Uint8Array) {
+// starting beside the foot or hanging object. Never claim an object pixel or another shadow.
+function shadowOf(
+  piece: LayerPiece,
+  approved: Raster,
+  background: Raster,
+  occupied: Uint8Array,
+  grounded: boolean,
+) {
   const { width, height } = approved;
   const reach = Math.max(piece.width, piece.height);
   const x = Math.max(0, piece.x - reach);
-  const y = Math.max(0, piece.groundY - Math.ceil(reach / 2));
+  const top = grounded ? piece.groundY : piece.y;
+  const bottom = grounded ? piece.groundY : piece.y + piece.height;
+  const y = Math.max(0, top - Math.ceil(reach / 2));
   const mask = createRaster(
     Math.min(width, piece.x + piece.width + reach) - x,
-    Math.min(height, piece.groundY + Math.ceil(reach / 2) + 1) - y,
+    Math.min(height, bottom + Math.ceil(reach / 2) + 1) - y,
   );
   const queue = new Uint32Array(mask.width * mask.height);
   let end = 0;
@@ -106,7 +156,7 @@ function shadowOf(piece: LayerPiece, approved: Raster, background: Raster, occup
     queue[end++] = j;
   };
   const margin = Math.max(2, Math.ceil(reach / 12));
-  for (let v = piece.groundY - margin; v <= piece.groundY + margin; v++)
+  for (let v = top - margin; v <= bottom + margin; v++)
     for (let u = piece.x - margin; u < piece.x + piece.width + margin; u++) visit(u - x, v - y);
   for (let i = 0; i < end; i++) {
     const p = queue[i]!,
@@ -117,6 +167,7 @@ function shadowOf(piece: LayerPiece, approved: Raster, background: Raster, occup
     visit(u, v - 1);
     visit(u, v + 1);
   }
+  if (!end && !grounded) return;
   const soft = blur(mask);
   const box = opaqueBox(soft);
   if (!box)
@@ -170,10 +221,10 @@ export function buildLayers(
   const pieces: LayerPiece[] = [];
   const faults: string[] = [];
   const occupied = new Uint8Array(width * height);
-  const sheet = { ...keyed, data: keyed.data.slice() };
-  for (let depth = things.length - 1; depth >= 0; depth--) {
-    const thing = things[depth]!;
-    const cutout = cut(sheet, thing, key);
+  const owners = new Uint8Array(width * height);
+  const sheet = foreground(keyed, things, key, owners);
+  for (const [depth, thing] of things.entries()) {
+    const cutout = cut(sheet, thing, owners, depth);
     if (!cutout) {
       faults.push(thing.name + ": 0 visible pixels");
       continue;
@@ -189,20 +240,18 @@ export function buildLayers(
       groundY: thing.groundY ?? y + image.height,
       depth,
     };
-    pieces.unshift(piece);
-    const colour = [...parseHex(key), 255];
+    pieces.push(piece);
     for (let row = 0; row < image.height; row++)
       for (let col = 0; col < image.width; col++) {
         if (!image.data[4 * (row * image.width + col) + 3]) continue;
         const p = (y + row) * width + x + col;
         occupied[p] = 1;
-        sheet.data.set(colour, p * 4);
       }
   }
   const rebuilt = { ...background, data: background.data.slice() };
   for (const piece of pieces) {
-    if (!things[piece.depth]!.grounded) continue;
-    const shadow = shadowOf(piece, approved, background, occupied);
+    const shadow = shadowOf(piece, approved, background, occupied, things[piece.depth]!.grounded);
+    if (!shadow) continue;
     piece.shadow = shadow;
     blit(rebuilt, shadow.image, shadow.x, shadow.y);
   }
@@ -240,7 +289,7 @@ export function buildLayers(
     background: changed / Math.max(1, outside),
     rebuilt: total / differences.length,
     pieces: pieces.map((piece) => {
-      let removed = false;
+      let removed = 0;
       let count = 0,
         bad = 0;
       for (let y = 0; y < piece.height; y++)
@@ -249,11 +298,14 @@ export function buildLayers(
           count++;
           const p = (y + piece.y) * width + x + piece.x;
           bad += differences[p]!;
-          if (!removed)
-            for (let c = 4 * p; c < 4 * p + 3; c++)
-              if (approved.data[c] !== background.data[c]) removed = true;
+          for (let c = 4 * p; c < 4 * p + 3; c++)
+            if (Math.abs(approved.data[c]! - background.data[c]!) > 8) {
+              removed++;
+              break;
+            }
         }
-      if (!removed) faults.push(piece.name + ": 0 pixels removed from background");
+      if (removed / count <= 0.03)
+        faults.push(piece.name + ": " + (100 * removed) / count + "% removed from background");
       const shift = displacement(piece, approved);
       if (shift > 1) faults.push(piece.name + ": moved " + shift + " px");
       return { name: piece.name, shift, difference: bad / count };

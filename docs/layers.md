@@ -7,7 +7,9 @@ assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.
 assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.json --target .
 ```
 
-Copy the returned `proposal` to `things.json` and edit it. List 1–32 uniquely named things from back to front. Give each a box in pixels from the upper left. Include a small margin, stay inside the canvas and avoid including parts of other things. The front box takes shared pixels. Keep the combined box area within three frames. Set `grounded` for things with feet on the ground. The optional absolute `groundY` defaults to the bottom edge of the cutout.
+Copy the returned `proposal` to `things.json` and edit it. Correct any duplicate names, fractional coordinates or boxes outside the picture. If the reply could not be parsed, use the saved `rawAnswer` to fill in `things`, then delete `rawAnswer`.
+
+List 1–32 uniquely named things from back to front. Give each a box in pixels from the upper left. Stay inside the canvas and include a small margin. Boxes can overlap. Each separate shape goes to the smallest box that contains it. Check touching objects closely in the review because the front box takes shared pixels when a joined shape spans boxes. Keep the combined box area within three frames. Set `grounded` for things with feet on the ground. Assetgrove looks for shadows near their feet and beside hanging things. The optional absolute `groundY` defaults to the bottom edge of the cutout.
 
 ```json
 {

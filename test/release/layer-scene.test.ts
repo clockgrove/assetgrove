@@ -53,11 +53,20 @@ test("scene proposal stops for editing and two capped edits produce one review a
     ],
   };
   const script = join(dir, "layers.mjs");
+  const draft = { things: [...list.things, { ...list.things[0], x: 127.5 }] };
+  await writeFile(
+    join(dir, "answer.txt"),
+    "Suggested objects:\n```json\n" + JSON.stringify(draft) + "\n```",
+  );
+  await writeFile(join(dir, "plate.png"), encodePng(background));
+  await writeFile(join(dir, "keyed.png"), encodePng(keyed));
   await writeFile(
     script,
-    `export default {paid:true,vision:()=>({text:JSON.stringify(${JSON.stringify(list)}),costUsd:0.01}),
+    `import {readFileSync} from "node:fs";
+const read = name => readFileSync(new URL(name,import.meta.url));
+export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUsd:0.01}),
  image:({references},i)=>{if(references.length!==1||i>1)throw Error("unexpected request")
- return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${Buffer.from(encodePng(keyed)).toString("base64")}":"${Buffer.from(encodePng(background)).toString("base64")}","base64")}],costUsd:0.05}}}`,
+ return {images:[{mediaType:"image/png",bytes:read(i?"keyed.png":"plate.png")}],costUsd:0.05}}}`,
   );
   approve(script);
   const run = async (...flags: string[]) => {
@@ -103,9 +112,11 @@ test("scene proposal stops for editing and two capped edits produce one review a
   const proposed = await run();
   assert.equal(proposed.ok, true, JSON.stringify(proposed));
   assert.equal(proposed.spentUsd, 0.01);
-  assert.deepEqual(JSON.parse(await readFile(proposed.proposal, "utf8")), list);
+  assert.deepEqual(JSON.parse(await readFile(proposed.proposal, "utf8")), draft);
   assert.equal(proposed.batch, undefined);
   const args = ["--things", proposed.proposal];
+  assert.equal((await run(...args, "--dry-run")).error.code, "invalid_input");
+  await writeFile(proposed.proposal, JSON.stringify(list));
   assert.equal((await run(...args, "--dry-run")).error.code, "invalid_input");
   await useSigning({
     routes: {

@@ -100,4 +100,58 @@ test("an unchanged plate cannot pass by hiding the original under the cutout", (
   const { run, background, approved } = scene();
   background.data.set(approved.data);
   assert.equal(run().faults.length, 2);
+  for (let i = 0; i < background.data.length; i += 4) background.data[i]!++;
+  setPixel(background, 1, 1, [255, 255, 255, 255]);
+  assert.equal(run().faults.length, 2);
+});
+
+test("a returned flat ground can differ from the requested key", () => {
+  const { approved, background, keyed } = scene();
+  for (let i = 0; i < keyed.data.length; i += 4)
+    if (keyed.data[i + 1] === 255) keyed.data.set([250, 5, 250], i);
+  for (const box of [
+    { x: 30, y: 15, width: 120, height: 115 },
+    { x: 0, y: 0, width: 200, height: 160 },
+  ]) {
+    const { pieces, faults } = buildLayers(approved, background, keyed, "#ff00ff", [
+      { name: "flag", x: 0, y: 0, width: 20, height: 30, grounded: false },
+      { name: "well", ...box, grounded: true },
+    ]);
+    assert.deepEqual(faults, []);
+    assert.deepEqual(
+      pieces.map((p) => p.width),
+      [16, 100],
+    );
+  }
+});
+
+test("a sign leaves a separate barrel under its arm intact across overlapping boxes", () => {
+  const background = createRaster(200, 160);
+  background.data.fill(255);
+  const approved = structuredClone(background),
+    keyed = createRaster(200, 160);
+  paint(keyed, 0, 0, 200, 160, [0, 255, 0]);
+  for (const image of [approved, keyed]) {
+    paint(image, 10, 10, 80, 20, [100, 60, 30]);
+    paint(image, 10, 30, 10, 100, [100, 60, 30]);
+    paint(image, 70, 80, 40, 40, [20, 40, 60]);
+  }
+  for (const width of [80, 120]) {
+    const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", [
+      { name: "barrel", x: 70, y: 80, width: 40, height: 40, grounded: true },
+      { name: "sign", x: 10, y: 10, width, height: 120, grounded: true },
+    ]);
+    assert.equal(pieces[0]!.width, 40);
+    assert.equal(getPixel(pieces[1]!.image, 65, 80)[3], 0);
+    assert.deepEqual(faults, []);
+  }
+});
+
+test("a hanging flag takes its wall shadow with it", () => {
+  const { approved, run } = scene();
+  paint(approved, 16, 2, 18, 20, [100, 100, 100]);
+  const { pieces, faults, rebuilt } = run();
+  assert.deepEqual(faults, []);
+  assert.ok(pieces[0]!.shadow);
+  assert.equal(getPixel(rebuilt, 24, 10)[0], 100);
 });
