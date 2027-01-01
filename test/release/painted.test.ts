@@ -79,6 +79,9 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "label sheet",
       "repaint",
       "label repaint",
+      "check pictures",
+      "repair picture",
+      "check repair",
       "joints",
       "correction 1",
       "correction 2",
@@ -88,7 +91,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -145,7 +148,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   await run(...pick);
   const rig = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
   assert.equal(rig.height, 19);
-  assert.equal(rig.provenance.calls.length, 7);
+  assert.equal(rig.provenance.calls.length, 8);
   const local = await run(...command, "--rig", file);
   assert.equal(local.spentUsd, 0);
   assert.deepEqual(local.rig, { ...moved.rig, height: 19 });
@@ -240,7 +243,7 @@ test("reusing a picked rig preserves generation calls and enforces their grants"
   assert.equal(pick.code, 7);
 });
 
-test("a supplied list bypasses planning and both failed sheets survive the refusal", async () => {
+test("a supplied list keeps its descriptions and both failed sheets survive the refusal", async () => {
   const { w, command, run } = await setup();
   const file = join(w.dir, "parts.json");
   await writeFile(
@@ -251,7 +254,7 @@ test("a supplied list bypasses planning and both failed sheets survive the refus
   const plan = await run(...args, "--dry-run");
   assert.equal(
     plan.plan.perCall.filter((c: { operation: string }) => c.operation === "puppet-joints").length,
-    5,
+    9,
   );
   const result = await cli([...args, "--json"]);
   assert.notEqual(result.code, 0);

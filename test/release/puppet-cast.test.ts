@@ -69,7 +69,7 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
     forecast.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.15, 0.15],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15],
   );
   const like = forecast.estimateUsd;
   assert.ok(like < full);
@@ -95,8 +95,8 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   assert.ok(ash.warnings.includes("short legs"));
   await run(["puppet-edit", "--run", oak.runDir, "--path", "height", "--value", "9"]);
   for (const [member, count] of [
-    [oak, 3],
-    [ash, 4],
+    [oak, 4],
+    [ash, 5],
   ] as const) {
     const state = JSON.parse(await readFile(join(member.runDir, "puppet.json"), "utf8"));
     assert.equal(state.provenance.answers.length, count);

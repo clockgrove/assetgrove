@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { decodePng } from "../../src/image/raster.ts";
 import { frame } from "../../src/puppet/cut.ts";
-import { image, labelPrompt, makePuppet, paintPrompt, project } from "../../src/puppet/stage.ts";
-import { drawing } from "../fixtures/painted-script.ts";
+import { makePuppet, project } from "../../src/puppet/stage.ts";
+import { image, paintPrompt } from "../../src/puppet/paint.ts";
+import { labelPrompt, reading } from "../../src/puppet/prompts.ts";
+import { drawing, checked, plan } from "../fixtures/painted-script.ts";
 
 test("sheet numbering leaves plain puppet calls aligned and buys no extra paint", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "plain-"));
@@ -28,14 +30,20 @@ test("sheet numbering leaves plain puppet calls aligned and buys no extra paint"
         side,
         dir,
         async (prompt, images, schema, kind) => {
+          if (images[0]?.role === "cutouts") return schema.parse(JSON.parse(checked(1).text));
           assert.deepEqual(images[0], image(side, "approved"));
           if (kind === "joints") throw reachedJoints;
           if (images.length === 1)
             return schema.parse({
-              parts: [{ name: "arm", pictures: [{ name: "arm", value }] }],
+              ...plan([{ name: "arm", pictures: { arm: value } }]),
               warnings: ["A coat with a number of buttons"],
             });
-          assert.equal(prompt, labelPrompt + "\n" + lines);
+          assert.equal(
+            prompt,
+            reading("Match numbered shapes to requested pictures.", labelPrompt, [
+              { id: "arm", part: "arm", value },
+            ]),
+          );
           labels++;
           return schema.parse({
             labels: [{ name: "arm", value: [1, 2, 3] }],
@@ -49,7 +57,8 @@ test("sheet numbering leaves plain puppet calls aligned and buys no extra paint"
         },
         true,
         undefined,
-        source,
+        true,
+        (count) => assert.equal(count, 0),
       ),
       reachedJoints,
     );

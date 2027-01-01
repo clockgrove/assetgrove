@@ -1,0 +1,235 @@
+import "../fixtures/command-directory.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import type { VisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
+import { decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import { sha256 } from "../../src/request.ts";
+import { flipHorizontal } from "../../src/image/resample.ts";
+import { crop } from "../../src/image/region.ts";
+import { numbered, shapes, combine } from "../../src/puppet/cut.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { approve } from "../fixtures/env.ts";
+import { drawing } from "../fixtures/painted-script.ts";
+import { syntheticWorld, syntheticBibleMd } from "../fixtures/synthetic.ts";
+
+function samePixels(actual: Uint8Array, expected: ReturnType<typeof decodePng>) {
+  assert.equal(sha256(encodePng(decodePng(actual))), sha256(encodePng(expected)));
+}
+for (const scenario of [
+  "two repairs",
+  "far repair",
+  "second failure",
+  "local flip",
+  "四文字",
+  "quadruped",
+]) {
+  test("camera check – " + scenario, async (t) => {
+    const w = await syntheticWorld();
+    const path = "refs/fern-sheet.png";
+    await writeFile(join(w.bibleDir, path), drawing());
+    const bible = await syntheticBibleMd(w, (b) => {
+      b.identities.fern = {
+        approved: true,
+        version: "1",
+        turnaround: path,
+        signatureFeatures: ["scarf"],
+        proportions: "small",
+        palette: ["#ff0000"],
+      };
+      b.anchors.positive.find((a) => a.path === path)!.view = "left";
+    });
+    const profile = join(w.dir, "profile.json");
+    await writeFile(profile, JSON.stringify(w.profile));
+    const script = fileURLToPath(new URL("../fixtures/painted-script.ts", import.meta.url));
+    approve(script);
+    const args = [
+      "puppet",
+      "--provider-script",
+      script,
+      "--subject",
+      "fern",
+      "--profile",
+      profile,
+      "--bible",
+      bible,
+      "--runs",
+      w.runsDir,
+      "--json",
+    ];
+    const both = scenario === "two repairs";
+    const far = both || scenario === "far repair" || scenario === "second failure";
+    const writing = scenario === "四文字";
+    const flip = scenario === "local flip";
+    const aligned = flipHorizontal(decodePng(drawing()));
+    const approved = decodePng(encodePng(aligned));
+    if (writing) setPixel(approved, 90, 9, [0, 0, 0, 255]);
+    const sheet = decodePng(drawing());
+    setPixel(sheet, 2, 2, [0, 0, 255, 255]);
+    const cuts = shapes(sheet);
+    const first = combine([cuts[0]!, cuts[2]!]);
+    const replacement = encodePng(first);
+    const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
+    const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
+    const calls: ImageRequest[] = [];
+    let checks = 0,
+      joints = 0;
+    t.mock.method(ScriptedProvider.prototype, "generateImage", async (req: ImageRequest) => {
+      calls.push(req);
+      const edit = writing && calls.length === 1;
+      const repair = calls.length > (writing ? 2 : 1);
+      samePixels(req.references[0]!.bytes, edit ? aligned : approved);
+      assert.equal(req.references.length, !edit && (far || repair) ? 2 : 1);
+      if (req.references.length === 2)
+        samePixels(
+          req.references[1]!.bytes,
+          numbered([crop(approved, { x: 48, y: 0, width: 48, height: 32 })]),
+        );
+      if (repair) {
+        assert.ok(req.prompt.includes(names[both && calls.length === 2 ? 0 : 1]!));
+        assert.ok(!req.prompt.includes("body / body"));
+      }
+      return {
+        requestId: "paint-" + calls.length,
+        images: [
+          {
+            mediaType: "image/png",
+            bytes: edit ? encodePng(approved) : repair ? replacement : encodePng(sheet),
+          },
+        ],
+      };
+    });
+    t.mock.method(
+      ScriptedProvider.prototype,
+      "analyzeImages",
+      async ({ prompt, images, responseSchema }: VisionRequest) => {
+        const reply = (data: unknown) => ({ requestId: "read", text: JSON.stringify(data) });
+        const required = responseSchema?.["required"] as string[];
+        if (required.includes("readings")) {
+          checks++;
+          assert.equal(images.length, 1);
+          assert.equal(prompt.includes("far_arm"), false);
+          samePixels(images[0]!.bytes, numbered(checks === 1 ? [first, cuts[1]!.image] : [first]));
+          const single = {
+            what: "head",
+            points: "none",
+            pair: false,
+            shows: "",
+            side: "none",
+            writing: "absent",
+          };
+          const wrong = checks === 1 || scenario === "second failure";
+          const part = far
+            ? {
+                ...single,
+                what: "hand",
+                pair: true,
+                shows: "thumb",
+                side: wrong ? "right" : "left",
+              }
+            : { ...single, writing: writing && wrong ? "mirrored" : "absent" };
+          return reply({
+            readings:
+              checks === 1
+                ? [
+                    { number: 2, ...part },
+                    both
+                      ? { ...part, number: 1, side: "left" }
+                      : { number: 1, ...single, points: flip ? "left" : "none" },
+                  ]
+                : [{ number: 1, ...part, side: both && checks === 2 ? "right" : part.side }],
+          });
+        }
+        if (required.includes("writing")) {
+          samePixels(images[0]!.bytes, aligned);
+          return reply({
+            warnings: [],
+            biped: scenario !== "quadruped",
+            writing,
+            parts: names.map((name, i) => ({
+              name,
+              side: i && far ? "far" : both ? "near" : "single",
+              pictures: [{ name, value: writing ? "四文字" : name, box }],
+            })),
+          });
+        }
+        samePixels(images[0]!.bytes, approved);
+        if (required.includes("labels"))
+          return reply({
+            labels: names.map((name, i) => ({ name, value: i ? [2] : [1, 3] })),
+            warnings: [],
+            faults: [],
+          });
+        assert.equal(prompt.includes("<measurements>"), scenario !== "quadruped");
+        if (required.includes("change")) return reply({ faults: [], change: {} });
+        joints++;
+        samePixels(
+          images[1]!.bytes,
+          numbered([flip ? flipHorizontal(first) : first, far || writing ? first : cuts[1]!.image]),
+        );
+        return reply({
+          warnings: [],
+          height: 24,
+          parts: names.map((name, i) => ({
+            name,
+            parent: i ? names[0] : null,
+            pin: [0.5, 0.5],
+            attach: [0, 0],
+            rest: 0,
+            size: null,
+            offsets: null,
+            far: false,
+            soft: false,
+            bends: false,
+          })),
+          cycles: [
+            {
+              name: "walk",
+              value: {
+                travels: false,
+                moments: [
+                  {
+                    angles: names.map((name) => ({ name, value: 0 })),
+                    contact: null,
+                    height: 24,
+                    rise: null,
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      },
+    );
+    const { plan } = JSON.parse((await cli([...args, "--dry-run"])).stdout);
+    assert.deepEqual(
+      plan.perCall
+        .filter((c: { operation: string }) => c.operation === "puppet-paint")
+        .map((c: { purpose: string }) => c.purpose),
+      ["sheet", "repaint", "repair picture"],
+    );
+    const extra = plan.perAdditionalRepair.reduce(
+      (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
+      0,
+    );
+    const result = await cli([...args, "--cap", String(plan.estimateUsd + (both ? extra : 0))]);
+    const data = JSON.parse(result.stdout);
+    if (scenario === "second failure") {
+      assert.notEqual(result.code, 0);
+      assert.ok(
+        data.error.message.includes("far_arm") && data.error.message.includes("right"),
+        data.error.message,
+      );
+      assert.equal(joints, 0);
+    } else {
+      assert.equal(result.code, 0, result.stderr.slice(-500));
+      assert.equal(joints, 1);
+      assert.deepEqual(decodePng(await readFile(join(data.runDir, "side.png"))), approved);
+    }
+    assert.equal(calls.length, writing || both ? 3 : far ? 2 : 1);
+    assert.equal(checks, both ? 3 : far || writing ? 2 : 1);
+  });
+}
