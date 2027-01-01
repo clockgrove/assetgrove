@@ -63,6 +63,7 @@ for (const command of commands.filter(isPaid)) {
       "generate-pieces": [...target, ...sprite],
       "fill-facings": [...target, ...sprite],
       turnaround: ["--subject", "fern", ...inputs],
+      puppet: ["--subject", "fern", ...inputs],
       "identity-eval": ["--cases", spec, "--bible", bible],
       "identity-check": ["--bible", bible],
       "animation-qa": strip,

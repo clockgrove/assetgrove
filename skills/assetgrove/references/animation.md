@@ -22,7 +22,7 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 
 ## A walking puppet
 
-A puppet is one painted figure cut into parts that a small script moves, so it walks without foot sliding and never changes its looks between frames. It works for a person or a four-legged animal with a tail, seen from the side.
+A puppet is one painted figure cut into parts that a small script moves, so it walks without foot sliding and never changes its looks between frames. Use a side view of any person or a four-legged animal with a tail, whatever their clothing, proportions or surface. Every person walks with the same adult gait, even a child. Every animal uses a walk measured on dogs.
 
 1. **Start from a picked [turnaround](images.md#reference-views-from-photos)** with a side view. The puppet can only be as clean as that view: holes, a coloured rim or a cropped foot come along.
 2. **Forecast `puppet`** and tell the person the cost, then run it.
@@ -70,7 +70,7 @@ See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animatio
 puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--held <object> | --quadruped] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
 ```
 
-Cuts and repaints an approved side view into jointed parts, as [A walking puppet](#a-walking-puppet) describes. `--held` adds an object in the hand of a person; `--quadruped` makes an animal that walks and runs. Two models read the joints: check each disagreement it lists. Pick the run on its own, not in a batch.
+Cuts and repaints an approved side view into jointed parts, as [A walking puppet](#a-walking-puppet) describes. `--held` adds an object in the hand of a person; `--quadruped` makes an animal that walks and runs. Two models read the joints. Check disagreements and any notes about unusual features on `review.png`. Pick the run on its own, not in a batch.
 
 MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `quadruped`, `cap`, `runs`, `round`, `workItem`.
 

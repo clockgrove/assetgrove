@@ -39,7 +39,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `identity-cast`      | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `flicker`            | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `turnaround`         | `vercel-ai-gateway` | `google/gemini-nano-banana-3`        | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.130848    | 15            | 0.404544 | 2026-12-09 |
+| `turnaround`         | `vercel-ai-gateway` | `google/gemini-nano-banana-3`        | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 15            | 0.454944 | 2026-12-09 |
 | `turnaround-subject` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `lookdev`            | `vercel-ai-gateway` | `google/gemini-nano-banana-3`        | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-09 |
 | `lookdev-locate`     | `vercel-ai-gateway` | `google/gemini-3-flash`              | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-12-04 |
@@ -77,7 +77,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `identity-cast`      | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `flicker`            | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `turnaround`         | `openrouter`        | `google/gemini-nano-banana-3`        | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.130848    | 15            | 0.404544 | 2026-12-09 |
+| `turnaround`         | `openrouter`        | `google/gemini-nano-banana-3`        | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 15            | 0.454944 | 2026-12-09 |
 | `turnaround-subject` | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `lookdev`            | `openrouter`        | `google/gemini-nano-banana-3`        | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-09 |
 | `lookdev-locate`     | `openrouter`        | `google/gemini-3-flash-preview`      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-12-16 |
@@ -91,7 +91,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `still`              | `cloudflare`        | `google/nano-banana-3`               | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.130848    |               |          | 2026-12-22 |
 | `edit`               | `cloudflare`        | `google/nano-banana-3`               | image           | 0.0336   |         |           | 0          | 0.130848    |               |          | 2026-12-22 |
 | `sheet`              | `cloudflare`        | `google/nano-banana-3`               | 1536x1024 image | 0.0504   |         | 1536x1024 | 0          | 0.147648    |               |          | 2026-12-22 |
-| `turnaround`         | `cloudflare`        | `google/nano-banana-3`               | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.130848    | 15            | 0.408672 | 2026-12-22 |
+| `turnaround`         | `cloudflare`        | `google/nano-banana-3`               | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 15            | 0.459072 | 2026-12-22 |
 | `lookdev`            | `cloudflare`        | `google/nano-banana-3`               | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-22 |
 | `audio`              | `cloudflare`        | `elevenlabs/eleven-text-to-sound-v3` | generation      | 0.06     |         |           |            | 0.06        |               |          | 2026-12-22 |
 | `video`              | `cloudflare`        | `klingai/kling-v4`                   | clip            | 0.785    |         |           |            | 0.785       |               |          | 2026-12-22 |

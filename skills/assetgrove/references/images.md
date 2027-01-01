@@ -155,9 +155,13 @@ MCP tool: `generate_pieces`, arguments `spec`, `restyle`, `palette`, `bible`, `p
 layer-scene --source <approved picture> [--things <things.json>] --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Without a list, forecast one vision call and let the person edit the proposal. With a list, forecast two exact-size edits and show the review before the person picks the complete scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
+Forecast one vision call for whole objects a person could walk behind. Check `things.json` in pixels. Each of 1–32 back-to-front `things` has a unique `name`, box (`x`, `y`, `width`, `height`) including hidden parts, `grounded` and optional absolute `groundY` (defaults to cutout bottom). Check `vanish` (zero-height line, possibly negative), `person` (adult height) and `foot` (its foot line below vanish). With the list, forecast a background edit, one lift per disjoint group, depth from the original and mirrors from the cleared background. The default editor works. Replies scale evenly to fill the frame with up to 3% aspect ratio rounding. Review aligned layers, filled-in parts, maps and the three figures with shadows.
 
-A passing scene returns `batch`: after the person's choice, [pick that file as a batch](pick-and-review.md#pick---batch), which takes the background, every layer and the scene's JSON together. The JSON tells the game where each layer goes and its foot line, so a character is drawn in front of the things whose foot line is above its own feet on the screen and behind the others.
+Scene JSON uses relative filenames and pixels from top left, right and down. `width`, `height` apply to `background` and four PNGs. `depth` goes from black far to white near. White marks exposed row-depth matches in `ground`, shaded ground in `shade` and reflective ground in `mirror`. Each entry in `pieces` has `name`, `file`, `x`, `y`, `width`, `height`, `groundY` and median visible `depth` (0 far to 1 near). Draw optional `shadow.file` at `shadow.x`, `shadow.y` before all pieces.
+
+Use the copied scale for height `h = person * (y - vanish) / (foot - vanish)` at foot row `y`. Optional `sun.x`, `sun.y` times `h` give the shadow end offset. `shadowColour` holds three RGB multipliers (0–1). Without cast shadows expect no `sun`, black `shade` and neutral multipliers. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
+
+A passing scene returns `batch`: after the person's choice, [pick that file as a batch](pick-and-review.md#pick---batch), which takes the background, all four maps, every layer and the scene's JSON together. Compare the depth at a character’s feet with piece depths to place it between layers.
 
 MCP tool: `layer_scene`, arguments `source`, `things`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 

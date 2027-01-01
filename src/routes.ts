@@ -21,6 +21,7 @@ import {
   imageForecastUsd,
   INTERACTIONS_IMAGE_MODELS,
   languageImageSettings,
+  ownImageOption,
 } from "./image-model.ts";
 import { directedModel, stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
@@ -115,6 +116,7 @@ export const MAP_FLICKER_OPERATION = "map-flicker";
  * that redraws from reference images rather than one that preserves the photo.
  */
 export const TURNAROUND_OPERATION = "turnaround";
+const TURNAROUND_SQUARE = "2048x2048";
 /**
  * Whether each view of a turnaround candidate shows its subject alone: one typed choice
  * decision per candidate on its four views.
@@ -706,12 +708,12 @@ export const LOW_THINKING: Readonly<Record<string, Record<string, unknown>>> = {
 };
 
 /**
- * `lookdev` and `turnaround`'s route: Nano Banana 3 at 1024x1024 and low thinking, which
+ * `lookdev` and `turnaround`'s route: Nano Banana 3 at low thinking, which
  * reduced the measured cost per pass (docs/decisions/image-models.md).
  * Thinking is still sent at 4,096 tokens and reserved at 8,192.
  */
-function nanoBanana3Low(): Route {
-  return { ...nanoBanana3("1024x1024"), providerOptions: structuredClone(LOW_THINKING) };
+function nanoBanana3Low(size: string): Route {
+  return { ...nanoBanana3(size), providerOptions: structuredClone(LOW_THINKING) };
 }
 
 /**
@@ -1110,7 +1112,7 @@ export const defaultRoutes: Routes = {
   // approved references and the bible define, then projected back onto the model's own UVs.
   // Turnaround: its own route, so a sheet is redrawn from the photos rather than edited
   // from them; the reference-driven model the other core routes with references use.
-  [TURNAROUND_OPERATION]: nanoBanana3Low(),
+  [TURNAROUND_OPERATION]: nanoBanana3Low(TURNAROUND_SQUARE),
   // Turnaround: whether each view shows the subject alone, on the typed decision model.
   [TURNAROUND_SUBJECT_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -1124,7 +1126,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  [LOOKDEV_OPERATION]: nanoBanana3Low(),
+  [LOOKDEV_OPERATION]: nanoBanana3Low("1024x1024"),
   // Look-dev: where the eyes and nose are on a close-up render, as pixel points and radii.
   [LOOKDEV_LOCATE_OPERATION]: {
     model: "google/gemini-3-flash",
@@ -1722,6 +1724,22 @@ export function resolveRoute(
   if (override?.useLimits)
     route.useLimits = [...(route.useLimits ?? []), ...structuredClone(override.useLimits)];
   if (override) delete route.smallMesh;
+  if (
+    operation === TURNAROUND_OPERATION &&
+    route.imageModel &&
+    settings.routes[operation]?.size === undefined
+  ) {
+    const options = route.providerOptions;
+    if (ownImageOption(route.model, options, "imageSize") !== undefined) {
+      // An inherited pixel size would mask both settings in the project's image options.
+      delete route.size;
+    } else if (ownImageOption(route.model, options, "aspectRatio") !== undefined) {
+      delete route.size;
+      const google = options!["google"]!;
+      const config = google["imageConfig"];
+      google["imageConfig"] = { ...(typeof config === "object" && config), imageSize: "2K" };
+    } else route.size = TURNAROUND_SQUARE;
+  }
   withModelOutput(route, role);
   // A background named in settings takes precedence over the cut-out default.
   const background = override?.providerOptions?.["openai"]?.["background"];
@@ -1820,9 +1838,13 @@ export function resolveRoute(
       route.providerOptions,
     );
     if ("refused" in sent) throw refuse(sent.refused);
-    // The plan's estimate is the worst case at the route's own size tier.
+    // An explicit smaller tier replaces the default 2K reservation. Keep any declared floor.
+    const floor =
+      operation === TURNAROUND_OPERATION && tierForecast(route)
+        ? (override?.estimatedCostUsd ?? 0)
+        : route.estimatedCostUsd;
     route.estimatedCostUsd = Math.max(
-      route.estimatedCostUsd,
+      floor,
       imageForecastUsd(route.imageModel, {
         promptBytes: IMAGE_PLAN_PROMPT_BYTES,
         references: route.imageModel.maxReferences,
@@ -1922,7 +1944,8 @@ const openaiTermsAsOf = "2026-11-14";
 function forImageOperation(base: Route, operation?: string): Route {
   const route = structuredClone(base);
   const defaults = operation === undefined ? undefined : defaultRoutes[operation];
-  route.size = defaults?.size ?? "1024x1024";
+  // Exact-pixel models keep their square turnaround size independently of Gemini tiers.
+  route.size = operation === TURNAROUND_OPERATION ? "1024x1024" : (defaults?.size ?? "1024x1024");
   if (defaults?.styleReferences !== undefined) route.styleReferences = defaults.styleReferences;
   route.estimatedCostUsd = imageCallEstimateUsd(route, route.imagePricing!.maxReferences);
   return route;
