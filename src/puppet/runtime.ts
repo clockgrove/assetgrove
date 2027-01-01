@@ -113,7 +113,7 @@ export function fitWalk(rig: Rig, sole: Point[]) {
     const t = i / (2 * steps);
     const dt = 1 / (2 * steps);
     const mid = t + dt / 2;
-    const support = reach(rig, sole, mid) >= reach(rig, sole, mid + 0.5) ? t : t + 0.5;
+    const support = mid < transfer ? t + 0.5 : t;
     const a = leg(support);
     const b = leg(support + dt);
     distance +=
@@ -131,7 +131,8 @@ function player() {
   const thighs = [
     21, 20, 20, 15, 10, 4, -2, -7, -11, -15, -18, -19, -15, -6, 4, 13, 19, 22, 22, 21, 21,
   ];
-  const knees = [1, 7, 15, 16, 14, 11, 7, 5, 4, 4, 8, 15, 29, 48, 60, 63, 55, 41, 21, 4, 1];
+  // Ease the knee one degree at 15% so even a long sole rolls through flat.
+  const knees = [1, 7, 15, 15, 14, 11, 7, 5, 4, 4, 8, 15, 29, 48, 60, 63, 55, 41, 21, 4, 1];
 
   function interpolate(values: number[], index: number) {
     const i = Math.min(Math.floor(index), values.length - 2);
@@ -160,6 +161,28 @@ function player() {
     return rig.lengths.thigh * Math.cos(thigh) + depth(rig, sole, shin);
   }
 
+  // Transfer weight from the pushing toe to the landing heel at 5%.
+  const transfer = 0.05;
+  function hips(rig: Rig, walk: NonNullable<Rig["walk"]>, phase: number) {
+    const half = phase % 0.5;
+    const pushing = half < transfer;
+    const stance = reach(rig, walk.sole, pushing ? half + 0.5 : half);
+    const swing = reach(rig, walk.sole, pushing ? half : half + 0.5);
+    // Roll the pelvis: both feet meet the ground at transfer. Ease the free
+    // hip back to level unless its toe needs extra room to clear the floor.
+    const elapsed = half - transfer + (pushing ? 0.5 : 0);
+    const ramp = Math.min(1, elapsed / 0.05, (0.5 - elapsed) / 0.05);
+    const gap = ramp * Math.max(0.03 * walk.ground, stance - swing);
+    const planted = walk.ground - stance;
+    const lifted = walk.ground - swing - gap;
+    const farSupports = pushing !== phase >= 0.5;
+    return {
+      near: farSupports ? lifted : planted,
+      far: farSupports ? planted : lifted,
+      body: (planted + lifted) / 2,
+    };
+  }
+
   function layers(
     rig: Rig,
     parts: Parts<Size>,
@@ -177,14 +200,13 @@ function player() {
     const correction = walk
       ? interpolate(walk.advance, half * 2 * (walk.advance.length - 1)) - half * rig.stride
       : 0;
+    const pelvis = walk ? hips(rig, walk, phase) : undefined;
     const drop = rig.quadruped
       ? -1 *
         Math.sin(phase * Math.PI * (gait === "run" ? 1 : 2)) ** 2 *
         rig.stride *
         (gait === "run" ? 0.065 : 0.02)
-      : walk
-        ? walk.ground - Math.max(reach(rig, walk.sole, half), reach(rig, walk.sole, half + 0.5))
-        : 0;
+      : (pelvis?.body ?? 0);
     const world = (point: Point) => ({ x: point.x + travel + correction, y: point.y + drop });
     const headScale = rig.headScale ?? 1;
     const stack: Record<string, Layer> = {
@@ -274,7 +296,9 @@ function player() {
       }
       const t = (phase + (far ? 0.5 : 0)) % 1;
       const { thigh, shin } = walking ? leg(t) : { thigh: 0, shin: 0 };
-      const knee = segment("thigh", world(j.hip), thigh);
+      const hip = world(j.hip);
+      if (pelvis) hip.y = j.hip.y + (far ? pelvis.far : pelvis.near);
+      const knee = segment("thigh", hip, thigh);
       segment("shin", knee, shin);
       const carrying = holding && !far && parts.held;
       const forward = (1 - Math.cos(2 * Math.PI * t)) / 2;
@@ -396,10 +420,10 @@ function player() {
       gait,
     );
   }
-  return { layers, paint, draw, leg, depth, reach };
+  return { layers, paint, draw, leg, depth, transfer };
 }
 
-const { layers, paint, leg, depth, reach } = player();
+const { layers, paint, leg, depth, transfer } = player();
 export { layers, paint };
 export function browserSource(): string {
   return `export const {layers,paint,draw} = (${player.toString()})();\n`;

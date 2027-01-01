@@ -155,7 +155,18 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
   const edit = ["puppet-edit", "--run", stage.runDir];
+  const staged = join(stage.runDir, "puppet.json");
+  const legacy = JSON.parse(await readFile(staged, "utf8"));
+  delete legacy.rig.walk;
+  legacy.rig.joints.farShoulder.x += 14;
+  legacy.warnings.push(
+    "farShoulder 14.00 px",
+    "Warning - readers place the far shoulder joint 14.0 px apart",
+  );
+  await writeFile(staged, JSON.stringify(legacy));
   const wide = await run(...edit, "--limb", "shin", "--length", "58");
+  assert.deepEqual(wide.rig.joints.farShoulder, wide.rig.joints.shoulder);
+  assert.deepEqual(wide.warnings, stage.warnings);
   assert.deepEqual(
     wide.faults.map((f: { name: string; part: string }) => [f.name, f.part]),
     [["proportion", "legs"]],
@@ -165,6 +176,7 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   await rm(stage.review);
   assert.notEqual((await cli(pick)).code, 0);
   const moved = await run(...edit, "--joint", "shoulder", "--x", "24", "--y", "20");
+  assert.deepEqual(moved.rig.joints.farShoulder, moved.rig.joints.shoulder);
   assert.deepEqual(
     moved.faults.map((f: { name: string }) => f.name),
     ["shoulder-back"],

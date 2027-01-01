@@ -143,11 +143,12 @@ export function measure(
   function joint(key: keyof Joints) {
     return mean(key, a[key]!, b[key]!);
   }
+  const near = joint("shoulder");
   const joints: Joints = {
     head: joint("head"),
     neck: joint("neck"),
-    shoulder: joint("shoulder"),
-    farShoulder: joint("farShoulder"),
+    shoulder: near,
+    farShoulder: readings ? joint("farShoulder") : { ...near },
     hip: joint("hip"),
   };
   if (readings) {

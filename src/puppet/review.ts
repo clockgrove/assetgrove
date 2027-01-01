@@ -71,7 +71,7 @@ function render(out: Raster, image: Raster, layer: Layer) {
 export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: string[]): Uint8Array {
   const poses: Pose[] = [{ name: "standing" }, { name: "talking", talking: true }];
   if (parts.held) poses.push({ name: "holding", holding: true });
-  const phases = rig.quadruped ? [0, 0.25, 0.5, 0.75] : [0, 0.25, 0.55, 0.75];
+  const phases = rig.quadruped ? [0, 0.25, 0.5, 0.75] : [0.05, 0.25, 0.55, 0.75];
   phases.forEach((phase, i) =>
     poses.push({ name: "stride " + (i + 1), distance: rig.stride * phase }),
   );

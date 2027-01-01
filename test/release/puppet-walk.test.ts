@@ -16,7 +16,7 @@ function solid(width: number, height: number) {
   return image;
 }
 
-for (const height of [50, 110]) {
+for (const height of [30, 35, 40, 50, 110]) {
   test(`browser walk keeps measured angles and rolls on painted soles with ${height}px limbs`, async () => {
     const player = await import(
       `data:text/javascript;base64,${Buffer.from(browserSource()).toString("base64")}`
@@ -51,7 +51,7 @@ for (const height of [50, 110]) {
       thigh: solid(10, height),
       shin,
     };
-    const { rig } = measure(parts, joints, joints);
+    const { rig, warnings } = measure(parts, joints, { ...joints, farShoulder: top });
     const length = rig.lengths.thigh + rig.lengths.shin;
     assert.ok(rig.stride > length * 1.5 && rig.stride < length * 2.2, String(rig.stride / length));
     assert.deepEqual(rig.joints.farShoulder, top);
@@ -94,7 +94,10 @@ for (const height of [50, 110]) {
         const low = (l: Layer) => Math.max(...corners.map((p) => transform(l, p.x, p.y).y));
         assert.ok(Math.abs(Math.max(low(foot), low(layer(frame, "shin", !far))) - ground) < 1e-6);
         if (i === 25) assert.ok(low(layer(frame, "shin", !far)) < ground - 1);
-        if (i >= 20 && i <= 45) assert.ok(Math.abs(low(foot) - ground) < 1e-6);
+        if (i >= 5 && i <= 55) {
+          assert.ok(Math.abs(low(foot) - ground) < 1e-6);
+          assert.ok(bodyX(i) > bodyX(i - 1));
+        }
         if (i === 100 || low(foot) < ground - 1e-6) continue;
         const next = layer(frames[start + i + 1]!, "shin", far);
         // After toe-off this foot no longer supports the body.
@@ -115,6 +118,7 @@ for (const height of [50, 110]) {
       assert.equal(l.angle, other.angle);
       assert.ok(Math.abs(other.x - l.x - rig.stride) < 1e-6);
     }
+    assert.deepEqual(warnings, []);
     const grip = pose(0.3, true),
       held = layer(grip, "held"),
       hand = rig.pins.forearm.bottom;
