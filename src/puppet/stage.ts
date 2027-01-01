@@ -76,7 +76,9 @@ export const animalPrompt = `Locate the pivots of a right-facing quadruped. Igno
 Image 1 approved standing side: give sideLegFraction, the visible vertical leg below belly or coat to sole divided by full animal height.
 Image 2 body: give neck, shoulder and farShoulder (near and far front leg sockets), hip and farHip (near and far rear leg sockets), tail (root). Image 3 head: head (matching neck point). Image 4 tail: tailPin (matching root).
 Images 5 through 8 are arm (upper front), forearm (lower front), thigh (upper rear), shin (lower rear). Give pins with those four keys, each {"top":point,"bottom":point}. Centre pins in painted caps: upper segments from socket to knee, lower segments from matching knee to ankle above foot. Estimate concealed joints. All keys except the segments and their endpoints are top-level.`;
-const segment = z.object({ top: point, bottom: point });
+const segment = z
+  .object({ top: point, bottom: point })
+  .refine(({ top, bottom }) => bottom.y > top.y);
 const animalReading = reading.extend({
   farHip: point,
   tail: point,

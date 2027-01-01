@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { animalPrompt } from "../../src/puppet/stage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -41,11 +42,15 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   ];
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
+  const gemini = ((Buffer.byteLength(animalPrompt) + 8 * 1120) * 1.5 + 4000 * 7.5) / 1e6;
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
-      .map((c: { model: string }) => c.model),
-    ["google/gemini-3.8-flash", "openai/gpt-6.1-terra"],
+      .map((c: { model: string; estimatedCostUsd: number }) => [c.model, c.estimatedCostUsd]),
+    [
+      ["google/gemini-3.8-flash", gemini],
+      ["openai/gpt-6.1-terra", 0.02],
+    ],
   );
   useAttended();
   assert.equal(
@@ -63,11 +68,17 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   assert.ok((await readFile(stage.review)).length);
   for (const key of ["head", "open", "body", "arm", "forearm", "thigh", "shin", "tail"])
     assert.ok((await readFile(join(stage.runDir, key + ".png"))).length);
+  const reserves = (await readFile(ledgerPath, "utf8"))
+    .split("\n")
+    .filter((row) => row.includes('"reserve"') && /:(sheet|puppet-pins-[ab]):/.test(row));
+  assert.equal(reserves.length, 3);
   assert.equal(
-    (await readFile(ledgerPath, "utf8"))
-      .split("\n")
-      .filter((row) => row.includes('"reserve"') && /:(sheet|puppet-pins-[ab]):/.test(row)).length,
-    3,
+    JSON.parse(reserves.find((row) => row.includes(":puppet-pins-a:"))!).amountUsd,
+    gemini,
+  );
+  assert.equal(
+    JSON.parse(reserves.find((row) => row.includes(":puppet-pins-b:"))!).amountUsd,
+    0.02,
   );
   assert.deepEqual(stage.faults, []);
   const edit = ["puppet-edit", "--run", stage.runDir, "--joint", "tail", "--x", "4", "--y", "55"];

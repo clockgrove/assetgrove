@@ -22,7 +22,7 @@ import {
 } from "../puppet/stage.ts";
 import { currentPuppet, stagePuppet } from "../puppet/store.ts";
 import { loadReference, sha256 } from "../request.ts";
-import { PUPPET_READERS, imageCallEstimateUsd } from "../routes.ts";
+import { PUPPET_READERS, imageCallEstimateUsd, visionForecastUsd } from "../routes.ts";
 import {
   buildWorkPlan,
   DRY_RUN_PROPERTY,
@@ -76,7 +76,20 @@ async function prepare(args: Args, ctx: RunContext) {
   const side = await loadReference(ref.path, "approved side", doc.dir);
   const raster = decodeImage(side.bytes);
   const { sheet } = providers.routes;
-  const readers = PUPPET_READERS.map((operation) => jobOf(operation, providers.routes[operation]!));
+  const animalLimits = args.quadruped ? { maxOutputTokens: 4000 } : undefined;
+  const readers = PUPPET_READERS.map((operation) => {
+    const route = providers.routes[operation]!;
+    const job = jobOf(operation, route);
+    if (animalLimits) {
+      job.estimatedCostUsd =
+        visionForecastUsd(route, {
+          promptBytes: Buffer.byteLength(animalPrompt),
+          images: 8,
+          ...animalLimits,
+        }) ?? route.estimatedCostUsd;
+    }
+    return job;
+  });
   if (readers[0]!.model === readers[1]!.model)
     throw new InputError(
       "Choose distinct vision models for routes.puppet-pins-a and routes.puppet-pins-b",
@@ -111,6 +124,7 @@ async function prepare(args: Args, ctx: RunContext) {
     raster,
     prompt,
     question,
+    animalLimits,
     readers,
     work,
     jobs,
@@ -170,6 +184,7 @@ export const puppetCommand = defineCommand<Args>({
       raster,
       prompt,
       question,
+      animalLimits,
       readers,
       work,
       jobs,
@@ -220,6 +235,7 @@ export const puppetCommand = defineCommand<Args>({
             async () =>
               readPins(
                 await caller.vision(operation, question, inputs, {
+                  ...animalLimits,
                   json: true,
                   accept: (text) => validPins(text, !!parts.tail),
                 }),
