@@ -23,6 +23,7 @@ For `stage` or `plan`, leave `likeness` at `exact` to match an existing design. 
 | A still in the look of approved references | `stage` |
 | Redraw an existing set of icons or sprites in a new look | `generate-pieces --restyle`. The old pieces guide only what each one is. |
 | Reference views of a subject, from photos or a video | `turnaround` |
+| An approved scene split into a background and things to walk behind | `layer-scene` |
 | More like one candidate | `vary` |
 | A marked part of a picked asset changed | `request-change` |
 
@@ -142,7 +143,7 @@ MCP tool: `stage`, arguments `model`, `spec`, `bible`, `profile`, `candidates`, 
 generate-pieces --spec <pieces.json> [--restyle [--palette <image>]] --bible <BIBLE.md> --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-For a set of stills, give each entry in `subjects` a `name` and a list of `states`. Use lowercase slugs with single hyphens. The profile sets frame width and height. Forecast first, including one repair pass. Show the person the cutouts and reports before batch pick. Only a complete set gets a batch file.
+For a set of stills, give each entry in `subjects` a `name` and a list of `states`. Use lowercase slugs with single hyphens. The profile sets frame width and height. Forecast first, including one repair pass. In the report, `pairs` are pieces that look alike and `faint` ones that vanish on a background: look at those yourself. Show the person the cutouts and reports before batch pick. Only a complete set gets a batch file.
 
 To redraw current picks, use `--restyle` with the same inventory, profile and target and a new style bible. The old pieces guide identity only. Optionally give `--palette` a finished picture for colours. The library keeps the old set until the person picks the replacement batch.
 
@@ -155,6 +156,8 @@ layer-scene --source <approved picture> [--things <things.json>] --profile <prof
 ```
 
 Without a list, forecast one vision call and let the person edit the proposal. With a list, forecast two exact-size edits and show the review before the person picks the complete scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
+
+A passing scene returns `batch`: after the person's choice, [pick that file as a batch](pick-and-review.md#pick---batch), which takes the background, every layer and the scene's JSON together. The JSON tells the game where each layer goes and its foot line, so a character is drawn in front of the things whose foot line is above its own feet on the screen and behind the others.
 
 MCP tool: `layer_scene`, arguments `source`, `things`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 

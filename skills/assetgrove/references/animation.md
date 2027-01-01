@@ -4,10 +4,32 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 
 ## Contents
 
+- [Which way to animate](#which-way-to-animate)
+- [A walking puppet](#a-walking-puppet)
 - [A new cycle](#a-new-cycle)
 - [When sheets drift](#when-sheets-drift)
 - [Fill in missing directions](#fill-in-missing-directions)
 - [Commands](#commands): [`puppet`](#puppet), [`puppet-edit`](#puppet-edit), [`generate-sheet`](#generate-sheet), [`write-families`](#write-families), [`animation-qa`](#animation-qa), [`fix-frame`](#fix-frame), [`fill-facings`](#fill-facings)
+
+## Which way to animate
+
+| The game needs | Use |
+| --- | --- |
+| A side view that walks at any speed, with a mouth or hand the game controls | [`puppet`](#a-walking-puppet) |
+| A few drawn frames, pixel art, several directions or a turn toward the viewer | [`generate-sheet`](#a-new-cycle) |
+| The same, when sheets keep changing the character | [the video technique](#when-sheets-drift) |
+| A moving camera, or views from any angle | [a 3D model](models-3d.md) |
+
+## A walking puppet
+
+A puppet is one painted figure cut into parts that a small script moves, so it walks without foot sliding and never changes its looks between frames. It works for a person or a four-legged animal with a tail, seen from the side.
+
+1. **Start from a picked [turnaround](images.md#reference-views-from-photos)** with a side view. The puppet can only be as clean as that view: holes, a coloured rim or a cropped foot come along.
+2. **Forecast `puppet`** and tell the person the cost, then run it.
+3. **Look at `review.png` beside the approved view, and play `walk.html`,** before you show them. Watch each knee and elbow bend the right way, the feet hold the ground, and both shoulders and hips stay on the body.
+4. **Clear each fault.** A joint in the wrong place is free to move with `puppet-edit`. For a `repaint` fault, run the same request with the next `--round`: only the named parts are painted again. Warnings don't block a pick.
+5. **Show them both,** then `pick` into a new folder. Only the person can accept a fault that is left, each by name with `--accept-fault`.
+6. **Put it in the game.** The folder holds `rig.json`, `puppet.js` and the parts as PNG files. `draw` in `puppet.js` takes the distance walked, so the game moves the figure and the steps follow. See [the browser example](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#browser-page).
 
 ## A new cycle
 
@@ -24,6 +46,8 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 ## When sheets drift
 
 Use `generate-sheet --technique video` when a character changes between frames or the motion needs many in-betweens. It animates the key pose with an image-to-video model and needs the person's approved FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH). It costs more per strip and tends to add motion to a held pose, so forecast both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+
+The person can choose another video model in the settings, such as [Muse Video 2](https://github.com/clockgrove/assetgrove/blob/main/docs/models.md#muse-video-2), which starts from the first frame only. Some models limit where their output may be shown. The forecast, the spend confirmation and the written manifest list those as `useLimits`: read them to the person before they pay, because following them is up to whoever ships the game.
 
 With a rigged `.glb` of the character and a `camera` in the profile, `render-sprite` ([own-files.md](own-files.md)) draws strips free.
 
@@ -42,13 +66,11 @@ See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animatio
 
 ### `puppet`
 
-Choose a painted puppet for a biped seen from the side whose walk, mouth and grip need independent control. Use `--quadruped` for a side-view animal with a tail that walks or runs. Choose a sprite strip for a turn toward the viewer or individually painted poses. Use a 3D model for a moving camera and views from any angle.
-
 ```text
 puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--held <object> | --quadruped] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
 ```
 
-Start with a picked [turnaround](images.md#turnaround) with a side view. Forecast before staging. Show the person the review picture and open or share the local walk.html animation. Call out pin disagreements and every fault. Pick this run individually into a fresh folder only after they choose.
+Cuts and repaints an approved side view into jointed parts, as [A walking puppet](#a-walking-puppet) describes. `--held` adds an object in the hand of a person; `--quadruped` makes an animal that walks and runs. Two models read the joints: check each disagreement it lists. Pick the run on its own, not in a batch.
 
 MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `quadruped`, `cap`, `runs`, `round`, `workItem`.
 
