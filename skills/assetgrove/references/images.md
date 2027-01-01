@@ -11,7 +11,7 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 - [A character, artist or game someone else owns](#a-character-artist-or-game-someone-else-owns)
 - [Reference views from photos](#reference-views-from-photos)
 - [Steering toward the game's look](#steering-toward-the-games-look)
-- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`generate-pieces`](#generate-pieces), [`vary`](#vary), [`request-change`](#request-change), [`lineup`](#lineup), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
+- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`generate-pieces`](#generate-pieces), [`layer-scene`](#layer-scene), [`vary`](#vary), [`request-change`](#request-change), [`lineup`](#lineup), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
 
 ## Which command
 
@@ -147,6 +147,16 @@ For a set of stills, give each entry in `subjects` a `name` and a list of `state
 To redraw current picks, use `--restyle` with the same inventory, profile and target and a new style bible. The old pieces guide identity only. Optionally give `--palette` a finished picture for colours. The library keeps the old set until the person picks the replacement batch.
 
 MCP tool: `generate_pieces`, arguments `spec`, `restyle`, `palette`, `bible`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
+
+### `layer-scene`
+
+```text
+layer-scene --source <approved picture> [--things <things.json>] --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+```
+
+Without a list, forecast one vision call and let the person edit the proposal. With a list, forecast two exact-size edits and show the review before the person picks the complete scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
+
+MCP tool: `layer_scene`, arguments `source`, `things`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 
 ### `vary`
 

@@ -19,3 +19,9 @@ For each pixel take the largest absolute RGB channel difference. Average over pi
 ## Restyling picked pieces
 
 The inventory selects current library stills by subject and state. Verify each version hash and frame size before planning. Rebuild a grid from the corresponding picks in request order for every sheet, including repairs. This keeps identity separate from the new bible, optional palette painting and first newly drawn sheet. Price and record the references with the draw. A redraw stages candidates under the same IDs so replacement still needs a batch pick.
+
+## Layers from a scene
+
+Use the approved version hash and original pixels throughout. One optional vision proposal stops before editing so the person can correct the boxes. Require an exact-size route for both edits. Slice the keyed foreground with a synthetic key border to preserve clipped edges and colours that also occur in the background. Front boxes claim overlapping pixels first.
+
+Grounded pieces claim connected darkening near their feet as soft black alpha. Draw those shadows before all objects. Measure local integer translation independently of colour changes because a small shift can pass a percentage test. Compare RGB after a 3×3 binomial blur, masking the covered areas before blurring the background so newly exposed fill cannot count against it. Only a passing reconstruction offers a batch. One candidate owns every file so an individual pick also preserves the whole scene.

@@ -1,0 +1,350 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { z } from "zod";
+import { Budget, runCapParts } from "../budget.ts";
+import { Caller } from "../calls.ts";
+import { InputError } from "../errors.ts";
+import { decodeAs } from "../image/decode.ts";
+import { buildLayers, type Thing } from "../image/layers.ts";
+import { parseHex, type Raster } from "../image/raster.ts";
+import { sourceRecord } from "../image/region.ts";
+import { imagePricingForecastUsd, requestedOutput } from "../image-output.ts";
+import { loadProfile, readJson } from "../inputs.ts";
+import { stageLayers, reviewLayers } from "../layer-output.ts";
+import { loadAsset, locateAsset } from "../library/actions.ts";
+import { versionStatus } from "../library/review.ts";
+import { provenanceOf } from "../loop.ts";
+import { modelEditSourceType, readRasterSourceType } from "../metadata.ts";
+import { checkLayout } from "../paths.ts";
+import { providerSet, spendLedger } from "../providers/index.ts";
+import { loadReference } from "../request.ts";
+import { visionForecastUsd } from "../routes.ts";
+import { currentPromptPolicy } from "../runs/journal.ts";
+import {
+  buildWorkPlan,
+  DRY_RUN_PROPERTY,
+  jobOf,
+  forecastOf,
+  paidBy,
+  ROUND_PROPERTY,
+  RUNS_PROPERTY,
+} from "../runs/plan.ts";
+import { ledgerFor } from "../spend.ts";
+import { dryRunOutcome, formatWork, refusal } from "./result.ts";
+import { defineCommand, type RunContext } from "./types.ts";
+
+interface Args {
+  source: string;
+  things?: string;
+  profile: string;
+  target: string;
+  cap?: number;
+  workItem?: string;
+  providerScript?: string;
+  runs?: string;
+  round?: number;
+  dryRun?: boolean;
+}
+
+const maxOutputTokens = 4096;
+const coordinate = z.int().nonnegative();
+const inventory = z.strictObject({
+  things: z
+    .array(
+      z.strictObject({
+        name: z.string().trim().min(1).max(100),
+        x: coordinate,
+        y: coordinate,
+        width: z.int().positive(),
+        height: z.int().positive(),
+        grounded: z.boolean(),
+        groundY: coordinate.optional(),
+      }),
+    )
+    .min(1)
+    .max(32),
+});
+
+function checked(input: unknown, { width, height }: Raster): Thing[] {
+  const parsed = inventory.safeParse(input);
+  if (!parsed.success) throw new InputError(parsed.error.message);
+  const { things } = parsed.data;
+  if (new Set(things.map((t) => t.name)).size !== things.length)
+    throw new InputError("Each thing needs a unique name");
+  let area = 0;
+  for (const t of things) {
+    if (
+      t.x + t.width > width ||
+      t.y + t.height > height ||
+      (t.groundY !== undefined && (t.groundY < t.y || t.groundY > t.y + t.height))
+    )
+      throw new InputError("Check box and ground line for " + t.name);
+    area += t.width * t.height;
+  }
+  if (area > width * height * 3)
+    throw new InputError("Tighten the boxes around the things to lift");
+  return things;
+}
+
+// Pick a saturated key least represented inside the requested boxes.
+function keyFor(frame: Raster, things: Thing[]) {
+  const choices = ["#ff00ff", "#00ff00", "#00ffff", "#ff0000"];
+  return choices
+    .map((key) => {
+      const [r, g, b] = parseHex(key);
+      let count = 0;
+      const d = frame.data;
+      for (const box of things)
+        for (let y = box.y; y < box.y + box.height; y++)
+          for (let x = box.x; x < box.x + box.width; x++) {
+            const i = (y * frame.width + x) * 4;
+            if (
+              Math.max(Math.abs(d[i]! - r), Math.abs(d[i + 1]! - g), Math.abs(d[i + 2]! - b)) < 65
+            )
+              count++;
+          }
+      return { key, count };
+    })
+    .sort((a, b) => a.count - b.count)[0]!.key;
+}
+
+async function prepare(args: Args, ctx: RunContext) {
+  const asset = await loadAsset(locateAsset(args.source));
+  const current = asset.record.versions.at(-1)!;
+  if (versionStatus(asset.record, current.sha256) !== "approved")
+    throw new InputError("The current picture needs human approval");
+  const reference = await loadReference(asset.mediaPath, "approved scene", ".");
+  if (sourceRecord(reference).sha256 !== current.sha256)
+    throw new InputError("The approved picture has changed");
+  const frame = await decodeAs(reference.bytes, reference.mediaType, reference.path);
+  const { width, height } = frame;
+  for (let i = 3; i < frame.data.length; i += 4)
+    if (frame.data[i] !== 255) throw new InputError("Supply an opaque full-frame picture");
+  const profile = await loadProfile(args.profile);
+  const spec = {
+    kind: "still",
+    assetId: asset.assetId + "-layers",
+    subject: asset.assetId,
+    fullFrame: true,
+  };
+  const providers = await providerSet(args.providerScript, ctx);
+  const { edit, vision } = providers.routes;
+  const things =
+    args.things === undefined
+      ? undefined
+      : checked((await readJson<unknown>(args.things)).value, frame);
+  const size = width + "x" + height;
+  const key = things ? keyFor(frame, things) : "";
+  const shared =
+    "Keep the entire " +
+    size +
+    " canvas, camera, exact pixel positions, edges, colours and scale. No text or labels. Listed objects with pixel boxes from top left: " +
+    JSON.stringify(things);
+  const prompts = things
+    ? [
+        "Remove only the listed objects and their cast shadows. Fill behind them naturally. Leave all other pixels untouched. " +
+          shared,
+        "Keep only the listed objects exactly as seen, including clipped edges. Replace everything else, including cast shadows, with solid flat " +
+          key +
+          ". No outline. " +
+          shared,
+      ]
+    : [
+        `Identify up to 32 distinct movable foreground objects in this ${size} scene. Return only JSON {"things":[{"name":"left lamp","x":10,"y":20,"width":50,"height":100,"grounded":true,"groundY":119}]}. Give unique descriptive names, back to front. Use integer pixel boxes from top left, inside the frame with a small margin, excluding shadows. grounded means standing on the ground. groundY is the absolute foot line in pixels. Omit it if unsure.`,
+      ];
+  if (things) {
+    checkLayout(profile.value, spec, "ai-generated");
+    if (edit.imageModel || edit.size !== size)
+      throw new InputError("Choose an exact-pixel edit route with size " + size + " in settings");
+  }
+  const jobs = prompts.map((prompt) => {
+    const bytes = Buffer.byteLength(prompt);
+    if (!things)
+      return {
+        ...jobOf("vision", vision),
+        estimatedCostUsd:
+          visionForecastUsd(vision, { promptBytes: bytes, images: 1, maxOutputTokens }) ??
+          vision.estimatedCostUsd,
+      };
+    const job = jobOf("edit", edit);
+    if (edit.imagePricing)
+      job.estimatedCostUsd = Math.min(
+        edit.estimatedCostUsd,
+        imagePricingForecastUsd(edit.imagePricing, {
+          ...requestedOutput(edit),
+          promptBytes: bytes,
+          references: 1,
+        }),
+      );
+    return job;
+  });
+  const work = await buildWorkPlan(layerSceneCommand, args, {
+    inputs: ["source", "profile", "things"],
+    reads: { picture: asset.mediaPath, approval: asset.reviewPath, card: asset.cardPath },
+    hashes: { picture: current.sha256 },
+    promptText: things?.map((t) => t.name) ?? [],
+    promptAllow: ctx.settings.promptPolicy.allow,
+    jobs,
+    ...runCapParts(args.cap, ctx.settings),
+    providers,
+    paid: paidBy(providers, jobs),
+    candidates: 1,
+  });
+  return {
+    work,
+    estimate: forecastOf(jobs),
+    providers,
+    profile,
+    reference,
+    frame,
+    spec,
+    prompts,
+    things,
+    key,
+    version: String(asset.card.data["bible"] ?? "unknown"),
+  };
+}
+
+export const layerSceneCommand = defineCommand<Args>({
+  name: "layer-scene",
+  tool: "layer_scene",
+  summary:
+    "Propose objects in an approved scene or lift a reviewed list into one pickable set of layers",
+  input: {
+    type: "object",
+    properties: {
+      source: { type: "string", description: "approved library picture, card or review record" },
+      things: {
+        type: "string",
+        description: "edited JSON object list with pixel boxes, back to front",
+      },
+      profile: { type: "string", description: "target profile" },
+      target: { type: "string", description: "destination for the later batch pick" },
+      cap: { type: "number", description: "run cost cap in USD" },
+      workItem: { type: "string", description: "work item for the spend ledger" },
+      providerScript: { type: "string", description: "answer calls from this provider module" },
+      runs: RUNS_PROPERTY,
+      round: ROUND_PROPERTY,
+      dryRun: DRY_RUN_PROPERTY,
+    },
+    required: ["source", "profile", "target"],
+    additionalProperties: false,
+  },
+  effect: { readOnly: false, spends: "conditional", writes: "runs" },
+  confirm: "spend",
+  plan: async (args, ctx) => (await prepare(args, ctx)).work,
+  async run(args, ctx) {
+    const {
+      work,
+      estimate,
+      providers,
+      profile,
+      reference,
+      frame,
+      spec,
+      prompts,
+      things,
+      key,
+      version,
+    } = await prepare(args, ctx);
+    if (ctx.run && ctx.run.plan.digest !== work.digest)
+      return refusal("plan_changed", "Scene inputs changed after confirmation", {}, "");
+    const ledger = spendLedger(ctx, args.workItem);
+    const action = things
+      ? "Two edits to separate scene layers"
+      : "One vision call to propose objects";
+    if (args.dryRun) return dryRunOutcome(work, formatWork(action, work), ledger, { action });
+    const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
+    budget.check(estimate, action);
+    const caller = new Caller({
+      provider: providers,
+      routes: providers.routes,
+      budget,
+      log: ctx.log,
+    });
+    const { runDir } = work;
+    await mkdir(runDir, { recursive: true });
+    const provenance = () => {
+      const policy = currentPromptPolicy(ctx.run?.promptPolicy);
+      return {
+        digitalSourceType: modelEditSourceType(
+          readRasterSourceType(reference.bytes, reference.mediaType),
+        ),
+        ...provenanceOf(
+          { kind: "layer-scene" },
+          caller.records,
+          prompts.join("\n"),
+          { source: sourceRecord(reference), things, key },
+          { version, palette: [], references: [] },
+          profile.value,
+          caller.records[0]?.seed,
+          profile.dir,
+        ),
+        ...(policy && { promptPolicy: policy }),
+      };
+    };
+    if (!things) {
+      const text = await caller.vision("vision", prompts[0]!, [reference], {
+        json: true,
+        maxOutputTokens,
+      });
+      const proposal = join(runDir, "things.json");
+      await writeFile(proposal + ".provenance.json", JSON.stringify(provenance(), null, 2));
+      let answer: unknown;
+      try {
+        answer = JSON.parse(text);
+      } catch {
+        throw new InputError("Vision did not return a JSON list");
+      }
+      const list = { things: checked(answer, frame) };
+      await writeFile(proposal, JSON.stringify(list, null, 2) + "\n");
+      return {
+        exitCode: 0,
+        fields: { runDir, proposal, ...list, spentUsd: budget.spentUsd },
+        human: "Edit " + proposal + " and supply it with --things",
+      };
+    }
+    async function edit(index: number) {
+      const image = await caller.image(
+        "edit",
+        prompts[index]!,
+        [reference],
+        Number.parseInt(work.digest.slice(index * 8, index * 8 + 8), 16),
+        { opaque: true },
+      );
+      const result = await decodeAs(image.bytes, image.mediaType, "scene edit");
+      if (result.width !== frame.width || result.height !== frame.height)
+        throw new InputError("Edit changed the canvas size");
+      return result;
+    }
+    const background = await edit(0);
+    for (let i = 3; i < background.data.length; i += 4)
+      if (background.data[i] !== 255) throw new InputError("Background edit must be opaque");
+    const keyed = await edit(1);
+    const result = buildLayers(frame, background, keyed, key, things);
+    const record = provenance();
+    const review = await reviewLayers(runDir, frame, background, result, record);
+    const fields = { runDir, review, metrics: result.metrics, spentUsd: budget.spentUsd };
+    if (result.faults.length)
+      return refusal(
+        "qa_found_nothing",
+        result.faults.join("\n"),
+        { ...fields, faults: result.faults },
+        review,
+      );
+    const staged = await stageLayers(
+      work,
+      profile,
+      spec,
+      resolve(args.target),
+      background,
+      result.pieces,
+      record,
+    );
+    return {
+      exitCode: 0,
+      fields: { ...fields, ...staged },
+      human: `Review ${review}\nThen pick --batch "${staged.batch}"`,
+    };
+  },
+});

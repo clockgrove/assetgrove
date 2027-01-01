@@ -19,7 +19,12 @@ import { loadAsset, locateAsset } from "../../src/library/actions.ts";
 import { acceptRequest, readProposal } from "../../src/library/suggestions.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { sha256Hex } from "../../src/library/canonical.ts";
-import { appendVersion, emptyReview, writeReview } from "../../src/library/review.ts";
+import {
+  appendAnnotation,
+  appendVersion,
+  emptyReview,
+  writeReview,
+} from "../../src/library/review.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 
 import { flagName } from "../../src/commands/runner.ts";
@@ -817,6 +822,27 @@ const rows: Row[] = [
   })),
   { tool: "runs_status", prepare: keptTask },
   { tool: "runs_result", prepare: keptTask },
+  {
+    tool: "layer_scene",
+    prepare: async () => {
+      const target = await library();
+      const source = join(target, "assets", "big.png");
+      const asset = await loadAsset(locateAsset(source));
+      await writeFile(
+        asset.reviewPath,
+        writeReview(
+          appendAnnotation(asset.record, {
+            type: "Annotation",
+            motivation: "assessing",
+            "ag:action": "approve",
+            created: "2026-12-31T00:00:00Z",
+            target: { source: "big.png", "ag:version": asset.record.versions.at(-1)!.sha256 },
+          }),
+        ),
+      );
+      return { target, source, profile: join(target, ".assetgrove", "profile.json"), dryRun: true };
+    },
+  },
   { tool: "status", prepare: async () => ({ target: await library() }) },
   {
     tool: "ls",
