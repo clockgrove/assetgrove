@@ -75,7 +75,7 @@ function parsePins<T>(text: string, schema: z.ZodType<T>) {
 }
 
 export function validPins(text: string, quadruped = false) {
-  return parsePins(text, quadruped ? animalReading : personReading).success;
+  return parsePins<unknown>(text, quadruped ? animalReading : personReading).success;
 }
 
 export function readPins(
