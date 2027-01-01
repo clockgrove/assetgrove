@@ -9,6 +9,10 @@ export interface Part {
   size?: number;
   offsets?: Parts<Pin>;
   far: boolean;
+  /** Its top is faded into the parent: a furry haunch, which has no edge of its own. */
+  soft?: boolean;
+  /** It bends where it meets its parent: a knee or an elbow. Both pieces end round there. */
+  bends?: boolean;
   pictures: string[];
 }
 type Angles = Record<string, number>;

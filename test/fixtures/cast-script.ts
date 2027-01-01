@@ -38,6 +38,8 @@ export default {
                   attach: [0, 0],
                   rest: 12,
                   far: false,
+                  soft: false,
+                  bends: false,
                 },
               ]
             : [],

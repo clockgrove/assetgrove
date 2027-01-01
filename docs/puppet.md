@@ -4,7 +4,7 @@ Use a puppet for a side view with distinct moving parts, especially when the gam
 
 ## Make and review
 
-Start with an approved side view in the style bible. Run with the same options without `--dry-run` after reviewing the forecast.
+Start with an approved side view in the style bible. A picture of your own works once its entry in `anchors.positive` says `view: left` or `view: right`. Run with the same options without `--dry-run` after reviewing the forecast.
 
 ```sh
 assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --cycles walk,run,sit,hammer --dry-run
@@ -14,7 +14,7 @@ For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for e
 
 The run mirrors a left-facing picture. It plans the parts around visible bends in the requested movements, paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. The default joint route allows $0.45 for placement and $0.10 each for parts planning and sheet labeling, with $0.15 per correction or cast fit. A clean review stops corrections. Each correction returns only changed values. The picture shows up to three lines to check before picking. The run reports all corrections and warnings. The forecast budgets both correction slots at the full placement rate because an invalid placement uses the next slot to try again. Once a rig exists, each correction reserves only the correction rate. The last valid rig survives a failed correction. Repeat a failed command with the same options to reuse paid answers. Rejected joint readings replay in order so later corrections still match. If all three failed, the last reading is retried. Settings can change `puppet-paint` and `puppet-joints` independently.
 
-Inspect the approved picture, standing pose and four samples per cycle in `review.png`. Open `walk.html` offline to play cycles and change pictures. Check warnings and corrections before picking. Editing a value (a JSON literal at a dotted path) or replacing the rig redraws both previews locally.
+Inspect the approved picture, standing pose and four samples per cycle in `review.png`. Its red line is the approved figure's outline over the standing puppet at one scale, so a limb that is too thick, too long or bent wrong stands out. Open `walk.html` offline to play cycles and change pictures. Check warnings and corrections before picking. Editing a value (a JSON literal at a dotted path) or replacing the rig redraws both previews locally.
 
 ```sh
 assetgrove puppet-edit --run "$RUN" --path parts.0.rest --value 12
@@ -74,7 +74,7 @@ The staged `parts/rig.json` and picked `rig.json` each sit beside the pictures. 
 }
 ```
 
-Use letters A–Z or a–z, digits, underscores and hyphens for IDs, avoiding Object prototype names. Each image maps to `<id>.png`. List parts back to front. Exactly one root has a null parent. Other parts name a parent anywhere in the list. A carried item is another child. A far copy has its own name and angles, shares the pictures and sets `far` for a darker tint.
+Use letters A–Z or a–z, digits, underscores and hyphens for IDs, avoiding Object prototype names. Each image maps to `<id>.png`. List parts back to front. Exactly one root has a null parent. Other parts name a parent anywhere in the list. A carried item is another child. A far copy has its own name and angles, shares the pictures and sets `far` for a darker tint. `soft` marks a limb that grows out of its parent with no edge of its own, such as a furry haunch. When the run paints that limb, it fades the top into the parent. `bends` marks a knee, an elbow or another joint where a limb turns against the one above it. The run cuts the pictures it paints to a round end there, even if the paint runs on past the joint. Your own pictures are never changed.
 
 `pin` is the pivot in this picture and `attach` its position in the parent. Both use fractions from the top left, right and down positive. `rest` and each moment's complete `angles` map use clockwise degrees relative to the parent. The top-level height is the resting root pivot's distance above ground in pixels.
 

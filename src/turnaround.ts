@@ -317,6 +317,11 @@ export function turnaroundPrompt(
     ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
     ...(geometry ? [geometry] : []),
     `The same subject in every cell: identical design, colours, proportions and scale. ${FIGURE_ROOM}`,
+    ...(kind === "character"
+      ? [
+          "It stands as a real body of its build stands. If it carries a load, its body takes the weight: it leans to balance it, the loaded shoulder gives and the knees soften.",
+        ]
+      : []),
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
     ...(bible.notes ?? [])

@@ -19,6 +19,8 @@ const part = z
     size: z.number(),
     offsets: z.record(name, pin),
     far: z.boolean(),
+    soft: z.boolean(),
+    bends: z.boolean(),
   })
   .partial();
 const moment = z

@@ -1,6 +1,7 @@
 import { drawText, textWidth } from "../image/digits.ts";
 import { createRaster, encodePng, opaqueBox } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
+import { components, wholeImageFigure } from "../sheet/slice.ts";
 import { browserSource, pose } from "./runtime.ts";
 import type { Parts, Rig } from "./runtime.ts";
 
@@ -82,6 +83,82 @@ function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: numb
   });
 }
 
+/** The approved figure as one solid shape: its largest piece, lifted off whatever ground it has. */
+function silhouette(side: Raster) {
+  const { width, height } = side;
+  const whole = { x: 0, y: 0, width, height };
+  const [figure] = components(wholeImageFigure(side).mask, whole, width).sort(
+    (a, b) => b.pixels.length - a.pixels.length,
+  );
+  const out = createRaster(width, height);
+  for (const p of figure?.pixels ?? []) out.data.fill(255, 4 * p, 4 * p + 4);
+  return { shape: out, box: figure?.box ?? whole };
+}
+
+/** The approved figure's outline over the standing puppet, both at one scale, feet on one line. */
+function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) {
+  const room = { x: 2 * width, width: 2 * width };
+  const boxes = standing.map(({ image, layer }) => bounds(image, layer));
+  const left = Math.min(...boxes.map((b) => b.left)),
+    bottom = Math.max(...boxes.map((b) => b.bottom));
+  const size = {
+    width: Math.max(...boxes.map((b) => b.right)) - left,
+    height: bottom - Math.min(...boxes.map((b) => b.top)),
+  };
+  const { shape, box } = silhouette(side);
+  const fit = (s: { width: number; height: number }) =>
+    Math.min((room.width - 4 * pad) / s.width, (height - 5 * pad) / s.height);
+  // One scale for both: the diagonal is steadier than a width a tail or an arm can change.
+  const same = Math.hypot(size.width, size.height) / Math.hypot(box.width, box.height);
+  const scale = Math.min(fit(size), fit(box) / same);
+  const middle = room.x + room.width / 2;
+  const baseline = height - 2 * pad;
+  for (const { image, layer } of standing)
+    render(out, image, {
+      ...layer,
+      x: middle + (layer.x - left - size.width / 2) * scale,
+      y: baseline + (layer.y - bottom) * scale,
+      scale: layer.scale * scale,
+    });
+  const mask = createRaster(out.width, height);
+  render(mask, shape, {
+    angle: 0,
+    scale: scale * same,
+    far: false,
+    x: middle - (box.x + box.width / 2) * scale * same,
+    y: baseline - (box.y + box.height) * scale * same,
+  });
+  // Only the outer edge: a pale marking taken for ground inside the figure draws no line.
+  const outside = new Uint8Array(out.width * height);
+  const stack = [0];
+  outside[0] = 1;
+  while (stack.length) {
+    const p = stack.pop()!;
+    const x = p % out.width;
+    for (const q of [
+      x ? p - 1 : -1,
+      x < out.width - 1 ? p + 1 : -1,
+      p - out.width,
+      p + out.width,
+    ]) {
+      if (q < 0 || q >= outside.length || outside[q] || mask.data[4 * q]! >= 128) continue;
+      outside[q] = 1;
+      stack.push(q);
+    }
+  }
+  for (let y = 1; y < height - 1; y++)
+    for (let x = room.x + 1; x < out.width - 1; x++) {
+      const p = y * out.width + x;
+      if (!outside[p] && [p - 1, p + 1, p - out.width, p + out.width].some((q) => outside[q]))
+        for (const [dx, dy] of [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ] as const)
+          out.data.set([220, 20, 20, 255], 4 * ((y + dy) * out.width + x + dx));
+    }
+}
+
 export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: string[]) {
   const cycles = Object.keys(rig.cycles);
   const frames = [
@@ -120,6 +197,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
     );
   }
   title("approved", 0, 0);
+  drawText(out, "approved outline", 2 * width + pad, pad, 2, [220, 20, 20, 255]);
   const box = opaqueBox(side) ?? { x: 0, y: 0, width: side.width, height: side.height };
   const fit = Math.min((width - 2 * pad) / box.width, (height - 4 * pad) / box.height);
   render(out, side, {
@@ -129,6 +207,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
     x: width / 2 - (box.x + box.width / 2) * fit,
     y: baseline - (box.y + box.height) * fit,
   });
+  overlay(out, side, frames[0]!.layers);
   frames.forEach(({ name, layers }, i) => {
     const col = i === 0 ? width : ((i - 1) % 4) * width,
       row = Math.ceil(i / 4) * height;

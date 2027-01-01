@@ -104,8 +104,12 @@ async function prepare(args: Args, ctx: RunContext) {
         approvedPaths.includes(a.path) &&
         (a.view === "left" || a.view === "right"),
     );
-    if (!lock?.approved || !ref)
-      throw new InputError("puppet needs an approved identity with a side view from turnaround");
+    if (!lock?.approved)
+      throw new InputError(`${subject} has no approved identity: run turnaround and pick a sheet`);
+    if (!ref)
+      throw new InputError(
+        `No approved picture of ${subject} is marked as its side view: add "view: left" or "view: right" to that picture in the bible's anchors.positive, or run turnaround and pick a sheet`,
+      );
     if (!args.copyCycle && (lock.use === "local" || ref.use === "local"))
       throw new InputError("the approved side view is local only");
     const side = await loadReference(ref.path, "approved side", doc.dir);
