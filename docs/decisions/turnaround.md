@@ -17,7 +17,7 @@ Check each opaque cell's border median against the request (`ground-colour`). On
 
 Pure turnarounds and puppet lifts scale cleanup distances by the square root of the cell area relative to 1248 × 832, using the whole edit for a lift. A tight crop would give a narrow limb less cleanup than the body. The distances below are at that reference size.
 
-Turnarounds use the greater of palette reach and the 98th percentile of interior reach. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint. Keep declared colours within two levels per channel to allow for small variations in the paint. Keep soft edges that match adjacent solid detail because a thin limb can have a different colour from its body.
+Turnarounds use the greater of palette reach and the 98th percentile of interior reach. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint. Keep declared colours within two levels per channel to allow for small variations in the paint. Keep uniform outlines and limbs at hard edges even when the estimated ground share is small. A two-pixel outline can be thinner than the scaled patch, so check for repeated opaque paint along the silhouette too. Keep soft edges that match adjacent solid detail because a thin limb can have a different colour from its body.
 
 Carry deeper samples along connected blends so long hairs need no opaque core. A strand can be much darker than the sample. If projecting onto the sample removes too much ground, estimate coverage from excess alone to retain the strand’s brightness.
 

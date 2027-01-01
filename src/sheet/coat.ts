@@ -184,9 +184,33 @@ export function coatEdge(
       const q = at(dx, dy);
       return !data[4 * q + 3] || (same(q) && !data[4 * at(2 * dx, 2 * dy) + 3]);
     }
+    // A flat band across a soft tuft can end at transparency. Require a
+    // run along the silhouette as well as two pixels across the outline.
+    function attached(dx: number, dy: number) {
+      const d = depth[p]! - 1;
+      for (let i = 1; i <= d; i++) if (!same(at(i * dx, i * dy))) return false;
+      if (data[4 * at((d + 1) * dx, (d + 1) * dy) + 3]) return false;
+      let run = 1;
+      for (const sign of [-1, 1]) {
+        for (let i = sign; ; i += sign) {
+          const u = d * dx + i * dy,
+            v = d * dy + i * dx;
+          if (!same(at(u, v)) || data[4 * at(u + dx, v + dy) + 3]) break;
+          if (++run >= distances.solid) return true;
+        }
+      }
+      return false;
+    }
+    if (
+      key.minimum &&
+      solidPatch({ width, height, data }, p, 2) &&
+      (attached(-1, 0) || attached(1, 0) || attached(0, -1) || attached(0, 1))
+    )
+      return true;
     return (
-      ((same(at(-1, 0)) || same(at(1, 0))) && clear(0, -1) && clear(0, 1)) ||
-      ((same(at(0, -1)) || same(at(0, 1))) && clear(-1, 0) && clear(1, 0))
+      depth[p] === 1 &&
+      (((same(at(-1, 0)) || same(at(1, 0))) && clear(0, -1) && clear(0, 1)) ||
+        ((same(at(0, -1)) || same(at(0, 1))) && clear(-1, 0) && clear(1, 0)))
     );
   }
   // Classify solid detail before any neighbour changes colour or coverage.
@@ -211,7 +235,7 @@ export function coatEdge(
         solid[p] = marking;
       continue;
     }
-    if (depth[p] === 1 && solidLine(p)) solid[p] = marking;
+    if ((key.minimum || depth[p] === 1) && solidLine(p)) solid[p] = marking;
     else if (solidPatch({ width, height, data }, p, distances.solid)) solid[p] = patch;
   }
   function matchesSolid(p: number) {
