@@ -24,7 +24,7 @@ test("video endpoints share motion room and register at the target height and ba
   approveCommand({ hash, kind, argv });
   const full = createRaster(20, 40);
   for (let i = 3; i < full.data.length; i += 4) full.data[i] = 255;
-  const send = async (template: string, image = full, last = image) => {
+  const send = async (template: string, image = full, last = image, same = image === last) => {
     await writeFile(join(world.dir, "key-pose.png"), encodePng(image));
     await writeFile(join(world.dir, "end.png"), encodePng(last));
     const provider = new ScriptedProvider({
@@ -49,7 +49,7 @@ test("video endpoints share motion room and register at the target height and ba
     const call = provider.calls.find((c) => c.kind === "video")!;
     const { firstFrame, lastFrame, aspectRatio } = call.request;
     assert.equal(aspectRatio, "16:9");
-    if (image === last) assert.deepEqual(firstFrame.bytes, lastFrame!.bytes);
+    if (same) assert.deepEqual(firstFrame.bytes, lastFrame!.bytes);
     const sent = decodeImage(firstFrame.bytes);
     const end = decodeImage(lastFrame!.bytes);
     assert.deepEqual([end.width, end.height], [sent.width, sent.height]);
@@ -87,6 +87,17 @@ test("video endpoints share motion room and register at the target height and ba
   for (let y = 10; y < 30; y++) blue.data.fill(255, y * 160, y * 160 + 80);
   const extended = await send("idle", blue);
   assert.equal(extended.data.filter((r, i) => i % 4 === 0 && r === 0).length, 0);
+  const green = createRaster(20, 40);
+  const first = createRaster(160, 90);
+  for (let i = 0; i < first.data.length; i += 4) first.data.set([0, 255, 0, 255], i);
+  for (let y = 0; y < 40; y++)
+    for (let x = 0; x < 20; x++) {
+      const inside = ((x - 9.5) / 10) ** 2 + ((y - 19.5) / 20) ** 2 <= 1;
+      green.data.set([0, inside ? 0 : 255, 0, 255], (20 * y + x) * 4);
+      if (inside) first.data[(160 * (y + 25) + x + 70) * 4 + 1] = 0;
+    }
+  const pair = await send("idle", first, green, true);
+  assert.ok(!pair.data.some((g, i) => i % 4 === 1 && g === 255));
   const noise = createRaster(512, 512);
   for (let i = 0; i < noise.data.length; i++) noise.data[i] = (i * 2654435761) >>> 24;
   assert.ok((await send("idle", full, noise)).height < 512);

@@ -179,7 +179,7 @@ function pose(reference: LoadedReference) {
   if (!image.data.some((a, i) => i % 4 === 3 && a !== 255)) {
     const { mask } = wholeImageFigure(image);
     const sides = touchedSides(image, undefined, undefined, (i) => mask[i / 4] === 1);
-    cleared = sides.length < 4 && mask.includes(1) && clearBackdrop(image, mask);
+    cleared = mask.includes(1) && clearBackdrop(image, mask);
     // Protect the full extent of ambiguous edge-touching art, even when
     // its backdrop can be extended cleanly onto the padded canvas.
     if (cleared && !sides.length) box = opaqueBox(image);
@@ -224,8 +224,10 @@ function canvases(references: LoadedReference[], airborne: boolean) {
     const dx = Math.min(maxX, Math.max(minX, Math.floor((w - width) / 2)));
     const dy = Math.min(maxY, Math.max(minY, Math.floor((h - height) / 2)));
     checkPixelCount({ width: w, height: h }, "video canvas");
+    // Restore an existing backdrop only when neither endpoint needs padding.
+    const unchanged = placed.every(({ image }) => image.width === w && image.height === h);
     return placed.map(({ image, x, y, cleared }) => {
-      if (image.width === w && image.height === h) {
+      if (unchanged) {
         if (cleared) for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
         return image;
       }
