@@ -241,7 +241,7 @@ function flatTolerance(
   const p99 = d[Math.floor(0.99 * (d.length - 1))] ?? 0;
   return {
     tolerance: Math.min(cap, Math.max(FLAT_MIN, p99 + NOISE)),
-    noise: Math.min(cap, Math.max(1, p99)),
+    noise: Math.min(cap, p99),
   };
 }
 
@@ -332,11 +332,15 @@ function reclaimMarkings(
       );
       // A lone central pixel in a pinhole can itself be a blend. Require
       // the same minimum sample as a flat gap before comparing medians.
-      if (
-        inside.length >= GAP_MIN_FLAT &&
-        distance(medianColour(crop, false, inside).colour, bg) > options.noise
-      )
-        continue;
+      if (inside.length >= GAP_MIN_FLAT) {
+        const median = medianColour(crop, false, inside).colour;
+        // Even a perfectly uniform border can surround a slightly shifted patch of ground.
+        const tinted =
+          options.noise === 0
+            ? median.some((v, i) => Math.abs(v - bg[i]!) > 3)
+            : distance(median, bg) > options.noise;
+        if (tinted) continue;
+      }
       // A slit between hairs may show only blends, with no solid ground at all.
       for (const p of members) {
         if (flat[p] || backgroundBlend(crop, mask, p, bg)) seed[p] = 1;
@@ -424,10 +428,12 @@ function blendSample(
   depth: Uint8Array,
   p: number,
   c: Rgb,
+  muted: boolean,
 ) {
   const x = p % width,
     y = Math.floor(p / width);
   let best = -1,
+    nearest = Infinity,
     error = EXPLAINED;
   for (
     let yy = Math.max(0, y - SAMPLE_RADIUS);
@@ -441,6 +447,22 @@ function blendSample(
     ) {
       const q = yy * width + xx;
       if (!mask[q] || depth[q]! <= depth[p]!) continue;
+      if (muted) {
+        // Repeated interior paint wins over a plausible blend of another tone.
+        if (data[4 * q] === c[0] && data[4 * q + 1] === c[1] && data[4 * q + 2] === c[2]) {
+          if (depth[q]! > RIM * RIM) return p;
+          continue;
+        }
+        // Without a key, only the nearest different paint can explain the
+        // strand. A distant feature can otherwise tint it all the way to its tip.
+        const distanceSquared = (xx - x) ** 2 + (yy - y) ** 2;
+        if (distanceSquared > nearest) continue;
+        if (distanceSquared < nearest) {
+          nearest = distanceSquared;
+          best = -1;
+          error = EXPLAINED;
+        }
+      }
       const d = blendError(c, bg, data, q);
       if (d <= error) {
         best = q;
@@ -458,7 +480,7 @@ function strandRoots(
   mask: Uint8Array,
   near: Uint8Array,
   flat: Uint8Array,
-  key: PaintKey,
+  key: PaintKey | undefined,
   depth: Uint8Array,
   palette: Rgb[],
 ) {
@@ -473,11 +495,11 @@ function strandRoots(
   for (let p = 0; p < mask.length; p++) {
     // Adjacent antialiased hairs can fill the mask all the way across a tuft.
     if (!mask[p]) continue;
-    if (spills(data, p, key)) {
+    if (key && spills(data, p, key)) {
       near[p] = 1;
       continue;
     }
-    if (depth[p]! > RIM * RIM) {
+    if (!figure.mask[p] || depth[p]! > RIM * RIM) {
       roots[p] = p;
       continue;
     }
@@ -486,8 +508,9 @@ function strandRoots(
       roots[p] = p;
       continue;
     }
-    const sample = blendSample(figure, depth, p, c);
-    if (sample >= 0) {
+    const sample = blendSample(figure, depth, p, c, !key);
+    if (sample === p) roots[p] = p;
+    else if (sample >= 0) {
       near[p] = 1;
       roots[p] = sample;
       queue[end++] = p;
@@ -525,11 +548,11 @@ function strandRoots(
   spread(true);
   end = 0;
   for (let p = 0; p < mask.length; p++) {
-    if (!mask[p] || spills(data, p, key)) continue;
+    if (!mask[p] || (key && spills(data, p, key))) continue;
     if (roots[p] === -1) roots[p] = p;
-    queue[end++] = p;
+    if (key) queue[end++] = p;
   }
-  spread(false);
+  if (key) spread(false);
   return roots;
 }
 
@@ -541,7 +564,7 @@ export function matteFigure(
     tolerance?: number;
     strands?: boolean;
     key?: PaintKey;
-    turnaround?: { ground: string; palette: string[] };
+    turnaround?: { ground?: string; palette: string[] };
     /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
     preserveSolidEdges?: boolean;
   } = {},
@@ -555,14 +578,17 @@ export function matteFigure(
   const { tolerance: flat, noise } = hasAlpha
     ? { tolerance: 0, noise: 0 }
     : flatTolerance(crop, figure.mask, excluded, background, tolerance);
-  const keyed = !hasAlpha && options.turnaround && pureKey(options.turnaround.ground);
+  const ground = options.turnaround?.ground ?? toHex(background);
+  const keyed = !hasAlpha && options.turnaround && pureKey(ground);
   const depth =
-    keyed || (!hasAlpha && options.strands) ? new Uint8Array(width * height) : undefined;
+    !hasAlpha && (options.turnaround || options.strands)
+      ? new Uint8Array(width * height)
+      : undefined;
   const edge = depth ? nearOpposite(figure.mask, width, height, RIM, depth) : undefined;
   const key =
     options.key ??
     (edge && options.turnaround
-      ? interiorKey(figure, edge, options.turnaround.palette, options.turnaround.ground)
+      ? interiorKey(figure, edge, options.turnaround.palette, ground)
       : undefined);
   const { mask, reclaimed, ...reclaim } = hasAlpha
     ? { mask: figure.mask, reclaimed: 0, flat: undefined }
@@ -580,10 +606,11 @@ export function matteFigure(
       : reclaim.flat
         ? nearOpposite(mask, width, height, band + 2)
         : undefined;
-  const broadOverlap = !!(key && options.turnaround && broadSpill(figure, key));
-  const refused = broadOverlap || (options.turnaround && reclaimed > 0);
+  // Only a requested ground has an overlap check that rejects the whole view.
+  const broadOverlap = !!(key && options.turnaround?.ground && broadSpill(figure, key));
+  const refused = broadOverlap || (options.turnaround?.ground && reclaimed > 0);
   const strands =
-    key && depth && reclaim.flat && !refused
+    (key || options.turnaround) && depth && reclaim.flat && !refused
       ? strandRoots(
           figure,
           mask,
@@ -618,8 +645,8 @@ export function matteFigure(
     const m = mask[p] === 1;
     let alpha = 0;
     let colour: readonly number[] = [0, 0, 0];
-    if (!m && (excluded?.[p] === 1 || keyed)) {
-      // On a pure key the entire area outside the slice is ground, even in enclosed gaps.
+    if (!m && (excluded?.[p] === 1 || (options.turnaround && reclaim.flat?.[p]))) {
+      // Keep flat ground clear even in the edge band around an opening.
     } else if (hasAlpha) {
       // Imports can have a translucent marking on opaque ground. Keep their mask and band.
       if (figure.sourceAlpha || m || near[p]) alpha = settledAlpha(crop.data[i + 3] ?? 0);
@@ -633,7 +660,7 @@ export function matteFigure(
       const root = strands?.[p];
       // A verified blend on a narrow limb may have no other local sample of that limb.
       const matched =
-        root !== undefined && root >= 0 && root !== p && m && key && !spills(crop.data, p, key);
+        root !== undefined && root >= 0 && root !== p && m && (!key || !spills(crop.data, p, key));
       const candidates = matched
         ? [[crop.data[4 * root]!, crop.data[4 * root + 1]!, crop.data[4 * root + 2]!]]
         : localForeground(

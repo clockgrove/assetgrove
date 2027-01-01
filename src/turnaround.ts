@@ -629,8 +629,8 @@ export function cutTurnaround(
       return;
     }
     const matted = matteFigure(figure, style, {
-      ...(ground && {
-        turnaround: { ground, palette: options.palette ?? [] },
+      ...(!sourceAlpha && {
+        turnaround: { ...(ground && { ground }), palette: options.palette ?? [] },
       }),
       preserveSolidEdges: true,
     });
