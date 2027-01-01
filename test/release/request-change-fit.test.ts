@@ -24,14 +24,7 @@ import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { libraryProfile } from "../fixtures/library.ts";
-import {
-  context,
-  flat,
-  inProject,
-  project,
-  script,
-  walkStrip,
-} from "../fixtures/request-change.ts";
+import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
 
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 
@@ -249,17 +242,50 @@ async function repair(strip = walkStrip(), mask = false, inset = false) {
   return inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
 }
 
-test("an edit of art that already reaches the edge is offered, in a region or whole", async () => {
-  const art = flat(40, 40);
-  for (let y = 0; y < 40; y++) for (let x = 0; x < 20; x++) setPixel(art, x, y, [0, 0, 0, 0]);
-  for (const mask of [true, false]) {
-    const p = await project(undefined, art);
-    const { path } = await script(p.dir, { mask, inset: true });
-    const region = ["0,0,40,40 : redder"];
-    const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
-    const done = await inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
-    assert.equal(done.exitCode, 0, `mask ${mask}: ${done.error?.message}`);
-  }
+/** A figure on the last row of its 128x128 frame, drawn `zoom` times as large from the top. */
+function standing(size: number, { zoom = 1, lantern = false } = {}) {
+  const r = createRaster(size, size);
+  const k = (size / 128) * zoom;
+  const box = (x0: number, y0: number, x1: number, y1: number) => {
+    const from = (x: number) => Math.max(0, Math.round((x - 64) * k + size / 2));
+    for (let y = Math.round(y0 * k); y < Math.min(size, y1 * k); y++)
+      for (let x = from(x0); x < Math.min(size, from(x1)); x++)
+        setPixel(r, x, y, [120, 70, 40, 255]);
+  };
+  box(36, 20, 92, 90);
+  box(56, 90, 70, 128);
+  if (lantern) box(100, 70, 114, 128);
+  return r;
+}
+
+test("an edit may leave feet on the edge, and is filtered for a new cutoff beside or above them", async () => {
+  for (const size of [128, 1024])
+    for (const mask of [true, false])
+      for (const [name, reply, offered] of [
+        ["feet", standing(size), true],
+        ["lantern", standing(size, { lantern: true }), false],
+        ...(mask ? [] : [["zoomed", standing(size, { zoom: 1.4 }), false] as const]),
+      ] as const) {
+        const p = await project(undefined, standing(128), {
+          profile: profileOf(true),
+          parameters: { frame: { width: 128, height: 128 }, frameCount: 1 },
+        });
+        const { path } = await script(p.dir, {
+          mask,
+          reply: Buffer.from(encodePng(reply)).toString("base64"),
+        });
+        const region = ["50%,45%,50%,55% : change this side"];
+        const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
+        const done = await inProject(p.dir, () =>
+          runCommand(requestChangeCommand, args, context()),
+        );
+        const label = `${name} ${size} mask ${mask}: ${done.error?.message}`;
+        assert.equal(done.exitCode === 0, offered, label);
+        if (offered) continue;
+        const run = await readRun(done.fields["runDir"] as string);
+        const edge = run.rejections?.[0]?.reasons.find((r) => r.check === "figure-edge");
+        assert.match(edge?.reason ?? "", /\(bottom\)/, label);
+      }
 });
 
 test("a frame repair touching the edge is rejected before registration", async () => {
