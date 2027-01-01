@@ -38,7 +38,7 @@ async function stage(t: TestContext, probabilities: (number | Error)[]) {
 test("a mirrored alternative repaints the sheet once before placement", async (t) => {
   const { checks, paints, state } = await stage(t, [0, 0.5, 0, 0, 0]);
   assert.equal(paints.length, 2);
-  assert.ok(paints[1]!.arguments[0].prompt.includes("bud / wide"));
+  assert.ok(paints[1]!.arguments[0]!.prompt.includes("bud / wide"));
   assert.deepEqual(
     state.provenance.calls.map((c: { operation: string }) => c.operation),
     [
