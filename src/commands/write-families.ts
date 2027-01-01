@@ -1,3 +1,4 @@
+import { useLimitLines } from "../use-limits.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -57,6 +58,7 @@ export async function writeRequest(options: {
   const terms = shownTerms(
     record.origin === undefined ? undefined : parseOrigin(record.origin, "import origin"),
   );
+  const limits = useLimitLines([...(record.generation?.calls ?? []), ...(record.calls ?? [])]);
   const rawFamilies = (options.grouping as { families?: unknown } | null)?.families;
   const fieldsByFamily: Record<string, Record<string, unknown>> = {};
   const listed = Array.isArray(rawFamilies) ? rawFamilies : [];
@@ -105,7 +107,9 @@ export async function writeRequest(options: {
     id,
     question: `Write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${basename(body.target)}?`,
     // The supplier's terms never fold on a form; the family list folds first.
-    ...(terms !== undefined && { terms: [formTermsText(terms)] }),
+    ...((terms || limits.length) && {
+      terms: [...(terms ? [formTermsText(terms)] : []), ...limits],
+    }),
     points: families.map((name) => `Family ${String(name)}`),
     summary:
       `write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${body.target}` +
@@ -113,6 +117,7 @@ export async function writeRequest(options: {
     details: {
       families,
       groupingDigest,
+      ...(limits.length && { useLimits: limits }),
       import: body.import,
       target: body.target,
       ...(terms !== undefined && { terms }),

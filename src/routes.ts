@@ -1,3 +1,4 @@
+import { museVideo } from "./muse-video.ts";
 import {
   type AudioDuration,
   ELEVEN_SOUND,
@@ -167,6 +168,7 @@ export interface Route {
   provider?: string;
   model: string;
   modelDeclarations?: ModelDeclarations;
+  useLimits?: import("./use-limits.ts").UseLimit[];
   /** Upper estimate of one call's cost in USD; reserved against the cap before the call. */
   estimatedCostUsd: number;
   /**
@@ -1219,6 +1221,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "openai/gpt-6.1-terra": "2026-11-11",
   "gpt-6.1-terra": "2026-11-14",
   "klingai/kling-v2.6-i2v": "2026-12-04",
+  [museVideo.model]: "2026-12-31",
   "tripo/P2-20260801": "2026-12-27",
   "tripo/v3.1-20260211": "2026-12-27",
   "tripo/v3.5-20261108": "2026-12-27",
@@ -1675,6 +1678,8 @@ export function resolveRoute(
       `route unavailable: no configured provider serves ${what}; set ${fields} in the developer settings to a configured provider${capability !== undefined ? ` whose adapter has the ${capability} capability` : ""}`,
     );
   }
+  if (override?.useLimits)
+    route.useLimits = [...(route.useLimits ?? []), ...structuredClone(override.useLimits)];
   if (override) delete route.smallMesh;
   withModelOutput(route, role);
   // A background named in settings takes precedence over the cut-out default.
@@ -1906,6 +1911,7 @@ function openaiModels(prefix: string): Readonly<Record<string, Route>> {
 export const OPENAI_MODEL_ROUTES = openaiModels("");
 export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
   ...GEMINI_IMAGE_ROUTES,
+  [museVideo.model]: museVideo,
   ...openaiModels("openai/"),
 };
 

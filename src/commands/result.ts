@@ -1,3 +1,4 @@
+import { useLimitLines } from "../use-limits.ts";
 import { missingAnswer } from "../picture-check.ts";
 import { crashRefusal } from "../candidate-error.ts";
 import type { PlannedCall } from "../generators/generator.ts";
@@ -195,6 +196,7 @@ export async function dryRunOutcome(
   const hits = work.promptPolicy?.hits ?? [];
   const text = [
     human,
+    ...useLimitLines(work.jobs),
     ...(palette?.length
       ? [
           paletteOnly

@@ -400,6 +400,7 @@ function resolved(value: Route) {
     supportsSeed: value.supportsSeed === true,
     outputGrant: value.outputGrant ?? null,
     providerTerms: value.providerTerms ?? null,
+    ...(value.useLimits && { useLimits: value.useLimits }),
     ...(value.keyedProviderOptions !== undefined && {
       providerOptions: value.keyedProviderOptions,
     }),

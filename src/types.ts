@@ -435,6 +435,7 @@ export interface QaResult {
 
 /** One provider call as recorded in provenance. */
 export interface CallRecord {
+  useLimits?: import("./use-limits.ts").UseLimit[];
   modelDeclarations?: import("./model-declarations.ts").ModelDeclarationRecord;
   operation: string;
   model: string;

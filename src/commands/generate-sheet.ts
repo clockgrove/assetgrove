@@ -120,7 +120,9 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       ? (lock ?? (await loadIdentity(await loadBible(lockBible), subject)))
       : undefined;
   const perCall = [
-    ...(video ? planVideoCycle : planSheet)(spec.value, profile.value, routes),
+    ...(video
+      ? planVideoCycle(spec.value, profile.value, routes, args.lastFrame)
+      : planSheet(spec.value, profile.value, routes)),
     ...(lock
       ? [
           lock.settings.question === "cast" ? IDENTITY_CAST_OPERATION : "identity",

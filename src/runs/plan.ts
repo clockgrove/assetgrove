@@ -35,6 +35,7 @@ import { runDirOf } from "./dir.ts";
 
 /** One kind of call a request makes: `count` calls on a route, each estimated at `estimatedCostUsd`. */
 export interface PlanJob {
+  useLimits?: Route["useLimits"];
   operation: string;
   /** The settings id of the provider that serves the route; empty when the route names none. */
   provider: string;
@@ -176,6 +177,7 @@ export function jobOf(operation: string, route: Route, count = 1): PlanJob {
     model: route.model,
     count,
     estimatedCostUsd: route.estimatedCostUsd,
+    ...(route.useLimits && { useLimits: route.useLimits }),
     ...(route.keyedProviderOptions !== undefined && {
       providerOptions: route.keyedProviderOptions,
     }),
@@ -220,10 +222,11 @@ export function jobsOf(
 function optionsOf(
   routes: Record<string, Route>,
   operation: string,
-): Pick<PlanJob, "providerOptions" | "routeOptions"> {
+): Pick<PlanJob, "providerOptions" | "routeOptions" | "useLimits"> {
   try {
     const route = Object.hasOwn(routes, operation) ? routes[operation] : undefined;
     return {
+      ...(route?.useLimits && { useLimits: route.useLimits }),
       ...(route?.keyedProviderOptions !== undefined && {
         providerOptions: route.keyedProviderOptions,
       }),
@@ -255,6 +258,7 @@ export function mergeJobs(jobs: readonly PlanJob[]): PlanJob[] {
         m.estimatedCostUsd === job.estimatedCostUsd &&
         canonicalJson(m.providerOptions) === canonicalJson(job.providerOptions) &&
         canonicalJson(m.routeOptions) === canonicalJson(job.routeOptions) &&
+        canonicalJson(m.useLimits) === canonicalJson(job.useLimits) &&
         canonicalJson(m.parameters) === canonicalJson(job.parameters),
     );
     if (same) same.count += job.count;

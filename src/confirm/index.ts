@@ -152,10 +152,11 @@ export function verifiedRequest(request: ConfirmRequest): request is KindRequest
 }
 
 function asked(request: KindRequest): RequestConfirmation {
+  const limits = request.details["useLimits"];
   return {
     kind: request.kind,
     id: request.id,
-    summary: request.summary,
+    summary: Array.isArray(limits) ? [request.summary, ...limits].join("\n") : request.summary,
     confirmCommand: terminalCommand(request.id),
   };
 }
@@ -314,7 +315,7 @@ export async function requireConfirmation(
   const confirmation = asked(request);
   throw new ConfirmationError(
     "confirmation_required",
-    `${request.summary} needs a person's confirmation; run: ${confirmation.confirmCommand}`,
+    `${confirmation.summary} needs a person's confirmation; run: ${confirmation.confirmCommand}`,
     confirmation,
   );
 }
