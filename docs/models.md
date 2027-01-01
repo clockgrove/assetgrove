@@ -14,6 +14,7 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 | `lookdev`                                             | `google/gemini-nano-banana-3`   | $0.11    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)); low thinking.                                                      |
 | `turnaround`                                          | `google/gemini-nano-banana-3`   | $0.15    | Redraws a subject's photos as one 2K sheet ([turnaround.md](turnaround.md)); low thinking.                                                                 |
 | `video`                                               | `klingai/kling-v2.6-i2v`        | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
+| `compare`                                             | `anthropic/claude-opus-5.6`     | $0.02    | One comparison per [hour or weather version](library.md#picking-the-set). Override with `routes.compare`.                                                  |
 | `vision`                                              | `google/gemini-3-flash`         | $0.032   | QA verdicts, grouping proposals (forecast below) and card summaries ([library.md](library.md#summaries)).                                                  |
 | `puppet-facing`                                       | `google/gemini-decision-2`      | $0.001   | Read facing before generation.                                                                                                                             |
 | `puppet-joints`                                       | `anthropic/claude-opus-5.6`     | $0.45    | Initial [puppet](puppet.md) joints. Parts and labels use $0.10, corrections and cast fits $0.15.                                                           |
@@ -99,6 +100,7 @@ The `anthropic` and `openai` adapters call each provider's own API through `@ai-
 
 | Adapter     | Roles                             | Model                    | Estimate             |
 | ----------- | --------------------------------- | ------------------------ | -------------------- |
+| `anthropic` | `compare`                         | `claude-opus-5-6`        | $0.02                |
 | `anthropic` | `vision`, `planning`              | `claude-sonnet-5-5`      | $0.10                |
 | `anthropic` | `decisions`                       | `claude-haiku-5-5`       | $0.01                |
 | `openai`    | `image`, `edit`                   | `gpt-image-2.6-sunburst` | $0.31, `sheet` $0.34 |
