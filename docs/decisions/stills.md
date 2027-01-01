@@ -8,6 +8,10 @@ A still defaults to `exact` so existing designs and requests stay stable. With `
 
 Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Include blocking spec rules in planning so a missing project field surfaces alongside missing files. The still generator declares its need for subject references and a perspective sample at stage time. Single-frame extensions choose their own inputs. Planning can design a new subject, and a camera description supplements the sample. Dry runs show the delivery palette, including any profile override. Core stills and sprite strips both map unstyled frames to the bible palette. They declare that delivery rule separately from still input checks so strips show the limit even when every frame is an edit. Other image kinds use the resolved style, which defaults to full colour. Palette mapping takes precedence over colour words in the description. Full-colour output can include other colours, so its preview labels the palette as guidance.
 
+## Room around a generated subject
+
+Ask for at least 10% clear on each side. If the matted subject touches any edge, stage names the side and keeps the still as filtered because fitting it could hide a cut-off part. One clear pixel is enough to pass. Supplied art, compositions and full-frame scenes are exempt.
+
 ## Style references: the game's own art steers new images
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes. OpenAI edits take none by default. An explicit count fills only the slots left by the required inputs and mask so the edit stays within 16 images.

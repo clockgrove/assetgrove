@@ -1,4 +1,5 @@
 import { referenceRecord, sourceRecord } from "../image/region.ts";
+import { FIGURE_ROOM, touchedSides } from "../figure-room.ts";
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
@@ -129,6 +130,7 @@ const IMAGE_KIND_CHECKS = [
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
+  { name: "figure-edge", mode: "exact" as const, source: "deterministic" as const, version: "1" },
   { name: WORD_CHECK, mode: "exact" as const, source: "vision" as const, version: "1" },
   ...IMAGE_KIND_CHECKS,
   {
@@ -483,6 +485,16 @@ async function finish(
       frameCount: grid.count,
       palette: bible.palette,
     });
+  }
+  if (spec.kind === "still" && spec.composition === undefined) {
+    const sides = touchedSides(fitted.matted[0]!);
+    if (sides.length)
+      deterministic.push({
+        check: "figure-edge",
+        passed: false,
+        reason: `Frame 1 touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
+        source: "deterministic",
+      });
   }
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
@@ -855,7 +867,8 @@ export const stillGenerator: Generator = {
         3,
         Math.max(2, Math.ceil(((grid.artHeight ?? 0) * 1.25) / art.height)),
       );
-      const again = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
+      const redraw = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
+      const again = whole || composition ? redraw : [redraw, FIGURE_ROOM].join("\n");
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
         await collectCalls(stills, () =>

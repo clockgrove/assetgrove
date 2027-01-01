@@ -18,6 +18,7 @@ import {
 } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
 import { InputError } from "../errors.ts";
+import { touchedSides } from "../figure-room.ts";
 import { licenseFields } from "../license.ts";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -537,6 +538,16 @@ export async function importSheet(
   let ran: ReturnType<typeof runRecipe>;
   try {
     ran = runRecipe(sheetImportRecipe(slice, options.matte), [sheetItem], { style });
+    if (options.generation) {
+      const problems = ran.items.flatMap(({ raster: image, meta }) => {
+        const { box, frame } = meta as { box: Box; frame: number };
+        const sides = touchedSides(image, box, raster);
+        return sides.length ? [`frame ${frame} touches the sheet edge (${sides.join(", ")})`] : [];
+      });
+      if (problems.length) {
+        throw new SliceError(ran.items.length, slice.count ?? ran.items.length, problems);
+      }
+    }
   } catch (error) {
     // A generated sheet was paid for: keep it and how it was made, so it can be imported by hand.
     if (error instanceof SliceError && options.generation) {

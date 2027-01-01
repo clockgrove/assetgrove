@@ -1,0 +1,88 @@
+import "../fixtures/temporary-cwd.ts";
+import { approveCommand, writeSettings } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { createRaster, decodeImage, encodePng, opaqueBox } from "../../src/image/raster.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { registerFrames } from "../../src/sheet/register.ts";
+import { wholeImageFigure } from "../../src/sheet/slice.ts";
+import { generateVideoCycle, ClipError, clipEdges } from "../../src/sheet/video.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
+import { shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
+
+test("video endpoints share motion room and register at the target height and baseline", {
+  skip: !ffmpegExecutable,
+}, async () => {
+  const world = await syntheticWorld();
+  writeSettings({ audio: { ffmpeg: ffmpegExecutable! } });
+  const { hash, kind, argv } = videoDecodeToolIdentity(ffmpegExecutable!, process.cwd());
+  approveCommand({ hash, kind, argv });
+  const full = createRaster(20, 40);
+  for (let i = 3; i < full.data.length; i += 4) full.data[i] = 255;
+  const send = async (template: string, image = full, last = image) => {
+    await writeFile(join(world.dir, "key-pose.png"), encodePng(image));
+    await writeFile(join(world.dir, "end.png"), encodePng(last));
+    const provider = new ScriptedProvider({
+      image: () => assert.fail(),
+      vision: () => assert.fail(),
+      video: () => ({ video: { mediaType: "video/mp4", bytes: new Uint8Array() }, costUsd: 0.21 }),
+    });
+    await assert.rejects(
+      generateVideoCycle({
+        ...world,
+        spec: { ...shelterSpec, template },
+        specDir: world.dir,
+        routes: defaultRoutes,
+        provider,
+        lastFrame: "end.png",
+        importsDir: join(world.dir, "imports"),
+        capUsd: 5,
+        decode: { gate: { settings: loadSettings() }, projectDir: process.cwd() },
+      }),
+      ClipError,
+    );
+    const call = provider.calls.find((c) => c.kind === "video")!;
+    const { firstFrame, lastFrame, aspectRatio } = call.request;
+    assert.equal(aspectRatio, "16:9");
+    if (image === last) assert.deepEqual(firstFrame.bytes, lastFrame!.bytes);
+    const sent = decodeImage(firstFrame.bytes);
+    const end = decodeImage(lastFrame!.bytes);
+    assert.deepEqual([end.width, end.height], [sent.width, sent.height]);
+    assert.equal(sent.width * 9, sent.height * 16);
+    return sent;
+  };
+  const jump = await send("play");
+  const standing = await send("idle");
+  assert.deepEqual([standing.width, standing.height], [128, 72]);
+  assert.deepEqual([jump.width, jump.height], [192, 108]);
+  const { mask } = wholeImageFigure(jump);
+  for (let i = 0; i < mask.length; i++) jump.data[i * 4 + 3] = mask[i]! * 255;
+  assert.deepEqual(opaqueBox(jump), { x: 86, y: 44, width: 20, height: 40 });
+  const { frames } = registerFrames([jump], {
+    frame: { width: 32, height: 32 },
+    anchor: shelterSpec.anchor!,
+    edges: "crisp",
+  });
+  assert.deepEqual(opaqueBox(frames[0]!.image), { x: 9, y: 1, width: 15, height: 30 });
+  const roomy = createRaster(160, 90);
+  for (let y = 30; y < 70; y++) roomy.data.fill(255, (160 * y + 60) * 4, (160 * y + 80) * 4);
+  const kept = await send("idle", roomy);
+  assert.deepEqual(wholeImageFigure(kept, 0).mask, wholeImageFigure(roomy).mask);
+  const noise = createRaster(512, 512);
+  for (let i = 0; i < noise.data.length; i++) noise.data[i] = (i * 2654435761) >>> 24;
+  assert.ok((await send("idle", full, noise)).height < 512);
+});
+
+test("a decoded figure may come within one pixel of the right edge", () => {
+  const frame = createRaster(12, 12);
+  frame.data.fill(255);
+  frame.data[(5 * 12 + 10) * 4] = 0;
+  assert.deepEqual(clipEdges(frame), []);
+  frame.data[(5 * 12 + 11) * 4] = 0;
+  assert.deepEqual(clipEdges(frame), ["right"]);
+});

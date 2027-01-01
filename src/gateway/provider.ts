@@ -228,6 +228,7 @@ export interface AudioResult extends ProviderResult {
 
 /** One image-to-video generation: the first frame, and the last when the clip must end on it. */
 export interface VideoRequest {
+  aspectRatio?: `${number}:${number}`;
   model: string;
   prompt: string;
   firstFrame: ImageInput;

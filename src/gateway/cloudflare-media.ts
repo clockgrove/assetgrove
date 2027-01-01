@@ -310,7 +310,7 @@ export async function generateVideo(
     first_frame: dataUri(request.firstFrame),
     ...(request.lastFrame && { last_frame: dataUri(request.lastFrame) }),
     duration: request.durationS ?? 5,
-    aspect_ratio: "16:9",
+    aspect_ratio: request.aspectRatio ?? "16:9",
     resolution: "720p",
   });
   return { ...metadata, estimateUsd, video: await output(result, "video", metadata, fetchMedia) };

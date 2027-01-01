@@ -20,6 +20,8 @@ pnpm assetgrove write-families --import .assetgrove/imports/<import> --target ..
 
 Imports are staged under `--imports` (default `.assetgrove/imports`). The sheet prompt of `generate-sheet` states the family's motion template: its beats, a held pose where the template allows little change, and the loop. `--brief <brief.json>` adds the author's brief, checked as `plan` checks one.
 
+For generated animation sheets, the prompt asks for at least 10% of each cell clear on every side. A whole figure may cross an internal grid line. If a figure touches the outside of the sheet, Assetgrove names the frame and side, keeps the sheet and its record, and offers no pick. A one-pixel gap passes this check. The rule does not apply to a sheet you supply.
+
 ## What each step does
 
 1. **Slice.** On a sheet with any pixel below alpha 128, pixels at alpha 128 or more are foreground. Otherwise the background is the median colour of the sheet's border. Figures are connected components; a sharp drop in size separates them from labels and specks. Small components inside a figure's box stay as detached parts; others are dropped.
@@ -210,8 +212,8 @@ pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible .a
 pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible BIBLE.md --profile profile.json --last-frame pip-key.png
 ```
 
-1. **The clip.** One `video` call asks for 5 s from the spec's `keyPose`, else `--first-frame`, else the subject's first lock reference. `--last-frame` sets the end frame. Transparency is flattened onto `#e8e8e8`. The job handle is journalled, so a resumed run collects the same clip.
-2. **Frames.** The developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH) decodes the clip as the tool `video:ffmpeg`, approved once before the clip is paid for ([settings.md](settings.md)). Frames come out 512 px tall.
+1. **The clip.** One `video` call asks for 5 s from the spec's `keyPose`, else `--first-frame`, else the subject's first lock reference. `--last-frame` sets the end frame. Both endpoints share a 16:9 canvas, placement and scale. Transparency is flattened onto `#e8e8e8`. The figure gets at least 20% clear on each side, including above and below. Templates with `contact` other than `all` get at least 40% above. A frame that already fits stays in place. If one endpoint must shrink to fit inline, both shrink together. The job handle is journalled, so a resumed run collects the same clip.
+2. **Frames.** The developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH) decodes the clip as the tool `video:ffmpeg`, approved once before the clip is paid for ([settings.md](settings.md)). Frames come out 512 px tall. Before loop selection, a figure touching any frame edge refuses the clip with the frame number and side. Exit 5 keeps the clip and `clip.json` under `--imports`. Registration fits the figure to the target frame and anchor, excluding the added room.
 3. **The loop.** One loop is the shortest stretch of at least `frames.count` frames that leaves the first pose and returns. With `--last-frame`, it is the whole clip less that frame. `frames.count` frames are taken evenly over it. A template with `loop: false` takes them over the whole clip, both ends included.
 4. **Import.** The frames are laid out as a grid sheet and imported as a generated sheet.
 
@@ -271,6 +273,8 @@ Every hand-off into a game is commercial use of a modified copy. Reference use i
 A card whose origin does not parse fails `origin-terms`. Provider output grants still apply to every call.
 
 ## Draw a set of pieces
+
+The prompt asks for at least 10% clear on every side of each piece. A piece touching its cell edge is excluded from picks and can be redrawn in the repair pass. The report lists the cell, sides and saved sheet path under `unrecognised`.
 
 Give `pieces.json` distinct subjects and states. Use lowercase letters, digits and single hyphens, up to 48 characters per name and 256 pieces total.
 

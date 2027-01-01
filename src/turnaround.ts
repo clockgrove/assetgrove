@@ -26,6 +26,7 @@ import {
 } from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
+import { CELL_MARGIN, FIGURE_ROOM, touchedSides } from "./figure-room.ts";
 import type { PlannedCall } from "./generators/generator.ts";
 import type { DecisionQuestion, GenerationProvider } from "./gateway/provider.ts";
 import { readSourceImage, sourceRecord } from "./image/region.ts";
@@ -149,9 +150,6 @@ export function layoutViews(layout: Pick<TurnaroundLayout, "views"> | undefined)
   return layout?.views ?? [...TURNAROUND_VIEWS];
 }
 
-/** The share of a cell's width and of its height kept clear on each side of a figure. */
-export const CELL_MARGIN = 0.1;
-
 const WIDE = 1.25;
 const TALL = 0.8;
 
@@ -268,7 +266,6 @@ export function turnaroundPrompt(
   const kind = subjectKind(bible, subject);
   const layout = turnaroundLayout(entry?.bounds);
   const views = layoutViews(layout);
-  const percent = Math.round(CELL_MARGIN * 100);
   const shape = cellShape(layout, options.routeSize);
   const geometry = cellGeometry(layout, options.routeSize, options.tiered);
   const grid =
@@ -287,7 +284,7 @@ export function turnaroundPrompt(
     `Draw one sheet of ${grid}, holding ${views.length === 3 ? "three" : "four"} views of the subject in reading order (${order}): ${views.join(", ")}.${views.includes("side") ? " The side view shows the subject's own left side, in profile." : ""}`,
     ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
     ...(geometry ? [geometry] : []),
-    `The same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least ${percent}% of the cell's width clear on its left and right and ${percent}% of its height clear above and below the figure, never touching or crossed by the cell's edge.`,
+    `The same subject in every cell: identical design, colours, proportions and scale. ${FIGURE_ROOM}`,
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
     ...(bible.notes ?? [])
@@ -505,31 +502,6 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
   return photos;
 }
 
-function touchesCellEdge(
-  mask: Uint8Array,
-  box: { x: number; y: number; width: number },
-  cell: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  },
-): boolean {
-  for (let p = 0; p < mask.length; p++) {
-    if (!mask[p]) continue;
-    const x = box.x + (p % box.width);
-    const y = box.y + Math.floor(p / box.width);
-    if (
-      x === cell.x ||
-      y === cell.y ||
-      x === cell.x + cell.width - 1 ||
-      y === cell.y + cell.height - 1
-    )
-      return true;
-  }
-  return false;
-}
-
 /** Each view's cell of a sheet as drawn, cut on the layout's exact grid. */
 export function turnaroundCells(
   sheet: Raster,
@@ -592,8 +564,15 @@ export function cutTurnaround(
     }
     const matted = matteFigure(figure, style);
     views[view] = matted.image;
-    if (touchesCellEdge(figure.mask, figure.box, figure.cell.box)) {
-      reasons.push(fail(`the ${view} figure touches its cell's edge`));
+    const { box, cell, mask } = figure;
+    const sides = touchedSides(
+      figure.crop,
+      { ...box, x: box.x - cell.box.x, y: box.y - cell.box.y },
+      cell.box,
+      (offset) => !!mask[offset / 4],
+    );
+    if (sides.length) {
+      reasons.push(fail(`the ${view} figure touches its cell's edge (${sides.join(", ")})`));
       return;
     }
     reasons.push({

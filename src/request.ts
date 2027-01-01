@@ -8,6 +8,7 @@ import { checkPixelCount, checkStripSize, imageSize } from "./image/size.ts";
 import { sentImage } from "./image/sent.ts";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
+import { FIGURE_ROOM } from "./figure-room.ts";
 import { lfsPullCommand } from "./library/lfs.ts";
 import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
@@ -370,7 +371,7 @@ export function buildStillPrompt(
     subjectLine(spec, bible),
     pose,
     ...lettering(spec),
-    ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
+    ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : refs.composition ? [] : [FIGURE_ROOM]),
     ...(grid.unsized === true
       ? []
       : grid.artHeight === undefined
@@ -529,11 +530,7 @@ export function stillLayout(
           ? [COMPOSITION_FRAME_LINE]
           : refs.fullFrame === true
             ? []
-            : [
-                refs.ground
-                  ? "One whole subject, uncropped and centred."
-                  : "One whole subject, uncropped and centred, on a plain background.",
-              ]),
+            : [FIGURE_ROOM, ...(refs.ground ? [] : ["Use a plain background."])]),
         ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
         ...(grid.unsized === true
           ? []

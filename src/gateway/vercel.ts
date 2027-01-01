@@ -482,6 +482,7 @@ export class VercelGateway implements GenerationProvider {
           : []),
       ],
       generateAudio: false,
+      ...(req.aspectRatio && { aspectRatio: req.aspectRatio }),
       ...(req.durationS !== undefined && { duration: req.durationS }),
       ...(req.seed !== undefined && { seed: req.seed }),
       ...(req.providerOptions !== undefined && {
