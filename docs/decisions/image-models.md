@@ -56,7 +56,7 @@ Unknown prompt sizes count 8,192 bytes. A call settling above its reservation st
 
 ## Nano Banana 3 at low thinking is the default for lookdev and turnaround
 
-`lookdev` and `turnaround` run on `google/gemini-nano-banana-3` at 1024x1024 with `thinkingLevel: "low"` (`LOW_THINKING` in `src/routes.ts`). Each ran on 12 neutral subjects, scored by `lookdev-marking` and by `turnaround-subject` with the turnaround's other checks, judged with the one-step margin. $8.032 went through the bench cap and ledger ([README](../../bench/nb3-lookdev-turnaround/README.md)). Cells give passes, cost per pass and mean time per call:
+`lookdev` and `turnaround` run on `google/gemini-nano-banana-3` with `thinkingLevel: "low"` (`LOW_THINKING` in `src/routes.ts`). Lookdev uses 1024x1024 and [turnaround](turnaround.md) defaults to 2K. The benchmark ran each at 1024x1024 on 12 neutral subjects, scored by `lookdev-marking` and by `turnaround-subject` with the turnaround's other checks, judged with the one-step margin. $8.032 went through the bench cap and ledger ([README](../../bench/nb3-lookdev-turnaround/README.md)). Cells give passes, cost per pass and mean time per call:
 
 | Operation    | gpt-image-2         | Nano Banana 3       | Nano Banana 3, low  |
 | ------------ | ------------------- | ------------------- | ------------------- |

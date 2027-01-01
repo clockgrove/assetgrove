@@ -111,7 +111,14 @@ test("settings show prices each Nano Banana 3 default at its size tier, with its
     0.114048,
     listed[1],
   ]);
-  assert.deepEqual(at("turnaround"), [NB3, "1024x1024 image", 0.0336, "1024x1024", ...listed]);
+  assert.deepEqual(at("turnaround"), [
+    NB3,
+    "2048x2048 image",
+    0.0504,
+    "2048x2048",
+    0.147648,
+    listed[1],
+  ]);
   assert.deepEqual([pick("still")["quality"], pick("still")["references"]], [null, 0]);
 });
 
@@ -172,7 +179,7 @@ test("with no route settings, lookdev and turnaround run on Nano Banana 3 at low
   for (const c of sheets)
     assert.deepEqual(
       [c["model"], c["thinkingLevel"], c["estimatedCostUsd"]],
-      [NB3, "low", 0.130848],
+      [NB3, "low", 0.147648],
     );
 });
 
@@ -215,10 +222,10 @@ test("a Gemini 3 Pro Image route set for lookdev or turnaround keeps its own bou
   assert.equal(restyle.estimatedCostUsd, 0.231296);
   // A restyle's 4 images: the route's bound.
   assert.equal(imageCallEstimateUsd(restyle, 4), 0.231296);
-  // A wide sheet: the bound scaled by its pixels.
+  // The explicit 1K tier keeps the wide subject's 3:2 ratio.
   const wide = turnaroundRoute(at("turnaround"), { size: "1536x1024" });
-  assert.equal(round(wide.estimatedCostUsd), 0.346944);
-  // Nano Banana 3 at the same size and references: its own forecast.
+  assert.deepEqual([wide.size, round(wide.estimatedCostUsd)], ["768x512", 0.231296]);
+  // Nano Banana 3 at the wide size and references: its own forecast.
   assert.equal(round(imageCallEstimateUsd(defaultRoutes["lookdev"]!, 4)), 0.114048);
   assert.equal(
     round(turnaroundRoute(defaultRoutes["turnaround"]!, { size: "1536x1024" }).estimatedCostUsd),

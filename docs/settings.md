@@ -231,7 +231,7 @@ Repeat for any other missing routes, then retry the same `pick`. This records yo
 
 ### Route options
 
-- `size`: the image size asked for (`still`, `sheet`, `lookdev`, `turnaround`). `<width>x<height>`, e.g. `"1536x1024"`. Core default: `sheet` 1536x1024, `edit` none, else 1024x1024.
+- `size`: the image size asked for (`still`, `sheet`, `lookdev`, `turnaround`). `<width>x<height>`, e.g. `"1536x1024"`. Core defaults are 1536x1024 for `sheet`, no size for `edit` and 1024x1024 for stills and lookdev. [Turnaround](turnaround.md#proportions-and-the-sheets-layout) uses 2K on tiered models unless the turnaround route sets a tier through `size` or, when absent, `providerOptions`. Bounds still choose the ratio.
 - `supportsSeed`: whether a seed is sent and recorded. `true` or `false`. Core default: `true` on the Stable Audio models.
 - `forward`: the axis the `model3d` route's models face. Assetgrove turns each to the profile's `model3d.forward`. `"+x"`, `"-x"`, `"+z"` or `"-z"`; unset means `"+z"`. Core default: `"+x"` (Tripo).
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.

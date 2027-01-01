@@ -81,7 +81,7 @@ export function sendsMask(model: string, references: number, mask: boolean): boo
  * A setting a route's own `providerOptions.google` image entry asks for: from the form the
  * model reads first, else from the other form, which the call moves into the model's form.
  */
-function ownImageOption(
+export function ownImageOption(
   modelId: string,
   own: Readonly<Record<string, Record<string, unknown>>> | undefined,
   key: "imageSize" | "aspectRatio",

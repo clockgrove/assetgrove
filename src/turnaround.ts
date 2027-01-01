@@ -40,12 +40,8 @@ import type { Raster } from "./image/raster.ts";
 import { writeAtomic } from "./library/write.ts";
 import type { ReferenceView } from "./model3d/views.ts";
 import { groundLine, referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
-import {
-  imageCallEstimateUsd,
-  tierForecast,
-  TURNAROUND_OPERATION,
-  TURNAROUND_SUBJECT_OPERATION,
-} from "./routes.ts";
+import { languageImageSettings } from "./image-model.ts";
+import { TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION } from "./routes.ts";
 import { currentRunScope } from "./runs/journal.ts";
 import type { Route, Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
@@ -188,7 +184,16 @@ export function isFlatSubject(bounds: SubjectBounds): boolean {
  * three-quarter and back views, stacked in one column when it is at least as wide as tall, else
  * side by side.
  */
-export function turnaroundLayout(bounds: SubjectBounds | undefined): TurnaroundLayout {
+export function turnaroundLayout(
+  bounds: SubjectBounds | undefined,
+  route?: Route,
+): TurnaroundLayout {
+  const layout = subjectLayout(bounds);
+  if (layout.size && route?.imageModel) layout.size = sheetSize(route, layout.size);
+  return layout;
+}
+
+function subjectLayout(bounds: SubjectBounds | undefined): TurnaroundLayout {
   if (bounds !== undefined && isFlatSubject(bounds)) {
     const views: TurnaroundView[] = ["front", "three-quarter", "back"];
     return bounds.widthM >= bounds.heightM
@@ -274,12 +279,17 @@ export function turnaroundPrompt(
   candidate: number,
   count: number,
   photoCount: number,
-  options: { routeSize?: string; tiered?: boolean; ground?: string } = {},
+  options: {
+    layout?: TurnaroundLayout;
+    routeSize?: string;
+    tiered?: boolean;
+    ground?: string;
+  } = {},
 ): string {
   const entry = bible.subjects?.[subject];
   const description = entry?.description;
   const kind = subjectKind(bible, subject);
-  const layout = turnaroundLayout(entry?.bounds);
+  const layout = options.layout ?? turnaroundLayout(entry?.bounds);
   const views = layoutViews(layout);
   const shape = cellShape(layout, options.routeSize);
   const geometry = cellGeometry(layout, options.routeSize, options.tiered);
@@ -315,23 +325,39 @@ function pixels(size: string | undefined): number | undefined {
   return match ? Number(match[1]) * Number(match[2]) : undefined;
 }
 
+function sheetSize(route: Route, size: string): string {
+  if (!route.imageModel) return size;
+  const sent = languageImageSettings(
+    route.model,
+    route.imageModel,
+    route.size,
+    route.providerOptions,
+  );
+  if ("refused" in sent) return size;
+  const tier = route.imageModel.sizeTiers.find((t) => t.tier === sent.settings.imageSize);
+  if (!tier) return size;
+  // Preserve the layout's ratio. A 3:2 or 2:3 rectangle uses 3/8 of the tier's
+  // square area, above the next smaller tier's 1/4 and within this tier.
+  const edge = tier.edgePx;
+  const [width, height] = size.split("x").map(Number) as [number, number];
+  if (width === height) return `${edge}x${edge}`;
+  const long = (3 * edge) / 4;
+  const short = edge / 2;
+  return width > height ? `${long}x${short}` : `${short}x${long}`;
+}
+
 /**
- * The turnaround route a layout asks for: at the layout's size, where it has one, with the
- * route's cost bound raised by the size's pixel count over the route's own size (never lowered),
- * so a 1536x1024 sheet is reserved and capped above a 1024x1024 one.
+ * A bounded layout changes the ratio within the route's reserved tier.
+ * Exact-pixel routes scale by area.
  */
 export function turnaroundRoute<R extends Route>(
   route: R,
   layout: Pick<TurnaroundLayout, "size"> | undefined,
 ): R {
-  const size = layout?.size;
-  if (size === undefined || size === route.size) return route;
-  // Nano Banana 3 is priced by its size tier: its worst case at the new size.
-  if (route.imageModel !== undefined && tierForecast(route)) {
-    const sized = { ...route, size };
-    const worst = imageCallEstimateUsd(sized, route.imageModel.maxReferences);
-    return { ...sized, estimatedCostUsd: Math.max(route.estimatedCostUsd, worst) };
-  }
+  if (!layout?.size) return route;
+  const size = sheetSize(route, layout.size);
+  if (size === route.size) return route;
+  if (route.imageModel) return { ...route, size };
   const asked = pixels(size);
   const own = pixels(route.size);
   const scale = asked !== undefined && own !== undefined && asked > own ? asked / own : 1;
@@ -662,11 +688,9 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
   requireSubject(subject);
   const style = resolveStyle(profile.style, bible.palette);
   const entry = bible.subjects?.[subject];
-  const layout = turnaroundLayout(entry?.bounds);
-  const plan = planTurnaround(routes, candidates, layout);
-  // The layout's size, where the subject declares its bounds, is asked for on this run's route,
-  // with its cost bound raised to match, so the reservation and each call's ceiling are the size's.
   const route = routes[TURNAROUND_OPERATION];
+  const layout = turnaroundLayout(entry?.bounds, route);
+  const plan = planTurnaround(routes, candidates, layout);
   const runRoutes: Routes =
     route !== undefined
       ? { ...routes, [TURNAROUND_OPERATION]: turnaroundRoute(route, layout) }
@@ -728,6 +752,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         ...(runRoutes[TURNAROUND_OPERATION]?.size !== undefined && {
           routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
+        layout,
         ground,
         tiered: runRoutes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       });

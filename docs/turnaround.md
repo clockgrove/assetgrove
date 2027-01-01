@@ -41,21 +41,23 @@ Each call asks for one sheet of the views in reading order: front, three-quarter
 
 ## Proportions and the sheet's layout
 
+On models with size tiers, the sheet uses **2K** at every ratio, including a square sheet with no bounds. On `routes.turnaround`, `size` selects the tier, or `providerOptions` can set it when `size` is absent. Bounds choose the ratio. Without bounds the route's ratio applies. The model chooses the pixel dimensions at that tier. The table gives pixel sizes for models that accept exact dimensions.
+
 The cells take the subject's declared shape from `subjects.<subject>.bounds` (or `identities.<subject>.bounds`): `widthM`, `heightM` and `depthM`. The ratio is the wider of width and depth over height:
 
-| Width (or depth) over height | Sheet                      | Cells                 |
+| Width (or depth) over height | Exact-pixel sheet          | Cells                 |
 | ---------------------------- | -------------------------- | --------------------- |
 | no `bounds`                  | 2 x 2, at the route's size | the route's shape     |
 | 0.8 or less (tall)           | 2 x 2, 1024x1536           | 2:3, taller than wide |
 | above 0.8, under 1.25        | 2 x 2, 1024x1024           | square                |
 | 1.25 or more (wide)          | 2 x 2, 1536x1024           | 3:2, wider than tall  |
 
-The prompt states the grid, the cell's shape and a clear margin of 10% of the cell on every side, and, when the size is known, each cell's pixel size and borders.
+The prompt states the grid, the cell's shape and a clear margin of 10% of the cell on every side, and the borders as shares of the sheet on tiered models. With exact dimensions it gives pixel sizes and borders.
 
 **Flat subjects.** A subject is flat when its depth is under a tenth of its width, so its side view would be an edge-on line. A flat subject's sheet holds three views (front, three-quarter, back):
 
-- one column of 3 at 1024x1536 (2:1 cells) when it is at least as wide as tall;
-- else one row of 3 at 1536x1024 (1:2 cells).
+- one column of 3 at 2:3 (2:1 cells) when it is at least as wide as tall;
+- else one row of 3 at 3:2 (1:2 cells).
 
 Its run, checks and pick use those three. `turnaround.json`'s `layout` lists the `views` it holds; a layout without `views` holds all four.
 
