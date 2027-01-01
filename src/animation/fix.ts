@@ -366,9 +366,14 @@ export function fixBaseProvenance(
   return value as Provenance;
 }
 
-export async function fixFrame(
-  options: FixFrameOptions,
-): Promise<{ strip: Raster; frame: Raster; provenance: FixedProvenance; fix: FrameFix }> {
+export async function fixFrame(options: FixFrameOptions): Promise<{
+  strip: Raster;
+  frame: Raster;
+  provenance: FixedProvenance;
+  fix: FrameFix;
+  /** Where a masked repair still meets the edge the frame met before. */
+  edge?: Reason;
+}> {
   const { style, call, index } = options;
   const now = options.now ?? (() => new Date());
   const frames = splitStrip(options.strip, options.frame);
@@ -496,7 +501,7 @@ export async function fixFrame(
     );
     steps.push(styled.step);
     const fixed = spliceMasked(bad, (styled.items[0] as ImageItem).raster, options.mask);
-    return finishFix(options, {
+    const done = finishFix(options, {
       frames,
       bad,
       fixed,
@@ -508,6 +513,7 @@ export async function fixFrame(
       steps,
       mask: { path: maskRef.path, sha256: maskRef.sha256 },
     });
+    return { ...done, ...(edge && { edge }) };
   }
   let item: ImageItem = {
     name: "fixed-frame",

@@ -233,11 +233,13 @@ test("an edit cut off before fitting is filtered", async () => {
   assert.equal(run.rejections?.[0]?.reasons.find((r) => r.check === "figure-edge")?.passed, false);
 });
 
-async function repair(strip = walkStrip(), mask = false, inset = false) {
+async function repair(strip = walkStrip(), mask = false, inset = false, asked?: string) {
   const spec = { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" };
   const p = await project(spec, strip);
   const { path } = await script(p.dir, { mask, inset });
-  const region = [inset ? "0,0,32,32 frame 3 : repair feet" : "0,0,16,16 frame 3 : lift"];
+  const region = [
+    asked ?? (inset ? "0,0,32,32 frame 3 : repair feet" : "0,0,16,16 frame 3 : lift"),
+  ];
   const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
   return inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
 }
@@ -280,10 +282,24 @@ test("an edit answers for its region's edge, or for a side the picture did not m
         const made = offered ? run.candidates[0] : run.rejections?.[0];
         const edge = made?.reasons.find((r) => r.check === "figure-edge");
         if (mask && offered) assert.equal(edge, undefined, label);
-        else if (offered) assert.match(edge?.reason ?? "", /\(bottom\), as the picture/, label);
-        else
+        else if (offered) {
+          assert.match(edge?.reason ?? "", /\(bottom\), as the picture/, label);
+          assert.ok(done.human?.includes(edge!.reason), label);
+        } else
           assert.match(edge?.reason ?? "", beside === "arm" ? /\(right\)/ : /\(bottom\)\. /, label);
       }
+});
+
+test("a masked repair of a frame already cut off is offered with a note", async () => {
+  const strip = walkStrip();
+  for (let x = 64; x < 74; x++) setPixel(strip, x, 5, [60, 90, 140, 255]);
+  const done = await repair(strip, true, true, "0,1,32,31 frame 3 : thicken the arm");
+  assert.equal(done.exitCode, 0, done.error?.message);
+  const [candidate] = (await readRun(done.fields["runDir"] as string)).candidates;
+  const edge = candidate?.reasons.find((r) => r.check === "figure-edge");
+  assert.equal(edge?.passed, true);
+  assert.match(edge.reason, /\(left\), as the picture/);
+  assert.ok(done.human?.includes(edge.reason));
 });
 
 test("a frame repair touching the edge is rejected before registration", async () => {
