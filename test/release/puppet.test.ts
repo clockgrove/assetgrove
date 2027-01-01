@@ -5,7 +5,6 @@ import { runCommand } from "../../src/commands/runner.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { drawing } from "../fixtures/puppet-script.ts";
-import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
 import {
   readDigitalSourceType,
@@ -13,7 +12,7 @@ import {
   readMarkedCallsSha256,
 } from "../../src/metadata.ts";
 import { callsSha256 } from "../../src/library/canonical.ts";
-import { approve, writeSettings } from "../fixtures/env.ts";
+import { writeSettings } from "../fixtures/env.ts";
 import { Client } from "@modelcontextprotocol/client";
 import assert from "node:assert/strict";
 import { readFile, writeFile, rm } from "node:fs/promises";
@@ -21,41 +20,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
-import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { puppetFixture } from "../fixtures/puppet.ts";
 
-async function setup() {
-  const w = await syntheticWorld();
-  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(false));
-  const bible = await syntheticBibleMd(w, (b) => {
-    b.identities.fern = {
-      approved: true,
-      version: "1",
-      turnaround: "refs/fern-turnaround.png",
-      references: ["refs/fern-sheet.png"],
-      signatureFeatures: ["scarf"],
-      proportions: "two heads tall",
-      palette: ["#c86432"],
-    };
-    b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
-  });
-  const profile = join(w.dir, "profile.json");
-  await writeFile(profile, JSON.stringify({ ...w.profile, style: { color: { rule: "palette" } } }));
-  const providerScript = fileURLToPath(new URL("../fixtures/puppet-script.ts", import.meta.url));
-  approve(providerScript);
-  const args = { subject: "fern", profile, bible, held: "cup", runs: w.runsDir };
-  async function run(...argv: string[]) {
-    const r = await cli([...argv, "--json"]);
-    assert.equal(r.code, 0, r.stderr + r.stdout.slice(0, 500));
-    return JSON.parse(r.stdout);
-  }
-  const command = [
-    "puppet",
-    "--provider-script",
-    providerScript,
-    ...Object.entries(args).flatMap(([key, v]) => ["--" + key, v]),
-  ];
-  return { w, args, run, command, providerScript };
-}
+const setup = () => puppetFixture(false, "", true);
 
 test("people labelled left face right and bend both knees forward at every tenth of the walk", async () => {
   for (const view of ["approved", "open"]) {

@@ -1,49 +1,17 @@
-import { drawing } from "../fixtures/puppet-script.ts";
-import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
-import { approve, ledgerPath, useAttended, useHeadless } from "../fixtures/env.ts";
+import { ledgerPath, useAttended, useHeadless } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import animal from "../fixtures/animal-script.ts";
 import { createRaster, decodePng } from "../../src/image/raster.ts";
 import { animalPrompt, consensus, readPins } from "../../src/puppet/stage.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { puppetFixture } from "../fixtures/puppet.ts";
 
 test("quadruped forecasts and stages eight parts with two independent pin readings", async () => {
-  const w = await syntheticWorld();
-  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(true));
-  const bible = await syntheticBibleMd(w, (b) => {
-    b.identities.fern = {
-      approved: true,
-      version: "1",
-      turnaround: "refs/fern-turnaround.png",
-      references: ["refs/fern-sheet.png"],
-      signatureFeatures: ["scarf"],
-      proportions: "two heads tall",
-      palette: ["#c86432"],
-    };
-    b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
-  });
-  const profile = join(w.dir, "profile.json");
-  await writeFile(profile, JSON.stringify(w.profile));
-  const providerScript = fileURLToPath(new URL("../fixtures/animal-script.ts", import.meta.url));
-  approve(providerScript);
-  const args = { subject: "fern", profile, bible, runs: w.runsDir };
-  async function run(...argv: string[]) {
-    const r = await cli([...argv, "--json"]);
-    assert.equal(r.code, 0, r.stderr + r.stdout.slice(0, 500));
-    return JSON.parse(r.stdout);
-  }
-  const command = [
-    "puppet",
-    "--quadruped",
-    "--provider-script",
-    providerScript,
-    ...Object.entries(args).flatMap(([key, v]) => ["--" + key, v]),
-  ];
+  const { w, run, command } = await puppetFixture(true);
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
   const gemini = ((Buffer.byteLength(animalPrompt) + 3 * 1120) * 1.5 + 16000 * 7.5) / 1e6;

@@ -52,6 +52,7 @@ import {
   ROUND_PROPERTY,
   RUNS_PROPERTY,
 } from "../runs/plan.ts";
+import { currentRunScope } from "../runs/journal.ts";
 import { ledgerFor, SpendLimitError } from "../spend.ts";
 import { resolveStyle } from "../style.ts";
 import type { CallRecord } from "../types.ts";
@@ -353,6 +354,7 @@ export const puppetCommand = defineCommand<Args>({
       "puppet edits, checks and joint readings",
     );
     const calls: CallRecord[] = [];
+    const saved = Array.from(currentRunScope()?.journal?.entries() ?? []);
     const caller = new Caller({
       provider: providers,
       budget,
@@ -397,9 +399,37 @@ export const puppetCommand = defineCommand<Args>({
         edits[key] = decodeImage(bytes);
       }
     }
-    function shortfall(needed: number) {
-      if (budget.spentUsd + needed > capUsd + 1e-9) return "the run cap";
-      // Budget.check discounts journaled work. These are only the calls still ahead.
+    function shortfall(edits: { prompt: string }[], checks: typeof questions) {
+      // A recheck repeats the inspection prompt. Remove the answers already
+      // collected before matching the remaining occurrences in this run.
+      const pending = saved.slice();
+      for (const call of calls) {
+        const index = pending.findIndex(
+          ({ record }) =>
+            record.operation === call.operation &&
+            record.prompt === call.prompt &&
+            record.requestId === call.requestId,
+        );
+        if (index >= 0) pending.splice(index, 1);
+      }
+      let needed = 0;
+      let replay = 0;
+      function include(operation: string, prompt: string, estimate: number) {
+        const answer = pending.find(
+          ({ record }) => record.operation === operation && record.prompt === prompt,
+        );
+        if (answer) {
+          replay += answer.record.costUsd ?? 0;
+          if (operation === "edit" || operation === "puppet-clean") return;
+          const result = answer.result as { text: string; finishReason?: string };
+          if (result.finishReason !== "length" && validPins(result.text, animal)) return;
+        }
+        needed += estimate;
+      }
+      for (const edit of edits) include("edit", edit.prompt, editCost);
+      for (const check of checks) include("puppet-clean", check.prompt, checkCost);
+      for (const reader of readers) include(reader.operation, question, reader.estimatedCostUsd);
+      if (budget.spentUsd + replay + needed > capUsd + 1e-9) return "the run cap";
       try {
         budget.ledger?.check(needed, "puppet edits, checks and joint readings");
       } catch (error) {
@@ -412,13 +442,9 @@ export const puppetCommand = defineCommand<Args>({
       await liftFromView(keys.map((key, i) => ({ key, prompt: prompts[i]! })));
       const group = splitGroup(raster, edits.group, style, animal, background);
       const missing = singles.filter(({ key }) => !group[key]);
-      if (missing.length) {
-        const needed =
-          missing.length * editCost + questions.length * checkCost + forecastOf(readers);
-        if (!shortfall(needed)) {
-          await liftFromView(missing);
-          prompts.push(...missing.map((s) => s.prompt));
-        }
+      if (missing.length && !shortfall(missing, questions)) {
+        await liftFromView(missing);
+        prompts.push(...missing.map((s) => s.prompt));
       }
       return lift(raster, edits, style, animal, background, group);
     }
@@ -451,15 +477,14 @@ export const puppetCommand = defineCommand<Args>({
       const checks = checksFor(part);
       if (!checks.some((q) => findings.includes(q.finding))) continue;
       // Keep room for all inspections and both pin readings even if this edit fails.
-      const needed = editCost + checks.length * checkCost + forecastOf(readers);
-      const limit = shortfall(needed);
+      const prompt = correct(part, findings);
+      const limit = shortfall([{ prompt }], checks);
       if (limit) {
         notices.push(
           `Skipped correction of ${part} because ${limit} leaves too little for the edit, checks and pin readings.`,
         );
         continue;
       }
-      const prompt = correct(part, findings);
       const source = pinImage(flattenOnMatte(raw[part]!, background.rgb), part);
       const reply = await collectCalls(calls, () =>
         collectOutputMismatches(() =>

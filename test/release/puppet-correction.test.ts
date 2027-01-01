@@ -1,44 +1,24 @@
 import "../fixtures/command-directory.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { decodePng, encodePng } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
-import { cli } from "../../src/testing/cli.ts";
-import { approve, writeSettings, ledgerPath } from "../fixtures/env.ts";
+import { writeSettings, ledgerPath } from "../fixtures/env.ts";
 import { drawing } from "../fixtures/puppet-script.ts";
-import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { puppetFixture } from "../fixtures/puppet.ts";
+
+function requiredCost(calls: { optional?: boolean; estimatedCostUsd: number }[]) {
+  return calls.filter((c) => !c.optional).reduce((sum, c) => sum + c.estimatedCostUsd, 0);
+}
 
 async function setup(model: string, edit = "paint", workItemUsd?: number) {
   const animal = model === "stumps" || model === "clean";
-  const w = await syntheticWorld();
-  await writeFile(
-    join(w.bibleDir, "refs/fern-sheet.png"),
-    drawing(animal, "approved", edit === "short" || edit === "rear" ? edit : ""),
+  const { run, command } = await puppetFixture(
+    animal,
+    ["short", "rear"].includes(edit) ? edit : "",
   );
-  const bible = await syntheticBibleMd(w, (b) => {
-    b.identities.fern = {
-      approved: true,
-      version: "1",
-      turnaround: "refs/fern-turnaround.png",
-      references: ["refs/fern-sheet.png"],
-      signatureFeatures: ["scarf"],
-      proportions: "two heads tall",
-      palette: ["#c86432"],
-    };
-    b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
-  });
-  const profile = join(w.dir, "profile.json");
-  await writeFile(profile, JSON.stringify(w.profile));
-  const script = fileURLToPath(
-    new URL(
-      animal ? "../fixtures/animal-script.ts" : "../fixtures/puppet-script.ts",
-      import.meta.url,
-    ),
-  );
-  approve(script);
   writeSettings({
     ...(workItemUsd && { caps: { workItemUsd } }),
     routes: {
@@ -47,24 +27,7 @@ async function setup(model: string, edit = "paint", workItemUsd?: number) {
     },
   });
   return async (...extra: string[]) => {
-    const result = await cli([
-      "puppet",
-      "--subject",
-      "fern",
-      "--bible",
-      bible,
-      "--profile",
-      profile,
-      "--runs",
-      w.runsDir,
-      "--provider-script",
-      script,
-      ...(animal ? ["--quadruped"] : []),
-      ...extra,
-      "--json",
-    ]);
-    assert.equal(result.code, 0, result.stderr + result.stdout.slice(0, 450));
-    const fields = JSON.parse(result.stdout);
+    const fields = await run(...command, ...extra);
     if (fields.plan) return fields;
     return {
       ...fields,
@@ -165,9 +128,7 @@ for (const animal of [true, false]) {
   test(`joined ${animal ? "animal" : "person"} parts get individual lifts before corrections`, async () => {
     const run = await setup(animal ? "stumps" : "arm", "joined");
     const { plan } = await run("--dry-run");
-    const mandatory = plan.perCall
-      .filter((c: { optional?: boolean }) => !c.optional)
-      .reduce((sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd, 0);
+    const mandatory = requiredCost(plan.perCall);
     const { state } = await run("--cap", String(mandatory + 0.2));
     const keys = animal ? ["head", "arm"] : ["head", "thigh"];
     for (const key of keys)
@@ -200,9 +161,7 @@ test("optional calls are priced and skipped under a tight cap", async () => {
   const optional = plan.perCall.filter((c: { optional?: boolean }) => c.optional);
   assert.equal(optional.length, 11);
   assert.equal(jobs.filter((j: { optional?: boolean }) => j.optional).length, 11);
-  const mandatory = plan.perCall
-    .filter((c: { optional?: boolean }) => !c.optional)
-    .reduce((sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd, 0);
+  const mandatory = requiredCost(plan.perCall);
   assert.ok(Math.abs(forecastUsd - mandatory - 0.65) < 1e-9);
   const stage = await run("--cap", String(mandatory));
   assert.ok(Math.abs(stage.spentUsd - mandatory) < 1e-9);
@@ -229,4 +188,37 @@ test("rear edge hind leg beside a separate tail needs no extra edit", async () =
   const { state } = await run();
   const edits = state.provenance.calls.filter((c: { operation: string }) => c.operation === "edit");
   assert.equal(edits.length, 3);
+});
+
+test("hanging tails stage at the mandatory cap without separate lifts", async () => {
+  for (const edit of ["tail78", "tail85"]) {
+    const run = await setup("clean", edit);
+    const { plan } = await run("--dry-run");
+    const mandatory = requiredCost(plan.perCall);
+    const { state } = await run("--cap", String(mandatory));
+    assert.equal(state.paintHashes.tail, sha256(drawing(true, "tail", edit)));
+    assert.equal(
+      state.provenance.calls.filter((c: { operation: string }) => c.operation === "edit").length,
+      3,
+    );
+  }
+});
+
+test("a spare standing leg cannot displace the tail", async () => {
+  const run = await setup("clean", "spare");
+  const { state } = await run();
+  assert.equal(state.paintHashes.tail, sha256(drawing(true, "tail")));
+});
+
+test("journaled separate lifts and corrections survive a tight ledger on resume", async () => {
+  const run = await setup("stumps", "joined", 0.86);
+  const args = ["--work-item", "resume"];
+  const { runDir, state } = await run(...args);
+  assert.equal(state.provenance.corrections.length, 1);
+  const ledger = await readFile(ledgerPath, "utf8");
+  for (const file of ["state.json", "run.json", "puppet.json"]) await rm(join(runDir, file));
+  const resumed = await run(...args);
+  assert.deepEqual(resumed.state.paintHashes, state.paintHashes);
+  assert.deepEqual(resumed.state.provenance.corrections, state.provenance.corrections);
+  assert.equal(await readFile(ledgerPath, "utf8"), ledger);
 });

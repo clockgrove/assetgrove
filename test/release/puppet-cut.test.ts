@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodePng, createRaster, getPixel, setPixel, opaqueBox } from "../../src/image/raster.ts";
-import { correctedPaint, frame, finish, lift, isolated, liftKey } from "../../src/puppet/cut.ts";
+import {
+  splitGroup,
+  correctedPaint,
+  frame,
+  finish,
+  lift,
+  isolated,
+  liftKey,
+} from "../../src/puppet/cut.ts";
 import { resolveStyle } from "../../src/style.ts";
 
 function paint() {
@@ -159,4 +167,18 @@ test("transparent and flat edits lose key islands and spill without losing a gre
     const [r, g, b, a] = getPixel(clean, 10, 16);
     assert.ok(g <= Math.max(r, b) + 1 && a > 0 && a < 255);
   }
+});
+
+test("a second standing leg larger than a person's head cannot replace it", () => {
+  const group = createRaster(40, 60);
+  for (const [left, top, right, bottom] of [
+    [15, 5, 25, 15],
+    [10, 25, 19, 55],
+    [22, 30, 29, 53],
+  ] as const)
+    for (let y = top; y < bottom; y++)
+      for (let x = left; x < right; x++) setPixel(group, x, y, [80, 120, 180, 255]);
+  const { head, thigh } = splitGroup(paint(), group, style, false);
+  assert.equal(opaqueBox(head!)?.y, 5);
+  assert.equal(opaqueBox(thigh!)?.x, 10);
 });

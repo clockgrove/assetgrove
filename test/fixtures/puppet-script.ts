@@ -27,6 +27,9 @@ export function drawing(animal = false, key = "approved", edit = "") {
   if (key === "held") box("held", 450, 610, 510, 670, 150);
   else if (animal) {
     box("tail", edit === "short" ? 310 : 61, 360, 370, 424, 30);
+    if (edit === "tail78" || edit === "tail85")
+      box("tail", 61, 424, 100, edit === "tail78" ? 743 : 800, 30);
+    if (edit === "spare" && key === "group") box("group", 620, 500, 720, 900, 80);
     box("body", 350, 282, 1170, 690, 60);
     box("head", 1130, 100, 1475, 412, 90);
     box("thigh", edit === "rear" ? 61 : 390, 500, 540, 924, 80);

@@ -164,7 +164,6 @@ export function splitGroup(
   }
   const { width, height } = group;
   const minimum = (painted(side) * width * height) / (100 * side.width * side.height);
-  const count = groupParts(animal).length;
   const main = paintIslands(group)
     .filter((p) => p.pixels.length >= minimum)
     .sort((a, b) => b.pixels.length - a.pixels.length);
@@ -174,72 +173,34 @@ export function splitGroup(
     for (const p of piece.pixels) out.data.set(group.data.subarray(p * 4, p * 4 + 4), p * 4);
     return align(out, side);
   }
-  // An extra leg can conceal a join even when the island count looks right.
-  const bounds = opaqueBox(side);
-  if (bounds) {
-    let joined = false;
-    const owners = new Map<GroupPart, Piece | null>();
-    const candidates = main.map((piece) => {
-      const parts = new Set<GroupPart>();
-      const centre = ((piece.box.x + piece.box.width / 2) * side.width) / width;
-      const rear = centre < bounds.x + bounds.width / 2;
-      for (const pixel of piece.pixels) {
-        const x = (((pixel % width) * side.width) / width - bounds.x) / bounds.width;
-        const y = ((Math.floor(pixel / width) * side.height) / height - bounds.y) / bounds.height;
-        if (y > 0.75) parts.add(animal && x >= 0.5 ? "arm" : "thigh");
-        if (animal && x < 0.2 && y <= 0.75) parts.add("tail");
-        if (animal ? x > 0.8 && y < 0.5 : y < 0.3) parts.add("head");
-      }
-      const hind = parts.has("thigh");
-      const front = parts.has("arm");
-      const headAndFoot = (hind || front) && parts.has("head");
-      let primary: GroupPart;
-      if (hind || front) primary = hind && (!front || rear) ? "thigh" : "arm";
-      else primary = animal && rear ? "tail" : "head";
-      parts.add(primary);
-      return { piece, parts, primary, headAndFoot };
-    });
-    const separate = new Set(candidates.filter((c) => !c.headAndFoot).map((c) => c.primary));
-    for (const { piece, parts, primary, headAndFoot } of candidates) {
-      // A wide leg can reach the tail region or cross the middle of the figure.
-      // A head reaching a foot is joined even if a spare island fills the gap.
-      for (const part of parts) {
-        if (part === primary || (headAndFoot && part === "head")) continue;
-        if (separate.has(part)) parts.delete(part);
-      }
-      for (const part of parts) {
-        if (parts.size > 1) {
-          joined = true;
-          owners.set(part, null);
-        } else if (!owners.has(part)) {
-          // Largest first, so a spare leg cannot displace a larger near leg.
-          owners.set(part, piece);
-        } else if (main.length < count) owners.set(part, null);
-      }
-    }
-    if (joined || main.length < count) {
-      const result: Group = {};
-      for (const [part, piece] of owners) if (piece) result[part] = island(piece);
-      return result;
-    }
+  if (!main.length) return {};
+  const bottom = (p: Piece) => p.box.y + p.box.height;
+  const floor = Math.max(...main.map(bottom));
+  const top = Math.min(...main.map((p) => p.box.y));
+  const standing = (p: Piece) => (floor - bottom(p)) * 20 <= floor - top;
+  const result: Group = {};
+  function pair(pieces: Piece[], leg: GroupPart, other: GroupPart) {
+    const foot = pieces.find(standing);
+    const upper = pieces.find((p) => !standing(p));
+    // A missing part may still be attached to its partner. Lift both again.
+    if (!foot || !upper) return;
+    result[leg] = island(foot);
+    result[other] = island(upper);
   }
-  if (main.length < count) return {};
-  main.length = count;
-  // Feet reach lowest. Of the remaining two islands, the head leads the tail.
-  main.sort((a, b) => b.box.y + b.box.height - a.box.y - a.box.height);
-  const across = (a: (typeof main)[number], b: (typeof main)[number]) =>
-    a.box.x + a.box.width / 2 - b.box.x - b.box.width / 2;
-  const [hind, front] = main.slice(0, count / 2).sort(across);
-  const [face, tail] = main
-    .slice(count / 2)
-    .sort(across)
-    .reverse();
-  return {
-    head: island(face!),
-    thigh: island(hind!),
-    ...(front && { arm: island(front) }),
-    ...(tail && { tail: island(tail) }),
-  };
+  if (!animal) pair(main, "thigh", "head");
+  else {
+    const bounds = opaqueBox(side);
+    if (!bounds) return {};
+    const middle = ((bounds.x + bounds.width / 2) * width) / side.width;
+    const rear = (p: Piece) => p.box.x + p.box.width / 2 < middle;
+    pair(main.filter(rear), "thigh", "tail");
+    pair(
+      main.filter((p) => !rear(p)),
+      "arm",
+      "head",
+    );
+  }
+  return result;
 }
 
 export function lift(

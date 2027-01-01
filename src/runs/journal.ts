@@ -288,26 +288,33 @@ export class Journal {
     return join(this.dir, `${key}.job.json`);
   }
 
+  /** Stored answers without restoring media, for forecasting a resumed run. */
+  *entries(): Generator<JournalEntry> {
+    let names: string[];
+    try {
+      names = readdirSync(this.dir).filter((name) => /^[0-9a-f]{64}\.json$/.test(name));
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      try {
+        const entry = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as JournalEntry;
+        if (entry.record) yield entry;
+      } catch {
+        // An unreadable record is a missing call: it is made, and paid for, again.
+      }
+    }
+  }
+
   /**
    * What the journaled calls cost, as their records settled it: spend a resume answers from the
    * journal and never pays again.
    */
   spentUsd(): number {
     let total = 0;
-    let names: string[];
-    try {
-      names = readdirSync(this.dir).filter((name) => /^[0-9a-f]{64}\.json$/.test(name));
-    } catch {
-      return 0;
-    }
-    for (const name of names) {
-      try {
-        const entry = JSON.parse(readFileSync(join(this.dir, name), "utf8")) as JournalEntry;
-        const cost = entry.record?.costUsd;
-        if (typeof cost === "number" && Number.isFinite(cost) && cost > 0) total += cost;
-      } catch {
-        // An unreadable record is a missing call: it is made, and paid for, again.
-      }
+    for (const { record } of this.entries()) {
+      const cost = record.costUsd;
+      if (typeof cost === "number" && Number.isFinite(cost) && cost > 0) total += cost;
     }
     return total;
   }
