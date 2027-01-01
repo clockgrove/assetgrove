@@ -705,10 +705,32 @@ export function matteFigure(
     // light marking given back to the figure is not counted as either.
     quality: matteQuality(out, background, hasAlpha ? tolerance : flat, {
       interior: figure.usesBackgroundColour ?? !hasAlpha,
-      halo: figure.usesBackgroundColour ?? !hasAlpha,
+      halo:
+        figure.usesBackgroundColour ?? (!hasAlpha || !ownColour(crop, mask, background, tolerance)),
     }),
     transforms,
   };
+}
+
+/**
+ * Whether the colour stored under a source-alpha sheet's transparency is the figure's own: most of
+ * the figure's pixels where the crop cuts it (its outer rows and columns) are that colour, so an
+ * outline in it is figure, not a halo (a figure touching the sheet's border, or alpha bleed).
+ */
+function ownColour(crop: Raster, mask: Uint8Array, background: Rgb, tolerance: number): boolean {
+  const { width, height, data } = crop;
+  let cut = 0;
+  let same = 0;
+  for (let p = 0; p < width * height; p++) {
+    const x = p % width;
+    const y = (p - x) / width;
+    if (mask[p] !== 1 || (x > 0 && y > 0 && x < width - 1 && y < height - 1)) continue;
+    cut++;
+    const i = p * 4;
+    if (distance([data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0], background) <= tolerance)
+      same++;
+  }
+  return same * 2 > cut;
 }
 
 /**

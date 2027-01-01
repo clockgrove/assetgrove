@@ -736,15 +736,20 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
       continue;
     }
     // Anything else in the cell that is figure-sized is dropped, as another figure is not ours.
-    const own = [main, ...(merged.get(main) as Component[])];
-    const selected = new Set(own);
-    const rejected = parts.filter((part) => !selected.has(part));
+    const own = new Set([main, ...(merged.get(main) as Component[])]);
     // A turnaround cell is one view, including detached strokes too small to stand alone.
     if (ctx.sourceAlpha && ctx.cellAlone) {
-      for (const part of rejected) if (!ctx.verdicts.has(blobId(part))) own.push(part);
+      for (const part of parts) if (!ctx.verdicts.has(blobId(part))) own.add(part);
     }
-    const found = { parts: own, removed: parts.length - own.length };
-    if (ctx.sourceAlpha) includeSoftPaint(sheet, box, [found], rejected);
+    const found = { parts: [...own], removed: parts.length - own.size };
+    if (ctx.sourceAlpha) {
+      includeSoftPaint(
+        sheet,
+        box,
+        [found],
+        parts.filter((part) => !own.has(part)),
+      );
+    }
     figures.push({
       id: 0,
       cell: { row, column, box },

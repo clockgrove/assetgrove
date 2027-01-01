@@ -52,7 +52,7 @@ test("transparent sheet crops keep each tail and wisp once and exclude rejected 
   for (const components of [false, true]) {
     const result = sliceSheet(
       sheet,
-      { count: 3, components, padding: 16, blobs: [{ id: "150,3,4x5", kind: "label" }] },
+      { count: 3, components, padding: 13, blobs: [{ id: "150,3,4x5", kind: "label" }] },
       true,
     );
     assert.equal(result.mode, components ? "components" : "grid");
