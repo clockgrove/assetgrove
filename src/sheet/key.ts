@@ -11,6 +11,7 @@ export function settledAlpha(alpha: number): number {
 
 // A primary key exceeds both other channels. A secondary key has the
 // same property in the negative. Leave room for every approved colour.
+const order = [1, 4, 2, 0, 3, 5];
 const keys = ["#FF0000", "#00FF00", "#0000FF", "#00FFFF", "#FF00FF", "#FFFF00"];
 function chroma(data: ArrayLike<number>, i: number, key: number) {
   const a = data[i + (key % 3)]!,
@@ -21,7 +22,7 @@ function chroma(data: ArrayLike<number>, i: number, key: number) {
 export function liftKey({ data }: Raster) {
   let index = 1,
     limit = Infinity;
-  for (const k of [1, 4, 2, 0, 3, 5]) {
+  for (const k of order) {
     let peak = 0;
     for (let i = 0; i < data.length && peak < limit; i += 4)
       if (data[i + 3]) peak = Math.max(peak, chroma(data, i, k));
@@ -34,30 +35,81 @@ export function liftKey({ data }: Raster) {
   return { colour: keys[index]!, index, limit, rgb: parseHex(keys[index]!) };
 }
 
-export type PaintKey = Pick<ReturnType<typeof liftKey>, "index" | "limit" | "rgb">;
-
-export function spills(data: Uint8Array, p: number, key: PaintKey) {
-  return chroma(data, 4 * p, key.index) > key.limit;
+function paletteReach(palette: string[], index: number) {
+  let peak = 0;
+  for (const hex of palette) peak = Math.max(peak, chroma(parseHex(hex), 0, index));
+  return peak;
 }
 
-// Include solid outlines and thin parts in the limit. Exclude blends even
-// deep inside a tuft, where they would set the limit to the spill itself.
+export function turnaroundKeys(palette: string[]) {
+  const choices = order.map((index) => ({
+    index,
+    colour: keys[index]!,
+    limit: paletteReach(palette, index),
+    pixels: 0,
+  }));
+  const least = Math.min(...choices.map((c) => c.limit));
+  return choices.filter((c) => c.limit === least);
+}
+
+export function countPhotoPixels(choices: ReturnType<typeof turnaroundKeys>, { data }: Raster) {
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    for (const choice of choices) if (chroma(data, i, choice.index) > 0) choice.pixels++;
+  }
+}
+
+export type PaintKey = Pick<ReturnType<typeof liftKey>, "index" | "limit" | "rgb"> & {
+  minimum?: number;
+};
+
+export function spills(data: Uint8Array, p: number, key: PaintKey) {
+  return chroma(data, 4 * p, key.index) - key.limit >= (key.minimum ?? 1);
+}
+
+// Gaps deep in a tuft can contain almost pure ground. Use the 98th
+// percentile of interior paint, protecting even thin declared colours.
 export function interiorKey(
   { crop, mask, background }: SlicedFigure,
-  blends: Int32Array,
+  edge: Uint8Array,
+  palette: string[],
+  ground: string,
 ): PaintKey | undefined {
-  let index = 0;
-  for (let k = 1; k < keys.length; k++)
-    if (chroma(background, 0, k) > chroma(background, 0, index)) index = k;
-  const peak = chroma(background, 0, index);
-  // Muted grounds have too little channel separation for a reliable
-  // chroma key. Use the strand's solid root for unmixing alone.
-  if (peak <= 50) return undefined;
-  let limit = -Infinity;
-  for (let p = 0; p < mask.length; p++)
-    if (mask[p] && blends[p] === -1) limit = Math.max(limit, chroma(crop.data, 4 * p, index));
-  if (!Number.isFinite(limit) || peak <= limit) return undefined;
-  return { index, limit: Math.max(0, limit), rgb: background };
+  const index = keys.indexOf(ground.toUpperCase());
+  if (index < 0) return undefined;
+  const counts = new Uint32Array(256);
+  let total = 0;
+  for (let p = 0; p < mask.length; p++) {
+    if (!mask[p] || edge[p]) continue;
+    const value = Math.max(0, chroma(crop.data, 4 * p, index));
+    counts[value] = counts[value]! + 1;
+    total++;
+  }
+  let rank = Math.ceil(total * 0.98);
+  let value = 0;
+  while (rank > counts[value]!) {
+    rank -= counts[value]!;
+    value++;
+  }
+  const limit = Math.max(value, paletteReach(palette, index));
+  const span = chroma(background, 0, index) - limit;
+  if (span <= 0) return undefined;
+  return { index, limit, rgb: background, minimum: span / 10 };
+}
+
+// Test the original slice before strand extraction changes colour or alpha.
+// A flat opening in the ground itself is outside the slice mask.
+export function broadSpill({ crop: { width, data }, mask }: SlicedFigure, key: PaintKey) {
+  const heights = new Uint32Array(width);
+  let run = 0;
+  for (let p = 0; p < mask.length; p++) {
+    const x = p % width;
+    if (!x) run = 0;
+    heights[x] = mask[p] && spills(data, p, key) ? heights[x]! + 1 : 0;
+    run = heights[x]! >= 5 ? run + 1 : 0;
+    if (run >= 5) return true;
+  }
+  return false;
 }
 
 // Opposite channel casts of 25 can shift solid paint by 50. A cast
@@ -85,7 +137,8 @@ function continuousCast(
 
 // Matte extraction can leave key islands inside solid paint. Native alpha
 // can also arrive with key already mixed into the edge RGB.
-export function despill(paint: Raster, { index, limit, rgb }: PaintKey) {
+export function despill(paint: Raster, key: PaintKey) {
+  const { index, limit, rgb } = key;
   const span = chroma(rgb, 0, index) - limit;
   const { data } = paint;
   // Classify against the unchanged neighbourhood before unmixing any pixels.
@@ -107,17 +160,17 @@ export function despill(paint: Raster, { index, limit, rgb }: PaintKey) {
     data[i + 3] = alpha;
     if (!alpha) continue;
     const excess = chroma(data, i, index) - limit;
-    if (excess <= 0 || cast[i / 4]) continue;
+    if (excess <= 0 || (alpha === 255 && excess < (key.minimum ?? 1)) || cast[i / 4]) continue;
     const spill = excess / span;
     if (spill >= 0.9) {
       data[i + 3] = 0;
       continue;
     }
     for (let c = 0; c < 3; c++) {
-      const key = rgb[c]!;
+      const ground = rgb[c]!;
       data[i + c] = Math.max(
         0,
-        Math.min(255, Math.round((data[i + c]! - spill * key) / (1 - spill))),
+        Math.min(255, Math.round((data[i + c]! - spill * ground) / (1 - spill))),
       );
     }
     data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));

@@ -11,11 +11,11 @@ Turnarounds from scene photos on the `edit` route keep the photo's look and scen
 
 ## Keep the ground clear of coat colours
 
-A turnaround asks for a painted sheet even when the route supports transparency. Reserve white for highlights and keep the ground more than 64 RGB units from white and every palette colour. This allows 24 units of paint drift plus the slicer's 40. Rank safe muted colours against palette and photos as for stills. If none fit, use the most distant sample on a six-level RGB grid.
+A turnaround asks for a painted sheet even when the route supports transparency. Muted grounds can make a solid outline indistinguishable from a half-covered hair. Choose the pure lift key with the least channel excess in the palette. Break ties by counting visible photo pixels with positive excess, then by lift order. One pixel of grass or sky should have little influence.
 
 Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Compare the median inside an opening, excluding its rim, with the ground. Allow the border’s 99th percentile RGB distance or one step for rounding, whichever is larger. Narrow gaps may show only ground or blends with nearby colours. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
 
-Carry solid paint from the root along a hair. A tuft can be wider than the edge search, even on a grey ground. Match pixels against lines from the measured ground to common interior colours, preferring the farthest matching paint. For the shared despill step, measure the turnaround’s chroma limit from all remaining paint, including solid outlines and thin parts. Only flat ground grows into open gaps. Allow narrow slits of blends between hairs without letting them hide a broad marking.
+Turnarounds and lifted parts propagate solid strand colours and remove spill together. Lifts use the approved picture’s limit. For each turnaround view take the greater of the palette reach and the 98th percentile of interior reach. This protects thin declared colours without learning the ground between tufts. Leave solid pixels less than a tenth of the remaining span beyond the limit alone. Refuse a five-by-five patch beyond that threshold as ground overlap before unmixing it. A gap of flat ground lies outside the figure mask.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 

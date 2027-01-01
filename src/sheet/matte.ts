@@ -1,6 +1,6 @@
 /**
- * Background removal for one sliced figure. Unmix a thin band around the mask and any
- * blends along hairs from the background colour into soft alpha. Light
+ * Background removal for one sliced figure. A thin band around the mask and blends along hairs
+ * are unmixed from the background colour into soft alpha. Light
  * markings that slicing took for background (they sit within the colour tolerance) are given back
  * to the figure first: only pixels that are the flat background colour, and the blend right next to
  * them, are background. The style profile then decides whether alpha stays soft or is thresholded,
@@ -10,7 +10,7 @@ import { createRaster, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { Reason, Rgb, Transform } from "../types.ts";
-import { despill, interiorKey, type PaintKey, settledAlpha, spills } from "./key.ts";
+import { broadSpill, despill, interiorKey, type PaintKey, settledAlpha, spills } from "./key.ts";
 import { medianColour } from "./slice.ts";
 import type { MatteQuality, MattedFigure, SlicedFigure } from "./types.ts";
 
@@ -259,7 +259,7 @@ function backgroundBlend(crop: Raster, mask: Uint8Array, p: number, bg: Rgb): bo
  */
 function reclaimMarkings(
   figure: Pick<SlicedFigure, "crop" | "mask" | "excluded" | "background">,
-  options: { reach: number; flat: number; noise?: number },
+  options: { reach: number; flat: number; noise?: number; key?: PaintKey },
 ): { mask: Uint8Array; flat: Uint8Array; reclaimed: number } {
   const { crop, mask, excluded, background: bg } = figure;
   const { width, height, data } = crop;
@@ -273,7 +273,6 @@ function reclaimMarkings(
   // Regions of non-figure pixels (4-connected); keep the flat pixels of the background ones.
   const region = new Int32Array(n).fill(-1);
   const seed = new Uint8Array(n);
-  const open = new Set<number>();
   let next = 0;
   for (let start = 0; start < n; start++) {
     if (mask[start] === 1 || region[start] !== -1) continue;
@@ -296,9 +295,6 @@ function reclaimMarkings(
       }
     }
     if (touches) {
-      open.add(next);
-      // Grow only from flat ground. A marking open to the silhouette
-      // can lie on exactly the same blend line as a gap between hairs.
       for (const p of members) if (flat[p]) seed[p] = 1;
     } else if (options.noise !== undefined) {
       // Judge the interior apart from its antialiased rim. The wider flat tolerance
@@ -356,21 +352,24 @@ function reclaimMarkings(
         }
       }
     }
-    if (!background && options.noise !== undefined && open.has(region[p]!)) {
-      // A slit between strands may have no flat core. Exempt just the
-      // narrow run itself, without growing it into neighbouring paint.
-      const toPaint = (step: number) => {
-        for (let d = 1; d <= r; d++) {
-          if (mask[p + step * d]) return d;
-        }
-        return Infinity;
+    // A slit flanked by partly covered hairs can contain only faint tips.
+    // Do not grow this exemption into an adjacent marking.
+    const key = options.key;
+    if (!background && key) {
+      const slit = (step: number, position: number, size: number) => {
+        let left = 1,
+          right = 1;
+        while (left <= 4 && left <= position && !mask[p - left * step]) left++;
+        while (right <= 4 && position + right < size && !mask[p + right * step]) right++;
+        return (
+          left + right <= 5 &&
+          left <= position &&
+          position + right < size &&
+          spills(data, p - left * step, key) &&
+          spills(data, p + right * step, key)
+        );
       };
-      const across = (step: number) => toPaint(step) + toPaint(-step) <= r + 1;
-      if (
-        ((x >= r && x < width - r && across(1)) || across(width)) &&
-        backgroundBlend(crop, mask, p, bg)
-      )
-        continue;
+      if (slit(1, x, width) || slit(width, y, height)) continue;
     }
     if (!background) {
       out[p] = 1;
@@ -380,49 +379,6 @@ function reclaimMarkings(
   return { mask: out, flat, reclaimed };
 }
 
-// Estimate coat colours from the most populated interior RGB bins. Look
-// along each ground-to-paint line from the far end, so even a common
-// half-covered colour cannot explain itself as solid. This also works on
-// grey grounds, where no channel stands out.
-function coatBlends({ crop: { data }, mask, background }: SlicedFigure, edge: Uint8Array) {
-  const bins = new Map<number, { count: number; root: number; colour: Rgb; span: number }>();
-  const colour = (p: number): Rgb => [data[4 * p]!, data[4 * p + 1]!, data[4 * p + 2]!];
-  for (let p = 0; p < mask.length; p++) {
-    if (!mask[p] || edge[p]) continue;
-    const rgb = colour(p);
-    const bin = ((rgb[0] >> 3) << 10) | ((rgb[1] >> 3) << 5) | (rgb[2] >> 3);
-    const sample = bins.get(bin);
-    const span = distance(rgb, background);
-    if (!sample) bins.set(bin, { count: 1, root: p, colour: rgb, span });
-    else {
-      sample.count++;
-      if (span > sample.span) {
-        sample.root = p;
-        sample.colour = rgb;
-        sample.span = span;
-      }
-    }
-  }
-  const samples = [...bins.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 16)
-    .sort((a, b) => b.span - a.span);
-  const blends = new Int32Array(mask.length).fill(-1);
-  for (let p = 0; p < mask.length; p++) {
-    const rgb = colour(p);
-    const span = distance(rgb, background);
-    if (span === 0) continue;
-    for (const sample of samples) {
-      if (sample.span <= span + EXPLAINED) break;
-      if (residual(rgb, background, sample.colour) <= NOISE) {
-        blends[p] = sample.root;
-        break;
-      }
-    }
-  }
-  return blends;
-}
-
 // A long hair can fill the entire local search with blends. Carry a solid
 // foreground sample out from its base, visiting each pixel at most once.
 function strandRoots(
@@ -430,23 +386,22 @@ function strandRoots(
   mask: Uint8Array,
   near: Uint8Array,
   flat: Uint8Array,
-  key?: PaintKey,
-  blends?: Int32Array,
+  key: PaintKey,
 ) {
   const {
     crop: { width, data },
     excluded,
   } = figure;
-  const spill = (p: number) =>
-    (blends?.[p] ?? -1) >= 0 || (key !== undefined && spills(data, p, key));
+  const spill = (p: number) => spills(data, p, key);
 
   const roots = new Int32Array(mask.length).fill(-1);
   const queue = new Int32Array(mask.length);
   let end = 0;
   for (let p = 0; p < mask.length; p++) {
     // Adjacent antialiased hairs can fill the mask all the way across a tuft.
-    if (mask[p] && spill(p)) near[p] = 1;
-    if (mask[p] && !near[p]) {
+    if (!mask[p]) continue;
+    if (spill(p)) near[p] = 1;
+    else {
       roots[p] = p;
       queue[end++] = p;
     }
@@ -475,11 +430,11 @@ export function matteFigure(
     checkBackgroundColour?: boolean;
     strands?: boolean;
     key?: PaintKey;
+    turnaround?: { ground: string; palette: string[] };
     /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
     preserveSolidEdges?: boolean;
-    checkGroundOverlap?: boolean;
   } = {},
-): MattedFigure & { markingPixels: number } {
+): MattedFigure & { markingPixels: number; broadOverlap: boolean } {
   const band = options.band ?? 2;
   const tolerance = options.tolerance ?? 24;
   const { crop, background, excluded } = figure;
@@ -492,20 +447,34 @@ export function matteFigure(
   const { tolerance: flat, noise } = hasAlpha
     ? { tolerance: 0, noise: 0 }
     : flatTolerance(crop, figure.mask, excluded, background, tolerance);
+  const edge =
+    options.turnaround && !hasAlpha
+      ? nearOpposite(figure.mask, width, height, band + 2)
+      : undefined;
+  const key =
+    options.key ??
+    (edge && options.turnaround
+      ? interiorKey(figure, edge, options.turnaround.palette, options.turnaround.ground)
+      : undefined);
   const { mask, reclaimed, ...reclaim } = hasAlpha
     ? { mask: figure.mask, reclaimed: 0, flat: undefined }
     : reclaimMarkings(figure, {
         reach: band + 1,
         flat,
-        ...(options.checkGroundOverlap && { noise }),
+        ...(options.turnaround && { noise, ...(key && { key }) }),
       });
   const near = nearOpposite(mask, width, height, band);
-  const wide = reclaim.flat ? nearOpposite(mask, width, height, band + 2) : undefined;
-  const blends = options.strands && !options.key && wide ? coatBlends(figure, wide) : undefined;
-  const key = options.key ?? (blends && interiorKey(figure, blends));
+  const wide =
+    edge && !reclaimed
+      ? edge
+      : reclaim.flat
+        ? nearOpposite(mask, width, height, band + 2)
+        : undefined;
+  const broadOverlap = !!(key && options.turnaround && broadSpill(figure, key));
+  const refused = broadOverlap || (options.turnaround && reclaimed > 0);
   const strands =
-    options.strands && reclaim.flat
-      ? strandRoots(figure, mask, near, reclaim.flat, key, blends)
+    key && (options.turnaround || options.strands) && reclaim.flat && !refused
+      ? strandRoots(figure, mask, near, reclaim.flat, key)
       : undefined;
   // A pixel off the figure that is not the flat background colour, within reach of the figure, is a
   // blend (a strand of fur over the background) and is unmixed too, so a fur fringe is not riddled
@@ -546,29 +515,24 @@ export function matteFigure(
       const inRegion = m || grown?.[p] === 1;
       alpha = inRegion ? settledAlpha(crop.data[i + 3] ?? 0) : 0;
       colour = px;
-    } else if (
-      (!near[p] && (m || !blend(p))) ||
-      (options.preserveSolidEdges && strands && m && !strands.spill(p))
-    ) {
+    } else if ((refused && m) || (!near[p] && (m || !blend(p)))) {
       if (m) {
         alpha = 255;
         colour = px;
       }
     } else {
-      const root = blends?.[p] ?? -1;
-      const candidates =
-        root >= 0
-          ? [[crop.data[4 * root]!, crop.data[4 * root + 1]!, crop.data[4 * root + 2]!]]
-          : localForeground(
-              crop,
-              mask,
-              near,
-              p % width,
-              Math.floor(p / width),
-              band + 2,
-              background,
-              strands?.roots[p],
-            );
+      const candidates = localForeground(
+        crop,
+        mask,
+        near,
+        p % width,
+        Math.floor(p / width),
+        band + 2,
+        background,
+        strands?.roots[p],
+      );
+      // A solid whisker can have a different colour from every nearby coat sample.
+      if (strands && m && !strands.spill(p)) candidates.push(px);
       const solid =
         options.preserveSolidEdges &&
         m &&
@@ -586,7 +550,7 @@ export function matteFigure(
     out.data[i + 3] = alpha;
   }
 
-  if (key) despill(out, key);
+  if (key && !refused) despill(out, key);
 
   if (style.alpha.mode === "binary") {
     for (let i = 3; i < out.data.length; i += 4) {
@@ -622,6 +586,7 @@ export function matteFigure(
 
   return {
     image: out,
+    broadOverlap,
     markingPixels: reclaimed,
     // Halo and leftover background are the background colour itself (the flat tolerance), so a
     // light marking given back to the figure is not counted as either.

@@ -16,7 +16,7 @@ for (const [check, limit] of [
         );
         if (!mismatch && delta === 2) {
           for (let i = 0; i < sheet.data.length; i += 4)
-            if (sheet.data[i] === bg[0]) sheet.data[i] = bg[0] + ((i / 4) % 3) - 1;
+            if (sheet.data[i] === bg[0]) sheet.data[i] = Math.max(0, bg[0] + ((i / 4) % 3) - 1);
         }
         return sheet;
       });
