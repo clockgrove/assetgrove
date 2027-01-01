@@ -8,7 +8,7 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { VisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
 import { decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
-import { flipHorizontal } from "../../src/image/resample.ts";
+import { flipHorizontal, resampleTo } from "../../src/image/resample.ts";
 import { crop } from "../../src/image/region.ts";
 import { numbered, shapes, combine } from "../../src/puppet/cut.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -71,7 +71,11 @@ for (const scenario of [
     setPixel(sheet, 2, 2, [0, 0, 255, 255]);
     const cuts = shapes(sheet);
     const first = combine([cuts[0]!, cuts[2]!]);
-    const replacement = encodePng(first);
+    const second = cuts[1]!.image;
+    const replacement = encodePng(
+      resampleTo(second, 2, { x: 1, y: 1 }, { width: 34, height: 52 }, "crisp"),
+    );
+    const padded = resampleTo(approved, 2, { x: 32, y: 0 }, { width: 256, height: 128 }, "crisp");
     const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
     const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
     const calls: ImageRequest[] = [];
@@ -97,7 +101,13 @@ for (const scenario of [
         images: [
           {
             mediaType: "image/png",
-            bytes: edit ? encodePng(approved) : repair ? replacement : encodePng(sheet),
+            bytes: edit
+              ? encodePng(padded)
+              : repair
+                ? both && calls.length === 2
+                  ? encodePng(first)
+                  : replacement
+                : encodePng(sheet),
           },
         ],
       };
@@ -112,7 +122,10 @@ for (const scenario of [
           checks++;
           assert.equal(images.length, 1);
           assert.equal(prompt.includes("far_arm"), false);
-          samePixels(images[0]!.bytes, numbered(checks === 1 ? [first, cuts[1]!.image] : [first]));
+          samePixels(
+            images[0]!.bytes,
+            numbered(checks === 1 ? [first, second] : [both && checks === 2 ? first : second]),
+          );
           const single = {
             what: "head",
             points: "none",
@@ -137,10 +150,20 @@ for (const scenario of [
                 ? [
                     { number: 2, ...part },
                     both
-                      ? { ...part, number: 1, side: "left" }
-                      : { number: 1, ...single, points: flip ? "left" : "none" },
+                      ? { ...part, number: 1, side: "right", points: "left" }
+                      : {
+                          number: 1,
+                          ...single,
+                          ...(flip && { pair: true, side: "left", points: "left" }),
+                        },
                   ]
-                : [{ number: 1, ...part, side: both && checks === 2 ? "right" : part.side }],
+                : [
+                    {
+                      number: 1,
+                      ...part,
+                      ...(both && checks === 2 && { side: "left", points: "left" }),
+                    },
+                  ],
           });
         }
         if (required.includes("writing")) {
@@ -151,7 +174,7 @@ for (const scenario of [
             writing,
             parts: names.map((name, i) => ({
               name,
-              side: i && far ? "far" : both ? "near" : "single",
+              side: i && far ? "far" : both || (flip && !i) ? "near" : "single",
               pictures: [{ name, value: writing ? "四文字" : name, box }],
             })),
           });
@@ -168,7 +191,7 @@ for (const scenario of [
         joints++;
         samePixels(
           images[1]!.bytes,
-          numbered([flip ? flipHorizontal(first) : first, far || writing ? first : cuts[1]!.image]),
+          numbered([flip || both ? flipHorizontal(first) : first, second]),
         );
         return reply({
           warnings: [],
@@ -205,12 +228,6 @@ for (const scenario of [
       },
     );
     const { plan } = JSON.parse((await cli([...args, "--dry-run"])).stdout);
-    assert.deepEqual(
-      plan.perCall
-        .filter((c: { operation: string }) => c.operation === "puppet-paint")
-        .map((c: { purpose: string }) => c.purpose),
-      ["sheet", "repaint", "repair picture"],
-    );
     const extra = plan.perAdditionalRepair.reduce(
       (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
       0,
@@ -227,9 +244,16 @@ for (const scenario of [
     } else {
       assert.equal(result.code, 0, result.stderr.slice(-500));
       assert.equal(joints, 1);
+      samePixels(await readFile(join(data.runDir, "parts", names[1] + ".png")), second);
       assert.deepEqual(decodePng(await readFile(join(data.runDir, "side.png"))), approved);
     }
     assert.equal(calls.length, writing || both ? 3 : far ? 2 : 1);
     assert.equal(checks, both ? 3 : far || writing ? 2 : 1);
+    assert.deepEqual(
+      plan.perCall
+        .filter((c: { operation: string }) => c.operation === "puppet-paint")
+        .map((c: { purpose: string }) => c.purpose),
+      ["restore writing if mirrored", "sheet", "repaint", "repair picture"],
+    );
   });
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { decodeImage, encodePng, type Raster } from "../image/raster.ts";
 import { crop } from "../image/region.ts";
-import { flipHorizontal } from "../image/resample.ts";
+import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
@@ -24,7 +24,40 @@ export type Vision = <T>(
 export type Paint = (prompt: string, images: ReturnType<typeof image>[]) => Promise<Uint8Array>;
 
 export const writingEdit =
-  "Restore only the writing and digits on this mirrored picture to their readable form in the original script. Leave every other pixel unchanged.";
+  "Restore only the writing and digits on this mirrored picture to their readable form in the original script. Keep the whole picture centered at its original proportions, padding only the margins if needed. Leave every other pixel unchanged.";
+// Undo the centered padding a fixed-size edit adds around the approved frame.
+export function restoreFrame(edited: Raster, side: Raster) {
+  const scale = Math.max(side.width / edited.width, side.height / edited.height);
+  const result = resampleTo(
+    edited,
+    scale,
+    {
+      x: (side.width - edited.width * scale) / 2,
+      y: (side.height - edited.height * scale) / 2,
+    },
+    side,
+    "antialiased",
+  );
+  for (let i = 3; i < result.data.length; i += 4) result.data[i] = side.data[i]!;
+  return result;
+}
+
+function matchScale(replacement: Raster, original: Raster) {
+  const scale =
+    Math.max(original.width, original.height) / Math.max(replacement.width, replacement.height);
+  if (scale === 1) return replacement;
+  return resampleTo(
+    replacement,
+    scale,
+    { x: 0, y: 0 },
+    {
+      width: Math.max(1, Math.round(replacement.width * scale)),
+      height: Math.max(1, Math.round(replacement.height * scale)),
+    },
+    "antialiased",
+  );
+}
+
 export const paintPrompt = `Paint just the listed parts of one cut-out puppet of the figure in picture 1 on a fully transparent background.
 Leave wide gaps between parts.
 Copy the figure's build, colours, clothes, line, light and way of painting.
@@ -191,7 +224,7 @@ export async function paintParts(
     for (const id of ids) parts[id] = combine(groups.get(id)!.map((i) => cuts[i - 1]!));
     break;
   }
-  async function check(list: Picture[], replacement = false) {
+  async function check(list: Picture[]) {
     const schema = z
       .strictObject({ readings: z.array(classification).length(list.length) })
       .refine(
@@ -211,13 +244,16 @@ export async function paintParts(
         const p = list[i]!;
         const faults = [];
         if (r.writing === "mirrored") faults.push("mirrored writing");
-        if ((p.side === "far" && r.side === "right") || (p.side === "near" && r.side === "left"))
-          faults.push("wrong side " + r.side);
+        let side = r.side;
         if (r.points === "left") {
-          if (!replacement && !faults.length && r.writing === "absent")
+          if (r.writing === "absent") {
             parts[p.id] = flipHorizontal(parts[p.id]!);
-          else faults.push("points left");
+            if (side === "left") side = "right";
+            else if (side === "right") side = "left";
+          } else faults.push("points left");
         }
+        if ((p.side === "far" && side === "right") || (p.side === "near" && side === "left"))
+          faults.push("wrong side " + side);
         return faults;
       });
   }
@@ -230,8 +266,8 @@ export async function paintParts(
       const cuts = shapes(sheet);
       if (!cuts.length || !hasTransparency(sheet))
         throw new InputError("Invalid replacement for " + p.id + ": " + wrong[i]!.join(", "));
-      parts[p.id] = combine(cuts);
-      const [remaining] = await check([p], true);
+      parts[p.id] = matchScale(combine(cuts), parts[p.id]!);
+      const [remaining] = await check([p]);
       if (remaining!.length)
         throw new InputError(
           "Puppet part " + p.part + " / " + p.id + " failed twice: " + remaining!.join(", "),

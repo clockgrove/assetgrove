@@ -11,6 +11,7 @@ import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
+import { hasTransparency } from "../image/masked-edit.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -169,6 +170,15 @@ async function prepare(args: Args, ctx: RunContext) {
     ...(input.joint || input.paint
       ? [read(painting ? "part differences" : input.specs ? "picture metadata" : "parts", "short")]
       : []),
+    // Facing can override either anchor direction. Budget the conditional edit before that reading.
+    ...(input.joint || input.paint
+      ? [
+          {
+            ...edit("restore writing if mirrored"),
+            estimatedCostUsd: imageCallEstimateUsd(route, 1),
+          },
+        ]
+      : []),
     ...(input.paint
       ? [
           ...["sheet", "repaint"].flatMap((purpose) => [
@@ -253,10 +263,7 @@ async function prepare(args: Args, ctx: RunContext) {
     jobs,
     capUsd,
     capSource,
-    paid: paidBy(
-      providers,
-      input.joint && !input.paint ? [...jobs, jobOf("puppet-paint", route)] : jobs,
-    ),
+    paid: paidBy(providers, jobs),
     providers,
     candidates: ready.length,
   });
@@ -393,9 +400,6 @@ export const puppetCommand = defineCommand<Args>({
                   ".",
               ]
             : []),
-          ...(jobs.length
-            ? ["Only a mirrored figure with writing needs an extra edit, priced after planning."]
-            : []),
         ].join("\n"),
         ledger,
         {
@@ -492,7 +496,9 @@ export const puppetCommand = defineCommand<Args>({
             prompts.push(prompt);
             return (
               await caller.image("puppet-paint", prompt, references, undefined, {
-                transparent: true,
+                ...(prompt === writingEdit && !hasTransparency(aligned)
+                  ? { opaque: true }
+                  : { transparent: true }),
                 reserveAtLeastUsd: estimate,
               })
             ).bytes;

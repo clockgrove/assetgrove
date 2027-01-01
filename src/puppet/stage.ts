@@ -18,6 +18,7 @@ import {
   box,
   paintParts,
   writingEdit,
+  restoreFrame,
   type Vision,
   type Paint,
   type Picture,
@@ -421,7 +422,10 @@ export async function makePuppet(
   if (inherited) warnings.push(...inherited.changes);
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
-  const raster = left && planned?.writing ? decodeImage(await paint(writingEdit, [aligned])) : side;
+  const raster =
+    left && planned?.writing
+      ? restoreFrame(decodeImage(await paint(writingEdit, [aligned])), side)
+      : side;
   const reference = raster === side ? aligned : image(raster, "approved");
   const outline = silhouette(raster) ? [outlineNote] : [];
   const gait = planned?.biped ? gaitNote : "";
