@@ -33,10 +33,11 @@ const lamp = {
   shadow: { file: "shadow", x: 10, y: 12 },
 };
 const arch = { file: "arch", x: 5, y: 0, depth: 0.3, groundY: 18 };
-function fixture(options: Record<string, unknown> = {}) {
+function fixture(options: Record<string, unknown> = {}, opacity = 179) {
   const calls: Call[] = [];
   const fills: string[] = [];
   const contexts: ReturnType<typeof context>[] = [];
+  const origins: number[][] = [];
   let loading = true;
   function context() {
     const canvas = picture();
@@ -60,7 +61,9 @@ function fixture(options: Record<string, unknown> = {}) {
       transform(...args: number[]) {
         this.matrix = args;
       },
-      translate() {},
+      translate(x: number, y: number) {
+        origins.push([x, y]);
+      },
       fillRect() {
         fills.push(this.fillStyle);
       },
@@ -114,7 +117,11 @@ function fixture(options: Record<string, unknown> = {}) {
     background: picture(),
     lamp: picture(),
     arch: picture(),
-    shadow: { width: 2, height: 1, data: new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0]) },
+    shadow: {
+      width: 3,
+      height: 1,
+      data: new Uint8ClampedArray([0, 0, 0, 31, 0, 0, 0, 0, 0, 0, 0, opacity]),
+    },
   };
   Object.assign(globalThis, { document });
   const scene = createScene(
@@ -131,7 +138,7 @@ function fixture(options: Record<string, unknown> = {}) {
       background: "background",
       shadowColour: sceneColour,
       sun: { x: 1, y: 0.5 },
-      pieces: [lamp, arch],
+      pieces: [arch, lamp],
       ...options,
     },
     images,
@@ -142,6 +149,7 @@ function fixture(options: Record<string, unknown> = {}) {
     delete ctx.putImageData;
   }
   const out = context();
+  let foot: number[] = [];
   const sizes: number[] = [];
   function frame(x = 6, y = 10, n = 1) {
     calls.length = 0;
@@ -153,12 +161,24 @@ function fixture(options: Record<string, unknown> = {}) {
         height: 2,
         draw(_ctx: unknown, h: number) {
           sizes.push(h);
+          foot = origins.at(-1)!;
         },
       })),
     );
     return calls.filter((c) => c.target === out.canvas);
   }
-  return { images, calls, contexts, fills, frame, sizes, index };
+  return {
+    get foot() {
+      return foot;
+    },
+    images,
+    calls,
+    contexts,
+    fills,
+    frame,
+    sizes,
+    index,
+  };
 }
 function order(f: ReturnType<typeof fixture>, x: number, y: number) {
   return f
@@ -182,8 +202,8 @@ test("flat figures keep pixel height and cross piece foot lines", () => {
     ground: undefined,
     vanish: undefined,
     pieces: [
-      { ...arch, depth: undefined },
       { ...lamp, depth: undefined },
+      { ...arch, depth: undefined },
     ],
   });
   assert.deepEqual(order(f, 9, 10), ["lamp", "figure", "arch"]);
@@ -206,7 +226,8 @@ test("casts share one ground-clipped multiply below pieces and outside existing 
   );
   assert.equal(clip!.image.data[f.index(9, 10) + 3], 0);
   assert.equal(cut!.image, add!.image);
-  assert.equal(cut!.image.data[f.index(10, 12) + 3], 255);
+  assert.equal(cut!.image.data[f.index(12, 12) + 3], 255);
+  assert.equal(cut!.image.data[f.index(10, 12) + 3], 44);
   assert.equal(f.fills[0], "rgb(112,145,194)");
   assert.equal(cut!.image.data[f.index(11, 12) + 3], 255);
 });
@@ -274,4 +295,40 @@ test("100 frames of six pieces and five figures reuse canvases without pixel API
     assert.equal(output.filter((c) => c.mode === "lighter" && c.alpha === 1).length, 5);
   }
   assert.equal(f.contexts.length, count);
+});
+
+test("authored piece order survives inverted foot lines and depth", () => {
+  const flat = [
+    { ...arch, depth: undefined },
+    { ...lamp, depth: undefined },
+  ];
+  const perspective = fixture({ pieces: [lamp, arch] });
+  const side = fixture({ depth: undefined, vanish: undefined, pieces: flat });
+  assert.equal(perspective.frame(0, 0, 0).at(-1)!.image, perspective.images.arch);
+  assert.equal(side.frame(0, 0, 0).at(-1)!.image, side.images.lamp);
+});
+test("a crop without local factors shades fully outside the binary map", () => {
+  const f = fixture({ pieces: [{ ...lamp, shadowColour: undefined }] }, 143);
+  f.frame();
+  const i = f.index(12, 12);
+  const tint = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  assert.deepEqual(Array.from(tint.data.slice(i, i + 4)), [112, 145, 194, 255]);
+});
+test("the light side excludes the lamp from inverse projection", () => {
+  const f = fixture({ pieces: [{ ...lamp, groundY: 11 }] });
+  f.frame(6, 10);
+  const filtered = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const cut = f.calls.find((c) => c.target === filtered && c.mode === "destination-out")!;
+  assert.deepEqual(cut.args, [10, 12]);
+  assert.equal(cut.image.data[3], 255);
+  f.frame(8, 12);
+  assert.notEqual(f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image, filtered);
+});
+test("casts retain art above and outside the scene", () => {
+  const f = fixture();
+  f.frame(-5, 15);
+  const cast = f.calls.find((c) => c.matrix[2] === -1)!;
+  const [left, top] = cast.args;
+  assert.ok(left! < 0 && left! + cast.image.width > 0 && top! <= -30);
+  assert.deepEqual(f.foot, [-left!, -top!]);
 });
