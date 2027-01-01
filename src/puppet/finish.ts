@@ -68,10 +68,12 @@ function round(image: Raster, at: { x: number; y: number }, way: { x: number; y:
 /** Stretch across the painted pictures the corrections found as long as the figure's but thinner. */
 function widen(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts<Raster> {
   const out = { ...parts };
+  const near = new Set(rig.parts.filter((p) => !p.far).flatMap((p) => p.pictures));
   for (const { far, pictures, wide = 1 } of rig.parts) {
     const key = pictures[0]!;
     // Offsets place alternatives in pixels, so only a part with one picture is stretched.
-    if (far || wide === 1 || pictures.length > 1 || !painted.includes(key)) continue;
+    if ((far && near.has(key)) || wide === 1 || pictures.length > 1 || !painted.includes(key))
+      continue;
     const image = parts[key]!;
     const width = Math.max(1, Math.round(image.width * wide));
     const next = createRaster(width, image.height);

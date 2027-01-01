@@ -191,4 +191,20 @@ test("the outline takes in separate and faint pieces, and stays away on a ground
     (x >> 2) % 2 === (y >> 2) % 2 ? [20, 20, 20, 255] : [200, 200, 200, 255],
   );
   assert.equal(silhouette(woven), undefined);
+  const shaded = paint(100, 100, (x, y) => {
+    const far = Math.hypot(x - 50, y - 50) / 70;
+    return x > 40 && x < 60 && y > 40 && y < 60
+      ? [20, 20, 20, 255]
+      : Array(3)
+          .fill(Math.round(140 + 80 * (1 - far)))
+          .concat(255);
+  });
+  assert.equal(silhouette(shaded), undefined);
+  // One soft pixel does not make a flat picture transparent, and a cut-out may fill its frame.
+  const flat = paint(100, 100, (x, y) =>
+    x > 30 && x < 60 && y > 20 && y < 80 ? [90, 40, 20, 255] : [220, 220, 220, x + y ? 255 : 252],
+  );
+  assert.deepEqual(silhouette(flat)!.box, { x: 31, y: 21, width: 29, height: 59 });
+  const robot = paint(50, 80, (x, y) => [90, 90, 90, x + y ? 255 : 0]);
+  assert.equal(silhouette(robot)!.box.width, 50);
 });

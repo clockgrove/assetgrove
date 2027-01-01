@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { InputError } from "../errors.ts";
+import { stretch } from "./cast.ts";
 import type { Rig } from "./runtime.ts";
 
 const pin = z
@@ -17,7 +18,7 @@ const part = z
     attach: pin,
     rest: z.number(),
     size: z.number(),
-    wide: z.number().positive(),
+    wide: stretch,
     offsets: z.record(name, pin),
     far: z.boolean(),
     soft: z.boolean(),
