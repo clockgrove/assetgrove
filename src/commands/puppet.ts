@@ -28,7 +28,6 @@ import {
   gaitNote,
   project,
   makePuppet,
-  image,
 } from "../puppet/stage.ts";
 import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
@@ -401,7 +400,7 @@ export const puppetCommand = defineCommand<Args>({
       });
       const answers: unknown[] = [];
       const prompts: string[] = [];
-      const { rig, warnings, reviewNotes, raster } = await collectCalls(calls, async () => {
+      const { rig, warnings, reviewNotes, raster, left } = await collectCalls(calls, async () => {
         let left = leftView;
         if (jobs.length) {
           const {
@@ -416,10 +415,11 @@ export const puppetCommand = defineCommand<Args>({
             throw new InputError("Expected left or right for puppet facing");
           left = answer.choice === "left";
         }
-        const raster = frame(decodeImage(side.bytes), left);
+        const raster = decodeImage(side.bytes);
+        const aligned = frame(raster, left);
         const result = await makePuppet(
           input,
-          raster,
+          aligned,
           runDir,
           async (prompt, images, schema, kind, replayRejected) => {
             function read(text: string) {
@@ -458,13 +458,13 @@ export const puppetCommand = defineCommand<Args>({
             answers.push(data);
             return result;
           },
-          async (prompt) => {
+          async (prompt, reference) => {
             prompts.push(prompt);
             return (
               await caller.image(
                 "puppet-paint",
                 prompt,
-                [image(raster, "approved"), ...(sheet ? [sheet] : [])],
+                [reference, ...(sheet ? [sheet] : [])],
                 undefined,
                 {
                   transparent: true,
@@ -475,8 +475,9 @@ export const puppetCommand = defineCommand<Args>({
           },
           !!nativeAlphaRoute(providers.routes["puppet-paint"]!),
           sheet ? template?.rig : undefined,
+          raster,
         );
-        return { ...result, raster };
+        return { ...result, left: result.raster !== aligned };
       });
       const { sources } = input;
       const source = sources[0];
@@ -544,6 +545,7 @@ export const puppetCommand = defineCommand<Args>({
           rig,
           warnings,
           reviewNotes,
+          sourceLeft: left,
           profile: profile.value,
           profilePath: resolve(args.profile),
           provenance,
