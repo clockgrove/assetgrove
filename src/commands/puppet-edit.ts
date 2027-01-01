@@ -2,7 +2,8 @@ import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { faultLabel } from "../puppet/labels.ts";
 import { editPuppet } from "../puppet/store.ts";
-import { animalStride, type Limb, type Rig } from "../puppet/runtime.ts";
+import { soleProfile } from "../puppet/measure.ts";
+import { fitWalk, animalStride, type Limb, type Rig } from "../puppet/runtime.ts";
 import { defineCommand } from "./types.ts";
 
 interface Edit {
@@ -51,6 +52,14 @@ export const puppetEditCommand = defineCommand<Edit>({
           joint === "head" ? parts.head : joint === "tailPin" ? parts.tail! : parts.body;
         if (!(Math.abs(x) <= 2 * image.width && Math.abs(y) <= 2 * image.height))
           throw new InputError("Place the pin within twice the part dimensions");
+        const { shoulder, farShoulder } = rig.joints;
+        if (
+          !rig.quadruped &&
+          joint === "shoulder" &&
+          shoulder.x === farShoulder.x &&
+          shoulder.y === farShoulder.y
+        )
+          rig.joints.farShoulder = { x, y };
         rig.joints[joint] = { x, y };
       } else if (
         limb !== undefined &&
@@ -64,11 +73,12 @@ export const puppetEditCommand = defineCommand<Edit>({
       ) {
         rig.lengths[limb] = length;
         if (rig.quadruped) rig.stride = animalStride(rig.lengths);
-        else if (limb === "thigh") rig.stride = 1.6 * length;
       } else
         throw new InputError(
           "Set a known --joint with --x and --y or a known --limb with positive --length up to twice its height",
         );
+      if (!rig.quadruped && (!rig.walk || limb === "thigh" || limb === "shin"))
+        fitWalk(rig, rig.walk?.sole ?? soleProfile(parts.shin));
     });
     return {
       exitCode: 0,

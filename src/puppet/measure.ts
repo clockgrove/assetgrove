@@ -91,11 +91,36 @@ function fit(rig: Rig, pose: ReturnType<typeof standing>, approved: Build) {
   const target = hemY + height * approved.legs - hip.y;
   if (above > 0 && rise > 0) rig.headScale = rise / above;
   if (reach > 0 && target > 0) {
-    rig.lengths.thigh *= target / reach;
-    rig.lengths.shin *= target / reach;
-    rig.stride = rig.lengths.thigh * 1.6;
+    const scale = target / reach;
+    rig.lengths.thigh *= scale;
+    rig.lengths.shin *= scale;
+    rig.stride *= scale;
+    const walk = rig.walk!;
+    walk.ground *= scale;
+    walk.advance = walk.advance.map((x) => x * scale);
   }
   rig.approved = approved;
+}
+
+// Only the outside corners of each painted row can touch the floor.
+// Keep both edges so offset pins and a turned-up toe work at any rotation.
+export function soleProfile(image: Raster) {
+  const points: Point[] = [];
+  for (const fromLeft of [true, false]) {
+    let previous: number | undefined;
+    for (let y = 0; y <= image.height; y++) {
+      let x = fromLeft ? 0 : image.width - 1;
+      while (y < image.height && x >= 0 && x < image.width && !painted(image, x, y))
+        x += fromLeft ? 1 : -1;
+      const edge =
+        y === image.height || x < 0 || x >= image.width ? undefined : fromLeft ? x : x + 1;
+      if (edge === previous) continue;
+      if (previous !== undefined) points.push({ x: previous, y });
+      if (edge !== undefined) points.push({ x: edge, y });
+      previous = edge;
+    }
+  }
+  return points;
 }
 
 export function measure(
@@ -144,12 +169,16 @@ export function measure(
     });
     return { rig, warnings };
   }
-  const rig = makeRig(joints, {
-    arm: pinsOf(parts.arm),
-    forearm: pinsOf(parts.forearm),
-    thigh: pinsOf(parts.thigh),
-    shin: pinsOf(parts.shin),
-  });
+  const rig = makeRig(
+    joints,
+    {
+      arm: pinsOf(parts.arm),
+      forearm: pinsOf(parts.forearm),
+      thigh: pinsOf(parts.thigh),
+      shin: pinsOf(parts.shin),
+    },
+    soleProfile(parts.shin),
+  );
   const pose = standing(rig, parts);
   if (approved) fit(rig, pose, approved);
   if (neckMask?.length) {
@@ -157,7 +186,7 @@ export function measure(
     rig.order.splice(rig.order.indexOf("body"), 0, "neck");
   }
   const { hand } = pose;
-  const shoulder = Math.max(joints.shoulder.y, joints.farShoulder.y);
+  const shoulder = joints.shoulder.y;
   const reach = joints.hip.y + (rig.lengths.thigh + rig.lengths.shin) / 2 - shoulder;
   if (reach > 0 && hand - shoulder > reach) {
     const factor = (reach * (1 - 4 * Number.EPSILON)) / (hand - shoulder);
