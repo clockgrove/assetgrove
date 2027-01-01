@@ -170,6 +170,58 @@ function recoverColour(
   }
 }
 
+// A lift ending well above the reviewed bottom may have lost its foot.
+// Keep this strip out of both shade estimation and shadow growth, even
+// when the missing paint joins a real shadow outside the box.
+function footGaps(pieces: LayerPiece[], things: Thing[], width: number, height: number) {
+  const gaps = new Uint8Array(width * height);
+  for (const piece of pieces) {
+    const t = things[piece.depth]!;
+    const bottom = piece.y + piece.height;
+    const margin = Math.max(2, Math.ceil(Math.max(t.width, t.height) / 12));
+    if (!t.grounded || t.y + t.height - bottom <= margin) continue;
+    for (let y = Math.max(bottom, t.y); y < t.y + t.height; y++)
+      gaps.fill(piece.depth + 1, y * width + t.x, y * width + t.x + t.width);
+  }
+  return gaps;
+}
+
+// Estimate ordinary edit noise away from cutouts. A clean plate can
+// reveal even the last few levels of a fading projection.
+function plateDrift(approved: Raster, background: Raster, visible: Uint8Array) {
+  const counts = new Uint32Array(256);
+  let total = 0;
+  for (let p = 0; p < visible.length; p++) {
+    if (visible[p]) continue;
+    let difference = 0;
+    for (let i = 4 * p; i < 4 * p + 3; i++)
+      difference += Math.abs(approved.data[i]! - background.data[i]!);
+    counts[Math.round(difference / 3)]!++;
+    total++;
+  }
+  let seen = 0;
+  for (const [level, count] of counts.entries()) {
+    seen += count;
+    if (2 * seen >= total) return level;
+  }
+  return 0;
+}
+
+// Neutral or skylit ground loses proportionally more red than blue.
+// Allow small colour errors, but never let a red or green object set
+// the scene tint just because the plate removed it beside a foot.
+function plausibleShade(a: Raster["data"], b: Raster["data"], i: number) {
+  const red = a[i]! / Math.max(1, b[i]!);
+  const green = a[i + 1]! / Math.max(1, b[i + 1]!);
+  const blue = a[i + 2]! / Math.max(1, b[i + 2]!);
+  return red <= green + 0.06 && green <= blue + 0.06;
+}
+
+// Keep the six-level seed on clean ground and raise it on noisy edits.
+function shadowSeed(drift: number) {
+  return Math.max(6, 2 * drift + 1);
+}
+
 // Use ground near feet, excluding upright changes that continue well
 // above the foot (a repainted wall must not define its own shade).
 function sceneShade(
@@ -178,14 +230,19 @@ function sceneShade(
   approved: Raster,
   background: Raster,
   visible: Uint8Array,
+  gaps: Uint8Array,
+  seed: number,
 ) {
   const { width, height, data: a } = approved;
   const b = background.data;
-  const samples = new Set<number>();
+  const strong = new Set<number>();
+  const weak = new Set<number>();
   function dark(p: number) {
     const i = 4 * p;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
-    return !visible[p] && light > 0 && a[i]! + a[i + 1]! + a[i + 2]! <= 0.7 * light;
+    const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
+    if (visible[p] || gaps[p] || loss < 3 * seed || !plausibleShade(a, b, i)) return;
+    return loss >= 0.3 * light ? strong : weak;
   }
   for (const piece of pieces) {
     if (!things[piece.depth]!.grounded) continue;
@@ -204,10 +261,11 @@ function sceneShade(
         y++
       ) {
         const p = y * width + x;
-        if (dark(p)) samples.add(4 * p);
+        dark(p)?.add(4 * p);
       }
     }
   }
+  const samples = strong.size ? strong : weak;
   if (!samples.size) return [0, 0, 0];
   const channels = [0, 1, 2];
   const ratios = channels.map((c) =>
@@ -228,6 +286,8 @@ function shadowOf(
   approved: Raster,
   background: Raster,
   occupied: Uint8Array,
+  gaps: Uint8Array,
+  drift: number,
   shade: number[],
   grounded: boolean,
   faults: string[],
@@ -246,22 +306,21 @@ function shadowOf(
   );
   const queue = new Uint32Array(mask.width * mask.height);
   let end = 0;
+  let threshold = shadowSeed(drift);
   const visit = (u: number, v: number) => {
     if (u < 0 || v < 0 || u >= mask.width || v >= mask.height) return;
     const p = (v + y) * width + u + x;
     const j = v * mask.width + u;
-    if (occupied[p] || mask.data[4 * j + 3]) return;
+    if (occupied[p] || gaps[p] || mask.data[4 * j + 3]) return;
     const i = p * 4;
     const a = approved.data,
       b = background.data;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
-    // Require both absolute contrast above edit drift and a meaningful
-    // relative drop. The most attenuated channel sets opacity.
-    if (loss < 3 * 16) return;
+    if (loss < 3 * threshold) return;
+    // The most attenuated channel sets opacity.
     let alpha = 0;
     for (let c = i; c < i + 3; c++) alpha = Math.max(alpha, (b[c]! - a[c]!) / Math.max(1, b[c]!));
-    if (alpha <= 0.2) return;
     for (let c = 0; c < 3; c++) {
       const expected = b[i + c]! * (1 - alpha) + shade[c]! * alpha;
       if (Math.abs(a[i + c]! - expected) > 24) return;
@@ -272,6 +331,7 @@ function shadowOf(
   const margin = Math.max(2, Math.ceil(reach / 12));
   for (let v = top - margin; v <= bottom + margin; v++)
     for (let u = piece.x - margin; u < piece.x + piece.width + margin; u++) visit(u - x, v - y);
+  threshold = drift + 1;
   for (let i = 0; i < end; i++) {
     const p = queue[i]!,
       u = p % mask.width,
@@ -381,6 +441,7 @@ function missingParts(
   background: Raster,
   visible: Uint8Array,
   occupied: Uint8Array,
+  gaps: Uint8Array,
   things: Thing[],
 ) {
   const { width, height } = approved;
@@ -420,11 +481,12 @@ function missingParts(
         box.y >= t.y &&
         box.x + box.width <= t.x + t.width &&
         box.y + box.height <= t.y + t.height;
-      // A missing foot can join its cast shadow. In that case require
-      // continuous paint across the cut before charging it to the piece.
+      // A missing foot can join its cast shadow. Look for a shortened
+      // lift or continuous paint across the cut.
       if (
         !contained &&
         !pixels.some((p) => {
+          if (gaps[p] === depth + 1) return true;
           for (const q of [p - width, p + width, p - 1, p + 1]) {
             if (visible[q] !== depth + 1 || Math.abs((p % width) - (q % width)) > 1) continue;
             let delta = 0;
@@ -486,17 +548,29 @@ export function buildLayers(
       }
   }
   const visible = occupied.slice();
-  const shade = sceneShade(pieces, things, approved, background, visible);
+  const gaps = footGaps(pieces, things, width, height);
+  const drift = plateDrift(approved, background, visible);
+  const shade = sceneShade(pieces, things, approved, background, visible, gaps, shadowSeed(drift));
   const rebuilt = { ...background, data: background.data.slice() };
   for (const grounded of [true, false])
     for (const piece of pieces) {
       if (things[piece.depth]!.grounded !== grounded) continue;
-      const shadow = shadowOf(piece, approved, background, occupied, shade, grounded, faults);
+      const shadow = shadowOf(
+        piece,
+        approved,
+        background,
+        occupied,
+        gaps,
+        drift,
+        shade,
+        grounded,
+        faults,
+      );
       if (!shadow) continue;
       piece.shadow = shadow;
       blit(rebuilt, shadow.image, shadow.x, shadow.y);
     }
-  const missing = missingParts(approved, background, visible, occupied, things);
+  const missing = missingParts(approved, background, visible, occupied, gaps, things);
   for (const piece of pieces) blit(rebuilt, piece.image, piece.x, piece.y);
   const original = blur(approved).data;
   const actual = blur(rebuilt).data;

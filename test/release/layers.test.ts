@@ -443,3 +443,42 @@ test("soft edges retain their alpha and foreground colour", () => {
   assert.deepEqual(getPixel(image, 0, 0), [0, 0, 0, 128]);
   assert.equal(getPixel(result.rebuilt, 40, 25)[0], 127);
 });
+
+test("a dark foot cannot supply its own shade", () => {
+  const { approved, keyed, run } = scene();
+  paint(approved, 40, 105, 100, 20, [45, 45, 48]);
+  paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
+  for (const level of [200, 100]) {
+    paint(approved, 130, 125, 36, 9, [level, level, level]);
+    assert.ok(run().metrics.pieces[1]!.difference > 0.15);
+  }
+});
+
+test("a removed low bench cannot define the shade", () => {
+  for (const colour of [
+    [160, 80, 20],
+    [60, 110, 40],
+  ]) {
+    const { approved, run } = scene();
+    paint(approved, 130, 125, 36, 9, [200, 200, 200]);
+    paint(approved, 140, 109, 50, 16, colour);
+    assert.ok(run().metrics.background > 0.015);
+  }
+});
+
+test("light and fading shadows leave clean ground", () => {
+  for (const colour of [
+    [194, 194, 194],
+    [164, 164, 164],
+    [144, 160, 184],
+    [100, 100, 100],
+  ]) {
+    const { approved, background, run } = scene();
+    paint(approved, 130, 125, 36, 9, colour);
+    paint(approved, 165, 125, 1, 9, [196, 196, 196]);
+    const result = run();
+    assert.deepEqual(result.faults, []);
+    assert.deepEqual(result.background.data, background.data);
+    assert.deepEqual(getPixel(result.rebuilt, 145, 130), [...colour, 255]);
+  }
+});
