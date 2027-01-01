@@ -10,10 +10,20 @@ assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.
 Copy the returned `proposal` to `things.json` and edit it. List 1–32 uniquely named things from back to front. Give each a box in pixels from the upper left. Include a small margin, stay inside the canvas and avoid including parts of other things. The front box takes shared pixels. Keep the combined box area within three frames. Set `grounded` for things with feet on the ground. The optional absolute `groundY` defaults to the bottom edge of the cutout.
 
 ```json
-{"things":[
-  {"name":"well","x":100,"y":300,"width":200,"height":180,"grounded":true,"groundY":474},
-  {"name":"right lamp","x":530,"y":90,"width":100,"height":480,"grounded":true}
-]}
+{
+  "things": [
+    {
+      "name": "well",
+      "x": 100,
+      "y": 300,
+      "width": 200,
+      "height": 180,
+      "grounded": true,
+      "groundY": 474
+    },
+    { "name": "right lamp", "x": 530, "y": 90, "width": 100, "height": 480, "grounded": true }
+  ]
+}
 ```
 
 Choose an edit route in developer settings with the exact pixel size of the original, for example `"size": "1536x1024"`. Ratio and size-tier routes cannot guarantee alignment. Forecast again with the list. Remove `--dry-run` to make two edits, one to clear the background and one to isolate the objects.
