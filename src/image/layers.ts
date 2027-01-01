@@ -170,18 +170,64 @@ function recoverColour(
   }
 }
 
-// A lift ending well above the reviewed bottom may have lost its foot.
-// Keep this strip out of both shade estimation and shadow growth, even
-// when the missing paint joins a real shadow outside the box.
-function footGaps(pieces: LayerPiece[], things: Thing[], width: number, height: number) {
+// A box may include ground or another object's shadow. Reserve only a
+// continuation of the cut edge, stopping where its paint changes.
+function footGaps(
+  pieces: LayerPiece[],
+  things: Thing[],
+  approved: Raster,
+  background: Raster,
+  visible: Uint8Array,
+) {
+  const { width, height, data } = approved;
   const gaps = new Uint8Array(width * height);
+  function distance(p: number, q: number) {
+    let delta = 0;
+    for (let c = 0; c < 3; c++) delta += Math.abs(data[4 * p + c]! - data[4 * q + c]!);
+    return delta;
+  }
+  function changed(p: number) {
+    if (visible[p]) return false;
+    let delta = 0;
+    for (let c = 0; c < 3; c++) delta += Math.abs(data[4 * p + c]! - background.data[4 * p + c]!);
+    return delta > 96;
+  }
   for (const piece of pieces) {
     const t = things[piece.depth]!;
     const bottom = piece.y + piece.height;
     const margin = Math.max(2, Math.ceil(Math.max(t.width, t.height) / 12));
     if (!t.grounded || t.y + t.height - bottom <= margin) continue;
-    for (let y = Math.max(bottom, t.y); y < t.y + t.height; y++)
-      gaps.fill(piece.depth + 1, y * width + t.x, y * width + t.x + t.width);
+    // A differently painted base can still follow both sides of the
+    // shaft. Require a sustained matching outline, clear of occluders.
+    let rows = 0;
+    for (let y = bottom; y < t.y + t.height; y++) {
+      const left = y * width + piece.x,
+        right = left + piece.width - 1;
+      if (
+        (piece.x > 0 && changed(left - 1)) ||
+        (piece.x + piece.width < width && changed(right + 1))
+      )
+        break;
+      let x = left;
+      while (x <= right && changed(x) && distance(x, bottom * width + (x % width)) <= 24) x++;
+      if (x <= right) break;
+      rows++;
+    }
+    for (let x = piece.x; x < piece.x + piece.width; x++) {
+      const start = bottom * width + x;
+      if (visible[start - width] !== piece.depth + 1) continue;
+      const continuous = distance(start, start - width) <= 24;
+      // A band that runs past the box or spreads sideways is consistent
+      // with a cast shadow, even when it matches the object colour.
+      if (!rows || bottom + rows === t.y + t.height) continue;
+      if (!continuous && rows < 2 * margin) continue;
+      for (
+        let p = start;
+        p < (t.y + t.height) * width && changed(p) && distance(p, start) <= 24;
+        p += width
+      )
+        gaps[p] = piece.depth + 1;
+    }
   }
   return gaps;
 }
@@ -207,19 +253,10 @@ function plateDrift(approved: Raster, background: Raster, visible: Uint8Array) {
   return 0;
 }
 
-// Neutral or skylit ground loses proportionally more red than blue.
-// Allow small colour errors, but never let a red or green object set
-// the scene tint just because the plate removed it beside a foot.
-function plausibleShade(a: Raster["data"], b: Raster["data"], i: number) {
-  const red = a[i]! / Math.max(1, b[i]!);
-  const green = a[i + 1]! / Math.max(1, b[i + 1]!);
-  const blue = a[i + 2]! / Math.max(1, b[i + 2]!);
-  return red <= green + 0.06 && green <= blue + 0.06;
-}
-
-// Keep the six-level seed on clean ground and raise it on noisy edits.
+// A clean plate reveals faint tails. With drift, keep both seeds and
+// growth above the typical variation across neighbouring patches.
 function shadowSeed(drift: number) {
-  return Math.max(6, 2 * drift + 1);
+  return drift ? Math.max(16, 2 * drift + 1) : 6;
 }
 
 // Use ground near feet, excluding upright changes that continue well
@@ -241,7 +278,7 @@ function sceneShade(
     const i = 4 * p;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
-    if (visible[p] || gaps[p] || loss < 3 * seed || !plausibleShade(a, b, i)) return;
+    if (visible[p] || gaps[p] || loss < 3 * seed) return;
     return loss >= 0.3 * light ? strong : weak;
   }
   for (const piece of pieces) {
@@ -255,11 +292,7 @@ function sceneShade(
       x++
     ) {
       if (above >= 0 && dark(above * width + x)) continue;
-      for (
-        let y = Math.max(0, piece.groundY - margin);
-        y < Math.min(height, piece.groundY + margin + 1);
-        y++
-      ) {
+      for (let y = piece.groundY; y < Math.min(height, piece.groundY + margin + 1); y++) {
         const p = y * width + x;
         dark(p)?.add(4 * p);
       }
@@ -279,6 +312,72 @@ function sceneShade(
   });
 }
 
+// Carry shade in straight lines across the contact edge. Do not grow
+// sideways once under a silhouette or bridge a gap of exposed ground.
+function extendUnderObjects(
+  mask: Raster,
+  queue: Uint32Array,
+  count: number,
+  visible: Uint8Array,
+  sceneWidth: number,
+  x: number,
+  y: number,
+) {
+  const { width, height, data } = mask;
+  for (let i = 0; i < count; i++) {
+    const j = queue[i]!;
+    const u = j % width,
+      v = Math.floor(j / width);
+    function extend(dx: number, dy: number) {
+      for (let step = 1; step <= 3; step++) {
+        const col = u + step * dx,
+          row = v + step * dy;
+        if (col < 0 || col >= width || row < 0 || row >= height) break;
+        if (!visible[(y + row) * sceneWidth + x + col]) break;
+        const target = 4 * (row * width + col);
+        if (data[target + 3]! < data[4 * j + 3]!) data.copyWithin(target, 4 * j, 4 * j + 4);
+      }
+    }
+    extend(-1, 0);
+    extend(1, 0);
+    extend(0, -1);
+    extend(0, 1);
+  }
+}
+
+// Blur strength alone. At a contact edge, limit the loss of opacity
+// to what still reproduces the dark line within the colour tolerance.
+function softenShade(
+  mask: Raster,
+  shade: number[],
+  approved: Raster,
+  background: Raster,
+  x: number,
+  y: number,
+) {
+  const soft = blur(mask);
+  for (let i = 0; i < soft.data.length; i += 4) {
+    const strength = mask.data[i + 3]!;
+    if (!strength) {
+      soft.data.set(shade, i);
+      continue;
+    }
+    const col = (i / 4) % mask.width;
+    const row = Math.floor(i / 4 / mask.width);
+    const p = 4 * ((y + row) * approved.width + x + col);
+    for (let c = 0; c < 3; c++) {
+      const colour = mask.data[i + c]!;
+      soft.data[i + c] = colour;
+      const ground = background.data[p + c]!;
+      if (ground <= colour || soft.data[i + 3]! >= strength) continue;
+      const loss = ground - approved.data[p + c]! - 24;
+      const minimum = Math.ceil((255 * loss) / (ground - colour));
+      soft.data[i + 3] = Math.min(strength, Math.max(soft.data[i + 3]!, minimum));
+    }
+  }
+  return soft;
+}
+
 // Recover tinted shadows from darkening, then grow only connected patches
 // starting beside the foot or hanging object. Never claim an object pixel or another shadow.
 function shadowOf(
@@ -286,6 +385,7 @@ function shadowOf(
   approved: Raster,
   background: Raster,
   occupied: Uint8Array,
+  visible: Uint8Array,
   gaps: Uint8Array,
   drift: number,
   shade: number[],
@@ -321,9 +421,16 @@ function shadowOf(
     // The most attenuated channel sets opacity.
     let alpha = 0;
     for (let c = i; c < i + 3; c++) alpha = Math.max(alpha, (b[c]! - a[c]!) / Math.max(1, b[c]!));
+    let contact = false;
     for (let c = 0; c < 3; c++) {
       const expected = b[i + c]! * (1 - alpha) + shade[c]! * alpha;
-      if (Math.abs(a[i + c]! - expected) > 24) return;
+      if (a[i + c]! - expected > 24) return;
+      if (expected - a[i + c]! > 24) contact = true;
+    }
+    mask.data.set(shade, 4 * j);
+    if (contact) {
+      recoverColour(mask, 4 * j, approved, background, i, alpha);
+      for (let c = 0; c < 3; c++) mask.data[4 * j + c] = Math.min(mask.data[4 * j + c]!, shade[c]!);
     }
     mask.data[4 * j + 3] = Math.round(255 * alpha);
     queue[end++] = j;
@@ -331,7 +438,7 @@ function shadowOf(
   const margin = Math.max(2, Math.ceil(reach / 12));
   for (let v = top - margin; v <= bottom + margin; v++)
     for (let u = piece.x - margin; u < piece.x + piece.width + margin; u++) visit(u - x, v - y);
-  threshold = drift + 1;
+  if (!drift) threshold = 1;
   for (let i = 0; i < end; i++) {
     const p = queue[i]!,
       u = p % mask.width,
@@ -360,9 +467,8 @@ function shadowOf(
     const p = queue[i]!;
     occupied[(y + Math.floor(p / mask.width)) * width + x + (p % mask.width)] = 1;
   }
-  const soft = blur(mask);
-  // Only opacity softens at the rim. Clear pixels carry the same tint.
-  for (let i = 0; i < soft.data.length; i += 4) soft.data.set(shade, i);
+  extendUnderObjects(mask, queue, end, visible, width, x, y);
+  const soft = softenShade(mask, shade, approved, background, x, y);
   const box = opaqueBox(soft);
   if (!box)
     return { x: piece.x, y: Math.min(height - 1, piece.groundY), image: createRaster(1, 1) };
@@ -548,7 +654,7 @@ export function buildLayers(
       }
   }
   const visible = occupied.slice();
-  const gaps = footGaps(pieces, things, width, height);
+  const gaps = footGaps(pieces, things, approved, background, visible);
   const drift = plateDrift(approved, background, visible);
   const shade = sceneShade(pieces, things, approved, background, visible, gaps, shadowSeed(drift));
   const rebuilt = { ...background, data: background.data.slice() };
@@ -560,6 +666,7 @@ export function buildLayers(
         approved,
         background,
         occupied,
+        visible,
         gaps,
         drift,
         shade,

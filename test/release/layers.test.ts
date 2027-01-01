@@ -482,3 +482,50 @@ test("light and fading shadows leave clean ground", () => {
     assert.deepEqual(getPixel(result.rebuilt, 145, 130), [...colour, 255]);
   }
 });
+
+test("dark contact under a foot stays joined to blue shade", () => {
+  const { approved, background, run } = scene();
+  paint(background, 40, 125, 126, 20, [170, 160, 150]);
+  paint(approved, 40, 125, 126, 20, [34, 60, 94]);
+  paint(approved, 40, 125, 100, 3, [10, 10, 12]);
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  const shadow = result.pieces[1]!.shadow!;
+  assert.ok(getPixel(shadow.image, 90 - shadow.x, 122 - shadow.y)[3]! > 0);
+  for (let x = 40; x < 140; x++)
+    for (let y = 125; y <= 128; y++) {
+      assert.deepEqual(getPixel(result.background, x, y), getPixel(background, x, y));
+      const pixel = getPixel(result.rebuilt, x, y);
+      assert.ok(getPixel(approved, x, y).every((v, c) => pixel[c]! <= v + 24));
+    }
+});
+
+test("warm shade travels with the well", () => {
+  const { approved, background, run } = scene();
+  paint(background, 130, 125, 36, 9, [170, 130, 90]);
+  paint(approved, 130, 125, 36, 9, [90, 60, 30]);
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  assert.deepEqual(result.background.data, background.data);
+  assert.deepEqual(getPixel(result.rebuilt, 145, 130), [90, 60, 30, 255]);
+});
+
+test("varying plate drift stops at the shadow edge", () => {
+  const { background, run } = scene();
+  paint(background, 0, 0, 200, 160, [204, 204, 204]);
+  paint(background, 120, 120, 80, 40, [211, 211, 211]);
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  assert.deepEqual(getPixel(result.background, 160, 140), [200, 200, 200, 255]);
+});
+
+test("a bottom margin can contain real shade", () => {
+  const { approved, background, keyed } = scene();
+  paint(approved, 40, 125, 126, 20, [100, 100, 100]);
+  const result = buildLayers(approved, background, keyed, "#00ff00", [
+    { name: "flag", x: 0, y: 0, width: 20, height: 30, grounded: false },
+    { name: "well", x: 35, y: 20, width: 110, height: 117, grounded: true },
+  ]);
+  assert.deepEqual(result.faults, []);
+  assert.equal(result.metrics.pieces[1]!.difference, 0);
+});
