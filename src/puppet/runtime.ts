@@ -1,25 +1,12 @@
 export type Point = { x: number; y: number };
 export type Limb = "arm" | "forearm" | "thigh" | "shin";
 export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T; tail?: T };
-export type Joints = Record<"neck" | "head" | "hip" | "shoulder" | "farShoulder", Point> &
-  Partial<Record<"farHip" | "tail" | "tailPin", Point>>;
-export interface Build {
-  head: number;
-  legs: number;
-  bodyWidth: number;
-  legWidth: number;
-}
-export interface AnimalBuild {
-  legs: number;
-  body?: number;
-  length?: number;
-}
+export type Joints = Record<
+  "neck" | "elbow" | "hand" | "knee" | "foot" | "hip" | "shoulder" | "farShoulder",
+  Point
+> &
+  Partial<Record<"farHip" | "tail", Point>>;
 export interface Rig {
-  animalBuild?: AnimalBuild;
-  farScale?: Partial<Record<"arm" | "thigh", number>>;
-  approved?: Build;
-  headScale?: number;
-  neckMask?: Point[];
   quadruped?: boolean;
   joints: Joints;
   pins: Record<Limb, { top: Point; bottom: Point }>;
@@ -42,7 +29,6 @@ declare const document: {
 };
 
 export interface Layer extends Point {
-  clip?: { polygon: Point[]; inside: boolean };
   part: keyof Parts<unknown>;
   far: boolean;
   scale: number;
@@ -82,7 +68,7 @@ export function makeRig(joints: Joints, pins: Rig["pins"], sole = [pins.shin.bot
       ],
     };
   const rig: Rig = {
-    joints: { ...joints, farShoulder: { ...joints.shoulder } },
+    joints,
     pins,
     lengths,
     stride: 0,
@@ -215,27 +201,19 @@ function player() {
         (gait === "run" ? 0.065 : 0.02)
       : (pelvis?.body ?? 0);
     const world = (point: Point) => ({ x: point.x + travel + correction, y: point.y + drop });
-    const headScale = rig.headScale ?? 1;
     const stack: Record<string, Layer> = {
       body: { part: "body", far: false, ...world({ x: 0, y: 0 }), scale: 1, angle: 0 },
       head: {
         part: talking ? "open" : "head",
         far: false,
-        ...world({ x: j.neck.x - headScale * j.head.x, y: j.neck.y - headScale * j.head.y }),
-        scale: headScale,
+        ...world({ x: 0, y: 0 }),
+        scale: 1,
         angle: 0,
       },
     };
-    if (rig.neckMask?.length) {
-      const head = stack.head!;
-      const image = parts[talking ? "open" : "head"];
-      const polygon = rig.neckMask.map((p) => ({ x: p.x * image.width, y: p.y * image.height }));
-      stack.neck = { ...head, clip: { polygon, inside: true } };
-      head.clip = { polygon, inside: false };
-    }
     if (rig.quadruped) {
       const root = world(j.tail!);
-      const pin = j.tailPin!;
+      const pin = j.tail!;
       const angle = Math.sin(phase * 2 * Math.PI) * 0.18;
       stack.tail = {
         part: "tail",
@@ -251,6 +229,12 @@ function player() {
         const { top, bottom } = pins[part];
         const dx = bottom.x - top.x,
           dy = bottom.y - top.y;
+        // With no gait the paint is already posed, including bent joints.
+        if (!walking && !(holding && parts.held && !far && part === "forearm")) {
+          const key = far ? "far" + part.charAt(0).toUpperCase() + part.slice(1) : part;
+          stack[key] = { part, far, angle: 0, scale: 1, x: start.x - top.x, y: start.y - top.y };
+          return { x: bottom.x + (start.x - top.x), y: bottom.y + (start.y - top.y) };
+        }
         const scale = length / Math.hypot(dx, dy);
         const angle = Math.atan2(dx, dy) - swing;
         const c = Math.cos(angle) * scale,
@@ -286,19 +270,19 @@ function player() {
           const dx = !walking
             ? 0
             : rig.stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
-          const factor = far ? (rig.farScale?.[upper] ?? 1) : 1;
-          const rise = factor * l[upper] * lift * (running ? 0.28 : 0.14);
-          const dy = factor * l[upper] - rise - drop;
+
+          const rise = l[upper] * lift * (running ? 0.28 : 0.14);
+          const dy = l[upper] - rise - drop;
           const knee = segment(upper, world(origin), Math.atan2(dx, dy), Math.hypot(dx, dy));
           // Even the farthest corner must travel a shorter arc than the knee rises.
           // Measure from the actual pivot so this covers long toes and angled pins.
           const { top, bottom } = pins[lower];
           const { width, height } = parts[lower];
-          const scale = (factor * l[lower]) / Math.hypot(bottom.x - top.x, bottom.y - top.y);
+          const scale = l[lower] / Math.hypot(bottom.x - top.x, bottom.y - top.y);
           const radius =
             scale * Math.hypot(Math.max(top.x, width - top.x), Math.max(top.y, height - top.y));
           const bend = Math.min(lift * (running ? 0.65 : 0.35), (0.9 * rise) / radius);
-          segment(lower, knee, front ? -bend : bend, factor * l[lower]);
+          segment(lower, knee, front ? -bend : bend, l[lower]);
         }
         continue;
       }
@@ -359,12 +343,6 @@ function player() {
 
   function draw(
     ctx: {
-      beginPath(): void;
-      rect(x: number, y: number, w: number, h: number): void;
-      canvas: Size;
-      getTransform(): { transformPoint(point: Point): Point };
-      resetTransform(): void;
-      clip(rule: "evenodd"): void;
       save(): void;
       restore(): void;
       transform(a: number, b: number, c: number, d: number, x: number, y: number): void;
@@ -384,39 +362,6 @@ function player() {
           b = Math.sin(angle) * scale;
         ctx.save();
         ctx.transform(a, b, -b, a, x, y);
-        if (layer.clip) {
-          const { polygon, inside } = layer.clip;
-          // Complementary antialiased clips leave a translucent seam. Use
-          // device-pixel runs so each sample belongs to exactly one layer.
-          const matrix = ctx.getTransform();
-          const points = polygon.map((p) => matrix.transformPoint(p));
-          const ys = points.map((p) => p.y);
-          const start = Math.max(0, Math.floor(Math.min(...ys)));
-          const stop = Math.min(ctx.canvas.height, Math.max(...ys));
-          ctx.save();
-          ctx.resetTransform();
-          ctx.beginPath();
-          if (!inside) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
-          for (let row = start; row + 0.5 < stop; row++) {
-            const sample = row + 0.5;
-            const crossings: number[] = [];
-            let prev = points[points.length - 1]!;
-            for (const next of points) {
-              if (prev.y > sample !== next.y > sample) {
-                const x = prev.x + ((sample - prev.y) * (next.x - prev.x)) / (next.y - prev.y);
-                crossings.push(Math.ceil(x - 0.5));
-              }
-              prev = next;
-            }
-            crossings.sort((l, r) => l - r);
-            for (let i = 0; i + 1 < crossings.length; i += 2) {
-              const left = crossings[i]!;
-              ctx.rect(left, row, crossings[i + 1]! - left, 1);
-            }
-          }
-          ctx.restore();
-          ctx.clip("evenodd");
-        }
         ctx.drawImage(layer.far ? darken(image) : image, 0, 0);
         ctx.restore();
       },

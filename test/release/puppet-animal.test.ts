@@ -1,3 +1,4 @@
+import { drawing } from "../fixtures/puppet-script.ts";
 import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
 import { approve, ledgerPath, useAttended, useHeadless } from "../fixtures/env.ts";
@@ -11,6 +12,7 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 test("quadruped forecasts and stages eight parts with two independent pin readings", async () => {
   const w = await syntheticWorld();
+  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(true));
   const bible = await syntheticBibleMd(w, (b) => {
     b.identities.fern = {
       approved: true,
@@ -42,7 +44,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   ];
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
-  const gemini = ((Buffer.byteLength(animalPrompt) + 8 * 1120) * 1.5 + 8000 * 7.5) / 1e6;
+  const gemini = ((Buffer.byteLength(animalPrompt) + 3 * 1120) * 1.5 + 8000 * 7.5) / 1e6;
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
@@ -60,20 +62,22 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   useHeadless();
   const stage = await run(...command);
   const state = JSON.parse(await readFile(join(stage.runDir, "puppet.json"), "utf8"));
-  assert.equal(state.provenance.calls.length, 3);
+  assert.equal(state.provenance.calls.length, 10);
   assert.equal(state.provenance.answers.length, 2);
-  assert.equal(stage.rig.joints.tail.x, 2);
-  assert.equal(stage.rig.pins.arm.bottom.y, 55);
+  assert.equal(stage.rig.joints.tail.x, 360);
+  assert.equal(stage.rig.pins.arm.bottom.y, 730);
   assert.equal(stage.warnings.length, 1);
   assert.ok(stage.warnings[0].split(" ").includes("tail"));
-  assert.deepEqual(stage.warnings[0].match(/\d+(?:\.\d+)?/g), ["4.0"]);
+  assert.deepEqual(stage.warnings[0].match(/\d+(?:\.\d+)?/g), ["280.0"]);
   assert.ok((await readFile(stage.review)).length);
   for (const key of ["head", "open", "body", "arm", "forearm", "thigh", "shin", "tail"])
     assert.ok((await readFile(join(stage.runDir, key + ".png"))).length);
   const reserves = (await readFile(ledgerPath, "utf8"))
     .split("\n")
-    .filter((row) => row.includes('"reserve"') && /:(sheet|puppet-pins-[ab]):/.test(row));
-  assert.equal(reserves.length, 3);
+    .filter(
+      (row) => row.includes('"reserve"') && /:(edit|puppet-clean|puppet-pins-[ab]):/.test(row),
+    );
+  assert.equal(reserves.length, 10);
   assert.equal(
     JSON.parse(reserves.find((row) => row.includes(":puppet-pins-a:"))!).amountUsd,
     gemini,
@@ -83,8 +87,18 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
     0.02,
   );
   assert.deepEqual(stage.faults, []);
-  const edit = ["puppet-edit", "--run", stage.runDir, "--joint", "tail", "--x", "4", "--y", "55"];
-  assert.equal((await run(...edit)).rig.joints.tail.x, 4);
+  const edit = [
+    "puppet-edit",
+    "--run",
+    stage.runDir,
+    "--joint",
+    "tail",
+    "--x",
+    "355",
+    "--y",
+    "390",
+  ];
+  assert.equal((await run(...edit)).rig.joints.tail.x, 355);
   const target = join(w.dir, "dog");
   await run("pick", "--candidate", "c1", "--target", target, "--run", stage.runDir);
   assert.equal(

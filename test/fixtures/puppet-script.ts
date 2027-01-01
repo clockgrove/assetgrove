@@ -1,27 +1,61 @@
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import assert from "node:assert/strict";
+import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
+import type { ImageRequest } from "../../src/gateway/provider.ts";
+
 let malformedSent = false,
   repaints = 0,
   secondReadings = 0;
+export function drawing(animal = false, key = "approved") {
+  const image = animal ? createRaster(1536, 1024) : createRaster(1024, 1536);
+  function box(part: string, left: number, top: number, right: number, bottom: number, c: number) {
+    if (key !== part && key !== "approved" && key !== "open") return;
+    for (let y = top; y < bottom; y++)
+      for (let x = left; x < right; x++)
+        setPixel(image, key === "approved" ? image.width - 1 - x : x, y, [120, c, 20, 255]);
+  }
+  if (key === "held") box("held", 450, 610, 510, 670, 150);
+  else if (animal) {
+    box("group", 61, 360, 370, 424, 30);
+    box("body", 350, 282, 1170, 690, 60);
+    box("group", 1130, 100, 1475, 412, 90);
+    box("group", 390, 500, 540, 924, 80);
+    box("group", 930, 500, 1080, 924, 80);
+  } else {
+    box("group", 440, 700, 584, 1475, 40);
+    box("body", 312, 362, 712, 866, 60);
+    box("group", 400, 61, 712, 406, 90);
+    box("arm", 460, 438, 564, 948, 80);
+  }
+  return encodePng(image);
+}
+export function reply({ prompt, references }: ImageRequest, animal = false) {
+  assert.equal(references.length, 1);
+  const side = decodePng(references[0]!.bytes);
+  assert.equal(side.width, animal ? 1536 : 1024);
+  assert.equal(side.height, animal ? 1024 : 1536);
+  // The approved view is left facing. Its nose must now be on the right.
+  assert.equal(side.data[4 * (200 * side.width + (animal ? 1400 : 660)) + 3], 255);
+  const key = prompt.match(/Lift (body|arm|group|open|held)/)?.[1];
+  assert.ok(key);
+  return { images: [{ mediaType: "image/png", bytes: drawing(animal, key) }] };
+}
+export const point = (x: number, y: number) => ({ x: x / 1024, y: y / 1536 });
 export default {
-  image() {
+  image(request: ImageRequest) {
     if (malformedSent) repaints++;
-    const sheet = createRaster(512, 256);
-    for (let y = 0; y < 256; y++)
-      for (let x = 0; x < 512; x++) {
-        const i = Math.floor(x / 128) + 4 * Math.floor(y / 128);
-        const dx = (x % 128) - 63.5,
-          dy = (y % 128) - 63.5;
-        const inside =
-          i < 3
-            ? Math.abs(dx) < 20 && Math.abs(dy) < (i === 2 ? 50 : 20)
-            : i === 7
-              ? Math.abs(dx) < 5 && Math.abs(dy) < 5
-              : Math.hypot(dx, Math.max(0, Math.abs(dy) - 25)) < 5;
-        setPixel(sheet, x, y, inside ? [120, 60 + i * 10, 20, 255] : [0, 255, 0, 255]);
-      }
-    return { images: [{ mediaType: "image/png", bytes: encodePng(sheet) }] };
+    return reply(request);
   },
-  vision({ model }: { model: string }) {
+  decide({ model }: { model: string }, index: number) {
+    return {
+      answer: { type: "boolean" as const, probability: model === "dirty" && index === 0 ? 1 : 0 },
+    };
+  },
+  vision({ model, images }: { model: string; images: { bytes: Uint8Array }[] }) {
+    assert.equal(images.length, 3);
+    for (const image of images) {
+      const frame = decodePng(image.bytes);
+      assert.deepEqual([frame.width, frame.height], [1024, 1536]);
+    }
     if (model === "reader-a" && !malformedSent) {
       malformedSent = true;
       return { text: "{" };
@@ -30,21 +64,14 @@ export default {
     return {
       requestId: model + "-repaints-" + repaints + "-second-" + secondReadings,
       text: JSON.stringify({
-        neck: { x: 0.6, y: 0.04 },
-        head: { x: 0.5, y: 1 },
-        hip: { x: model.startsWith("google") ? 0.25 : 0.75, y: 0.8 },
-        shoulder: { x: 0.35, y: 0.2 },
-        farShoulder: { x: 0.55, y: 0.2 },
-        sideLegFraction: model.startsWith("reader-") ? 0 : 85 / 221,
-        sideHeadFraction: 36 / 221,
-        bodyWidth: model.startsWith("reader-") ? 40 / 120 : 40 / 221,
-        legWidth: model.startsWith("reader-") ? 0 : 10 / 221,
-        neckMask: [
-          { x: 0.3, y: 0.8 },
-          { x: 0.7, y: 0.8 },
-          { x: 0.7, y: 1 },
-          { x: 0.3, y: 1 },
-        ],
+        neck: point(512, 390),
+        shoulder: point(512, 490),
+        elbow: point(512, 690),
+        hand: point(512, 906),
+        hip: point(model.startsWith("google") ? 382 : 642, 762),
+        knee: point(512, 1100),
+        foot: point(512, 1440),
+        mouth: { x: 0.6, y: 0.2, width: 0.09, height: 0.04 },
       }),
     };
   },

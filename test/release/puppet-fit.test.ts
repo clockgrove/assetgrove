@@ -1,42 +1,66 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeImage } from "../../src/image/raster.ts";
-import { checks, measure } from "../../src/puppet/measure.ts";
+import { createRaster } from "../../src/image/raster.ts";
+import { measure } from "../../src/puppet/measure.ts";
 import { layers } from "../../src/puppet/runtime.ts";
-import { cut, readPins } from "../../src/puppet/stage.ts";
-import { resolveStyle } from "../../src/style.ts";
-import script from "../fixtures/puppet-script.ts";
+import { sample, transform } from "../../src/puppet/geometry.ts";
 
-test("standing fit undoes a third of extra leg scale on the painted sheet", () => {
-  const parts = cut(decodeImage(script.image().images[0]!.bytes), resolveStyle(undefined), true);
-  const { joints } = readPins(script.vision({ model: "one" }).text, parts);
-  // Hip to sole is 105 sheet pixels for 78.75 approved. The coat covers 20.
-  const approved = {
-    head: 41.25 / 200,
-    legs: 58.75 / 200,
-    bodyWidth: 40 / 200,
-    legWidth: 7.5 / 200,
-  };
-  const { rig } = measure(parts, joints, joints, undefined, approved);
-  const pose = layers(rig, parts);
-  const layer = (key: string) => pose.find((l) => l.part === key && !l.far)!;
-  assert.equal(layer("head").y, -41.25);
-  assert.equal(layer("body").scale, 1);
-  assert.equal(layer("thigh").scale, 0.75);
-  assert.equal(layer("shin").scale, 0.75);
-  assert.equal(layer("shin").y + parts.shin.height * layer("shin").scale, 158.75);
-  assert.deepEqual(checks(rig, parts, parts.body, approved.legs), []);
-  for (const ratio of [0.899, 0.9, 1.1, 1.101]) {
-    rig.approved = {
-      ...approved,
-      bodyWidth: approved.bodyWidth / ratio,
-      legWidth: approved.legWidth / ratio,
-    };
-    assert.deepEqual(
-      checks(rig, parts, parts.body, approved.legs)
-        .filter((f) => f.name === "proportion")
-        .map((f) => f.part),
-      ratio < 0.9 || ratio > 1.1 ? ["body", "legs"] : [],
+for (const animal of [false, true]) {
+  test(`striped ${animal ? "animal" : "human"} limbs preserve angled stance and overlap in motion`, () => {
+    const leg = createRaster(30, 100);
+    for (let y = 0; y < 100; y++)
+      for (let x = 5; x < 25; x++) {
+        const i = (y * 30 + x) * 4;
+        leg.data[i] = y % 2 ? 200 : 10;
+        leg.data[i + 3] = 255;
+      }
+    const top = { x: 14, y: 10 },
+      middle = { x: 15, y: 50 },
+      end = { x: 15, y: 95 };
+    const { rig, parts } = measure(
+      {
+        head: leg,
+        body: createRaster(30, 100),
+        open: leg,
+        arm: leg,
+        thigh: leg,
+        tail: animal ? leg : undefined,
+      },
+      {
+        neck: top,
+        shoulder: top,
+        farShoulder: top,
+        hip: top,
+        elbow: middle,
+        knee: middle,
+        hand: end,
+        foot: end,
+        ...(animal ? { tail: top, farHip: top } : {}),
+      },
     );
-  }
-});
+    for (const l of layers(rig, parts))
+      if (!l.far) assert.deepEqual([l.angle, l.scale, l.x, l.y], [0, 1, 0, 0]);
+    for (const [a, b] of [
+      ["arm", "forearm"],
+      ["thigh", "shin"],
+    ] as const) {
+      for (let i = 0; i < leg.data.length; i += 4) {
+        const image = parts[b].data[i + 3] ? parts[b] : parts[a];
+        assert.equal(image.data[i], leg.data[i]);
+        assert.equal(image.data[i + 3], leg.data[i + 3]);
+      }
+      for (const gait of ["walk", "run"] as const)
+        for (let tick = 0; tick < 10; tick++) {
+          const pose = layers(rig, parts, (tick * rig.stride) / 10, false, false, gait);
+          const upper = pose.find((l) => l.part === a && !l.far)!;
+          const lower = pose.find((l) => l.part === b && !l.far)!;
+          const p = transform(upper, middle.x, middle.y);
+          for (let x = -5; x <= 5; x++)
+            for (let y = -5; y <= 5; y++) {
+              const pt = { x: p.x + x, y: p.y + y };
+              assert.ok(sample(parts[a], upper, pt) && sample(parts[b], lower, pt));
+            }
+        }
+    }
+  });
+}

@@ -55,12 +55,12 @@ MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `quadruped`
 ### `puppet-edit`
 
 ```text
-puppet-edit --run <dir> (--joint <name> --x <px> --y <px> | --limb <name> --length <px>) [--json]
+puppet-edit --run <dir> --joint <name> --x <px> --y <px> [--json]
 ```
 
-Free. Set neck, shoulder, farShoulder or hip in body pixels, head in head pixels, or change arm, forearm, thigh or shin length. Show the refreshed review before pick.
+Free. Move neck, shoulder, elbow, hand, hip, knee, foot or farShoulder in side.png pixels. Animals also have farHip and tail. The command recuts the painted limbs. Show the refreshed review before pick.
 
-MCP tool: `puppet_edit`, arguments `run`, `joint`, `x`, `y`, `limb`, `length`.
+MCP tool: `puppet_edit`, arguments `run`, `joint`, `x`, `y`.
 
 ### `generate-sheet`
 

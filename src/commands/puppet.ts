@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
 import { styleBibleOf } from "../bible-view.ts";
 import { provenanceOf } from "../loop.ts";
@@ -14,19 +14,24 @@ import { faultLabels } from "../puppet/labels.ts";
 import { measure } from "../puppet/measure.ts";
 import {
   animalPrompt,
-  cut,
+  liftPrompt,
+  inspection,
+  consensus,
+  type Inspect,
+  type EditKey,
   pinImage,
   pinPrompt,
   readPins,
   validPins,
-  sheetPrompt,
 } from "../puppet/stage.ts";
-import { currentPuppet, stagePuppet } from "../puppet/store.ts";
+import { frame, lift, finish, isolated } from "../puppet/cut.ts";
+import { currentPuppet, stagePuppet, reusePaint, readPaint } from "../puppet/store.ts";
 import { loadReference, sha256 } from "../request.ts";
 import { PUPPET_READERS, imageCallEstimateUsd, visionForecastUsd } from "../routes.ts";
 import {
   buildWorkPlan,
   DRY_RUN_PROPERTY,
+  DEFAULT_RUNS,
   jobOf,
   paidBy,
   ROUND_PROPERTY,
@@ -75,8 +80,8 @@ async function prepare(args: Args, ctx: RunContext) {
   if (lock.use === "local" || ref.use === "local")
     throw new InputError("the approved side view is local only");
   const side = await loadReference(ref.path, "approved side", doc.dir);
-  const raster = decodeImage(side.bytes);
-  const { sheet } = providers.routes;
+  const animal = !!args.quadruped;
+  const { edit } = providers.routes;
   const readerLimits = { maxOutputTokens: args.quadruped ? 8000 : 4000 };
   const question = args.quadruped ? animalPrompt : pinPrompt;
   const readers = PUPPET_READERS.map((operation) => {
@@ -85,7 +90,7 @@ async function prepare(args: Args, ctx: RunContext) {
     job.estimatedCostUsd =
       visionForecastUsd(route, {
         promptBytes: Buffer.byteLength(question),
-        images: args.quadruped ? 8 : 3,
+        images: 3,
         ...readerLimits,
       }) ?? route.estimatedCostUsd;
     return job;
@@ -95,17 +100,59 @@ async function prepare(args: Args, ctx: RunContext) {
       "Choose distinct vision models for routes.puppet-pins-a and routes.puppet-pins-b",
     );
   if (args.quadruped && args.held) throw new InputError("A quadruped cannot hold an object");
-  const prompt = sheetPrompt(args.held, args.quadruped);
+  const clean = providers.routes["puppet-clean"]!;
+  const family = digestOf({
+    subject: args.subject,
+    side: side.sha256,
+    view: ref.view,
+    version: lock.version,
+    held: args.held,
+    animal,
+    style,
+    edit: jobOf("edit", edit),
+    check: jobOf("puppet-clean", clean),
+  });
+  const round = args.round ?? 1;
+  const prior = await reusePaint(resolve(args.runs ?? DEFAULT_RUNS), family, round);
+  const inspect: Inspect[] =
+    prior?.state.repaint ??
+    (animal ? ["body", "head", "arm", "thigh", "tail"] : ["body", "head", "arm", "thigh"]);
+  const keys: EditKey[] = prior
+    ? inspect
+    : animal
+      ? ["body", "group", "open"]
+      : ["body", "arm", "group", "open"];
+  if (!prior && args.held) keys.push("held");
+  const prompts = keys.map((k) => liftPrompt(k, animal, args.held));
+  const questions = inspect.map((k) => inspection(k, animal));
   const jobs = [
-    jobOf("sheet", { ...sheet, estimatedCostUsd: imageCallEstimateUsd(sheet, 1) }),
+    ...keys.map((key) => ({
+      ...jobOf("edit", edit),
+      purpose:
+        key === "group"
+          ? animal
+            ? "head, both near legs and tail"
+            : "head and near leg"
+          : key === "held"
+            ? "held object"
+            : key === "open"
+              ? "open mouth"
+              : key,
+      estimatedCostUsd: imageCallEstimateUsd(edit, 1),
+    })),
+    ...inspect.map((purpose) => ({ ...jobOf("puppet-clean", clean), purpose })),
     ...readers,
   ];
   const work = await buildWorkPlan(puppetCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile"],
-    hashes: { side: side.sha256 },
+    hashes: { side: side.sha256, ...(prior && { previous: digestOf(prior.state) }) },
     sends: [{ path: join(doc.dir, ref.path), option: "--bible" }],
-    promptText: [prompt, question],
+    promptText: [
+      ...prompts,
+      ...questions.flatMap((q) => [q.prompt, q.question.instructions]),
+      question,
+    ],
     jobs,
     capUsd,
     capSource,
@@ -120,8 +167,15 @@ async function prepare(args: Args, ctx: RunContext) {
     profile,
     providers,
     side,
-    raster,
-    prompt,
+    left: ref.view === "left",
+    animal,
+    keys,
+    inspect,
+    prior,
+    round,
+    family,
+    prompts,
+    questions,
     question,
     readerLimits,
     readers,
@@ -145,7 +199,7 @@ export const puppetCommand = defineCommand<Args>({
   tool: "puppet",
   summary: "stage a jointed side-view puppet from a picked turnaround",
   details:
-    "Paint one sheet, measure the limbs and ask two vision models for pins. Inspect review.png before pick. Use puppet-edit to adjust the rig locally.",
+    "Lift parts from the approved picture, inspect them and ask two vision models for pins. Inspect review.png before pick. Use puppet-edit to adjust the rig locally.",
   input: {
     type: "object",
     properties: {
@@ -180,8 +234,15 @@ export const puppetCommand = defineCommand<Args>({
       profile,
       providers,
       side,
-      raster,
-      prompt,
+      left,
+      animal,
+      keys,
+      inspect,
+      prior,
+      round,
+      family,
+      prompts,
+      questions,
       question,
       readerLimits,
       readers,
@@ -193,7 +254,8 @@ export const puppetCommand = defineCommand<Args>({
     const ledger = spendLedger(ctx, args.workItem);
     const perCall = withPolicyCalls(
       work,
-      jobs.map(({ operation, model, estimatedCostUsd }) => ({
+      jobs.map(({ operation, model, estimatedCostUsd, purpose }) => ({
+        purpose,
         operation,
         model,
         estimatedCostUsd,
@@ -209,7 +271,7 @@ export const puppetCommand = defineCommand<Args>({
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile.value));
     budget.check(
       jobs.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
-      "puppet sheet and pin readings",
+      "puppet edits, checks and joint readings",
     );
     const calls: CallRecord[] = [];
     const caller = new Caller({
@@ -218,15 +280,41 @@ export const puppetCommand = defineCommand<Args>({
       routes: providers.routes,
       log: ctx.log,
     });
-    const image = await collectCalls(calls, () => caller.image("sheet", prompt, [side]));
-    await writeFile(join(runDir, "sheet.png"), image.bytes);
-    const parts = cut(decodeImage(image.bytes), style, !!args.held, args.quadruped);
-    const inputs = [side, pinImage(parts.body, "body"), pinImage(parts.head, "head")];
-    if (parts.tail)
-      inputs.push(
-        pinImage(parts.tail, "tail"),
-        ...(["arm", "forearm", "thigh", "shin"] as const).map((key) => pinImage(parts[key], key)),
-      );
+    const raster = frame(decodeImage(side.bytes), left);
+    const reference = pinImage(raster, "approved");
+    const reused = prior && (await readPaint(prior));
+    const images = await collectCalls(calls, () =>
+      concurrentCalls(prompts.map((prompt) => () => caller.image("edit", prompt, [reference]))),
+    );
+    const editHashes: Record<string, string> = { ...prior?.state.provenance.editHashes };
+    const edits = Object.fromEntries(
+      keys.map((key, i) => {
+        const bytes = images[i]!.bytes;
+        editHashes[key] = sha256(bytes);
+        return [key, decodeImage(bytes)];
+      }),
+    );
+    const raw = reused ?? lift(raster, edits, style, animal);
+    if (prior)
+      for (const part of inspect) raw[part] = isolated(edits[part]!, raster, style, animal, part);
+    const decisions = await collectCalls(calls, () =>
+      concurrentCalls(
+        inspect.map((part, i) => async () => {
+          const { prompt, question } = questions[i]!;
+          const { result } = await caller.decide(
+            "puppet-clean",
+            prompt,
+            [pinImage(raw[part]!, part)],
+            question,
+          );
+          if (result.answer.type !== "boolean")
+            throw new InputError("Expected a Boolean puppet decision");
+          return result.answer.probability >= 0.5;
+        }),
+      ),
+    );
+    const repaint = inspect.filter((_, i) => decisions[i]);
+    const inputs = [reference, pinImage(raw.arm, "arm"), pinImage(raw.thigh, "thigh")];
     const answers = await collectCalls(calls, () =>
       concurrentCalls(
         readers.map(
@@ -237,67 +325,52 @@ export const puppetCommand = defineCommand<Args>({
                   ...readerLimits,
                   json: true,
                   requireComplete: true,
-                  accept: (text) => validPins(text, !!parts.tail),
+                  accept: (text) => validPins(text, animal),
                 }),
-                parts,
+                raster,
+                animal,
               ),
         ),
       ),
     );
-    const [a, b] = [answers[0]!, answers[1]!];
-    const approved = a.build &&
-      b.build && {
-        head: (a.build.head + b.build.head) / 2,
-        legs: (a.build.legs + b.build.legs) / 2,
-        bodyWidth: (a.build.bodyWidth + b.build.bodyWidth) / 2,
-        legWidth: (a.build.legWidth + b.build.legWidth) / 2,
-      };
-    const legs = (a.sideLegFraction + b.sideLegFraction) / 2;
-    function average(x?: number, y?: number) {
-      return x !== undefined && y !== undefined ? (x + y) / 2 : (x ?? y);
-    }
-    const { rig, warnings } = measure(
-      parts,
-      a.joints,
-      b.joints,
-      a.pins && b.pins ? [a.pins, b.pins] : undefined,
-      approved,
-      a.neckMask?.length ? a.neckMask : b.neckMask,
-      parts.tail
-        ? {
-            legs,
-            body: average(a.sideBodyFraction, b.sideBodyFraction),
-            length: average(a.bodyWidth, b.bodyWidth),
-          }
-        : undefined,
-    );
+    const { joints, warnings, mouth } = consensus(answers[0]!, answers[1]!, raster.height);
+    const lifted = finish(raster, raw, mouth, animal);
+    const { rig, parts } = measure(lifted, joints);
+    const previous = prior?.state.provenance;
+    const provenance = {
+      ...provenanceOf(
+        { kind: "puppet" },
+        [...(previous?.calls ?? []), ...calls],
+        [previous?.prompt, ...prompts].filter(Boolean).join("\n"),
+        { subject: args.subject, held: args.held },
+        bible,
+        profile.value,
+        undefined,
+        doc.dir,
+      ),
+      digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+      subject: args.subject,
+      version,
+      side: side.sha256,
+      editHashes,
+      answers,
+    };
     const staged = await stagePuppet(
       runDir,
-      rig,
+      {
+        rig,
+        warnings,
+        repaint,
+        family,
+        round,
+        profile: profile.value,
+        profilePath: resolve(args.profile),
+        provenance,
+      },
+      raw,
+      lifted,
       parts,
       raster,
-      legs,
-      warnings,
-      profile.value,
-      resolve(args.profile),
-      {
-        ...provenanceOf(
-          { kind: "puppet" },
-          calls,
-          prompt,
-          { subject: args.subject, held: args.held },
-          bible,
-          profile.value,
-          undefined,
-          doc.dir,
-        ),
-        digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
-        subject: args.subject,
-        version,
-        side: side.sha256,
-        sheetSha256: sha256(image.bytes),
-        answers,
-      },
     );
     return {
       exitCode: 0,

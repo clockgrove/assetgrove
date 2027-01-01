@@ -976,9 +976,16 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
+  "puppet-clean": {
+    model: "google/gemini-decision-2",
+    estimatedCostUsd: 0.001,
+    outputGrant: { license: "LicenseRef-google-api", plan: "api", commercial: true, relabel: true },
+    providerTerms:
+      "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+    providerTermsAsOf: "2026-11-07",
+  },
   [PUPPET_READERS[0]]: {
     model: "google/gemini-3.8-flash",
-    // Eight-image animal readings use the capped token forecast.
     tokenPricing: { inputUsdPerMillion: 1.5, outputUsdPerMillion: 7.5, imageTokens: 1120 },
     // Three images and a short JSON reading. Allow 6k input and 4k output
     // tokens at the standard rates in docs/speech-check.md ($0.039).
@@ -1242,6 +1249,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Array.from(OPENAI_IMAGE_PRICES.keys(), (model) => [model, "2026-12-27"])),
   "google/gemini-nano-banana-3": "2026-12-09",
   "google/gemini-3.8-flash": "2026-12-30",
+  "google/gemini-decision-2": "2026-12-31",
   "google/gemini-3-flash": "2026-12-04",
   "google/gemini-3-flash-preview": "2026-12-16",
   "perplexity/pplx-decider-v1.2": "2026-11-08",
@@ -1289,6 +1297,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [LOOKDEV_LOCATE_OPERATION]: "vision",
   [LOOKDEV_GROOM_OPERATION]: "vision",
   [LOOKDEV_MARKINGS_OPERATION]: "vision",
+  "puppet-clean": "decisions",
   [PUPPET_READERS[0]]: "vision",
   [PUPPET_READERS[1]]: "vision",
   [IDENTITY_CAST_OPERATION]: "vision",
@@ -1355,6 +1364,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   [LOOKDEV_LOCATE_OPERATION]: ["references", "library", "generated"],
   [LOOKDEV_GROOM_OPERATION]: ["references"],
   [LOOKDEV_MARKINGS_OPERATION]: ["references", "library", "generated"],
+  "puppet-clean": ["generated"],
   [PUPPET_READERS[0]]: ["references", "sources", "library", "generated"],
   [PUPPET_READERS[1]]: ["references", "sources", "library", "generated"],
   [IDENTITY_CAST_OPERATION]: ["references", "sources", "library", "generated"],

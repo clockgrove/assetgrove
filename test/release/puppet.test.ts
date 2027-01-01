@@ -1,6 +1,7 @@
 import { runCommand } from "../../src/commands/runner.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { loadSettings } from "../../src/settings.ts";
+import { drawing } from "../fixtures/puppet-script.ts";
 import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
 import {
@@ -21,6 +22,7 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 async function setup() {
   const w = await syntheticWorld();
+  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(false));
   const bible = await syntheticBibleMd(w, (b) => {
     b.identities.fern = {
       approved: true,
@@ -52,7 +54,7 @@ async function setup() {
   return { w, args, run, command, providerScript };
 }
 
-test("puppet retries only the malformed reading and accepts zero visible leg", async () => {
+test("puppet retries only the malformed reading without repainting", async () => {
   const { command, run, w } = await setup();
   writeSettings({
     routes: {
@@ -74,7 +76,7 @@ test("puppet retries only the malformed reading and accepts zero visible leg", a
   assert.equal((await cli(command)).code, 2);
   const resumed = await run(...command);
   const saved = JSON.parse(await readFile(join(resumed.runDir, "puppet.json"), "utf8"));
-  assert.equal(saved.sideLegFraction, 0);
+  assert.equal(saved.rig.joints.knee.y, 1100);
   assert.ok(
     saved.provenance.requestIds.includes("reader-a-repaints-0-second-1"),
     JSON.stringify(saved.provenance.requestIds),
@@ -129,7 +131,7 @@ test("puppet retries only the malformed reading and accepts zero visible leg", a
   );
 });
 
-test("puppet quotes three calls, stages over MCP and gates browser pick on the edited review", async () => {
+test("puppet quotes every edit and decision, stages over MCP and gates browser pick on the edited review", async () => {
   const { w, args, run, command, providerScript } = await setup();
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
@@ -139,6 +141,18 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
       .map((c: { model: string }) => c.model),
     ["google/gemini-3.8-flash", "openai/gpt-6.1-terra"],
   );
+  assert.deepEqual(
+    result.plan.perCall
+      .filter((c: { operation: string }) => c.operation === "edit")
+      .map((c: { purpose: string }) => c.purpose),
+    ["body", "arm", "head and near leg", "open mouth", "held object"],
+  );
+  assert.deepEqual(
+    result.plan.perCall
+      .filter((c: { operation: string }) => c.operation === "puppet-clean")
+      .map((c: { model: string }) => c.model),
+    Array(4).fill("google/gemini-decision-2"),
+  );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
   const response = await client
@@ -146,7 +160,7 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
     .finally(() => client.close());
   const stage = response.structuredContent as Awaited<ReturnType<typeof run>>;
   assert.ok(stage?.rig, JSON.stringify(response).slice(0, 600));
-  assert.equal(stage.rig.joints.hip.x, 20);
+  assert.equal(stage.rig.joints.hip.x, 512);
   assert.equal(stage.warnings.length, 1);
   assert.deepEqual(stage.faults, []);
   assert.equal(stage.previews[0].path, stage.review);
@@ -155,68 +169,39 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
   const edit = ["puppet-edit", "--run", stage.runDir];
-  const staged = join(stage.runDir, "puppet.json");
-  const legacy = JSON.parse(await readFile(staged, "utf8"));
-  delete legacy.rig.walk;
-  legacy.rig.joints.farShoulder.x += 14;
-  legacy.warnings.push(
-    "farShoulder 14.00 px",
-    "Warning - readers place the far shoulder joint 14.0 px apart",
-  );
-  await writeFile(staged, JSON.stringify(legacy));
-  const wide = await run(...edit, "--limb", "shin", "--length", "58");
-  assert.deepEqual(wide.rig.joints.farShoulder, wide.rig.joints.shoulder);
-  assert.deepEqual(wide.warnings, stage.warnings);
-  assert.deepEqual(
-    wide.faults.map((f: { name: string; part: string }) => [f.name, f.part]),
-    [["proportion", "legs"]],
-  );
-  assert.equal((await cli(pick)).code, 2);
-  await run(...edit, "--limb", "shin", "--length", "50");
+  assert.notEqual((await cli([...edit, "--limb", "shin", "--length", "58"])).code, 0);
   await rm(stage.review);
   assert.notEqual((await cli(pick)).code, 0);
-  const moved = await run(...edit, "--joint", "shoulder", "--x", "24", "--y", "20");
-  assert.deepEqual(moved.rig.joints.farShoulder, moved.rig.joints.shoulder);
-  assert.deepEqual(
-    moved.faults.map((f: { name: string }) => f.name),
-    ["shoulder-back"],
-  );
-  assert.notEqual((await cli(pick)).code, 0);
-  const accept = [...pick.slice(0, -1), target + "-accepted", "--accept-fault", "shoulder-back"];
-  const pending = JSON.parse((await cli([...accept, "--json"])).stdout).error;
-  assert.equal(pending.code, "confirmation_required");
-  const person = await runCommand(
-    confirmCommand,
-    { id: pending.confirmation.id },
-    {
-      settings: loadSettings(),
-      log: () => {},
-      prompt: { method: "tty", confirm: async () => true },
-    },
-  );
-  assert.equal(person.exitCode, 0, person.error?.message);
-  await run(...accept);
-  await run(...edit, "--joint", "shoulder", "--x", "14", "--y", "20");
-  await run(...edit, "--limb", "thigh", "--length", "55");
+  const shin = join(stage.runDir, "shin.png");
+  const oldShin = await readFile(shin);
+  const moved = await run(...edit, "--joint", "knee", "--x", "512", "--y", "1050");
+  assert.equal(moved.rig.pins.shin.top.y, 1050);
+  assert.notDeepEqual(await readFile(shin), oldShin);
   assert.notDeepEqual(await readFile(stage.review), before);
   assert.notDeepEqual(await readFile(stage.animation), firstWalk);
   const reused = await run(...command);
   assert.equal(reused.reused, true);
-  assert.equal(reused.rig.lengths.thigh, 55);
+  assert.equal(reused.rig.lengths.thigh, 288);
   const path = join(stage.runDir, "puppet.json");
   const original = await readFile(path, "utf8");
   const state = JSON.parse(original);
-  const sheet = state.provenance.calls.find((c: { operation: string }) => c.operation === "sheet");
-  for (const grant of [undefined, { ...sheet.outputGrant, commercial: false, relabel: false }]) {
-    sheet.outputGrant = grant;
+  const call = state.provenance.calls.find((c: { operation: string }) => c.operation === "edit");
+  for (const grant of [undefined, { ...call.outputGrant, commercial: false, relabel: false }]) {
+    call.outputGrant = grant;
     await writeFile(path, JSON.stringify(state));
     assert.equal((await cli(pick)).code, 7);
   }
   await writeFile(path, original);
   await run(...pick);
   const rig = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
-  assert.equal(rig.lengths.thigh, 55);
-  assert.deepEqual(rig.approved, stage.rig.approved);
+  assert.equal(rig.lengths.thigh, 288);
+  assert.deepEqual(Object.keys(rig.provenance.editHashes).sort(), [
+    "arm",
+    "body",
+    "group",
+    "held",
+    "open",
+  ]);
   const player = await import(
     "data:text/javascript;base64," + (await readFile(join(target, "puppet.js"))).toString("base64")
   );
@@ -228,17 +213,9 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   ] as const) {
     const layers = player.layers(rig, { head: image, open: image, shin: image }, distance, talking);
     const body = layers.findIndex((l: { part: string }) => l.part === "body");
-    assert.equal(layers[body - 1].clip.inside, true);
-    assert.equal(layers[body + 1].clip.inside, false);
     assert.equal(layers[body + 1].part, talking ? "open" : "head");
-    assert.deepEqual(layers[body - 1].clip.polygon, [
-      { x: 12, y: 32 },
-      { x: 28, y: 32 },
-      { x: 28, y: 40 },
-      { x: 12, y: 40 },
-    ]);
   }
-  assert.equal(rig.provenance.calls.length, 3);
+  assert.equal(rig.provenance.calls.length, 11);
   assert.ok(
     rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),
   );
@@ -252,4 +229,59 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   }
   assert.equal(rig.images.held, "held.png");
   assert.ok((await readFile(join(target, "puppet.js"))).length);
+});
+
+test("a dirty lift requires confirmation and only its edit is paid again", async () => {
+  const { command, run, w } = await setup();
+  writeSettings({
+    routes: {
+      "puppet-clean": {
+        provider: "scripted",
+        model: "dirty",
+        estimatedCostUsd: 0.01,
+        outputGrant: {
+          license: "LicenseRef-studio",
+          plan: "studio",
+          commercial: true,
+          relabel: true,
+        },
+      },
+    },
+  });
+  const stage = await run(...command);
+  assert.deepEqual(
+    stage.faults.map((f: { name: string }) => f.name),
+    ["repaint"],
+  );
+  const pick = [
+    "pick",
+    "--candidate",
+    "c1",
+    "--run",
+    stage.runDir,
+    "--target",
+    join(w.dir, "accepted"),
+  ];
+  assert.equal((await cli(pick)).code, 2);
+  const accept = [...pick, "--accept-fault", "repaint"];
+  const pending = JSON.parse((await cli([...accept, "--json"])).stdout).error;
+  assert.equal(pending.code, "confirmation_required");
+  const person = await runCommand(
+    confirmCommand,
+    { id: pending.confirmation.id },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: { method: "tty", confirm: async () => true },
+    },
+  );
+  assert.equal(person.exitCode, 0, person.error?.message);
+  await run(...accept);
+  const next = [...command, "--round", "2"];
+  const forecast = await run(...next, "--dry-run");
+  assert.equal(
+    forecast.plan.perCall.filter((c: { operation: string }) => c.operation === "edit").length,
+    1,
+  );
+  await run(...next);
 });

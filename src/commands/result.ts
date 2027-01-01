@@ -265,7 +265,7 @@ export function formatCalls(work: WorkPlan, calls: readonly PlannedCall[]): stri
   return [
     ...calls.map(
       (c) =>
-        `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ~${usd(c.estimatedCostUsd)}`,
+        `  ${c.operation}${c.purpose ? " " + c.purpose : ""}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ~${usd(c.estimatedCostUsd)}`,
     ),
     formatForecast(work),
   ];
@@ -284,7 +284,8 @@ export function formatWork(command: string, work: WorkPlan): string {
   return [
     `dry run: ${command}, ${calls} planned call(s), nothing spent`,
     ...work.jobs.map(
-      (j) => `  ${j.operation}  ${j.model}  ${j.count} x ~${usd(j.estimatedCostUsd)}`,
+      (j) =>
+        `  ${j.operation}${j.purpose ? " " + j.purpose : ""}  ${j.model}  ${j.count} x ~${usd(j.estimatedCostUsd)}`,
     ),
     formatForecast(work),
     ...formatStyleReferences(work),

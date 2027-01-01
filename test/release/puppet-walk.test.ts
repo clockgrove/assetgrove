@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster } from "../../src/image/raster.ts";
 import { transform } from "../../src/puppet/geometry.ts";
-import { measure } from "../../src/puppet/measure.ts";
-import { browserSource, type Layer, type Limb } from "../../src/puppet/runtime.ts";
+import { soleProfile } from "../../src/puppet/measure.ts";
+import { browserSource, makeRig, type Layer, type Limb } from "../../src/puppet/runtime.ts";
 
 const thigh = [
   21, 20, 20, 15, 10, 4, -2, -7, -11, -15, -18, -19, -15, -6, 4, 13, 19, 22, 22, 21, 20,
@@ -24,10 +24,13 @@ for (const height of [30, 35, 40, 50, 110]) {
     const top = { x: 16, y: 10 };
     const joints = {
       hip: { x: 20, y: 80 },
-      head: top,
+      elbow: top,
+      hand: top,
+      knee: top,
+      foot: top,
       neck: top,
       shoulder: top,
-      farShoulder: { x: 35, y: 30 },
+      farShoulder: top,
     };
     const shin = solid(24, height + 3);
     // A forward toe with transparent padding below it. The toe extends beyond the ankle.
@@ -51,7 +54,13 @@ for (const height of [30, 35, 40, 50, 110]) {
       thigh: solid(10, height),
       shin,
     };
-    const { rig, warnings } = measure(parts, joints, { ...joints, farShoulder: top });
+    const pin = { top: { x: 5, y: 5 }, bottom: { x: 5, y: height - 5 } };
+    const sleeve = { top: pin.top, bottom: { x: 5, y: 45 } };
+    const rig = makeRig(
+      joints,
+      { arm: sleeve, forearm: sleeve, thigh: pin, shin: pin },
+      soleProfile(shin),
+    );
     const length = rig.lengths.thigh + rig.lengths.shin;
     assert.ok(rig.stride > length * 1.5 && rig.stride < length * 2.2, String(rig.stride / length));
     assert.deepEqual(rig.joints.farShoulder, top);
@@ -118,7 +127,7 @@ for (const height of [30, 35, 40, 50, 110]) {
       assert.equal(l.angle, other.angle);
       assert.ok(Math.abs(other.x - l.x - rig.stride) < 1e-6);
     }
-    assert.deepEqual(warnings, []);
+
     const grip = pose(0.3, true),
       held = layer(grip, "held"),
       hand = rig.pins.forearm.bottom;

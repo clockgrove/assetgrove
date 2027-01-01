@@ -25,38 +25,24 @@ export function faultLabels(rig: Rig, faults: Fault[]) {
 }
 
 function faultLabel({ name, part, value }: Fault, animal = false) {
-  if (animal) part = piece(part);
-  const amount = Math.abs(value).toFixed(1);
+  if (name === "repaint") {
+    if (part === "thigh") part = animal ? "hind leg" : "leg";
+    else if (animal && part === "arm") part = "front leg";
+  } else if (animal) part = piece(part);
   const label = (message: string) => `${name} - ${message}`;
   switch (name) {
-    case "proportion":
-      if (animal)
-        return label(
-          `${part} ${value > 0 ? "exceeds" : "falls short of"} the approved size by ${amount} percent of standing height`,
-        );
-      return label(`${part} too ${value > 0 ? "wide" : "narrow"} by ${amount} percent`);
-    case "height":
-      return label(
-        `${part} too ${value > 0 ? "tall" : "short"} by ${amount} percent of figure height`,
-      );
-    case "leg":
-      return label(`Too little of the ${part} shows below the coat`);
-    case "hand":
-      return label(`Hand hangs too low at ${amount} px below the hip`);
-    case "shoulders":
-      return label(`Shoulder heights differ by ${amount} px`);
-    case "shoulder-back":
-      return label("Near shoulder needs to sit farther behind the neck");
-    case "collar":
-      return label(`Gap of ${amount} px between neck and collar`);
+    case "missing":
+      return label(`Missing ${part} paint`);
+    case "silhouette":
+      return label(`Missing or moved paint near the ${part}, outline overlap ${value.toFixed(1)}%`);
+    case "repaint":
+      return label(`Repaint the ${part}`);
     case "body":
       return label(`Visible holes in the ${part} cover ${value} px`);
     case "face":
       return label(`Held object covers ${value} px of the head`);
     case "gap":
       return label(`The ${part} is detached`);
-    case "ground":
-      return label(`The ${part} foot is ${amount} px above the ground`);
     default:
       return label(`Check the ${part}`);
   }
