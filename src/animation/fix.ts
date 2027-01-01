@@ -463,7 +463,12 @@ export async function fixFrame(
 
   const steps: TransformStep[] = [];
   const edited = decodeImage(returned.bytes);
-  const edge = frameEdge(edited, index, maskRef ? options.mask : undefined);
+  // Registration can put a whole figure's feet on the last row. A repair may retain that
+  // baseline, but a previously clear bottom edge still has to stay clear.
+  const keepBottom =
+    options.anchor.y === bad.height - 1 &&
+    measureFrame(bad, threshold)?.baseline === options.anchor.y;
+  const edge = frameEdge(edited, index, maskRef ? options.mask : undefined, keepBottom);
   if (edge) throw new FrameEdgeError(edge);
   if (options.mask !== undefined && maskRef !== undefined) {
     if (!fitsMaskedFrame(bad, edited, record.output?.requested))

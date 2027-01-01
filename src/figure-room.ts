@@ -54,10 +54,16 @@ export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster) {
 }
 
 /** Check a generated frame in its original coordinates, before registration hides a cutoff. */
-export function frameEdge(frame: Raster, number: number, region?: Raster): Reason | undefined {
-  const sides = isCutOut(frame)
+export function frameEdge(
+  frame: Raster,
+  number: number,
+  region?: Raster,
+  keepBottom = false,
+): Reason | undefined {
+  const contacts = isCutOut(frame)
     ? touchedSides(frame, undefined, undefined, undefined, region)
     : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
+  const sides = keepBottom ? contacts.filter((side) => side !== "bottom") : contacts;
   if (!sides.length) return undefined;
   return {
     check: "figure-edge",

@@ -10,7 +10,7 @@ Report independent missing inputs together in `error.missingInputs` so the autho
 
 ## Room around a generated subject
 
-Ask for at least 10% clear on each side. Include this in the fixed directives of planned stills so compiler output cannot drop it. Check each generated still, edit and strip frame before fitting can hide a cutoff. Filter edge contact with the frame number and side, and stop before paying for a finer redraw. For an in-place masked edit, check only pixels inside the mask because the rest come from the original. One clear pixel is enough to pass. Supplied art, compositions and full-frame scenes are exempt. An opaque edit of an unframed swatch has no figure to check when the source foreground falls below the slicer’s speck threshold.
+Ask for at least 10% clear on each side. Include this in the fixed directives of planned stills so compiler output cannot drop it. Check each generated still, edit and strip frame before fitting can hide a cutoff. Filter edge contact with the frame number and side, and stop before paying for a finer redraw. For an in-place masked edit, check only pixels inside the mask because the rest come from the original. One clear pixel is enough to pass. A strip repair may keep feet already on the bottom row when that row is the registration anchor. Supplied art, compositions and full-frame scenes are exempt. An opaque edit of an unframed swatch has no figure to check when the source foreground falls below the slicer’s speck threshold.
 
 ## Style references: the game's own art steers new images
 
