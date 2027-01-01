@@ -23,12 +23,14 @@ export async function pickedPieces(
   target: string,
   frame: Size,
   palettePath?: string,
+  setScale = false,
 ) {
   const { root } = libraryConfig(profile, target);
   const cards = scanCards(root);
   const reads: Record<string, string> = {};
   const hashes: Record<string, string> = {};
   const sources = new Map<string, LoadedReference>();
+  let { width, height } = frame;
   for (const { assetId, kind, subject } of pieces) {
     const matches = cards.filter((c) => c.id === assetId);
     const card = matches[0];
@@ -43,8 +45,10 @@ export async function pickedPieces(
     if (card.sha256 !== version.sha256 || sourceRecord(source).sha256 !== version.sha256)
       throw new InputError(`changed picked piece: ${assetId}`);
     const size = imageSize(source.bytes);
-    if (!size || size.width !== frame.width || size.height !== frame.height)
+    if (!size || (!setScale && (size.width !== frame.width || size.height !== frame.height)))
       throw new InputError(`profile frame does not match picked piece: ${assetId}`);
+    width = Math.max(width, size.width);
+    height = Math.max(height, size.height);
     sources.set(assetId, source);
     reads["picked/" + assetId] = asset.mediaPath;
     hashes["picked/" + assetId] = version.sha256;
@@ -66,16 +70,15 @@ export async function pickedPieces(
     wanted: AssetSpec[],
     { columns, rows }: { columns: number; rows: number },
   ): LoadedReference {
-    const { width, height } = frame;
     checkPixelCount({ width: columns * width, height: rows * height });
     const sheet = createRaster(columns * width, rows * height);
     for (const [i, piece] of wanted.entries()) {
       const pixels = decodeImage(sources.get(piece.assetId)!.bytes);
-      const left = (i % columns) * width,
-        top = Math.floor(i / columns) * height;
-      for (let y = 0; y < height; y++)
+      const left = (i % columns) * width + Math.floor(width / 2) - Math.floor(pixels.width / 2),
+        top = (Math.floor(i / columns) + 1) * height - pixels.height;
+      for (let y = 0; y < pixels.height; y++)
         sheet.data.set(
-          pixels.data.subarray(y * width * 4, (y + 1) * width * 4),
+          pixels.data.subarray(y * pixels.width * 4, (y + 1) * pixels.width * 4),
           ((top + y) * sheet.width + left) * 4,
         );
     }

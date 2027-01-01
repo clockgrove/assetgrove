@@ -25,6 +25,14 @@ function renderManifest(profile: PresetContext["profile"], context: PresetContex
       setPath(manifest as Record<string, unknown>, "takes", takes);
     }
   }
+  // A cropped set piece has no common frame from which to infer its foot.
+  const foot = lookup(context, "output.pieceFoot");
+  if (foot !== undefined && !isDeepStrictEqual(lookup(manifest, "anchor"), foot)) {
+    const key = "anchor" in manifest ? "pieceFoot" : "anchor";
+    if (key in manifest && !isDeepStrictEqual(lookup(manifest, key), foot))
+      throw new InputError("Use {{output.anchor}} for the set piece foot point");
+    setPath(manifest as Record<string, unknown>, key, foot);
+  }
   return manifest;
 }
 

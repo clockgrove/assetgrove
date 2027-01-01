@@ -540,7 +540,12 @@ function clipBox(box: Box, within: Box): Box {
  * rejected. Follow visible strands before crossing clear space to reach detached wisps.
  * Work in the supplied cell for explicit cuts and across the sheet for inferred ones.
  */
-function includeSoftPaint(sheet: Raster, area: Box, groups: Found[], rejected: Component[]) {
+export function includeSoftPaint(
+  sheet: Raster,
+  area: Box,
+  groups: Pick<Found, "parts">[],
+  rejected: Component[],
+) {
   if (!groups.length) return;
   const { x, y, width, height } = area;
   const owner = new Int32Array(width * height);
