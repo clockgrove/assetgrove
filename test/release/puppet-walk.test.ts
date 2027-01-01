@@ -1,55 +1,130 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { browserSource, makeRig } from "../../src/puppet/runtime.ts";
-import type { Layer } from "../../src/puppet/runtime.ts";
+import { createRaster } from "../../src/image/raster.ts";
+import { transform } from "../../src/puppet/geometry.ts";
+import { measure } from "../../src/puppet/measure.ts";
+import { browserSource, type Layer, type Limb } from "../../src/puppet/runtime.ts";
 
-test("browser walk plants the supporting foot and clears the swinging sole through a stride", async () => {
-  const module = await import(
-    `data:text/javascript;base64,${Buffer.from(browserSource()).toString("base64")}`
-  );
-  const top = { x: 16, y: 10 },
-    bottom = { x: 14, y: 110 };
-  const pins = { top, bottom };
-  const rig = makeRig(
-    { hip: { x: 32, y: 120 }, head: top, neck: top, shoulder: top, farShoulder: top },
-    { thigh: pins, shin: pins, arm: pins, forearm: pins },
-  );
-  const image = { width: 60, height: 120 };
-  const parts = {
-    head: image,
-    open: image,
-    body: image,
-    arm: image,
-    forearm: image,
-    thigh: image,
-    shin: image,
-  };
-  for (const far of [false, true]) {
-    const poses = Array.from({ length: 51 }, (_, i) => {
-      const distance = rig.stride * ((far ? 0.5 : 0) + i / 100);
-      const layers: Layer[] = module.layers(rig, parts, distance);
-      const foot = layers.find((layer) => layer.part === "shin" && layer.far === far);
-      assert.ok(foot);
-      const swing = layers.find((layer) => layer.part === "shin" && layer.far !== far);
-      assert.ok(swing);
-      return { foot, swing, body: layers.find((layer) => layer.part === "body") };
-    });
-    const first = poses[0],
-      last = poses.at(-1);
-    assert.ok(first?.body && last?.body);
-    assert.ok(Math.abs(last.body.x - first.body.x - rig.stride / 2) < 1e-6);
-    for (const [i, { foot, swing }] of poses.entries()) {
-      for (const x of [0, image.width]) {
-        function sole(layer: Layer) {
-          const c = Math.cos(layer.angle) * layer.scale,
-            s = Math.sin(layer.angle) * layer.scale;
-          return { x: layer.x + c * x - s * image.height, y: layer.y + s * x + c * image.height };
+const thigh = [
+  21, 20, 20, 15, 10, 4, -2, -7, -11, -15, -18, -19, -15, -6, 4, 13, 19, 22, 22, 21, 20,
+];
+const knee = [1, 7, 15, 16, 14, 11, 7, 5, 4, 4, 8, 15, 29, 48, 60, 63, 55, 41, 21, 4, 1];
+
+function solid(width: number, height: number) {
+  const image = createRaster(width, height);
+  image.data.fill(255);
+  return image;
+}
+
+for (const height of [30, 35, 40, 50, 110]) {
+  test(`browser walk keeps measured angles and rolls on painted soles with ${height}px limbs`, async () => {
+    const player = await import(
+      `data:text/javascript;base64,${Buffer.from(browserSource()).toString("base64")}`
+    );
+    const top = { x: 16, y: 10 };
+    const joints = {
+      hip: { x: 20, y: 80 },
+      head: top,
+      neck: top,
+      shoulder: top,
+      farShoulder: { x: 35, y: 30 },
+    };
+    const shin = solid(24, height + 3);
+    // A forward toe with transparent padding below it. The toe extends beyond the ankle.
+    for (let y = 0; y < shin.height; y++)
+      for (let x = 0; x < shin.width; x++)
+        if (y >= height || (x >= 10 && y < height - 8)) shin.data[(y * shin.width + x) * 4 + 3] = 0;
+    const corners = [
+      { x: 0, y: height },
+      { x: 24, y: height },
+      { x: 24, y: height - 8 },
+      { x: 10, y: 0 },
+      { x: 0, y: 0 },
+    ];
+    const parts = {
+      head: solid(40, 40),
+      open: solid(40, 40),
+      body: solid(40, 100),
+      held: solid(12, 8),
+      arm: solid(10, 50),
+      forearm: solid(10, 50),
+      thigh: solid(10, height),
+      shin,
+    };
+    const { rig, warnings } = measure(parts, joints, { ...joints, farShoulder: top });
+    const length = rig.lengths.thigh + rig.lengths.shin;
+    assert.ok(rig.stride > length * 1.5 && rig.stride < length * 2.2, String(rig.stride / length));
+    assert.deepEqual(rig.joints.farShoulder, top);
+    const pose = (phase?: number, hold = false): Layer[] =>
+      player.layers(rig, parts, phase === undefined ? undefined : phase * rig.stride, false, hold);
+    const layer = (frame: Layer[], part: Layer["part"], far = false) =>
+      frame.find((l) => l.part === part && l.far === far)!;
+    const standing = pose();
+    assert.deepEqual({ ...layer(standing, "arm", true), far: false }, layer(standing, "arm"));
+    const ground = Math.max(...corners.map((p) => transform(layer(standing, "shin"), p.x, p.y).y));
+    const frames = Array.from({ length: 151 }, (_, i) => pose(i / 100));
+    for (const far of [false, true]) {
+      const start = far ? 50 : 0;
+      const bodyX = (i: number) => layer(frames[start + i]!, "body").x;
+      assert.ok(Math.abs(bodyX(50) - bodyX(0) - rig.stride / 2) < 1e-6);
+      for (let i = 0; i <= 100; i++) {
+        const frame = frames[start + i]!;
+        const angle = (part: Limb) => {
+          const { top, bottom } = rig.pins[part];
+          const l = layer(frame, part, far);
+          assert.equal(l.scale, layer(standing, part, far).scale);
+          return ((Math.atan2(bottom.x - top.x, bottom.y - top.y) - l.angle) * 180) / Math.PI;
+        };
+        const hip = angle("thigh"),
+          bend = hip - angle("shin");
+        assert.ok(bend >= 0);
+        if (i % 5 === 0) {
+          assert.ok(Math.abs(hip - thigh[i / 5]!) <= 3);
+          assert.ok(Math.abs(bend - knee[i / 5]!) <= 5);
         }
-        const a = sole(first.foot),
-          b = sole(foot);
-        assert.ok(Math.hypot(a.x - b.x, a.y - b.y) <= 1);
-        if (i > 0 && i < poses.length - 1) assert.ok(sole(swing).y < b.y);
+        const arm = angle("arm"),
+          elbow = angle("forearm") - arm;
+        assert.ok(arm >= -25.001 && arm <= 10.001);
+        if (i === 0 || i === 50) {
+          assert.ok(Math.abs(arm - (i === 0 ? -25 : 10)) < 0.01);
+          assert.ok(Math.abs(elbow - (i === 0 ? 0 : 20)) < 0.01);
+        }
+        assert.ok(frame.indexOf(layer(frame, "arm", true)) < frame.indexOf(layer(frame, "body")));
+        const foot = layer(frame, "shin", far);
+        const low = (l: Layer) => Math.max(...corners.map((p) => transform(l, p.x, p.y).y));
+        assert.ok(Math.abs(Math.max(low(foot), low(layer(frame, "shin", !far))) - ground) < 1e-6);
+        if (i === 25) assert.ok(low(layer(frame, "shin", !far)) < ground - 1);
+        if (i >= 5 && i <= 55) {
+          assert.ok(Math.abs(low(foot) - ground) < 1e-6);
+          assert.ok(bodyX(i) > bodyX(i - 1));
+        }
+        if (i === 100 || low(foot) < ground - 1e-6) continue;
+        const next = layer(frames[start + i + 1]!, "shin", far);
+        // After toe-off this foot no longer supports the body.
+        if (low(next) < ground - 1e-6) continue;
+        for (const p of corners) {
+          const a = transform(foot, p.x, p.y);
+          if (a.y < ground - 1e-6) continue;
+          const b = transform(next, p.x, p.y);
+          assert.ok(
+            Math.hypot(a.x - b.x, a.y - b.y) < 0.01 * length,
+            JSON.stringify({ i, a, b, length }),
+          );
+        }
       }
     }
-  }
-});
+    for (const l of pose(-0.25)) {
+      const other = layer(pose(0.75), l.part, l.far);
+      assert.equal(l.angle, other.angle);
+      assert.ok(Math.abs(other.x - l.x - rig.stride) < 1e-6);
+    }
+    assert.deepEqual(warnings, []);
+    const grip = pose(0.3, true),
+      held = layer(grip, "held"),
+      hand = rig.pins.forearm.bottom;
+    assert.deepEqual(transform(layer(grip, "forearm"), hand.x, hand.y), {
+      x: held.x + 6,
+      y: held.y + 4,
+    });
+  });
+}

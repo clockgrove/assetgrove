@@ -94,6 +94,7 @@ Coordinates are pixels from the top left, right and down positive. The body star
 | `farScale`                       | Extra scale for each far leg when its socket height differs, keyed by upper segment                    |
 | `headScale`, `neckMask`          | Uniform head scale and optional neck polygon in fractional head coordinates behind the collar          |
 | `stride`                         | World pixels travelled in a complete left and right cycle                                              |
+| `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride           |
 | `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                   |
 | `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`  |
 | `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                     |

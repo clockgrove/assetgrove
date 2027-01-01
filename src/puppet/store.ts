@@ -124,7 +124,18 @@ export async function editPuppet(dir: string, change: (rig: Rig, parts: Parts<Ra
   const lock = acquireRunLock(dir);
   try {
     const { state, parts, side } = await load(dir);
-    change(state.rig, parts);
+    const { rig } = state;
+    if (!rig.quadruped && !rig.walk) {
+      // Older runs used the readers' far shoulder. Align before applying the
+      // edit so an explicit correction still wins.
+      rig.joints.farShoulder = { ...rig.joints.shoulder };
+      state.warnings = state.warnings.filter(
+        (line) =>
+          !line.startsWith("farShoulder ") &&
+          !line.startsWith("Warning - readers place the far shoulder joint "),
+      );
+    }
+    change(rig, parts);
     return await save(dir, state, parts, side);
   } finally {
     lock.release();
