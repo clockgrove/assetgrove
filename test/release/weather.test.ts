@@ -258,7 +258,7 @@ async function jsonReport(set: Record<string, unknown>) {
 
 for (const verdict of ["shift", "words", "invalid", "error"] as const)
   test(`weather holds back a finished edit on ${verdict}`, async (t) => {
-    const { cli, vary } = await setup(t, { verdict });
+    const { cli, vary } = await setup(t, { verdict, paid: true });
     const set = await cli(...vary, "--only", "dim");
     const [result] = (await jsonReport(set)).results;
     assert.equal(set["pickFile"], undefined);
@@ -292,7 +292,11 @@ test("weather forecasts a comparison for each selected name", async (t) => {
     [["--only", "dim"], 1],
   ] as const) {
     const dry = await cli(...vary, ...args, "--dry-run");
-    const jobs = dry["jobs"] as { operation: string; count: number }[];
+    const jobs = dry["jobs"] as { operation: string; count: number; estimatedCostUsd: number }[];
+    assert.equal(
+      dry["forecastUsd"],
+      jobs.reduce((sum, job) => sum + job.count * job.estimatedCostUsd, 0),
+    );
     assert.equal(jobs.find((j) => j.operation === "vision")?.count, count);
   }
 });
