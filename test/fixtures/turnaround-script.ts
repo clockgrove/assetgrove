@@ -6,6 +6,7 @@
  */
 import { createRaster, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
+import { painted } from "./turnaround-ground.ts";
 import { drawSubject } from "./synthetic.ts";
 
 const CELL = 128;
@@ -28,12 +29,12 @@ function sheet(emptyCell?: number): Raster {
 
 export default {
   image: (request: { prompt: string }) => {
-    const raster = request.prompt.includes("Candidate 1 of")
-      ? sheet()
+    const bytes = request.prompt.includes("Candidate 1 of")
+      ? painted(request.prompt, sheet())
       : request.prompt.includes("Candidate 2 of")
-        ? sheet(3)
-        : drawSubject(96);
-    return { images: [{ mediaType: "image/png", bytes: encodePng(raster) }] };
+        ? painted(request.prompt, sheet(3))
+        : encodePng(drawSubject(96));
+    return { images: [{ mediaType: "image/png", bytes }] };
   },
   // Stage's `holes` check on a cut-out still is a Boolean: nothing is missing.
   decide: (request: { operation?: string }) =>
