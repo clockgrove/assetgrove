@@ -1,6 +1,8 @@
 # Walk a painted character in a browser
 
-For a person, use a side view. For a dog, see [Walk a dog](#walk-a-dog). Start with Fern's approved painting, a style bible and a target profile. If Fern already has a [picked turnaround](turnaround.md) with a side view, skip the first two commands. Otherwise inspect the generated views before choosing a candidate. Substitute the printed run directories and your candidate for the examples.
+Use a side view of any person or a four-legged animal with a tail. Clothing, proportions and surface can vary, from a child in shorts to a knight in armour or a scaly lizard. Every person uses the same adult gait, including children. Every animal uses a walk measured on dogs. Check that the movement suits your figure.
+
+For an animal, see [Walk a dog](#walk-a-dog). For a person, start with Fern's approved painting, a style bible and a target profile. If Fern already has a [picked turnaround](turnaround.md) with a side view, skip the first two commands. Otherwise inspect the generated views before choosing a candidate. Substitute the printed run directories and your candidate for the examples.
 
 ```sh
 assetgrove turnaround --photo fern.png --subject fern --bible art/BIBLE.md --profile art/target-profile.json
@@ -13,7 +15,7 @@ A choice on `puppet-clean` reads the nose direction from the picture. The person
 
 Confirm the spend after checking the forecast. Open `review.png` beside the offline `walk.html`. Pause the walk and toggle speech and grip. Compare the standing pose with the approved picture. A `repaint` fault names a part with paint left from another part. An armhole, ring or disc on the body gets a warning only. Repeat the command with a higher `--round` in the same runs directory to repaint just the flagged parts. Check the new forecast first.
 
-The readers on `puppet-pins-a` and `puppet-pins-b` must use distinct models. Check disagreements in the review. Move a joint using pixels from the top left of `side.png`. Editing recuts the limbs and updates both previews for free.
+The readers on `puppet-pins-a` and `puppet-pins-b` must use distinct models. Check disagreements and any reader notes about unusual features in the command result or `review.png`. These warnings do not block a pick. Move a joint using pixels from the top left of `side.png`. Editing recuts the limbs and updates both previews for free.
 
 ```sh
 assetgrove puppet-edit --run "$RUN" --joint elbow --x 492 --y 720
