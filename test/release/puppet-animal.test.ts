@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { animalPrompt } from "../../src/puppet/stage.ts";
+import animal from "../fixtures/animal-script.ts";
+import { createRaster, decodePng } from "../../src/image/raster.ts";
+import { animalPrompt, consensus, readPins } from "../../src/puppet/stage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -66,10 +68,21 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   assert.equal(state.provenance.answers.length, 2);
   assert.equal(stage.rig.joints.tail.x, 360);
   assert.equal(stage.rig.pins.arm.bottom.y, 730);
-  assert.equal(stage.warnings.length, 1);
+  assert.equal(stage.warnings.length, 3);
+  assert.deepEqual(stage.warnings.slice(1), [
+    "Warning - Hidden ankle.",
+    "Warning - Tail " + "x".repeat(195),
+  ]);
   assert.ok(stage.warnings[0].split(" ").includes("tail"));
   assert.deepEqual(stage.warnings[0].match(/\d+(?:\.\d+)?/g), ["280.0"]);
-  assert.ok((await readFile(stage.review)).length);
+  const picture = decodePng(await readFile(stage.review));
+  assert.equal(picture.width, 1280);
+  // Disagreement, short note, then three lines including the split word.
+  assert.equal(picture.height, 800 + 5 * 22 + 12);
+  for (let row = 1; row < 5; row++) {
+    const start = (800 + row * 22) * picture.width * 4;
+    assert.ok(picture.data.subarray(start, start + picture.width * 4 * 10).includes(161));
+  }
   for (const key of ["head", "open", "body", "arm", "forearm", "thigh", "shin", "tail"])
     assert.ok((await readFile(join(stage.runDir, key + ".png"))).length);
   const reserves = (await readFile(ledgerPath, "utf8"))
@@ -125,4 +138,19 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
     JSON.parse(await readFile(join(target, "rig.json"), "utf8")).images.tail,
     "tail.png",
   );
+});
+
+test("optional notes cannot change a reading or its joints", () => {
+  const raw = JSON.parse(animal.vision({ model: "reader" }).text);
+  const side = createRaster(1536, 1024);
+  const read = (note?: unknown) => readPins(JSON.stringify({ ...raw, note }), side);
+  const plain = read();
+  for (const note of [null, "", "  \n ", false, 3, {}, ["text"]])
+    assert.deepEqual(read(note), plain);
+  for (const length of [199, 200, 201]) {
+    const result = consensus(read("a".repeat(length)), plain, side.height);
+    assert.deepEqual(result.joints, plain.joints);
+    assert.deepEqual(result.mouth, plain.mouth);
+    assert.deepEqual(result.warnings, ["Warning - " + "a".repeat(Math.min(length, 200))]);
+  }
 });
