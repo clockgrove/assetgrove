@@ -162,6 +162,75 @@ export function checkKindSchemas(kind: Generator, refuse: (why: string) => Error
   }
 }
 
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j]!;
+      row[j] = Math.min(above + 1, row[j - 1]! + 1, diagonal + Number(a[i - 1] !== b[j - 1]));
+      diagonal = above;
+    }
+  }
+  return row[b.length]!;
+}
+
+/** Only top-level properties count, including the alternatives of a union such as speech. */
+function declaredFields(node: unknown, fields: Set<string>): void {
+  if (!isRecord(node)) return;
+  if (isRecord(node["properties"]))
+    for (const key of Object.keys(node["properties"])) fields.add(key);
+  for (const key of ["anyOf", "oneOf", "allOf"]) {
+    const variants = node[key];
+    if (Array.isArray(variants)) for (const variant of variants) declaredFields(variant, fields);
+  }
+}
+
+export function checkSpecFields(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  schema: ZodType | undefined,
+  reads: Set<string>,
+): void {
+  // Shared readers include frame layout, motion templates and fill-facings.
+  for (const key of [
+    "action",
+    "anchor",
+    "animationFamily",
+    "assetId",
+    "facing",
+    "fields",
+    "frames",
+    "gait",
+    "generateFacings",
+    "keyPose",
+    "kind",
+    "look",
+    "model",
+    "subject",
+    "template",
+  ] satisfies (keyof AssetSpec)[])
+    reads.add(key);
+  for (const rule of profile.rules ?? [])
+    if (rule.kind === "required" && rule.source === "spec") reads.add(rule.field.split(".")[0]!);
+  if (schema)
+    declaredFields(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }), reads);
+  for (const field of Object.keys(spec)) {
+    if (reads.has(field)) continue;
+    let closest = "";
+    let best = Infinity;
+    for (const candidate of reads) {
+      const d = distance(field, candidate);
+      if (d < best) {
+        closest = candidate;
+        best = d;
+      }
+    }
+    throw new InputError(`Unread spec field "${field}". Did you mean "${closest}"?`);
+  }
+}
+
 /** Refuses a spec its kind's `specSchema` does not accept, naming each field. */
 export function validateKindSpec(kind: Generator, spec: AssetSpec): void {
   refuseSettingsBlocks(spec, `the ${kind.kind} spec`);

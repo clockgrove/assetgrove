@@ -6,7 +6,7 @@ A still defaults to `exact` so existing designs and requests stay stable. With `
 
 ## First still
 
-Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Include blocking spec rules in planning so a missing project field surfaces alongside missing files. The still generator declares its need for subject references and a perspective sample at stage time. Single-frame extensions choose their own inputs. Planning can design a new subject. Its prompt carries the subject's bible description while no identity lock exists and no picture of the subject goes with the request, because nothing else says what it looks like. Once one does, `exact` follows the picture alone, so the text cannot pull against it. A camera description supplements the sample. Dry runs show the delivery palette, including any profile override. Core stills and sprite strips both map unstyled frames to the bible palette. They declare that delivery rule separately from still input checks so strips show the limit even when every frame is an edit. Other image kinds use the resolved style, which defaults to full colour. Palette mapping takes precedence over colour words in the description. Full-colour output can include other colours, so its preview labels the palette as guidance.
+Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Include blocking spec rules in planning so a missing project field surfaces alongside missing files. The still generator declares its need for subject references and a perspective sample at stage time. Single-frame extensions choose their own inputs. Planning can design a new subject. Without a spec description, its prompt carries the subject's bible description while no identity lock exists and no picture of the subject goes with the request, because nothing else says what it looks like. Once one does, `exact` follows the picture alone, so the text cannot pull against it. A camera description supplements the sample. Dry runs show the delivery palette, including any profile override. Core stills and sprite strips both map unstyled frames to the bible palette. They declare that delivery rule separately from still input checks so strips show the limit even when every frame is an edit. Other image kinds use the resolved style, which defaults to full colour. Palette mapping takes precedence over colour words in the description. Full-colour output can include other colours, so its preview labels the palette as guidance.
 
 ## Room around a generated subject
 
@@ -59,6 +59,14 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 - **Measured** live on the seed layout `bench/composition/layout.png` (blocks, a path, a tower, a pond), 5 candidates per route: every landmark kept on 4 of 5 `openai/gpt-image-2` (`high`, $1.16; one tower 64 px off) and 5 of 5 `google/gemini-nano-banana-3` ($0.41, within 23 px). Negative control: each route's first candidate turned 180° puts both landmarks out, 329 to 350 px away ([table](../../bench/composition/table.md), `control.json`).
 - **Full frame.** A still with a composition is full-frame by default ([below](#a-still-can-be-a-whole-opaque-scene)).
 
+## What belongs in a picture
+
+A still's `description` goes through prompt policy and travels beside the bible subject in stage and plan, even with a pictured subject. It wins where the two conflict so one scene can differ without changing the subject everywhere. An author's note adds direction. Reject unread top-level keys before spending and suggest the nearest spelling so a typo cannot silently lose direction. Count core and kind fields, spec rules and active profile template reads.
+
+One shared sentence limits the perspective sample to eye height, angle and distance. Its objects, people, setting and light can otherwise leak into unrelated pictures. Full frames ask for a scene without sprite scaling or silhouette advice.
+
+For either description, stage asks the existing vision judge for three lists of discrepancies. The `contents` check filters on any missing, forbidden or unrequested copied detail and names each in review. Require all three lists so an incomplete response cannot pass. A still with neither description has no contents check.
+
 ## Exact lettering on stills
 
 A still with [`paintedWords`](../target-profile.md#lettering-on-a-still) uses `stage` so rejected pictures remain available for review. Core checks final pixels over white, including edits. Source staging, sprite rendering and frame repair bypass still QA, so they refuse lettering specs. `library adopt` has no provider, so a person checks the lettering of a hand edit.
@@ -78,7 +86,7 @@ A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for 
 
 - **Composition default.** A still with a `composition` is full-frame unless its spec sets `fullFrame: false`: a layout covers the whole frame, and background removal cuts its ground into holes.
 - **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict’s `background`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
-- **Run.** Palette, frame count, `output-settings`, `landmark`, vision identity and perspective, and the judge's style check.
+- **Run.** Palette, frame count, `output-settings`, `landmark`, vision identity, perspective and (when described) contents, and the judge's style check.
 - **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
 - **Unchanged.** A still without one is pinned byte for byte (`test/release/full-frame.test.ts`).
 - **Measured** live: the seed layout on `google/gemini-nano-banana-3` ([full-frame.md](../../bench/composition/full-frame.md)).

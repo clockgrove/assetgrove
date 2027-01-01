@@ -18,6 +18,7 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 
 - `kind` selects the generator: `sprite-strip` (frame edits of an approved key pose), `still`, `prop-3d` ([props-3d.md](props-3d.md)), `character-3d` ([characters-3d.md](characters-3d.md)), or `sfx`, `ambience` and `music` ([Audio specs](#audio-specs)). Packs add kinds.
 - `subject` names the bible subject. Default: `assetId`.
+- `description` (still) says what this picture shows, including what to leave out. Both `stage` and `plan` check it against prompt policy and give it precedence over conflicting bible subject details. Use `--note` for an additional direction. A perspective sample supplies only eye height, angle and distance.
 - `likeness` controls how a still follows subject references. Use `exact` (default) to preserve the design. Use `concept` for a fresh composition, pose and drawing that keeps the subject and its named features, for example `{"kind":"still","assetId":"lantern-icon","subject":"brass-lantern","likeness":"concept"}`. Identity locks and animation frames require `exact`.
 - `look` names one of the bible's `looks`, whose notes and references the asset gets too. An unknown look is refused before any spend.
 - `frames.width` and `frames.height` default to the profile's frame size; `frames.count` to 1.
@@ -27,6 +28,10 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 - `fullFrame` (`still`): a whole opaque scene. Default: `true` with a `composition` ([design decision](decisions/stills.md#a-still-can-be-a-whole-opaque-scene)).
 - `fields` holds extra values the manifest template reads as `{{spec.fields.*}}`.
 - `tierClass` (3D) names the class whose limits apply when `model3d` nests tiers or budgets by class. A class-nested tier on a `character-3d` spec needs `tierClass` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
+
+Before generation, an unread top-level spec key is refused with the closest known spelling. Core fields, fields declared by the kind, project rules and active profile templates such as `{{spec.region}}` count as readers.
+
+For a still described in the spec or bible, `stage` shows a `contents` check on review. The vision judge lists missing details, forbidden details and unrequested details copied from the camera sample. Any item fails the check. Full-frame prompts ask for an opaque scene and omit sprite silhouette instructions.
 
 A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-profile-schemas)) has each spec checked against it before any spend; an invalid spec exits 2 naming the field.
 

@@ -15,6 +15,10 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 
 ## Which command
 
+For a still, write a concrete `description`, for example “A cold hearth with grey ashes. No flames or people.” Both `stage` and `plan` apply prompt policy to it. It wins over conflicting bible subject details. Keep one-off directions in `--note`. If a spec key is unread, check the suggested spelling or the profile template that should read it.
+
+The perspective sample gives only eye height, angle and distance. Use `stage` with `fullFrame: true` for an opaque scene. When the spec or bible describes the still, read the `contents` failure on review for missing details, forbidden additions or unrequested details copied from the sample.
+
 For `stage` or `plan`, leave `likeness` at `exact` to match an existing design. To redraw an icon freely, name the features to keep in the bible subject description (for example, a brass lantern with a star cutout) and use `{"kind":"still","assetId":"lantern-icon","subject":"brass-lantern","likeness":"concept"}`. This frees the pose and composition. Locked subjects and animation frames require `exact`.
 
 | Need | Use |

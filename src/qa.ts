@@ -1,5 +1,6 @@
 import { getPixel, toHex } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
+import { PERSPECTIVE_ONLY, pictureDirection } from "./request.ts";
 import { SUMMARY_REQUEST } from "./library/summary.ts";
 import type { AssetSpec, QaResult, Reason, Size } from "./types.ts";
 
@@ -127,6 +128,8 @@ export interface VisionPromptInput {
   likeness?: AssetSpec["likeness"];
   subject: string;
   subjectDescription?: string;
+  pictureDescription?: string;
+  contents?: boolean;
   frameCount: number;
   frame: Size;
   animationFamily?: string;
@@ -153,11 +156,13 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
       ? `You are reviewing a candidate scene of "${input.subject}".`
       : `You are reviewing a candidate sprite strip of "${input.subject}".`,
     ...(input.subjectDescription ? [`Subject: ${input.subjectDescription}`] : []),
+    ...(input.pictureDescription ? [pictureDirection(input.pictureDescription)] : []),
     ...(input.animationFamily ? [`Animation: ${input.animationFamily}`] : []),
     full
       ? `Image 1 is the candidate: one whole opaque scene of ${frame.width} x ${frame.height} pixels, filling the frame edge to edge.`
       : `Image 1 is the candidate: a strip of ${frameCount} frames side by side, each ${frame.width} x ${frame.height} pixels, after the program removed the background and laid the cut-out over plain neutral grey (#808080) for review.`,
     ...input.referenceRoles.map((role, i) => `Image ${i + 2} is a reference with role "${role}".`),
+    ...(input.referenceRoles.includes("perspective") ? [PERSPECTIVE_ONLY] : []),
     "Judge each check:",
     ...(full
       ? []
@@ -177,6 +182,11 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
     'Reply with ONLY a JSON object, no other text: {"checks":[{"check":"identity","passed":true,"reason":"..."}, ...]} with one entry for each of: ' +
       checks.join(", ") +
       ". Give a short, specific reason for each.",
+    ...(input.contents
+      ? [
+          'In the same JSON object include "contents":{"missing":[],"forbidden":[],"copied":[]}. Use lists of strings, empty when none. Against the description for this picture, list requested things absent from image 1 in missing, things explicitly ruled out but visible in forbidden, and details copied from the perspective sample that the description does not request in copied.',
+        ]
+      : []),
   ];
   return lines.join("\n");
 }
@@ -184,12 +194,15 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
 export function parseVisionVerdict(
   text: string,
   checks: readonly string[] = VISION_CHECKS,
+  contents = false,
 ): Reason[] {
+  let details: unknown;
   const found = new Map<string, { passed: boolean; reason: string }>();
   try {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+    details = (parsed as { contents?: unknown } | null)?.contents;
     const checks = (parsed as { checks?: unknown } | null)?.checks;
     if (Array.isArray(checks)) {
       for (const item of checks) {
@@ -205,7 +218,20 @@ export function parseVisionVerdict(
   } catch {
     // unreadable text leaves every check missing
   }
-  return checks.map((check) => {
+  if (contents) {
+    const faults: string[] = [];
+    for (const key of ["missing", "forbidden", "copied"]) {
+      const list = (details as Record<string, unknown> | null)?.[key];
+      if (!Array.isArray(list) || !list.every((item) => typeof item === "string" && item.trim()))
+        faults.push(`${key}: missing or unreadable list`);
+      else if (list.length) faults.push(`${key}: ${list.join(", ")}`);
+    }
+    found.set("contents", {
+      passed: faults.length === 0,
+      reason: faults.join("; ") || "The picture matches the description.",
+    });
+  }
+  return (contents ? [...checks, "contents"] : checks).map((check) => {
     const v = found.get(check);
     return v
       ? { check, passed: v.passed, reason: v.reason, source: "vision" as const }

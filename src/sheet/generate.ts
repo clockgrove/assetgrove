@@ -31,6 +31,7 @@ import {
   loadReference,
   pixelAskLines,
   referenceLabel,
+  PERSPECTIVE_ONLY,
   scaledLine,
   sha256,
   styleNotes,
@@ -319,6 +320,7 @@ export function buildSheetPrompt(
         ]
       : pixelAskLines(grid, true)),
     `Reference images, in order: ${roles.join(", ")}. Match the identity to the subject references and the camera angle to the perspective sample.`,
+    PERSPECTIVE_ONLY,
     `Palette: ${bible.palette.join(", ")}.`,
     "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),

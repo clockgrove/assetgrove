@@ -1,7 +1,7 @@
 /**
  * The schemas core's own kinds declare, through the same `specSchema` and `profileSchema`
- * fields a pack's kind uses. They are permissive on purpose: every spec and profile block core's
- * kinds accepted before still passes, and each kind keeps its own checks where it reads a field.
+ * fields a pack's kind uses. Loose objects retain profile template values. The generation
+ * preflight checks unread keys once it knows the profile.
  */
 import { z } from "zod";
 import { FACINGS } from "../animation/facing.ts";
@@ -35,6 +35,10 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
   paintedWords: z.array(z.string().regex(/^\S+$/u)).min(1).optional(),
   fullFrame: z.boolean().optional(),
   fields: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const STILL_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
+  description: z.string().trim().min(1).optional(),
 });
 
 /** Core's kinds declare no profile block fields: `kinds.<kind>` also accepts core-owned `values` and `layout`. */

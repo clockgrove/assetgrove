@@ -220,6 +220,13 @@ export function checkLikeness(spec: AssetSpec, still: boolean, locked = false): 
     );
 }
 
+export const PERSPECTIVE_ONLY =
+  "The perspective sample shows only eye height, angle and distance, and no thing, person, place or light from it belongs in this picture.";
+
+export function pictureDirection(description: string): string {
+  return `For this picture, the following description overrides any conflicting bible subject details: ${description}`;
+}
+
 export const CONCEPT_DIRECTION =
   "Keep what the subject is and its named features. Compose the image, pose the subject and draw it anew without copying the subject references.";
 
@@ -333,7 +340,10 @@ function styleLines(spec: AssetSpec, bible: StyleBible): string[] {
 function subjectLine(spec: AssetSpec, bible: StyleBible): string {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
-  return description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`;
+  const line = description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`;
+  return spec.kind === "still" && spec.description
+    ? `${line}\n${pictureDirection(spec.description)}`
+    : line;
 }
 
 function lettering(spec: AssetSpec): string[] {
@@ -367,12 +377,12 @@ export function buildStillPrompt(
         ? "A still scene."
         : "A still sprite.";
   return [
-    `Game sprite for the style bible version ${bible.version}.`,
+    `Game ${refs.fullFrame ? "scene" : "sprite"} for the style bible version ${bible.version}.`,
     subjectLine(spec, bible),
     pose,
     ...lettering(spec),
     ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : refs.composition ? [] : [FIGURE_ROOM]),
-    ...(grid.unsized === true
+    ...(refs.fullFrame || grid.unsized === true
       ? []
       : grid.artHeight === undefined
         ? [
@@ -380,6 +390,7 @@ export function buildStillPrompt(
           ]
         : pixelAskLines(grid)),
     `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. ${match}`,
+    PERSPECTIVE_ONLY,
     ...(refs.composition !== undefined
       ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
       : []),
@@ -451,7 +462,7 @@ export function referenceLabel(
   likeness?: AssetSpec["likeness"],
 ): LayoutLabel {
   if (ref.role === "perspective")
-    return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else.`;
+    return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else. ${PERSPECTIVE_ONLY}`;
   if (ref.role === "palette")
     return {
       styled: "Palette swatch: use only these colours, in the style the style references show.",
@@ -532,7 +543,7 @@ export function stillLayout(
             ? []
             : [FIGURE_ROOM, ...(refs.ground ? [] : ["Use a plain background."])]),
         ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
-        ...(grid.unsized === true
+        ...(refs.fullFrame || grid.unsized === true
           ? []
           : grid.artHeight === undefined
             ? [scaledLine(grid)]

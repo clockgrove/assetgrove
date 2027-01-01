@@ -33,7 +33,7 @@ import { currentPromptPolicy, currentRunScope } from "./runs/journal.ts";
 import { referenceLicenses } from "./bible.ts";
 import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
 import { extensionOf, unavailableId } from "./extensions/errors.ts";
-import { validateKindProfile, validateKindSpec } from "./kind-schemas.ts";
+import { checkSpecFields, validateKindProfile, validateKindSpec } from "./kind-schemas.ts";
 import { ProviderLimitError } from "./limits.ts";
 import { licenseFields } from "./license.ts";
 import { parseJsonFile } from "./json.ts";
@@ -180,7 +180,9 @@ export function planStage(options: {
     generator.frames === "single",
     options.bible?.lockedSubjects?.includes(subjectOf(options.spec)),
   );
-  checkLayout(options.profile, options.spec, "ai-generated");
+  const reads = new Set<string>();
+  checkLayout(options.profile, options.spec, "ai-generated", reads);
+  checkSpecFields(options.spec, options.profile, generator.specSchema, reads);
   validateKindSpec(generator, options.spec);
   requireComposable(options.spec, generator.frames);
   requireFullFrameKind(options.spec, generator.frames);

@@ -24,6 +24,8 @@ export interface AssetSpec {
   assetId: string;
   /** The bible subject (character, prop) this asset depicts; defaults to `assetId`. */
   subject?: string;
+  /** What this still shows, overriding conflicting bible details for this picture. */
+  description?: string;
   /** How closely a still follows subject references. Defaults to exact. */
   likeness?: "exact" | "concept";
   /**
