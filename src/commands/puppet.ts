@@ -25,6 +25,7 @@ import {
   jointPrompt,
   correctPrompt,
   outlineNote,
+  gaitNote,
   project,
   makePuppet,
   image,
@@ -233,7 +234,7 @@ async function prepare(args: Args, ctx: RunContext) {
           : []),
       ...(input.paint ? [paintPrompt, labelPrompt] : []),
       ...(!painting && input.joint
-        ? [jointPrompt, correctPrompt, outlineNote, JSON.stringify(input.requested)]
+        ? [jointPrompt, correctPrompt, gaitNote, outlineNote, JSON.stringify(input.requested)]
         : []),
     ]),
     jobs,
