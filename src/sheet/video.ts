@@ -1,3 +1,4 @@
+import { COPY_VIDEO_ARGS } from "../silent-video.ts";
 import { checkLastFrame, museAspect, museVideo } from "../muse-video.ts";
 /**
  * The video route of an animation family: an image-to-video model animates the character
@@ -313,6 +314,7 @@ function hex(colour: readonly number[]): string {
 }
 
 function videoExtension(mediaType: string): string {
+  if (mediaType === "video/x-matroska") return "mkv";
   return /^video\/(webm|quicktime)$/.test(mediaType)
     ? mediaType === "video/webm"
       ? "webm"
@@ -325,7 +327,7 @@ export const REFUSED_CLIP_RECORD = "clip.json";
 
 /**
  * A paid clip that cannot yield a complete strip of whole figures. The clip
- * and its generation record are kept in the imports directory; `spentUsd` is what the run spent.
+ * (when separable from sound) and its generation record are kept in the imports directory; `spentUsd` is what the run spent.
  */
 export class ClipError extends InputError {
   readonly kept: string;
@@ -340,7 +342,7 @@ export class ClipError extends InputError {
 
 async function keepRefusedClip(
   options: GenerateVideoCycleOptions,
-  bytes: Uint8Array,
+  bytes: Uint8Array | undefined,
   reason: string,
   spentUsd: number,
   generation: { prompt: string; parameters: Record<string, unknown>; calls: CallRecord[] },
@@ -351,8 +353,8 @@ async function keepRefusedClip(
     `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`,
   );
   await mkdir(importDir, { recursive: true });
-  const file = (generation.parameters["video"] as { file: string }).file;
-  await writeFile(join(importDir, file), bytes);
+  const file = (generation.parameters["video"] as { file?: string }).file;
+  if (file && bytes) await writeFile(join(importDir, file), bytes);
   const record = {
     createdAt: now.toISOString(),
     assetId: options.spec.assetId,
@@ -362,6 +364,10 @@ async function keepRefusedClip(
     costUsd: generation.calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
   };
   await writeFile(join(importDir, REFUSED_CLIP_RECORD), `${JSON.stringify(record, null, 2)}\n`);
+  if (!file) {
+    const path = join(importDir, REFUSED_CLIP_RECORD);
+    return new ClipError(`${reason}. The generation record is kept at ${path}`, path, spentUsd);
+  }
   const kept = join(importDir, file);
   return new ClipError(
     `${reason}. The generated clip is kept at ${kept}, with its generation record in ${join(importDir, REFUSED_CLIP_RECORD)}`,
@@ -399,7 +405,14 @@ export async function generateVideoCycle(
   // The frames are decoded by the approved FFmpeg: refused here, before any spend, when not approved.
   await requireVideoDecodeApproval(options.decode.gate, options.decode.projectDir);
 
+  if (model === museVideo.model)
+    await requireVideoDecodeApproval(
+      options.decode.gate,
+      options.decode.projectDir,
+      COPY_VIDEO_ARGS,
+    );
   const call = new Caller({
+    videoDecode: options.decode,
     provider: options.provider,
     ...(options.providerName !== undefined && { providerName: options.providerName }),
     budget,
@@ -479,6 +492,23 @@ export async function generateVideoCycle(
     seed,
   });
   const generationCalls = [...call.records];
+  if ("unreadableSha256" in video) {
+    throw await keepRefusedClip(
+      options,
+      undefined,
+      "No silent video track could be recovered",
+      budget.spentUsd,
+      {
+        prompt,
+        parameters: {
+          technique: "video",
+          animationFamily: spec.animationFamily,
+          video: { sha256: video.unreadableSha256, mediaType: video.mediaType },
+        },
+        calls: generationCalls,
+      },
+    );
+  }
   const videoSha = sha256(video.bytes);
   const file = `video.${videoExtension(video.mediaType)}`;
   const videoRecord = {

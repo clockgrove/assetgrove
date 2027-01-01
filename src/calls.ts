@@ -1,3 +1,4 @@
+import type { VideoDecode } from "./silent-video.ts";
 import { checkLastFrame, museVideo } from "./muse-video.ts";
 import { checkAudioDuration } from "./audio/duration.ts";
 import { retryDelay } from "./picture-check.ts";
@@ -124,6 +125,7 @@ export class Caller {
   private readonly log: (message: string) => void;
   /** The candidate or frame index these calls are for, part of each call's journal key. */
   readonly index: number | undefined;
+  private readonly videoDecode: VideoDecode | undefined;
   private readonly polling: Required<JobPolling>;
   private readonly plannedCalls: Map<string, number> | undefined;
   private readonly styleReferences:
@@ -146,9 +148,11 @@ export class Caller {
     plannedCalls?: ReadonlyMap<string, number>;
     /** How a queued job is polled; tests shorten it. */
     jobPolling?: JobPolling;
+    videoDecode?: VideoDecode;
     /** The request's chosen style references, ranked; sent on `image` calls of these operations only. */
     styleReferences?: { operations: readonly string[]; references: readonly LoadedReference[] };
   }) {
+    this.videoDecode = options.videoDecode;
     this.styleReferences = options.styleReferences;
     this.provider = options.provider;
     this.providerName = options.providerName;
@@ -520,8 +524,14 @@ export class Caller {
     };
     if (kind === "video" && route.model === museVideo.model) {
       const clip = (result as VideoResult).video;
-      const { silentVideo } = await import("./silent-video.ts");
-      clip.bytes = silentVideo(clip.bytes);
+      try {
+        const { silentVideo } = await import("./silent-video.ts");
+        result = { ...result, video: await silentVideo(clip.bytes, this.videoDecode) };
+      } catch {
+        // A settled answer must retire its job even when no safe video can be stored.
+        parameters["unreadableVideoSha256"] = createHash("sha256").update(clip.bytes).digest("hex");
+        result = { ...result, video: { mediaType: clip.mediaType, bytes: new Uint8Array() } };
+      }
     }
     this.keep(record);
     if (journal !== undefined && callKey !== undefined) {
@@ -1264,7 +1274,7 @@ export class Caller {
     prompt: string,
     frames: { first: LoadedReference; last?: LoadedReference },
     options: { aspectRatio?: `${number}:${number}`; durationS?: number; seed?: number } = {},
-  ): Promise<ImageInput> {
+  ): Promise<ImageInput | { mediaType: string; unreadableSha256: string }> {
     const route = this.route(operation);
     const sendSeed = route.supportsSeed ? options.seed : undefined;
     const { first, last } = frames;
@@ -1277,7 +1287,7 @@ export class Caller {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       frames: { first: frame(first), ...(last !== undefined && { last: frame(last) }) },
     };
-    const { result }: { result: VideoResult } = await this.record(
+    const { result, record } = await this.record(
       "video",
       operation,
       prompt,
@@ -1303,6 +1313,9 @@ export class Caller {
     );
     const video = result.video as ImageInput | undefined;
     if (video === undefined) throw new ProviderError(`the ${operation} call returned no video`);
+    const unreadableSha256 = record.parameters["unreadableVideoSha256"];
+    if (typeof unreadableSha256 === "string")
+      return { mediaType: video.mediaType, unreadableSha256 };
     return video;
   }
 

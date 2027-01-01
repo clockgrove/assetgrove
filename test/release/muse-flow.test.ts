@@ -15,6 +15,7 @@ import { createFile } from "mp4box";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import { ffmpegExecutable as ffmpeg } from "../fixtures/ffmpeg.ts";
 import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
+import { COPY_VIDEO_ARGS } from "../../src/silent-video.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { spendRequest } from "../../src/runs/execute.ts";
 import { writeRequest } from "../../src/commands/write-families.ts";
@@ -65,8 +66,10 @@ test("Muse rejects an end pose before spend and carries limits through a silent 
   writeSettings({ routes: { video: { model, provider: "scripted" } }, audio: { ffmpeg } });
   approve(script);
   approveProfile(profile, { targetDir });
-  const { hash, kind, argv } = videoDecodeToolIdentity(ffmpeg!, process.cwd());
-  approveCommand({ hash, kind, argv });
+  for (const args of [undefined, COPY_VIDEO_ARGS]) {
+    const { hash, kind, argv } = videoDecodeToolIdentity(ffmpeg!, process.cwd(), args);
+    approveCommand({ hash, kind, argv });
+  }
   const args = [
     "generate-sheet",
     "--spec",
