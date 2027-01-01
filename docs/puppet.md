@@ -35,12 +35,20 @@ The staged `parts/rig.json` and picked `rig.json` each sit beside the pictures. 
 ```json
 {
   "height": 50,
-  "images": {"closed":"closed.png","open":"open.png"},
+  "images": { "closed": "closed.png", "open": "open.png" },
   "parts": [
-    {"name":"bud","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"far":false,"pictures":["closed","open"]}
+    {
+      "name": "bud",
+      "parent": null,
+      "pin": [0.5, 0.5],
+      "attach": [0, 0],
+      "rest": 0,
+      "far": false,
+      "pictures": ["closed", "open"]
+    }
   ],
   "cycles": {
-    "tilt":{"travels":false,"moments":[{"angles":{"bud":20},"height":50}]}
+    "tilt": { "travels": false, "moments": [{ "angles": { "bud": 20 }, "height": 50 }] }
   }
 }
 ```
@@ -56,20 +64,22 @@ Moments are evenly spaced around a loop. A mark such as `"contact":{"part":"whee
 Import the picked module and load the images once. Translate the canvas origin to the starting ground point. Clear the frame before each draw.
 
 ```js
-import { createPlayer } from "./fern/puppet.js"
-const rig = await (await fetch("./fern/rig.json")).json()
-const parts = {}
-await Promise.all(Object.entries(rig.images).map(async ([id, file]) => {
-  const image = new Image()
-  image.src = "./fern/" + file
-  await image.decode()
-  parts[id] = image
-}))
-const player = createPlayer(rig, parts)
-player.play("tilt", 0.25)
+import { createPlayer } from "./fern/puppet.js";
+const rig = await (await fetch("./fern/rig.json")).json();
+const parts = {};
+await Promise.all(
+  Object.entries(rig.images).map(async ([id, file]) => {
+    const image = new Image();
+    image.src = "./fern/" + file;
+    await image.decode();
+    parts[id] = image;
+  }),
+);
+const player = createPlayer(rig, parts);
+player.play("tilt", 0.25);
 function frame(ctx, secondsSinceLastFrame) {
-  player.advance(secondsSinceLastFrame, 1)
-  player.draw(ctx, {bud:"open"})
+  player.advance(secondsSinceLastFrame, 1);
+  player.draw(ctx, { bud: "open" });
 }
 ```
 
