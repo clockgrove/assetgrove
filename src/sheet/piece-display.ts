@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createRaster, encodePng, parseHex, type Raster } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
-import type { Rgb, TargetProfile } from "../types.ts";
+import type { Rgb, Size, TargetProfile } from "../types.ts";
 
 type Display = NonNullable<TargetProfile["pieceDisplay"]>;
 type Piece = { id: string; pixels: Raster };
@@ -61,14 +61,15 @@ export async function reviewPieces(
   pieces: Piece[],
   display: Display,
   edges: "antialiased" | "crisp",
+  frame: Size,
 ) {
+  const scale = display.minEdge / Math.max(frame.width, frame.height);
+  const width = Math.max(1, Math.round(frame.width * scale));
+  const height = Math.max(1, Math.round(frame.height * scale));
   const scaled = pieces.map(({ id, pixels }) => {
-    const scale = display.minEdge / Math.max(pixels.width, pixels.height);
-    const width = Math.max(1, Math.round(pixels.width * scale));
-    const height = Math.max(1, Math.round(pixels.height * scale));
     const offset = {
       x: (width - pixels.width * scale) / 2,
-      y: (height - pixels.height * scale) / 2,
+      y: (height - frame.height * scale) / 2 + (frame.height - pixels.height) * scale,
     };
     return { id, pixels: resampleTo(pixels, scale, offset, { width, height }, edges) };
   });

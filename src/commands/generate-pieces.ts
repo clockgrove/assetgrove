@@ -1,7 +1,7 @@
 import { currentPromptPolicy } from "../runs/journal.ts";
 import { resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
-import { z } from "zod";
+import { pieceInputs, type PieceInputs, type Picture } from "../sheet/piece-inputs.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
@@ -14,7 +14,6 @@ import {
 } from "../image-output.ts";
 import { loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { checkLayout } from "../paths.ts";
-import { pieceId } from "../piece-lookup.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { frameGrid, styleText } from "../request.ts";
 import { type Route, visionForecastUsd } from "../routes.ts";
@@ -28,19 +27,19 @@ import {
   RUNS_PROPERTY,
 } from "../runs/plan.ts";
 import { pickedPieces, type PickedPieces } from "../sheet/picked-pieces.ts";
-import { drawPieces, gridFor, pieceLine, recognitionPrompt, sheetPrompt } from "../sheet/pieces.ts";
+import {
+  drawPieces,
+  previewSheets,
+  gridFor,
+  pieceLine,
+  recognitionPrompt,
+  sheetPrompt,
+} from "../sheet/pieces.ts";
 import type { AssetSpec, Size, StyleBible } from "../types.ts";
 import { ledgerFor } from "../spend.ts";
 import { dryRunOutcome, refusal, usd, formatWork } from "./result.ts";
 import { defineCommand, type RunContext } from "./types.ts";
 
-const slug = z
-  .string()
-  .max(48)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const inventory = z.strictObject({
-  subjects: z.array(z.strictObject({ name: slug, states: z.array(slug).min(1) })).min(1),
-});
 interface Args {
   spec: string;
   restyle?: boolean;
@@ -59,11 +58,12 @@ interface Args {
 function planSheets(
   sheet: Route,
   frame: Size,
-  pieces: AssetSpec[],
+  inputs: PieceInputs,
   style: string,
   bible: StyleBible,
   picked?: PickedPieces,
 ) {
+  const { pieces, picturesFor, repairPictures, setScale } = inputs;
   const sent =
     sheet.imageModel &&
     languageImageSettings(sheet.model, sheet.imageModel, sheet.size, sheet.providerOptions);
@@ -73,11 +73,21 @@ function planSheets(
     sheet.imageModel && settings ? minimumImageSize(sheet.imageModel, settings) : sheet.size;
   const grid = gridFor(size, frame, pieces.length);
   const sheets = Math.ceil(pieces.length / grid.capacity);
-  const job = (wanted: AssetSpec[], reference: boolean, count: number) => {
+  const job = (wanted: AssetSpec[], reference: boolean, count: number, pictures: Picture[]) => {
     const result = jobOf("sheet", sheet, count);
     // A repair subset is unknown until recognition, but every ground hex costs seven bytes.
     const ground = nativeAlphaRoute(sheet) ? undefined : "#000000";
-    const { prompt, layout } = sheetPrompt(style, grid, bible, wanted, reference, picked, ground);
+    const { prompt, layout } = sheetPrompt(
+      style,
+      grid,
+      bible,
+      wanted,
+      pictures,
+      setScale,
+      reference,
+      picked,
+      ground,
+    );
     const references = layout.labels.length;
     if (sheet.imageModel && settings) {
       result.estimatedCostUsd = imageForecastUsd(sheet.imageModel, {
@@ -97,38 +107,34 @@ function planSheets(
     }
     return result;
   };
-  const jobs = Array.from({ length: sheets }, (_, i) =>
-    job(pieces.slice(i * grid.capacity, (i + 1) * grid.capacity), i > 0, 1),
+  const repair = repairPictures(grid.capacity);
+  const maxReferences = repair.length + 1 + Number(!!picked) + Number(!!picked?.palette);
+  const limit = Math.min(
+    sheet.imageModel?.maxReferences ?? Infinity,
+    sheet.imagePricing?.maxReferences ?? Infinity,
   );
+  if (maxReferences > limit)
+    throw new InputError(
+      `The sheet route takes at most ${limit} reference images. A repair could need ${maxReferences}.`,
+    );
+  const jobs = Array.from({ length: sheets }, (_, i) => {
+    const wanted = pieces.slice(i * grid.capacity, (i + 1) * grid.capacity);
+    return job(wanted, i > 0, 1, picturesFor(wanted));
+  });
   // Any missing subset can fill a repair sheet, regardless of the initial grouping.
   const longest = pieces
     .map((piece) => ({ piece, bytes: Buffer.byteLength(pieceLine(piece, bible)) }))
     .sort((a, b) => b.bytes - a.bytes)
     .slice(0, grid.capacity)
     .map((x) => x.piece);
-  jobs.push(job(longest, true, sheets));
-  return { grid, sheets, jobs };
+  jobs.push(job(longest, true, sheets, repair));
+  return { grid, sheets, jobs, maxReferences };
 }
 
 async function prepare(args: Args, ctx: RunContext) {
   const spec = await readJson<unknown>(args.spec);
-  const parsed = inventory.safeParse(spec.value);
-  if (!parsed.success) throw new InputError(`invalid piece inventory: ${parsed.error.message}`);
-  const subjects = parsed.data.subjects;
-  const pieces = subjects.flatMap(({ name, states }) =>
-    states.map((state) => ({
-      kind: "still",
-      assetId: pieceId(name, state),
-      subject: name,
-      fields: { state },
-    })),
-  );
-  if (
-    pieces.length > 256 ||
-    new Set(subjects.map((s) => s.name)).size !== subjects.length ||
-    new Set(pieces.map((p) => p.assetId)).size !== pieces.length
-  )
-    throw new InputError("expected distinct subjects with distinct states and at most 256 pieces");
+  const inputs = await pieceInputs(spec.value, spec.dir);
+  const { pieces, setScale, picturesFor } = inputs;
   const profile = await loadProfile(args.profile);
   for (const piece of pieces) checkLayout(profile.value, piece, "ai-generated");
   const { frame } = frameGrid(pieces[0]!, profile.value, 1);
@@ -137,7 +143,7 @@ async function prepare(args: Args, ctx: RunContext) {
   if (args.palette !== undefined && !args.restyle)
     throw new InputError("--palette requires --restyle");
   const picked = args.restyle
-    ? await pickedPieces(pieces, profile.value, args.target, frame, args.palette)
+    ? await pickedPieces(pieces, profile.value, args.target, frame, args.palette, setScale)
     : undefined;
   const providers = await providerSet(args.providerScript, ctx);
   const { sheet, vision } = providers.routes;
@@ -145,7 +151,8 @@ async function prepare(args: Args, ctx: RunContext) {
     grid,
     sheets,
     jobs: sheetJobs,
-  } = planSheets(sheet, frame, pieces, style, bible.value, picked);
+    maxReferences,
+  } = planSheets(sheet, frame, inputs, style, bible.value, picked);
   const recognition = recognitionPrompt(grid, pieces, !!picked);
   // Reasoning counts against the limit, and it took 611 tokens for 24 cells.
   const maxOutputTokens = 4096 + grid.capacity * 16;
@@ -164,11 +171,16 @@ async function prepare(args: Args, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(generatePiecesCommand, args, {
     inputs: ["spec", "bible", "profile", "palette"],
-    ...(picked && { reads: picked.reads, hashes: picked.hashes }),
+    reads: { ...inputs.reads, ...picked?.reads },
+    hashes: { ...inputs.hashes, ...picked?.hashes },
     promptText: [
       style,
       ...pieces.map((p) => p.assetId),
-      ...subjects.map((s) => bible.value.subjects?.[s.name]?.description ?? ""),
+      ...pieces.map((p) => p.fields.shows ?? ""),
+      ...Array.from(
+        new Set(pieces.map((p) => p.subject)),
+        (name) => bible.value.subjects?.[name]?.description ?? "",
+      ),
     ],
     promptAllow: ctx.settings.promptPolicy.allow,
     jobs,
@@ -180,6 +192,9 @@ async function prepare(args: Args, ctx: RunContext) {
   });
   return {
     pieces,
+    setScale,
+    picturesFor,
+    maxReferences,
     ...(picked && { picked }),
     profile,
     bible,
@@ -199,14 +214,16 @@ async function prepare(args: Args, ctx: RunContext) {
 export const generatePiecesCommand = defineCommand<Args>({
   name: "generate-pieces",
   tool: "generate_pieces",
-  summary:
-    "draw transparent pieces for a batch pick or use --restyle to redraw icons or sprites in a new look, using the old pieces only to identify each one",
+  summary: "make a set of pieces, or redraw a set in a new look with --restyle",
   details:
     "Draws a uniform grid per sheet, identifies its contents and retries missing states once. The forecast includes both passes. Review the pieces before pick --batch.",
   input: {
     type: "object",
     properties: {
-      spec: { type: "string", description: "JSON subjects with name and states" },
+      spec: {
+        type: "string",
+        description: "JSON subjects with name and states, optional shows, references and set scale",
+      },
       restyle: {
         type: "boolean",
         description:
@@ -238,17 +255,31 @@ export const generatePiecesCommand = defineCommand<Args>({
     if (ctx.run && ctx.run.plan.digest !== work.digest)
       return refusal("plan_changed", "The piece request changed after confirmation.", {}, "");
     const ledger = spendLedger(ctx, args.workItem);
-    if (args.dryRun)
+    if (args.dryRun) {
+      const firstPass = await previewSheets(request, providers.routes.sheet);
+      const repair = `Repair adds up to ${sheets} sheet(s) with recognition. Only missing pieces are requested, with their references, the first sheet for style and scale${request.picked ? " and a rebuilt grid of picks" : ""} (up to ${request.maxReferences} images per sheet).`;
+      const preview = firstPass.map(
+        ({ prompt, references }, i) =>
+          `Sheet ${i + 1}\n${prompt}\nReferences: ${references.map(({ role, path }) => role + " " + path).join(", ") || "none"}`,
+      );
       return dryRunOutcome(
         work,
         formatWork(
-          `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition`,
+          `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition\n${preview.join("\n")}\n${repair}`,
           work,
         ),
         ledger,
-        { sheets, grid, repairSheets: sheets },
+        {
+          sheets,
+          grid,
+          repairSheets: sheets,
+          firstPass,
+          repair,
+          maxReferences: request.maxReferences,
+        },
         resolveStyle(profile.value.style, request.bible.value.palette).color,
       );
+    }
     const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
     const promptPolicy = currentPromptPolicy(ctx.run?.promptPolicy);
     budget.check(estimate, "drawing and identifying pieces including one repair pass");
