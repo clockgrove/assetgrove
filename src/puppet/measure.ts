@@ -273,14 +273,14 @@ function skirt(body: Raster, leg: Raster, { hip, knee, foot }: Joints) {
   if (foot.y <= knee.y || knee.y <= hip.y) return;
   let hem = Math.floor(knee.y);
   let clearance = Infinity;
-  while (hem < body.height) {
+  rows: while (hem < body.height) {
     const x = Math.floor(knee.x + ((foot.x - knee.x) * (hem - knee.y)) / (foot.y - knee.y));
     if (!painted(body, x, hem) || !painted(leg, x, hem)) break;
     let room = Infinity;
     for (const direction of [-1, 1]) {
       let edge = x;
       while (painted(leg, edge, hem)) edge += direction;
-      if (!painted(body, edge - direction, hem)) return;
+      if (!painted(body, edge - direction, hem)) break rows;
       const start = edge;
       while (painted(body, edge, hem)) edge += direction;
       room = Math.min(room, Math.abs(start - edge));
@@ -288,7 +288,9 @@ function skirt(body: Raster, leg: Raster, { hip, knee, foot }: Joints) {
     clearance = Math.min(clearance, room);
     hem++;
   }
-  if (hem > knee.y && hem < foot.y) return { hem, clearance: Math.max(1, clearance) };
+  if (hem <= knee.y) return;
+  const box = bounds(leg);
+  if (hem < box.y + box.height) return { hem, clearance: Math.max(1, clearance) };
 }
 
 export function measure(lifted: Lifted, readings: Joints, centre = true) {
@@ -339,7 +341,7 @@ export function measure(lifted: Lifted, readings: Joints, centre = true) {
   return { rig, parts };
 }
 
-function outline(parts: Parts<Raster>, side: Raster): Fault | undefined {
+function outline(rig: Rig, parts: Parts<Raster>, side: Raster): Fault | undefined {
   const expected = bounds(side);
   const mask = createRaster(side.width, side.height);
   const keys = ["body", "head", "arm", "forearm", "thigh", "shin", "tail"] as const;
@@ -354,21 +356,28 @@ function outline(parts: Parts<Raster>, side: Raster): Fault | undefined {
     if (!box) return { name: "missing", part: key, value: 0 };
     boxes.push({ key, ...box });
   }
+  // Only count the visible standing silhouette. A protruding upper leg
+  // above the back is clipped out of both the player and the review.
+  const back = new Int32Array(side.width);
+  for (const band of rig.coat ?? []) back.fill(band.top, band.x, band.x + band.width);
   for (let i = 3; i < side.data.length; i += 4) {
+    const x = (i >> 2) % side.width,
+      y = Math.floor((i >> 2) / side.width);
     let owner: string | undefined;
-    for (const key of keys)
+    for (const key of keys) {
+      if (rig.coat && (key === "arm" || key === "thigh") && y < back[x]!) continue;
+      if (rig.skirt && (key === "thigh" || key === "shin") && y < rig.skirt.hem) continue;
       if ((parts[key]?.data[i] ?? 0) >= threshold) {
         owner = key;
         break;
       }
+    }
     const approved = side.data[i]! >= threshold;
     if (owner) mask.data[i] = 255;
     if (owner || approved) union++;
     if (owner && approved) both++;
     else if (owner || approved) {
       if (!owner) {
-        const x = (i >> 2) % side.width,
-          y = Math.floor((i >> 2) / side.width);
         let best = Infinity;
         for (const b of boxes) {
           const d =
@@ -401,7 +410,7 @@ function outline(parts: Parts<Raster>, side: Raster): Fault | undefined {
 export function checks(rig: Rig, parts: Parts<Raster>, side: Raster): Fault[] {
   const faults: Fault[] = [];
   for (const part of unreachableLegs(rig)) faults.push({ name: "reach", part, value: 1 });
-  const silhouette = outline(parts, side);
+  const silhouette = outline(rig, parts, side);
   if (silhouette) faults.push(silhouette);
   const pose = layers(rig, parts);
   for (const layer of pose) {

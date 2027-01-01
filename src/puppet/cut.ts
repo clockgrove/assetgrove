@@ -346,10 +346,11 @@ function joinTail(side: Raster, tail: Raster, body: Raster, others: Raster[]) {
   const trunk = near(body),
     hair = near(tail);
   const strip = new Uint8Array(trunk.length);
+  const layers = [tail, body, ...others];
   for (let p = 0; p < strip.length; p++) {
     const a = p * 4 + 3;
     if (trunk[p]! > radius ** 2 || hair[p]! > radius ** 2 || !side.data[a]) continue;
-    if ([tail, body, ...others].some((image) => image.data[a] === 255)) continue;
+    if (layers.some((image) => image.data[a] === 255)) continue;
     tail.data.set(side.data.subarray(a - 3, a + 1), a - 3);
     strip[p] = 1;
   }
