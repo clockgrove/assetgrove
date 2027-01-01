@@ -17,6 +17,7 @@ const part = z
     attach: pin,
     rest: z.number(),
     size: z.number(),
+    wide: z.number().positive(),
     offsets: z.record(name, pin),
     far: z.boolean(),
     soft: z.boolean(),

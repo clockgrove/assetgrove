@@ -1,5 +1,5 @@
-import type { Raster } from "../image/raster.ts";
-import { pose, type Parts, type Rig } from "./runtime.ts";
+import { createRaster, type Raster } from "../image/raster.ts";
+import { pose, type Part, type Parts, type Rig } from "./runtime.ts";
 
 /** How far each painted pixel lies from the nearest edge of the paint, in pixels. */
 function inside({ width, height, data }: Raster) {
@@ -30,12 +30,11 @@ function inside({ width, height, data }: Raster) {
  * Round off a limb at a joint: past the joint only half a disc as wide as the limb is there stays,
  * so nothing sticks out when it bends. `way` points from the limb into the joint.
  */
-function round(image: Raster, pin: readonly [number, number], way: { x: number; y: number }) {
+function round(image: Raster, at: { x: number; y: number }, way: { x: number; y: number }) {
   const long = Math.hypot(way.x, way.y);
   if (!long) return image;
   const ax = way.x / long,
     ay = way.y / long;
-  const at = { x: pin[0] * image.width, y: pin[1] * image.height };
   const painted = (x: number, y: number) =>
     x >= 0 &&
     y >= 0 &&
@@ -66,19 +65,39 @@ function round(image: Raster, pin: readonly [number, number], way: { x: number; 
   return out;
 }
 
-/** The middle of a picture's paint, as fractions. */
-function middleOf({ width, height, data }: Raster) {
-  let n = 0,
-    sx = 0,
-    sy = 0;
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      if (data[4 * (y * width + x) + 3]! >= 128) {
-        n++;
-        sx += x + 0.5;
-        sy += y + 0.5;
+/** Stretch across the painted pictures the corrections found as long as the figure's but thinner. */
+function widen(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts<Raster> {
+  const out = { ...parts };
+  for (const { far, pictures, wide = 1 } of rig.parts) {
+    const key = pictures[0]!;
+    // Offsets place alternatives in pixels, so only a part with one picture is stretched.
+    if (far || wide === 1 || pictures.length > 1 || !painted.includes(key)) continue;
+    const image = parts[key]!;
+    const width = Math.max(1, Math.round(image.width * wide));
+    const next = createRaster(width, image.height);
+    for (let x = 0; x < width; x++) {
+      const at = Math.max(0, Math.min(image.width - 1, ((x + 0.5) * image.width) / width - 0.5));
+      const left = Math.floor(at),
+        right = Math.min(image.width - 1, left + 1),
+        t = at - left;
+      for (let y = 0; y < image.height; y++) {
+        const a = 4 * (y * image.width + left),
+          b = 4 * (y * image.width + right),
+          to = 4 * (y * width + x);
+        const wa = image.data[a + 3]! * (1 - t),
+          wb = image.data[b + 3]! * t,
+          alpha = wa + wb;
+        if (!alpha) continue;
+        for (let k = 0; k < 3; k++)
+          next.data[to + k] = Math.round(
+            (image.data[a + k]! * wa + image.data[b + k]! * wb) / alpha,
+          );
+        next.data[to + 3] = Math.round(alpha);
       }
-  return { x: sx / (n || 1), y: sy / (n || 1) };
+    }
+    out[key] = next;
+  }
+  return out;
 }
 
 /** Round off both pieces at every joint marked as one that bends. */
@@ -86,6 +105,12 @@ function trim(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts
   const out = { ...parts };
   const byName = new Map(rig.parts.map((p) => [p.name, p]));
   const done = new Set<string>();
+  // Pins are fractions of the first picture. An alternative lies at its offset in that frame.
+  const placed = (part: Part, key: string, pin: readonly [number, number]) => {
+    const first = parts[part.pictures[0]!]!;
+    const [dx, dy] = part.offsets?.[key] ?? [0, 0];
+    return { x: pin[0] * first.width - dx, y: pin[1] * first.height - dy };
+  };
   const cut = (key: string, joint: string, run: (image: Raster) => Raster) => {
     if (!painted.includes(key) || done.has(key + joint)) return;
     done.add(key + joint);
@@ -94,21 +119,19 @@ function trim(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts
   for (const part of [...rig.parts].sort((a, b) => Number(a.far) - Number(b.far))) {
     if (!part.bends || part.parent === null) continue;
     const above = byName.get(part.parent)!;
-    // Pins are fractions of the first picture. Alternatives share its joint ends.
-    const first = above.pictures[0]!;
-    cut(first, " " + part.pictures[0], (image) =>
-      round(image, part.attach, {
-        x: (part.attach[0] - above.pin[0]) * image.width,
-        y: (part.attach[1] - above.pin[1]) * image.height,
-      }),
-    );
-    cut(part.pictures[0]!, "", (image) => {
-      const body = middleOf(image);
-      return round(image, part.pin, {
-        x: part.pin[0] * image.width - body.x,
-        y: part.pin[1] * image.height - body.y,
+    // The body is no limb: a lower leg that hangs straight from a coat must not cut its hem.
+    if (above.parent !== null)
+      for (const key of above.pictures)
+        cut(key, " " + part.pictures[0], (image) => {
+          const at = placed(above, key, part.attach);
+          const from = placed(above, key, above.pin);
+          return round(image, at, { x: at.x - from.x, y: at.y - from.y });
+        });
+    for (const key of part.pictures)
+      cut(key, "", (image) => {
+        // Limbs are painted hanging straight down, so their own joint is at the top.
+        return round(image, placed(part, key, part.pin), { x: 0, y: -1 });
       });
-    });
   }
   return out;
 }
@@ -164,7 +187,10 @@ function soften(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Par
               (at.x + u * c - v * s) / parent.size - parent.left,
               (at.y + u * s + v * c) / parent.size - parent.top,
             ) * parent.size;
-          const hidden = smooth(over / (middle * limb.size)) * (1 - smooth(edge(x, y) / middle));
+          // Only the top melts in: an arm that hangs over its body all the way down stays whole.
+          const down = smooth(Math.hypot(u, v) / (middle * limb.size) - 2);
+          const hidden =
+            smooth(over / (middle * limb.size)) * (1 - smooth(edge(x, y) / middle)) * (1 - down);
           image.data[i] = Math.round(image.data[i]! * (1 - hidden));
         }
       out[key] = image;
@@ -173,7 +199,8 @@ function soften(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Par
   return out;
 }
 
-/** The pictures the run painted, rounded off at bending joints and faded where a limb melts in. */
+/** The pictures the run painted, stretched, rounded off at bends and faded where limbs melt in. */
 export function finished(rig: Rig, parts: Parts<Raster>, painted: readonly string[]) {
-  return soften(rig, trim(rig, parts, painted), painted);
+  const wide = widen(rig, parts, painted);
+  return soften(rig, trim(rig, wide, painted), painted);
 }

@@ -1,7 +1,7 @@
 import { drawText, textWidth } from "../image/digits.ts";
 import { createRaster, encodePng, opaqueBox } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
-import { components, wholeImageFigure } from "../sheet/slice.ts";
+import { boxBorder, components, LABEL_FRACTION, wholeImageFigure } from "../sheet/slice.ts";
 import { browserSource, pose } from "./runtime.ts";
 import type { Parts, Rig } from "./runtime.ts";
 
@@ -83,16 +83,32 @@ function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: numb
   });
 }
 
-/** The approved figure as one solid shape: its largest piece, lifted off whatever ground it has. */
-function silhouette(side: Raster) {
-  const { width, height } = side;
+/**
+ * The approved figure as one solid shape, lifted off its ground: every piece but specks, and on a
+ * transparent picture everything that shows, however faint. Nothing if the ground cannot be told
+ * from the figure, as with a textured or shaded one that reaches along the picture's border.
+ */
+export function silhouette(side: Raster) {
+  const { width, height, data } = side;
   const whole = { x: 0, y: 0, width, height };
-  const [figure] = components(wholeImageFigure(side).mask, whole, width).sort(
-    (a, b) => b.pixels.length - a.pixels.length,
-  );
-  const out = createRaster(width, height);
-  for (const p of figure?.pixels ?? []) out.data.fill(255, 4 * p, 4 * p + 4);
-  return { shape: out, box: figure?.box ?? whole };
+  const shows = new Uint8Array(width * height);
+  let see = false;
+  for (let p = 0; p < shows.length; p++) {
+    if (data[4 * p + 3]! < 255) see = true;
+    if (data[4 * p + 3]! >= 32) shows[p] = 1;
+  }
+  const mask = see ? shows : wholeImageFigure(side).mask;
+  const border = boxBorder(side, whole);
+  const touched = border.filter((p) => mask[p]).length;
+  if (touched > border.length / 4) return;
+  const pieces = components(mask, whole, width);
+  const most = pieces.reduce((n, piece) => Math.max(n, piece.pixels.length), 0);
+  const shape = createRaster(width, height);
+  for (const { pixels } of pieces)
+    if (pixels.length >= most * LABEL_FRACTION)
+      for (const p of pixels) shape.data.fill(255, 4 * p, 4 * p + 4);
+  const box = opaqueBox(shape);
+  return box && { shape, box };
 }
 
 /** The approved figure's outline over the standing puppet, both at one scale, feet on one line. */
@@ -105,7 +121,10 @@ function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) 
     width: Math.max(...boxes.map((b) => b.right)) - left,
     height: bottom - Math.min(...boxes.map((b) => b.top)),
   };
-  const { shape, box } = silhouette(side);
+  const figure = silhouette(side);
+  if (!figure) return;
+  const { shape, box } = figure;
+  drawText(out, "approved outline", room.x + pad, pad, 2, [220, 20, 20, 255]);
   const fit = (s: { width: number; height: number }) =>
     Math.min((room.width - 4 * pad) / s.width, (height - 5 * pad) / s.height);
   // One scale for both: the diagonal is steadier than a width a tail or an arm can change.
@@ -197,7 +216,6 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
     );
   }
   title("approved", 0, 0);
-  drawText(out, "approved outline", 2 * width + pad, pad, 2, [220, 20, 20, 255]);
   const box = opaqueBox(side) ?? { x: 0, y: 0, width: side.width, height: side.height };
   const fit = Math.min((width - 2 * pad) / box.width, (height - 4 * pad) / box.height);
   render(out, side, {

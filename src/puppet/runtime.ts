@@ -11,6 +11,8 @@ export interface Part {
   far: boolean;
   /** Its top is faded into the parent: a furry haunch, which has no edge of its own. */
   soft?: boolean;
+  /** How much its painted picture was stretched across to match the approved figure. */
+  wide?: number;
   /** It bends where it meets its parent: a knee or an elbow. Both pieces end round there. */
   bends?: boolean;
   pictures: string[];

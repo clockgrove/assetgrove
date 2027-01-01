@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster } from "../../src/image/raster.ts";
 import type { Rig } from "../../src/puppet/runtime.ts";
+import { silhouette } from "../../src/puppet/review.ts";
 import { finished } from "../../src/puppet/finish.ts";
 
 const solid = (width: number, height: number) => {
@@ -105,4 +106,89 @@ test("both pieces end round at a joint that bends, however far the paint runs pa
     [0, 0],
   );
   assert.equal(out.body, parts.body);
+});
+
+const limb = (name: string, parent: string | null, more: Partial<Rig["parts"][number]>) => ({
+  name,
+  parent,
+  pin: [0.5, 0.1] as [number, number],
+  attach: [0.5, 0.5] as [number, number],
+  rest: 0,
+  far: false,
+  pictures: [name],
+  ...more,
+});
+const made = (parts: Rig["parts"]): Rig => ({
+  height: 60,
+  images: Object.fromEntries(parts.flatMap((p) => p.pictures).map((k) => [k, k + ".png"])),
+  parts,
+  cycles: {},
+});
+
+test("a foot keeps its heel, every alternative is rounded and the body keeps its hem", () => {
+  const rig = made([
+    limb("coat", null, { pin: [0.5, 0.5], attach: [0, 0] }),
+    limb("shin", "coat", { bends: true, attach: [0.5, 0.8] }),
+    // The ankle sits near the back of the foot, so the middle of the paint is far ahead of it.
+    limb("foot", "shin", { bends: true, pin: [0.2, 0.3], attach: [0.5, 0.9] }),
+    limb("fist", "coat", {
+      bends: true,
+      pin: [0.5, 0.5],
+      pictures: ["fist", "open"],
+      offsets: { open: [0, -20] },
+    }),
+  ]);
+  const parts = {
+    coat: solid(100, 100),
+    shin: solid(20, 100),
+    foot: solid(100, 40),
+    fist: solid(20, 100),
+    open: solid(20, 120),
+  };
+  const out = finished(rig, parts, Object.keys(parts));
+  const alpha = (key: keyof typeof parts, x: number, y: number) =>
+    out[key]!.data[4 * (y * parts[key].width + x) + 3]!;
+  assert.equal(out.coat, parts.coat);
+  for (const y of [13, 25, 39]) assert.equal(alpha("foot", 0, y), 255, "the heel stays");
+  assert.deepEqual([alpha("fist", 10, 30), alpha("fist", 10, 60)], [0, 255]);
+  assert.deepEqual([alpha("open", 10, 50), alpha("open", 10, 80)], [0, 255]);
+});
+
+test("a soft arm that hangs over its body all the way down only melts in at the top", () => {
+  const rig = made([
+    limb("body", null, { pin: [0.5, 0.5], attach: [0, 0] }),
+    limb("arm", "body", { soft: true, attach: [0.5, 0.1] }),
+  ]);
+  const out = finished(rig, { body: solid(300, 400), arm: solid(40, 250) }, ["arm"]);
+  const alpha = (x: number, y: number) => out.arm!.data[4 * (y * 40 + x) + 3]!;
+  assert.ok(alpha(0, 25) < 20);
+  for (const y of [120, 200, 249]) assert.equal(alpha(0, y), 255);
+});
+
+test("a stretched picture is wider and no taller", () => {
+  const rig = made([
+    limb("body", null, { attach: [0, 0] }),
+    limb("leg", "body", { wide: 1.5 }),
+    limb("far_leg", "body", { wide: 9, far: true, pictures: ["leg"] }),
+  ]);
+  const { leg } = finished(rig, { body: solid(50, 50), leg: solid(20, 80) }, ["leg"]);
+  assert.deepEqual([leg!.width, leg!.height, leg!.data[3]], [30, 80, 255]);
+});
+
+test("the outline takes in separate and faint pieces, and stays away on a ground it cannot tell", () => {
+  const paint = (width: number, height: number, at: (x: number, y: number) => number[]) => {
+    const r = createRaster(width, height);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) r.data.set(at(x, y), 4 * (y * width + x));
+    return r;
+  };
+  const spirit = paint(100, 100, (x, y) => [
+    ...[90, 90, 200],
+    x > 30 && x < 70 && ((y > 5 && y < 30) || (y > 40 && y < 95)) ? 110 : 0,
+  ]);
+  assert.deepEqual(silhouette(spirit)!.box, { x: 31, y: 6, width: 39, height: 89 });
+  const woven = paint(100, 100, (x, y) =>
+    (x >> 2) % 2 === (y >> 2) % 2 ? [20, 20, 20, 255] : [200, 200, 200, 255],
+  );
+  assert.equal(silhouette(woven), undefined);
 });
