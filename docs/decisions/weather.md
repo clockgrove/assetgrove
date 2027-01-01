@@ -8,7 +8,7 @@ Keep the source transform steps and append the still edit’s palette step. The 
 
 Compare the finished version with the source through vision. Darkness and precipitation change edges even when every object stays put. Batch only versions with unchanged objects, framing and words. Keep changed and unjudged edits for individual review with a side-by-side preview because a failed or mistaken judgment should never waste a paid edit.
 
-Use the shared picture check retries for transient failures. Leave missing verdicts resumable and reject unreadable journal answers so a repeat can retry vision without buying another edit. Cancellation and spend refusals stop the run.
+Use the shared picture check retries for transient failures. Leave missing verdicts resumable and reject unreadable journal answers so a repeat can retry vision without buying another edit. A budget or quota refusal during comparison leaves the paid edit available for individual review. Cancellation, spend holds and missing confirmation still stop the run.
 
 ## Style recipes are opt-in hand-off snapshots
 

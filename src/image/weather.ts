@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BudgetExceededError } from "../budget.ts";
 import { missingCheck, pictureCheck, unanswered } from "../picture-check.ts";
 import type { Caller } from "../calls.ts";
 import type { Box, LoadedReference } from "../types.ts";
@@ -53,7 +54,8 @@ export async function compareWeather(
       }),
     );
   } catch (error) {
-    missingCheck("layout", "vision", error);
+    if (error instanceof BudgetExceededError) unanswered("layout", "vision", error.message);
+    else missingCheck("layout", "vision", error);
     return null;
   }
   const result = readComparison(text);

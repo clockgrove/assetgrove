@@ -23,7 +23,16 @@ async function setup(
     origin?: unknown;
     paid?: boolean;
     crash?: boolean;
-    verdict?: "shift" | "words" | "invalid" | "error" | "resize" | "busy" | "stopped";
+    verdict?:
+      | "shift"
+      | "words"
+      | "invalid"
+      | "error"
+      | "resize"
+      | "busy"
+      | "stopped"
+      | "quota"
+      | "budget";
   } = {},
 ) {
   const project = tempProject();
@@ -57,6 +66,8 @@ async function setup(
     `
 import {PNG} from ${JSON.stringify(import.meta.resolve("pngjs"))};
 import {appendFileSync,existsSync} from "node:fs";
+import {ProviderQuotaError} from ${JSON.stringify(new URL("../../src/gateway/failure.ts", import.meta.url).href)};
+import {BudgetExceededError} from ${JSON.stringify(new URL("../../src/budget.ts", import.meta.url).href)};
 import {ProviderError,JobStoppedError} from ${JSON.stringify(new URL("../../src/errors.ts", import.meta.url).href)};
 import {decodeImage,encodePng,createRaster} from ${JSON.stringify(new URL("../../src/image/raster.ts", import.meta.url).href)};
 export default {
@@ -67,6 +78,8 @@ vision:({images},index)=>{
  const mode=existsSync("recovered")?undefined:${JSON.stringify(options.verdict)};
  if(mode==="busy" && index===0) throw new ProviderError("busy",{status:429,retryAfterMs:0});
  if(mode==="stopped") throw new JobStoppedError("cancelled");
+ if(mode==="quota") throw new ProviderQuotaError("out of credit",402);
+ if(mode==="budget") throw new BudgetExceededError(0.68,0.68,0.01,"vision");
  if(mode==="error") throw Error("comparison unavailable");
  if(mode==="invalid") return {text:"{}"};
  if(images.length!==2 || source.data[0]!==200 || finished.data[36]!==200 || finished.width!==8 || finished.height!==8) throw Error("wrong comparison inputs");
@@ -259,7 +272,7 @@ async function jsonReport(set: Record<string, unknown>) {
   return JSON.parse(await readFile(join(String(set["runDir"]), "versions.json"), "utf8"));
 }
 
-for (const verdict of ["shift", "words", "invalid", "error"] as const)
+for (const verdict of ["shift", "words", "invalid", "error", "quota", "budget"] as const)
   test(`weather holds back a finished edit on ${verdict}`, async (t) => {
     const { cli, vary, file, write } = await setup(t, { verdict, paid: true });
     const set = await cli(...vary, "--only", "dim");
