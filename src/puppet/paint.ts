@@ -8,8 +8,9 @@ import { crop } from "../image/region.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
-import { hasTransparency } from "../sheet/slice.ts";
-import { combine, numbered, shapes } from "./cut.ts";
+import { blit } from "../sheet/import.ts";
+import { components, hasTransparency } from "../sheet/slice.ts";
+import { combine, numbered, shapes, type Shape } from "./cut.ts";
 import { silhouette } from "./review.ts";
 import { reading, labelPrompt } from "./prompts.ts";
 
@@ -86,8 +87,9 @@ export async function restoreWriting(
   paint: Paint,
   vision: Vision,
 ) {
-  const target = silhouette(side);
-  if (!target) throw new InputError("Cannot identify the approved outline for the writing edit");
+  const target = writingOutline(side);
+  if (!target && hasTransparency(side))
+    throw new InputError("Cannot identify the approved outline for the writing edit");
   let fault = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const prompt = fault ? writingEdit + "\nCorrect this fault: " + fault : writingEdit;
@@ -118,23 +120,103 @@ export async function restoreWriting(
   throw new InputError("Puppet writing edit failed: " + fault);
 }
 
-function restoreFrame(
-  edited: Raster,
-  side: Raster,
-  target: NonNullable<ReturnType<typeof silhouette>>,
-) {
-  const outline = silhouette(edited);
+// A colour close to the ground can be the jersey or its lettering. Only
+// background reachable from the border lies outside the figure's outline.
+function writingOutline(raster: Raster) {
+  const outline = silhouette(raster);
+  if (!outline) return;
+  const { width, height, data } = outline.shape;
+  const ground = new Uint8Array(width * height);
+  for (let p = 0; p < ground.length; p++) ground[p] = data[4 * p + 3] ? 0 : 1;
+  for (const { box, pixels } of components(ground, { x: 0, y: 0, width, height }, width)) {
+    if (!box.x || !box.y || box.x + box.width === width || box.y + box.height === height) continue;
+    for (const p of pixels) data.fill(255, 4 * p, 4 * p + 4);
+  }
+  return outline;
+}
+
+function byArea(a: Shape, b: Shape) {
+  return b.image.width * b.image.height - a.image.width * a.image.height;
+}
+
+function fitScale(from: Raster, to: Pick<Raster, "width" | "height">) {
+  return Math.min(to.width / from.width, to.height / from.height);
+}
+
+// Use the main piece as an anchor. Project detached pieces (such as a
+// ball) into each candidate's frame so another copy isn't fitted with it.
+function* figures(target: Raster, edited: Raster) {
+  const [main, ...others] = shapes(target).sort(byArea);
+  if (!main) return;
+  const distance = ({ image }: Shape) =>
+    Math.abs(Math.log((image.width * main.image.height) / (image.height * main.image.width)));
+  const pieces = shapes(edited).sort((a, b) => distance(a) - distance(b) || byArea(a, b));
+  for (const anchor of pieces) {
+    if (!others.length) {
+      yield anchor;
+      continue;
+    }
+    const scale = fitScale(main.image, anchor.image);
+    const group = [anchor];
+    for (const part of others) {
+      const x = anchor.x + (part.x - main.x + part.image.width / 2) * scale;
+      const y = anchor.y + (part.y - main.y + part.image.height / 2) * scale;
+      const match = pieces.find(
+        (p) =>
+          !group.includes(p) &&
+          x >= p.x &&
+          x < p.x + p.image.width &&
+          y >= p.y &&
+          y < p.y + p.image.height,
+      );
+      if (match) group.push(match);
+    }
+    if (group.length === 1) yield anchor;
+    else
+      yield {
+        image: combine(group),
+        x: Math.min(...group.map((p) => p.x)),
+        y: Math.min(...group.map((p) => p.y)),
+      };
+  }
+}
+
+function restoreFrame(edited: Raster, side: Raster, target: ReturnType<typeof writingOutline>) {
+  if (!target) {
+    // No reliable outline on a shaded ground. Fit the whole canvas and
+    // leave the approved ground visible through a transparent edit.
+    const scale = fitScale(edited, side);
+    const fitted = resampleTo(
+      edited,
+      scale,
+      { x: (side.width - edited.width * scale) / 2, y: (side.height - edited.height * scale) / 2 },
+      side,
+      "antialiased",
+    );
+    const result = { ...side, data: side.data.slice() };
+    blit(result, fitted, 0, 0);
+    return result;
+  }
+  const outline = writingOutline(edited);
   if (!outline) return;
   const to = target.box;
-  // A wide canvas can contain several copies. Never centre the gap between them.
-  const distance = (r: Raster) => Math.abs(Math.log((r.width * to.height) / (r.height * to.width)));
-  const figures = shapes(outline.shape).sort(
-    (a, b) =>
-      distance(a.image) - distance(b.image) ||
-      b.image.width * b.image.height - a.image.width * a.image.height,
-  );
-  for (const figure of figures) {
+  for (const figure of figures(target.shape, outline.shape)) {
     const from = figure.image;
+    const scale = fitScale(from, to);
+    const offset = {
+      x: to.x + (to.width - from.width * scale) / 2,
+      y: to.y + (to.height - from.height * scale) / 2,
+    };
+    const fitted = resampleTo(from, scale, offset, side, "antialiased");
+    let intersection = 0,
+      union = 0;
+    for (let i = 3; i < fitted.data.length; i += 4) {
+      const a = fitted.data[i]! >= 32;
+      const b = target.shape.data[i]! > 0;
+      if (a || b) union++;
+      if (a && b) intersection++;
+    }
+    if (intersection < 0.85 * union) continue;
     for (let y = 0; y < from.height; y++) {
       for (let x = 0; x < from.width; x++) {
         const i = 4 * (y * from.width + x);
@@ -143,26 +225,7 @@ function restoreFrame(
         from.data.set(edited.data.subarray(j, j + 4), i);
       }
     }
-    const scale = Math.min(to.width / from.width, to.height / from.height);
-    const result = resampleTo(
-      from,
-      scale,
-      {
-        x: to.x + (to.width - from.width * scale) / 2,
-        y: to.y + (to.height - from.height * scale) / 2,
-      },
-      side,
-      "antialiased",
-    );
-    let intersection = 0,
-      union = 0;
-    for (let i = 3; i < result.data.length; i += 4) {
-      const a = result.data[i]! >= 32;
-      const b = target.shape.data[i]! > 0;
-      if (a || b) union++;
-      if (a && b) intersection++;
-    }
-    if (intersection < 0.85 * union) continue;
+    const result = resampleTo(from, scale, offset, side, "antialiased");
     for (let i = 3; i < result.data.length; i += 4) {
       // Retain the approved background and any unpainted edge pixels.
       if (!result.data[i] || !target.shape.data[i])

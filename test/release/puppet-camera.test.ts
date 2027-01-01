@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { VisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
+import { fill } from "../../src/contact.ts";
 import { blit } from "../../src/sheet/import.ts";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
@@ -29,6 +30,10 @@ for (const scenario of [
   "wrong edit digits",
   "outline retry",
   "digit retry",
+  "white jersey",
+  "white edit ground",
+  "detached ball",
+  "gradient",
   "wrong part digits",
   "quadruped",
 ]) {
@@ -38,12 +43,29 @@ for (const scenario of [
     const badEdit = scenario === "wrong edit digits";
     const outline = scenario === "outline retry";
     const retry = scenario === "digit retry";
-    const digits = badEdit || retry || outline || scenario === "wrong part digits";
+    const opaque = scenario === "white jersey";
+    const whiteEdit = scenario === "white edit ground";
+    const gradient = scenario === "gradient";
+    const digits =
+      opaque ||
+      whiteEdit ||
+      gradient ||
+      scenario === "detached ball" ||
+      badEdit ||
+      retry ||
+      outline ||
+      scenario === "wrong part digits";
     const writing = scenario === "四文字" || digits;
     const original = writing ? createRaster(96, 192) : decodePng(drawing());
+    const white = [255, 255, 255, 255];
+    const red = [255, 0, 0, 255];
+    if (opaque) fill(original, 0, 0, 96, 192, white);
+    if (gradient) for (let y = 0; y < 192; y++) fill(original, 0, y, 96, 1, [y, y, y, 255]);
+    if (scenario === "detached ball") fill(original, 75, 60, 18, 18, red);
     if (writing)
       for (let y = 5; y < 185; y++)
         for (let x = 3; x < (y < 80 ? 30 : 60); x++) setPixel(original, x, y, [255, 0, 0, 255]);
+    if (opaque || whiteEdit) fill(original, 6, 85, 48, 80, white);
     await writeFile(join(w.bibleDir, path), encodePng(original));
     const bible = await syntheticBibleMd(w, (b) => {
       b.identities.fern = {
@@ -81,6 +103,14 @@ for (const scenario of [
     const aligned = flipHorizontal(original);
     const approved = decodePng(encodePng(aligned));
     if (writing) setPixel(approved, 90, 9, [0, 0, 0, 255]);
+    if (opaque || whiteEdit) fill(approved, 43, 85, 48, 80, red);
+    if (whiteEdit) fill(approved, 48, 90, 32, 65, white);
+    const edited = decodePng(encodePng(approved));
+    if (opaque || gradient)
+      for (let y = 0; y < 192; y++)
+        for (let x = 0; x < 96; x++)
+          if (y < 5 || y >= 185 || x >= 93 || x < (y < 80 ? 66 : 36))
+            setPixel(edited, x, y, [0, 0, 0, 0]);
     const sheet = decodePng(drawing());
     setPixel(sheet, 2, 2, [0, 0, 255, 255]);
     const cuts = shapes(sheet);
@@ -90,7 +120,7 @@ for (const scenario of [
       resampleTo(second, 2, { x: 1, y: 1 }, { width: 34, height: 52 }, "crisp"),
     );
     const padded = resampleTo(
-      approved,
+      edited,
       digits ? 1 : 2,
       { x: digits ? 280 : 150, y: digits ? 32 : 0 },
       { width: 768, height: 400 },
@@ -101,6 +131,9 @@ for (const scenario of [
     for (let y = 5; y < 185; y++)
       for (let x = 36; x < 93; x++) setPixel(wrong, x, y, [255, 0, 0, 255]);
     if (writing) blit(padded, wrong, 0, 0);
+    if (whiteEdit)
+      for (let i = 0; i < padded.data.length; i += 4)
+        if (!padded.data[i + 3]) padded.data.set(white, i);
     const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
     const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
     const calls: ImageRequest[] = [];
@@ -135,7 +168,7 @@ for (const scenario of [
           {
             mediaType: "image/png",
             bytes: edit
-              ? encodePng(outline && calls.length === 1 ? wrong : padded)
+              ? encodePng(outline && calls.length === 1 ? wrong : gradient ? edited : padded)
               : repair
                 ? both && calls.length === 2
                   ? encodePng(first)
