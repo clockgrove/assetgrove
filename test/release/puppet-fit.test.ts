@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster } from "../../src/image/raster.ts";
-import { measure } from "../../src/puppet/measure.ts";
+import { measureLimb } from "../fixtures/puppet-limb.ts";
 import { layers } from "../../src/puppet/runtime.ts";
 import { sample, transform } from "../../src/puppet/geometry.ts";
 
@@ -17,27 +17,7 @@ for (const animal of [false, true]) {
     const top = { x: 14, y: 10 },
       middle = { x: 15, y: 50 },
       end = { x: 15, y: 95 };
-    const { rig, parts } = measure(
-      {
-        head: leg,
-        body: createRaster(30, 100),
-        open: leg,
-        arm: leg,
-        thigh: leg,
-        tail: animal ? leg : undefined,
-      },
-      {
-        neck: top,
-        shoulder: top,
-        farShoulder: top,
-        hip: top,
-        elbow: middle,
-        knee: middle,
-        hand: end,
-        foot: end,
-        ...(animal ? { tail: top, farHip: top } : {}),
-      },
-    );
+    const { rig, parts } = measureLimb(leg, createRaster(30, 100), animal, [top, middle, end]);
     for (const l of layers(rig, parts))
       if (!l.far) assert.deepEqual([l.angle, l.scale, l.x, l.y], [0, 1, 0, 0]);
     for (const [a, b] of [

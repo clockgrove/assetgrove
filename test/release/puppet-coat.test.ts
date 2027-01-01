@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, getPixel, setPixel } from "../../src/image/raster.ts";
 import { isolated, liftKey } from "../../src/puppet/cut.ts";
-import { measure } from "../../src/puppet/measure.ts";
+import { measureLimb } from "../fixtures/puppet-limb.ts";
 import { resolveStyle } from "../../src/style.ts";
 
 test("animal edits preserve solid coat, shared joints and leg fades on magenta and under a cast", () => {
@@ -13,18 +13,9 @@ test("animal edits preserve solid coat, shared joints and leg fades on magenta a
     for (let y = 0; y < 220; y++)
       for (let x = 0; x < 80; x++) {
         if (x >= 10 && x < 70 && y >= 5 && y < 215) {
-          setPixel(
-            side,
-            x,
-            y,
-            red ? (x < 35 ? [130, 200, 0, 255] : [180, 120, 102, 255]) : [100, 100, 100, 255],
-          );
-          setPixel(
-            edit,
-            x,
-            y,
-            red ? (x < 35 ? [130, 200, 0, 255] : [180, 120, 102, 255]) : [110, 120, 108, 255],
-          );
+          const coat = x < 35 ? [130, 200, 0, 255] : [180, 120, 102, 255];
+          setPixel(side, x, y, red ? coat : [100, 100, 100, 255]);
+          setPixel(edit, x, y, red ? coat : [110, 120, 108, 255]);
         } else if (mode !== "transparent cast")
           setPixel(edit, x, y, red ? [255, 0, 255, 255] : [0, 255, 0, 255]);
       }
@@ -33,21 +24,7 @@ test("animal edits preserve solid coat, shared joints and leg fades on magenta a
     const root = { x: 40, y: 30 },
       middle = { x: 40, y: 130 },
       end = { x: 40, y: 210 };
-    const { parts } = measure(
-      { head: leg, body: leg, open: leg, arm: leg, thigh: leg, tail: leg },
-      {
-        neck: root,
-        shoulder: root,
-        farShoulder: root,
-        hip: root,
-        farHip: root,
-        elbow: middle,
-        knee: middle,
-        hand: end,
-        foot: end,
-        tail: root,
-      },
-    );
+    const { parts } = measureLimb(leg, leg, true, [root, middle, end]);
     for (let y = 30; y < 45; y++) {
       assert.deepEqual(getPixel(parts.body, 40, y), getPixel(edit, 40, y), mode);
       const a = getPixel(parts.thigh, 40, y)[3];

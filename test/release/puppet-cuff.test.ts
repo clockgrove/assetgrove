@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, getPixel, setPixel } from "../../src/image/raster.ts";
-import { measure } from "../../src/puppet/measure.ts";
+import { measureLimb } from "../fixtures/puppet-limb.ts";
 
 test("a wide cuff leaves only two rows of narrow forearm on the upper arm", () => {
   const arm = createRaster(30, 100);
@@ -13,19 +13,7 @@ test("a wide cuff leaves only two rows of narrow forearm on the upper arm", () =
   const top = { x: 15, y: 10 },
     elbow = { x: 15, y: 50 },
     end = { x: 15, y: 95 };
-  const { parts } = measure(
-    { head: arm, body: arm, open: arm, arm, thigh: arm },
-    {
-      neck: top,
-      shoulder: top,
-      farShoulder: top,
-      hip: top,
-      elbow,
-      knee: elbow,
-      hand: end,
-      foot: end,
-    },
-  );
+  const { parts } = measureLimb(arm, arm, false, [top, elbow, end]);
   assert.deepEqual(getPixel(parts.forearm, 15, 43), getPixel(arm, 15, 43));
   assert.deepEqual(getPixel(parts.arm, 15, 51), getPixel(arm, 15, 51));
   for (let y = 52; y < 100; y++)
