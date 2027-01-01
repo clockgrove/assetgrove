@@ -3,16 +3,8 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { FIGURE_ROOM, touchedSides } from "../figure-room.ts";
-import {
-  decodePng,
-  decodeImage,
-  encodePng,
-  opaqueBox,
-  type Raster,
-  stripBounds,
-} from "../image/raster.ts";
-import { crop } from "../image/region.ts";
+import { FIGURE_ROOM } from "../figure-room.ts";
+import { decodePng, decodeImage, encodePng, opaqueBox, stripBounds } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
 import { provenanceOf, writeRun } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
@@ -20,6 +12,7 @@ import type { PromptPolicyRecord } from "../policy/text.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import { groundColour } from "../image/ground.ts";
 import { groundLine, sha256 } from "../request.ts";
+import type { Route } from "../routes.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
 import type {
@@ -33,9 +26,9 @@ import type {
 } from "../types.ts";
 import type { PickedPieces } from "./picked-pieces.ts";
 import { reviewPieces } from "./piece-display.ts";
-import { matteFigure } from "./matte.ts";
+import { pieceShapes } from "./piece-shapes.ts";
+import type { PieceInputs, Picture } from "./piece-inputs.ts";
 import { isCutOut } from "../postprocess.ts";
-import { wholeImageFigure } from "./slice.ts";
 
 export function gridFor(size: string | undefined, frame: Size, count: number) {
   const [width, height] = (size ?? "").split("x").map(Number);
@@ -74,7 +67,7 @@ export function recognitionPrompt(grid: Grid, pieces: AssetSpec[], restyle = fal
 }
 
 export function pieceLine(p: AssetSpec, bible: StyleBible) {
-  return `${p.subject} in state ${p.fields?.["state"]}. ${bible.subjects?.[p.subject!]?.description ?? ""}`;
+  return `${p.subject} in state ${p.fields?.["state"]}. ${bible.subjects?.[p.subject!]?.description ?? ""} ${p.fields?.["shows"] ?? ""}`.trimEnd();
 }
 
 export function sheetPrompt(
@@ -82,6 +75,8 @@ export function sheetPrompt(
   grid: Grid,
   bible: StyleBible,
   wanted: AssetSpec[],
+  pictures: Picture[],
+  setScale: boolean,
   reference: boolean,
   picked?: PickedPieces,
   ground?: string,
@@ -93,11 +88,15 @@ export function sheetPrompt(
         ]
       : []),
     ...(picked?.palette ? ["Use image 2 only for the new colour palette."] : []),
+    ...pictures.map(
+      ({ instruction }, i) =>
+        `Image ${i + 1 + Number(!!picked) + Number(!!picked?.palette)}: ${instruction}`,
+    ),
     ...(reference
       ? [
           picked
             ? "Use the last image only for the new style and scale. Draw only the listed pieces."
-            : "Use the first sheet only as a style and scale reference. Draw only the listed pieces.",
+            : "Use the last image (the first sheet) only as a style and scale reference. Draw only the listed pieces.",
         ]
       : []),
   ];
@@ -105,19 +104,19 @@ export function sheetPrompt(
   const prompt = [
     style,
     `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. ${FIGURE_ROOM} No text, labels, grid lines, shadows or scenery.`,
+    ...(setScale
+      ? [
+          "Keep one scale for the whole set. Preserve relative sizes across subjects and sheets. Do not enlarge small pieces to fill their cells.",
+        ]
+      : []),
     ...instructions,
     `Use exactly ${grid.columns} equal columns and ${grid.rows} equal rows. One piece per cell in reading order, leave all other cells blank.`,
     ...wanted.map((p, i) => `${i + 1}. ${pieceLine(p, bible)}`),
   ].join("\n");
-  const labels = picked
-    ? instructions
-    : reference
-      ? ["Reference image (piece sheet): use it as the instructions below describe."]
-      : [];
-  return { prompt, layout: { style: "", labels, subject: prompt } };
+  return { prompt, layout: { style: "", labels: instructions, subject: prompt } };
 }
 
-interface Request {
+interface Request extends Pick<PieceInputs, "setScale" | "picturesFor"> {
   pieces: AssetSpec[];
   picked?: PickedPieces;
   profile: { value: TargetProfile; dir: string };
@@ -134,20 +133,78 @@ interface Request {
   promptPolicy?: PromptPolicyRecord;
 }
 
-function cutout(
-  raw: Raster,
-  sourceAlpha: boolean,
-  frame: Size,
-  style: ReturnType<typeof resolveStyle>,
+type SheetRequest = Pick<
+  Request,
+  "style" | "grid" | "bible" | "picked" | "picturesFor" | "setScale" | "pieces"
+>;
+
+async function prepareSheet(
+  request: SheetRequest,
+  wanted: AssetSpec[],
+  reference: boolean,
+  alpha: boolean,
 ) {
-  if (raw.width < frame.width || raw.height < frame.height) return;
-  const { image } = matteFigure(wholeImageFigure(raw, undefined, sourceAlpha), style);
+  const { picked, grid, bible, setScale } = request;
+  const identity = picked ? [picked.identity(wanted, grid)] : [];
+  const ground = alpha ? undefined : await groundColour(bible.value.palette, identity);
+  const pictures = request.picturesFor(wanted);
+  const refs = [
+    ...identity,
+    ...(picked?.palette ? [picked.palette] : []),
+    ...pictures.map((p) => p.image),
+  ];
+  return {
+    ...sheetPrompt(
+      request.style,
+      grid,
+      bible.value,
+      wanted,
+      pictures,
+      setScale,
+      reference,
+      picked,
+      ground,
+    ),
+    refs,
+  };
+}
+
+export async function previewSheets(request: SheetRequest, route: Route) {
+  const preview = [];
+  const { capacity } = request.grid;
+  for (let start = 0; start < request.pieces.length; start += capacity) {
+    const { prompt, layout, refs } = await prepareSheet(
+      request,
+      request.pieces.slice(start, start + capacity),
+      start > 0,
+      !!nativeAlphaRoute(route),
+    );
+    const references = refs.map(({ role, path }) => ({ role, path }));
+    if (start) references.push({ role: "piece sheet", path: "pass-1-sheet-1" });
+    preview.push({
+      prompt: route.imageModel ? [...layout.labels, prompt].join("\n") : prompt,
+      references,
+    });
+  }
+  return preview;
+}
+
+function cutout(
+  shape: NonNullable<ReturnType<typeof pieceShapes>[number]>,
+  cell: Size,
+  frame: Size,
+  setScale: boolean,
+) {
+  if (cell.width < frame.width || cell.height < frame.height) return;
+  const { image, sides, x, y } = shape;
+  if (sides.length) return { sides };
   const box = opaqueBox(image, undefined, 128);
   if (!box) return;
-  const sides = touchedSides(image);
-  if (sides.length) return { sides };
-  const scale = Math.min(frame.width / raw.width, frame.height / raw.height);
-  return { png: encodePng(image), box, scale };
+  const scale = Math.min(
+    frame.width / (setScale ? cell.width : Math.max(cell.width, box.width)),
+    frame.height / (setScale ? cell.height : Math.max(cell.height, box.height)),
+  );
+  return { png: encodePng(image), box, scale, x, y };
 }
 
 type Cutout = Extract<ReturnType<typeof cutout>, { scale: number }>;
@@ -163,20 +220,35 @@ interface Found {
 
 // Fit whole cells together. Fitting silhouettes would enlarge seedlings to adult height.
 function register(
-  { png, box }: Cutout,
+  { png, box, x, y }: Cutout,
   scale: number,
   frame: Size,
   style: ReturnType<typeof resolveStyle>,
+  setScale: boolean,
 ) {
+  const source = decodePng(png);
+  if (setScale) {
+    frame = {
+      width: Math.max(1, Math.round(box.width * scale)),
+      height: Math.max(1, Math.round(box.height * scale)),
+    };
+  }
   const anchor = { x: Math.floor(frame.width / 2), y: frame.height - 1 };
   const offset = {
-    x: anchor.x - scale * (box.x + box.width / 2),
+    x: (setScale ? frame.width / 2 : anchor.x) - scale * (box.x + box.width / 2),
     y: frame.height - scale * (box.y + box.height),
   };
-  const pixels = resampleTo(decodePng(png), scale, offset, frame, style.edges);
+  const pixels = resampleTo(source, scale, offset, frame, style.edges);
   const bounds = stripBounds(pixels, frame, 1, style.alpha.threshold);
   if (!bounds) return;
-  return { pixels, anchor, bounds, scale, offset };
+  return {
+    pixels,
+    anchor,
+    bounds,
+    scale,
+    frame,
+    offset: { x: offset.x - x * scale, y: offset.y - y * scale },
+  };
 }
 
 async function stage(
@@ -185,8 +257,8 @@ async function stage(
   registered: NonNullable<ReturnType<typeof register>>,
   provenance: Provenance,
 ) {
-  const { work, profile, specDir, frame, target } = request;
-  const { anchor, bounds, pixels } = registered;
+  const { work, profile, specDir, target } = request;
+  const { anchor, bounds, pixels, frame } = registered;
   const runDir = join(work.runDir, "pieces", spec.assetId);
   const file = `${spec.assetId}.png`;
   const digitalSourceType = DIGITAL_SOURCE_TYPES.generated;
@@ -225,7 +297,12 @@ async function stage(
             reason: "visible registered cutout",
           },
         ],
-        fields: { frames: { ...frame, count: 1 }, anchor, bounds },
+        fields: {
+          frames: { ...frame, count: 1 },
+          anchor,
+          bounds,
+          ...(request.setScale && { pieceFoot: anchor }),
+        },
         provenance: {
           ...provenance,
           digitalSourceType,
@@ -264,7 +341,7 @@ export async function drawPieces(request: Request) {
   const scales = new Map<string, number>();
   const staged = new Map<string, Awaited<ReturnType<typeof stage>>>();
   const reports = [];
-  const { picked } = request;
+  const scaleGroup = (spec: AssetSpec) => (request.setScale ? "" : spec.subject!);
   let firstSheet: LoadedReference | undefined;
   let display: Awaited<ReturnType<typeof reviewPieces>> | undefined;
   let pending = pieces;
@@ -282,26 +359,15 @@ export async function drawPieces(request: Request) {
               .slice(0, capacity);
       if (!wanted.length) break;
       for (const p of wanted) attempted.add(p.assetId);
-      const identity = picked ? [picked.identity(wanted, grid)] : [];
-      const ground = nativeAlphaRoute(caller.route("sheet"))
-        ? undefined
-        : await groundColour(bible.value.palette, identity);
-      const { prompt, layout } = sheetPrompt(
-        request.style,
-        grid,
-        bible.value,
+      const { prompt, layout, refs } = await prepareSheet(
+        request,
         wanted,
         !!firstSheet,
-        picked,
-        ground,
+        !!nativeAlphaRoute(caller.route("sheet")),
       );
+      if (firstSheet) refs.push(firstSheet);
       const seed = Number.parseInt(sha256(Buffer.from(prompt)).slice(0, 8), 16);
       const first = caller.records.length;
-      const refs = [
-        ...identity,
-        ...(picked?.palette ? [picked.palette] : []),
-        ...(firstSheet ? [firstSheet] : []),
-      ];
       const sent = await caller.imageSent("sheet", prompt, refs, seed, {
         layout,
         transparent: true,
@@ -323,6 +389,7 @@ export async function drawPieces(request: Request) {
       const calls = caller.records.slice(first);
       const width = Math.floor(sheet.width / columns),
         height = Math.floor(sheet.height / rows);
+      const shapes = pieceShapes(sheet, sourceAlpha, grid, style, ids);
       let retained: string | undefined;
       for (let i = 0; i < rows * columns; i++) {
         const id = ids[i];
@@ -333,7 +400,8 @@ export async function drawPieces(request: Request) {
           width,
           height,
         };
-        const cut = cutout(crop(sheet, cell), sourceAlpha, frame, style);
+        const shape = shapes[i];
+        const cut = shape && cutout(shape, cell, frame, request.setScale);
         if (!spec || !cut || cut.sides) {
           if (cut?.sides && !retained) {
             await mkdir(work.runDir, { recursive: true });
@@ -381,13 +449,19 @@ export async function drawPieces(request: Request) {
           sheet: reference.sha256,
           cell,
         });
-        scales.set(spec.subject!, Math.min(scales.get(spec.subject!) ?? 1, cut.scale));
+        scales.set(scaleGroup(spec), Math.min(scales.get(scaleGroup(spec)) ?? 1, cut.scale));
       }
     }
     // A larger repair cell can reduce the scale of an earlier state.
     const ready = new Map<string, NonNullable<ReturnType<typeof register>>>();
     for (const [id, { spec, cut }] of found) {
-      const registered = register(cut, scales.get(spec.subject!)!, frame, style);
+      const registered = register(
+        cut,
+        scales.get(scaleGroup(spec))!,
+        frame,
+        style,
+        request.setScale,
+      );
       if (!registered) {
         found.delete(id);
         continue;
@@ -398,7 +472,7 @@ export async function drawPieces(request: Request) {
     if (pass === 2 || !pending.length) {
       for (const [id, registered] of ready) {
         const { spec, calls, prompt, seed, sheet, cell } = found.get(id)!;
-        const { scale, anchor, offset } = registered;
+        const { scale, anchor, offset, frame } = registered;
         const provenance = provenanceOf(
           { kind: "generate-pieces" },
           calls,
@@ -417,7 +491,17 @@ export async function drawPieces(request: Request) {
           const registered = ready.get(id);
           return registered ? [{ id, pixels: registered.pixels }] : [];
         });
-        display = await reviewPieces(work.runDir, frames, profile.value.pieceDisplay, style.edges);
+        const canvas = {
+          width: Math.max(frame.width, ...frames.map((f) => f.pixels.width)),
+          height: Math.max(frame.height, ...frames.map((f) => f.pixels.height)),
+        };
+        display = await reviewPieces(
+          work.runDir,
+          frames,
+          profile.value.pieceDisplay,
+          style.edges,
+          canvas,
+        );
       }
     }
     reports.push({
