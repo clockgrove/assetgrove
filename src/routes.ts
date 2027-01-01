@@ -717,6 +717,12 @@ const anthropicGrant: OutputGrant = {
 };
 const anthropicTerms = "Anthropic Commercial Terms of Service and Usage Policy (as of 2026-11-14)";
 const anthropicTermsAsOf = "2026-11-14";
+const opusVision = {
+  model: "anthropic/claude-opus-5.6",
+  outputGrant: anthropicGrant,
+  providerTerms: anthropicTerms.replace(" (as", ", via Vercel AI Gateway (as"),
+  providerTermsAsOf: anthropicTermsAsOf,
+};
 const openaiGrant: OutputGrant = {
   license: "LicenseRef-openai-api",
   plan: "api",
@@ -754,6 +760,7 @@ export const defaultRoutes: Routes = {
   // No size: an edit asks the ratio nearest the image it edits (`Route.inputShaped`).
   edit: nanoBanana3(undefined),
   sheet: { ...nanoBanana3("1536x1024"), styleReferences: 4 },
+  compare: { ...opusVision, estimatedCostUsd: 0.02 },
   vision: {
     model: "google/gemini-3-flash",
     // Uncapped vision calls settled at $0.0201 in real checks and $0.0319 in look-dev.
@@ -1012,14 +1019,7 @@ export const defaultRoutes: Routes = {
       "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  "puppet-joints": {
-    model: "anthropic/claude-opus-5.6",
-    estimatedCostUsd: 0.45,
-    shortReadingUsd: 0.1,
-    outputGrant: anthropicGrant,
-    providerTerms: anthropicTerms.replace(" (as", ", via Vercel AI Gateway (as"),
-    providerTermsAsOf: anthropicTermsAsOf,
-  },
+  "puppet-joints": { ...opusVision, estimatedCostUsd: 0.45, shortReadingUsd: 0.1 },
   "puppet-paint": puppetPaint(),
   // Identity as a choice among the whole cast's references: one vision call per candidate.
   [IDENTITY_CAST_OPERATION]: {
@@ -1280,6 +1280,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "stable-audio-2.5": "2026-11-18",
   eleven_text_to_sound_v3: "2026-11-18",
   "bytedance-seed/seed-audio-1-0": "2026-12-16",
+  "claude-opus-5-6": "2027-01-01",
   "claude-sonnet-5-5": "2026-11-14",
   "claude-haiku-5-5": "2026-11-14",
 };
@@ -1309,6 +1310,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [TURNAROUND_OPERATION]: "edit",
   fix: "edit",
   vision: "vision",
+  compare: "vision",
   [LOOKDEV_LOCATE_OPERATION]: "vision",
   [LOOKDEV_GROOM_OPERATION]: "vision",
   [LOOKDEV_MARKINGS_OPERATION]: "vision",
@@ -1376,6 +1378,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   [TURNAROUND_OPERATION]: ["photos"],
   fix: [],
   vision: ["references", "sources", "library", "generated"],
+  compare: ["library", "generated"],
   [LOOKDEV_LOCATE_OPERATION]: ["references", "library", "generated"],
   [LOOKDEV_GROOM_OPERATION]: ["references"],
   [LOOKDEV_MARKINGS_OPERATION]: ["references", "library", "generated"],
@@ -1634,6 +1637,16 @@ export function resolveRoute(
     fallback = defaultOf(override.provider);
     // A model the adapter knows beyond its default carries its own terms, grant and estimate.
     const p = providers.find((q) => q.id === override.provider);
+    // Existing init settings select the provider's priced vision pair for the whole role.
+    // Keep its own terms and estimate when compare has a different default.
+    const vision = p?.adapter.defaultRoutes?.["vision"];
+    if (
+      operation === "compare" &&
+      field === "roles.vision" &&
+      fallback?.model !== override.model &&
+      vision?.model === override.model
+    )
+      fallback = { ...structuredClone(vision), provider: override.provider };
     const known =
       fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
     if (p !== undefined && known !== undefined) {
@@ -2023,18 +2036,27 @@ function directRoutes(
  * The anthropic adapter's default routes (design section 12): vision, decisions and planning.
  * Anthropic has no image models, so image and edit stay with another adapter.
  */
-export const ANTHROPIC_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRoutes(
-  {
-    // Up to 16 images a call (identity-cast) at Sonnet's input price, with room for the answer.
-    vision: { model: "claude-sonnet-5-5", estimatedCostUsd: 0.1 },
-    planning: { model: "claude-sonnet-5-5", estimatedCostUsd: 0.1 },
-    // Two images and a short structured answer at Haiku's price.
-    decisions: { model: "claude-haiku-5-5", estimatedCostUsd: 0.01 },
+export const ANTHROPIC_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
+  ...directRoutes(
+    {
+      // Up to 16 images a call (identity-cast) at Sonnet's input price, with room for the answer.
+      vision: { model: "claude-sonnet-5-5", estimatedCostUsd: 0.1 },
+      planning: { model: "claude-sonnet-5-5", estimatedCostUsd: 0.1 },
+      // Two images and a short structured answer at Haiku's price.
+      decisions: { model: "claude-haiku-5-5", estimatedCostUsd: 0.01 },
+    },
+    anthropicGrant,
+    anthropicTerms,
+    anthropicTermsAsOf,
+  ),
+  compare: {
+    model: "claude-opus-5-6",
+    estimatedCostUsd: defaultRoutes["compare"]!.estimatedCostUsd,
+    outputGrant: anthropicGrant,
+    providerTerms: anthropicTerms,
+    providerTermsAsOf: anthropicTermsAsOf,
   },
-  anthropicGrant,
-  anthropicTerms,
-  anthropicTermsAsOf,
-);
+};
 
 /** The openai adapter's default routes (design section 12): every 2D role. */
 export const OPENAI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRoutes(

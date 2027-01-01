@@ -24,7 +24,7 @@ import { InputError, ProviderError } from "../errors.ts";
 import { decodeImage, encodePng, sizedTo } from "../image/raster.ts";
 import { sameShape } from "../image/masked-edit.ts";
 import { sideBySide } from "../postprocess.ts";
-import { compareWeather, restoreWords } from "../image/weather.ts";
+import { compareWeather, passesComparison, restoreWords } from "../image/weather.ts";
 import { parseJsonFile } from "../json.ts";
 import { loadAsset, locateAsset } from "../library/actions.ts";
 import { reviewAssetId } from "../library/relations.ts";
@@ -211,11 +211,7 @@ export async function makeWeather(
         original,
         partReference({ role: "finished version", path: "c1.png", bytes }, original),
       );
-      const passed =
-        comparison !== null &&
-        !comparison.shifted &&
-        comparison.wordsMatch &&
-        !comparison.changes.length;
+      const passed = passesComparison(comparison);
       const reason = comparison
         ? [
             comparison.shifted ? "whole scene shifted" : "whole scene aligned",
@@ -273,7 +269,8 @@ export async function makeWeather(
         bibleVersion: run.bibleVersion,
         capUsd: work.capUsd,
         estimateUsd:
-          providers.routes["edit"]!.estimatedCostUsd + providers.routes["vision"]!.estimatedCostUsd,
+          providers.routes["edit"]!.estimatedCostUsd +
+          providers.routes["compare"]!.estimatedCostUsd,
         spentUsd: provenance.costUsd ?? 0,
         requested: 1,
         filtered: 0,

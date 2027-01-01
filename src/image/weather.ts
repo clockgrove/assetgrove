@@ -39,6 +39,10 @@ function readComparison(text: string) {
   }
 }
 
+export function passesComparison(answer: z.infer<typeof comparison> | null) {
+  return answer !== null && !answer.shifted && answer.wordsMatch && !answer.changes.length;
+}
+
 export async function compareWeather(
   caller: Caller,
   source: LoadedReference,
@@ -47,7 +51,7 @@ export async function compareWeather(
   let text: string;
   try {
     text = await pictureCheck(() =>
-      caller.vision("vision", question, [source, version], {
+      caller.vision("compare", question, [source, version], {
         json: true,
         requireComplete: true,
         accept: (answer) => readComparison(answer) !== null,
