@@ -41,6 +41,8 @@ function faultLabel({ name, part, value }: Fault, animal = false) {
       return label(`Visible holes in the ${part} cover ${value} px`);
     case "face":
       return label(`Held object covers ${value} px of the head`);
+    case "reach":
+      return label(`Check the ${part} joint. The paw cannot follow the stride`);
     case "gap":
       return label(`The ${part} is detached`);
     default:

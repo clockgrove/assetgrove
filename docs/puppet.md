@@ -33,13 +33,13 @@ assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/t
 assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --cap 1
 ```
 
-Pip needs three edits. One lifts the body, another the head with both near legs and tail, and the last opens the mouth. Check the legs and tail in the review. Toggle **Run** in `walk.html` to see a gallop. Use shoulder, elbow and hand for the front leg and hip, knee and foot for the hind leg. Adjust the far sockets with farShoulder and farHip, and the tail root with tail.
+Pip needs three edits. One lifts the body, another the head with both near legs and tail, and the last opens the mouth. Check the legs and tail in the review. Toggle **Run** in `walk.html` to see a gallop. Use shoulder, elbow and hand for the front leg and hip, knee and foot for the hind leg. A `reach` fault means the paw cannot follow the stride with those joints. Playback shows the closest bend it found. Correct the joint with `puppet-edit` and check the walk again. Adjust the far sockets with farShoulder and farHip, and the tail root with tail. During the walk the far sockets follow the near ones in height and stay within 5% of the shoulder-to-hip span horizontally.
 
 ```sh
 assetgrove pick --run "$RUN" --candidate c1 --target pip
 ```
 
-Save the page below as `pip/index.html`, run `python3 -m http.server --directory pip` and open the printed address. Pip walks by default. For a gallop use `draw(ctx, rig, parts, distance, false, false, "run")` and double the distance per second.
+Save the page below as `pip/index.html`, run `python3 -m http.server --directory pip` and open the printed address. Pip walks by default. For a gallop use `draw(ctx, rig, parts, distance, false, false, "run")` and set distance to `ms * rig.runStride * 2 / 1000` for two cycles per second.
 
 ## Browser page
 
@@ -86,7 +86,9 @@ Coordinates are pixels from the top left, right and down positive. The body star
 | `joints`                         | Shared frame points neck, shoulder, elbow, hand, hip, knee, foot and farShoulder. Animals add farHip and tail |
 | `pins`                           | Each limb segment’s two joints in the same frame                                                              |
 | `lengths`                        | Distances between the pins for arm, forearm, thigh and shin                                                   |
-| `stride`                         | World pixels travelled in a complete left and right cycle                                                     |
+| `stride`                         | World pixels travelled in a complete walking cycle                                                            |
+| `runStride`                      | World pixels travelled in a complete gallop cycle for a quadruped                                             |
+| `paws`                           | Animal ground level and painted outlines of the hind and front paws                                           |
 | `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride                  |
 | `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                          |
 | `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`         |
