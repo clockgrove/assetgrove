@@ -78,3 +78,29 @@ test("mirror counts grey before thresholding and accepts exactly a quarter", () 
   setPixel(mirror, 2, 0, [230, 230, 230, 255]);
   assert.equal(solve().faults.length, 1);
 });
+
+for (const floor of [false, true])
+  test(`ceiling and noisy walls above a ${floor ? "rising" : "flat"} floor`, () => {
+    const depth = createRaster(300, 256);
+    const mirror = createRaster(300, 256);
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 300; x++) {
+        const noise = ((x + 2 * y) % 3) - 1;
+        const d =
+          x < 210
+            ? 60 + noise
+            : y < 110
+              ? 220 - y
+              : y < 125 + (x % 5)
+                ? 0
+                : y < 160
+                  ? 80 + noise
+                  : 130 + (floor ? y - 160 : 0);
+        setPixel(depth, x, y, [d, d, d, 255]);
+      }
+    const { ground, faults } = sceneDepth(depth, mirror, [], new Uint8Array(300 * 256));
+    assert.equal(faults.length, floor ? 0 : 1);
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 300; x++)
+        assert.equal(ground.data[4 * (y * 300 + x)], floor && y >= 160 && x >= 210 ? 255 : 0);
+  });

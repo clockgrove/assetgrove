@@ -37,35 +37,43 @@ function paint({ data }: Raster, p: number, value: number) {
 function groundMask(depth: Raster, visible: Uint8Array, faults: string[]) {
   const { width, height, data } = depth;
   const ground = createRaster(width, height);
-  // Look across several rows so quantized ramps still have a slope. Flat
-  // vertical walls then have no vote even when they occupy most of a row.
+  // Test on either side of the pixel so the first and last floor rows
+  // still qualify. A step edge cannot supply three comparable rises.
   const step = Math.max(1, Math.round(height / 32));
-  let risingRows = 0;
-  let rising = 0;
-  let falling = 0;
+  function ramp(p: number, direction: number) {
+    const stride = direction * step * width;
+    if (p + 3 * stride < 0 || p + 3 * stride >= visible.length) return false;
+    let min = 256,
+      max = 0;
+    for (let i = 0; i < 3; i++, p += stride) {
+      if (visible[p + stride]) return false;
+      const rise = direction * (data[4 * (p + stride)]! - data[4 * p]!);
+      if (rise <= 2) return false;
+      min = Math.min(min, rise);
+      max = Math.max(max, rise);
+    }
+    return max <= 2 * min + 2;
+  }
+  let first: number | undefined;
+  let last = 0;
+  let rows = 0;
   for (let y = 0; y < height; y++) {
     const row = new Samples();
-    const above = Math.max(0, y - step) * width;
-    const below = Math.min(height - 1, y + step) * width;
-    for (let x = 0; x < width; x++) {
-      const p = y * width + x;
-      if (visible[p] || visible[above + x] || visible[below + x]) continue;
-      const change = data[4 * (below + x)]! - data[4 * (above + x)]!;
-      if (change < 0) falling++;
-      if (change > 0) {
-        rising++;
-        row.add(data[4 * p]!);
-      }
-    }
-    if (row.count) risingRows++;
+    for (let p = y * width; p < (y + 1) * width; p++)
+      if (!visible[p] && (ramp(p, 1) || ramp(p, -1))) row.add(data[4 * p]!);
+    const supported = row.count >= Math.max(1, Math.ceil(width / 100));
     const level = row.median();
+    if (supported) {
+      first ??= level;
+      last = level;
+      rows++;
+    }
     for (let p = y * width; p < (y + 1) * width; p++) {
-      const matches = row.count && !visible[p] && Math.abs(data[4 * p]! - level) <= 3;
+      const matches = supported && !visible[p] && Math.abs(data[4 * p]! - level) <= 3;
       paint(ground, p, matches ? 255 : 0);
     }
   }
-  // One horizontal boundary alone affects at most two steps of rows.
-  if (rising <= falling || risingRows < Math.min(height, 2 * step + 1))
+  if (first === undefined || last <= first || rows < 3 * step)
     faults.push("depth: ground does not get nearer toward the viewer");
   return ground;
 }
