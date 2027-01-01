@@ -45,7 +45,8 @@ function square() {
     visible,
     post,
     cast,
-    measure: () => sceneLight(approved, plate, ground, pieces, things, visible),
+    measure: (light: "one" | "several" | "none" = "one", flat = false) =>
+      sceneLight(approved, plate, flat ? undefined : ground, pieces, things, visible, light),
   };
 }
 
@@ -90,6 +91,53 @@ test("an overcast scene has no sun and an opaque black shade mask", () => {
   const result = scene.measure();
   assert.ok(!("sun" in result));
   assert.ok(result.shade.data.every((v, i) => v === (i % 4 === 3 ? 255 : 0)));
+});
+
+test("flat light measures only darkening connected to feet", () => {
+  const scene = square();
+  scene.post(20, 50, 40);
+  scene.cast(20, 50, 20, 8);
+  scene.cast(90, 80, 20, 8);
+  const result = scene.measure("one", true);
+  assert.deepEqual(result.sun, { x: 0.5, y: 0.2 });
+  assert.deepEqual(result.shadowColour, [0.5, 0.6, 0.8]);
+  assert.equal(getPixel(result.shade, 40, 58)[0], 255);
+  assert.equal(getPixel(result.shade, 110, 88)[0], 0);
+  for (const light of ["none", "several"] as const)
+    assert.ok(!("sun" in scene.measure(light, true)));
+});
+
+test("opposing lamp shadows invalidate a single sun even with an unequal fit", () => {
+  const scene = square();
+  scene.post(50, 60, 50);
+  scene.cast(50, 60, -30, 5);
+  scene.post(100, 60, 30);
+  scene.cast(100, 60, 18, 3);
+  for (const light of ["one", "several"] as const) assert.ok(!("sun" in scene.measure(light)));
+});
+
+test("opposing casts from one post rule out sun whether separate or joined at the foot", () => {
+  for (const joined of [false, true]) {
+    const scene = square();
+    scene.post(70, 60, 50);
+    const foot = joined ? 60 : 59;
+    scene.cast(70, foot, 30, -6);
+    scene.cast(70, foot, -25, -5);
+    const { sun, shade } = scene.measure();
+    assert.equal(sun, undefined);
+    assert.equal(getPixel(shade, 45, foot - 5)[0], 255);
+  }
+});
+
+test("both complete tips must lie within thirty degrees of the fitted direction", () => {
+  for (const dx of [17, 18]) {
+    const scene = square();
+    scene.post(40, 60, 40);
+    scene.post(120, 60, 40);
+    scene.cast(40, 60, -dx, 30);
+    scene.cast(120, 60, dx, 30);
+    assert.equal("sun" in scene.measure(), dx === 17);
+  }
 });
 
 test("plate drift does not shade an overcast floor or bias a cast", () => {
