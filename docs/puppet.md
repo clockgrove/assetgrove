@@ -47,7 +47,7 @@ This costs nothing. It keeps each target’s pins and other cycles, matches angl
 
 - `--parts parts.json` supplies the list. For example, `[{"name":"bud","pictures":{"closed":"Full bud with folded petals.","open":"Same bud with petals spread, same base."}}]`. Name each picture once and describe its extent and exclusions. The first is the default.
 - `--pictures dir` supplies finished transparent PNGs named by picture ID. With a list, only missing pictures are painted. Without a list or rig, each PNG defines one part. Keep one scale and align alternative pictures at the joints.
-- `--rig dir/rig.json` uses the project's tree, angles and cycles. Pictures default to that directory. A complete bundle needs no model. An explicit cycle request adds only missing names.
+- `--rig dir/rig.json` uses the project's tree, angles and cycles. Pictures default to that directory. A complete bundle needs no model. A name in `--cycles` adds only a missing movement. A description replaces the one the rig has and takes a paid reading, so leave out the movements to keep.
 
 ## Rig format
 

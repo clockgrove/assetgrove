@@ -73,7 +73,7 @@ See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animatio
 puppet --subject <id[,id...]> [--like <subject>] [--cast <dir>] [--copy-cycle <name>] --bible <BIBLE.md> --profile <profile.json> [--cycles <names-or-json>] [--parts <json>] [--pictures <dir>] [--rig <json>] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
 ```
 
-Paint missing pictures together, then join and animate them. Give comma-separated names (default `walk`) or a JSON map from names to sentences. A complete [project rig](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#rig-format) beside its pictures needs no model.
+Paint missing pictures together, then join and animate them. Give comma-separated names (default `walk`) or a JSON map from names to sentences, typed or in a `.json` file. With `--rig`, a name keeps the movement it has and a sentence replaces it. A complete [project rig](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#rig-format) beside its pictures needs no model.
 
 MCP tool: `puppet`, arguments `subject`, `like`, `cast`, `copyCycle`, `bible`, `profile`, `parts`, `pictures`, `rig`, `cycles`, `cap`, `runs`, `round`, `workItem`.
 

@@ -305,7 +305,7 @@ export const puppetCommand = defineCommand<Args>({
       cycles: {
         type: "string",
         description:
-          "comma-separated cycle names or JSON description file (default walk for a new rig)",
+          'comma-separated names, or descriptions as JSON or a .json file, such as {"walk":"A slow shuffle."} (default walk for a new rig; a description replaces the movement a rig has)',
       },
       cap: { type: "number", description: "run cost limit in USD" },
       workItem: { type: "string", description: "spend ledger work item" },
