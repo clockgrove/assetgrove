@@ -250,6 +250,11 @@ test("normalized scene proposals and grouped edits use the default route", async
   const answer = join(dir, "reply");
   await writeFile(answer, "{");
   assert.equal((await run()).error.code, "provider_error");
+  const partial = [{ x: -0.004, y: 0.5, width: 0.25, height: 0.5, groundY: 1.003 }, {}];
+  await writeFile(answer, JSON.stringify(partial));
+  const draft = await run("--round", "3");
+  assert.deepEqual(draft.things, [{ x: 0, y: 512, width: 384, height: 512, groundY: 1024 }]);
+  assert.deepEqual(JSON.parse(draft.rawAnswer), partial);
   await writeFile(
     answer,
     JSON.stringify({

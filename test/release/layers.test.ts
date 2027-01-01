@@ -327,20 +327,68 @@ test("post behind a well keeps its hidden foot and approved visible pixels", () 
   const post = createRaster(200, 160);
   paint(post, 0, 0, 200, 160, [0, 255, 0]);
   const well = structuredClone(post);
-  paint(post, 68, 10, 10, 90, [90, 50, 30]);
+
   paint(approved, 50, 10, 10, 90, [97, 57, 37]);
   for (const image of [well, approved]) paint(image, 35, 80, 65, 45, [80, 80, 80]);
-  const result = buildLayers(approved, background, [post, well], "#00ff00", [
-    { name: "post", x: 48, y: 8, width: 14, height: 94, grounded: true },
-    { name: "well", x: 30, y: 75, width: 75, height: 55, grounded: true },
+  for (const [dx, dy] of [
+    [18, 0],
+    [0, 18],
+    [0, 0],
+  ] as const) {
+    paint(post, 0, 0, 200, 160, [0, 255, 0]);
+    paint(post, 50 + dx, 10 + dy, 10, 90, [90, 50, 30]);
+    for (let row = 0; row < 70; row++)
+      paint(post, 50 + dx, 10 + dy + row, 10, 1, [90 + ((row * 7) % 17) - 8, 50, 30]);
+    paint(post, 180, 145, 4, 4, [90, 50, 30]);
+    const result = buildLayers(approved, background, [post, well], "#00ff00", [
+      { name: "post", x: 48, y: 8, width: 14, height: 88, grounded: true },
+      { name: "well", x: 30, y: 75, width: 75, height: 55, grounded: true },
+    ]);
+    assert.deepEqual(result.faults, []);
+    assert.equal(result.metrics.pieces[0]!.shift, dx + dy);
+    const [back, front] = result.pieces;
+    assert.deepEqual([back!.x, back!.y, back!.width, back!.height], [50, 10, 10, 90]);
+    assert.equal(getPixel(back!.image, 4, 10)[0], 97);
+    assert.equal(getPixel(back!.image, 4, 85)[0], 90);
+    assert.equal(front!.y, 80);
+    assert.equal(getPixel(front!.image, 19, 15)[0], 80);
+    assert.deepEqual(result.rebuilt.data, approved.data);
+  }
+});
+
+test("long tinted shadows travel with the post", () => {
+  const background = createRaster(200, 280);
+  paint(background, 0, 0, 200, 280, [200, 180, 140]);
+  const approved = structuredClone(background);
+  const post = createRaster(200, 280);
+  paint(post, 0, 0, 200, 280, [0, 255, 0]);
+  for (const image of [approved, post]) paint(image, 80, 10, 40, 120, [80, 40, 20]);
+  paint(approved, 80, 130, 40, 120, [60, 80, 150]);
+  const result = buildLayers(approved, background, post, "#00ff00", [
+    { name: "post", x: 80, y: 10, width: 40, height: 120, grounded: true },
   ]);
   assert.deepEqual(result.faults, []);
-  assert.equal(result.metrics.pieces[0]!.shift, 18);
-  const [back, front] = result.pieces;
-  assert.equal(back!.x, 50);
-  assert.equal(getPixel(back!.image, 4, 10)[0], 97);
-  assert.equal(getPixel(back!.image, 4, 85)[0], 90);
-  assert.equal(front!.y, 80);
-  assert.equal(getPixel(front!.image, 19, 15)[0], 80);
-  assert.deepEqual(result.rebuilt.data, approved.data);
+  assert.deepEqual(getPixel(result.background, 90, 245), [200, 180, 140, 255]);
+  assert.deepEqual(getPixel(result.rebuilt, 90, 245), [60, 80, 150, 255]);
+});
+
+test("missing foot counts against its owner before shadow recovery", () => {
+  const { keyed, run } = scene();
+  paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
+  assert.ok(run().faults.some((f) => f.startsWith("well:")));
+});
+
+test("soft edges retain their alpha and foreground colour", () => {
+  const { approved, background } = scene();
+  const image = createRaster(100, 100);
+  paint(image, 0, 0, 100, 100, [160, 160, 160]);
+  setPixel(image, 0, 0, [0, 0, 0, 128]);
+  setPixel(background, 40, 25, [255, 255, 255, 255]);
+  setPixel(approved, 40, 25, [127, 127, 127, 255]);
+  const thing = { name: "well", x: 40, y: 25, width: 100, height: 100, grounded: true };
+  const result = assemble(approved, background, new Map([[thing, { x: 40, y: 25, image }]]), [
+    thing,
+  ]);
+  assert.deepEqual(getPixel(image, 0, 0), [0, 0, 0, 128]);
+  assert.equal(getPixel(result.rebuilt, 40, 25)[0], 127);
 });

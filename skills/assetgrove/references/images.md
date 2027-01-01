@@ -154,7 +154,7 @@ MCP tool: `generate_pieces`, arguments `spec`, `restyle`, `palette`, `bible`, `p
 layer-scene --source <approved picture> [--things <things.json>] --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Forecast one vision call for whole objects a person could walk behind. Review the converted pixel boxes and foot lines in `things.json` back to front. Include hidden parts. With the list, forecast one background edit plus one lift per group of non-overlapping boxes. The default editor works. Replies must keep the aspect ratio. Check the aligned layers and filled-in parts in the review before the person picks the scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
+Forecast one vision call for whole objects a person could walk behind. Review the converted pixel boxes and foot lines in `things.json` back to front. Include hidden parts. With the list, forecast one background edit plus one lift per group of non-overlapping boxes. The default editor works. Replies scale evenly to fill the frame with up to 3% aspect ratio rounding. Check the aligned layers and filled-in parts in the review before the person picks the scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
 
 MCP tool: `layer_scene`, arguments `source`, `things`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 

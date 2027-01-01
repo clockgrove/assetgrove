@@ -7,7 +7,7 @@ assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.
 assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.json --target .
 ```
 
-Open the returned `things.json` and check the names, order, boxes and feet. Vision proposes fractions from 0 to 1. The command rounds them to whole pixels inside the frame. If parsing fails, use the saved `rawAnswer` to fill in `things`, then delete `rawAnswer`. A reply cut short at the output limit stops the run.
+Open the returned `things.json` and check the names, order, boxes and feet. Vision proposes fractions from 0 to 1. The command rounds them to whole pixels inside the frame. If any entries fail to convert, use the saved `rawAnswer` to add the missing things, then delete `rawAnswer`. A reply cut short at the output limit stops the run.
 
 List 1–32 uniquely named things from back to front. Choose whole objects a person could walk behind or in front of. Include the lamp, post and foot together. Leave small goods on shelves or in windows in the background. Give each object a pixel box from the upper left with a small margin, including hidden parts and excluding shadows. Boxes can overlap. Keep the combined box area within three frames. Set `grounded` for things with feet on the ground. Assetgrove looks for shadows near their feet first, then beside hanging things. Check that a hanging shadow resembles the object and that its support remains in the background. The optional absolute `groundY` defaults to the bottom edge of the cutout.
 
@@ -28,7 +28,7 @@ List 1–32 uniquely named things from back to front. Choose whole objects a per
 }
 ```
 
-Forecast again with the list. Use the default edit route or any picture editor. Replies with the same aspect ratio scale evenly to the original size. A different ratio stops the run.
+Forecast again with the list. Use the default edit route or any picture editor. Replies scale evenly to fill the frame, cropping equally on opposite sides for provider rounding. A ratio change over 3% stops the run.
 
 Remove `--dry-run` to clear the background in one edit and lift each group of non-overlapping boxes in a separate edit. Each lift fills in hidden parts, such as a post's foot behind a well.
 
@@ -36,7 +36,7 @@ Remove `--dry-run` to clear the background in one edit and lift each group of no
 assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.json --target . --things things.json --dry-run
 ```
 
-The command aligns each cutout with one shift and checks the edited background and reconstruction before restoring visible pixels. It reports the object by name if alignment fails. The frontmost object at each pixel gets the approved colour. The background keeps approved pixels wherever there was no object or shadow.
+The command aligns each cutout with one shift and checks the edited background and reconstruction before restoring visible pixels. It reports the object by name if alignment fails. The frontmost object at each pixel gets the approved colour. Soft edges retain their opacity with the underlying colour removed. The background keeps approved pixels wherever there was no object or shadow.
 
 Open the returned `review` picture. Check the approved image, the cleared background and the rebuilt image across the top, then each cutout below. Look for leftover shadows and invented detail in exposed areas. Failed checks report measurements and leave no pick batch. After reviewing a passing scene, run `assetgrove pick --batch <returned-batch-path>` to take all layers together.
 

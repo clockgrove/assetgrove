@@ -81,11 +81,13 @@ function foreground(sheet: Raster, things: Thing[], key: string, owners: Uint8Ar
     if (hits.size > 1) continue;
     let owner = hits.values().next().value ?? 0;
     if (!owner) {
+      // A detached fleck on the key must not expand an otherwise good cut.
+      if (pixels.length <= 16) continue;
       let best = Infinity;
       for (const [i, t] of things.entries()) {
         const dx = Math.max(0, t.x - box.x - box.width, box.x - t.x - t.width);
         const dy = Math.max(0, t.y - box.y - box.height, box.y - t.y - t.height);
-        if (dx + dy < best) {
+        if (dx + dy <= Math.max(32, t.width, t.height) && dx + dy < best) {
           best = dx + dy;
           owner = i + 1;
         }
@@ -152,7 +154,22 @@ function blur(image: Raster) {
   return out;
 }
 
-// Recover black alpha from darkening, then grow only connected patches
+// Invert source-over against the layers already underneath this pixel.
+function recoverColour(
+  image: Raster,
+  i: number,
+  approved: Raster,
+  under: Raster,
+  j: number,
+  alpha = image.data[i + 3]! / 255,
+) {
+  for (let c = 0; c < 3; c++) {
+    const value = (approved.data[j + c]! - (1 - alpha) * under.data[j + c]!) / alpha;
+    image.data[i + c] = Math.max(0, Math.min(255, Math.round(value)));
+  }
+}
+
+// Recover tinted shadows from darkening, then grow only connected patches
 // starting beside the foot or hanging object. Never claim an object pixel or another shadow.
 function shadowOf(
   piece: LayerPiece,
@@ -160,16 +177,19 @@ function shadowOf(
   background: Raster,
   occupied: Uint8Array,
   grounded: boolean,
+  faults: string[],
 ) {
   const { width, height } = approved;
   const reach = Math.max(piece.width, piece.height);
-  const x = Math.max(0, piece.x - reach);
+  const horizontal = grounded ? 2 * reach : reach;
+  const x = Math.max(0, piece.x - horizontal);
   const top = grounded ? piece.groundY : piece.y;
   const bottom = grounded ? piece.groundY : piece.y + piece.height;
-  const y = Math.max(0, top - Math.ceil(reach / 2));
+  const vertical = grounded ? 2 * reach : Math.ceil(reach / 2);
+  const y = Math.max(0, top - vertical);
   const mask = createRaster(
-    Math.min(width, piece.x + piece.width + reach) - x,
-    Math.min(height, bottom + Math.ceil(reach / 2) + 1) - y,
+    Math.min(width, piece.x + piece.width + horizontal) - x,
+    Math.min(height, bottom + vertical + 1) - y,
   );
   const queue = new Uint32Array(mask.width * mask.height);
   let end = 0;
@@ -184,9 +204,16 @@ function shadowOf(
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
     if (loss < 18) return;
-    const alpha = loss / light;
-    for (let c = i; c < i + 3; c++) if (Math.abs(a[c]! - b[c]! * (1 - alpha)) > 32) return;
+    // Smallest opacity that can explain every channel without
+    // requiring negative light or a foreground value above 255.
+    let alpha = 0;
+    for (let c = i; c < i + 3; c++) {
+      const delta = a[c]! - b[c]!;
+      if (delta < 0) alpha = Math.max(alpha, -delta / b[c]!);
+      if (delta > 0) alpha = Math.max(alpha, delta / (255 - b[c]!));
+    }
     mask.data[4 * j + 3] = Math.round(255 * alpha);
+    recoverColour(mask, 4 * j, approved, background, i, alpha);
     queue[end++] = j;
   };
   const margin = Math.max(2, Math.ceil(reach / 12));
@@ -201,8 +228,8 @@ function shadowOf(
     visit(u, v - 1);
     visit(u, v + 1);
   }
-  if (!grounded) {
-    if (!end) return;
+  if (!grounded && !end) return;
+  if (end) {
     // A projection can be wider than its owner. A patch cut short by
     // the search window could be a lost support extending beyond it.
     const bounds = opaqueBox(mask)!;
@@ -211,8 +238,10 @@ function shadowOf(
       (bounds.y === 0 && y > 0) ||
       (bounds.x + bounds.width === mask.width && x + mask.width < width) ||
       (bounds.y + bounds.height === mask.height && y + mask.height < height)
-    )
+    ) {
+      if (grounded) faults.push(piece.name + ": shadow extends beyond the search area");
       return;
+    }
   }
   for (let i = 0; i < end; i++) {
     const p = queue[i]!;
@@ -225,9 +254,10 @@ function shadowOf(
   return { x: x + box.x, y: y + box.y, image: cropRaster(soft, box) };
 }
 
-// Match only visible samples. A front object says nothing about the
-// colour of a foot painted in behind it. Bound work on large cutouts.
-function align(cut: Cutout, approved: Raster, front: Uint8Array, thing: Thing) {
+// Score the improvement over leaving the plate exposed. With a fixed
+// denominator, hiding more of a post behind a well loses the credit for
+// its visible top. Hidden pixels contribute nothing in either direction.
+function align(cut: Cutout, approved: Raster, background: Raster, front: Uint8Array, thing: Thing) {
   const { image } = cut;
   const { width, height, data } = approved;
   const samples: number[] = [];
@@ -235,12 +265,17 @@ function align(cut: Cutout, approved: Raster, front: Uint8Array, thing: Thing) {
   const step = Math.max(1, Math.ceil(samples.length / 4096));
   let least = Infinity,
     best = { x: cut.x, y: cut.y, shift: 0 };
-  // Search placements inside the reviewed box, allowing one pixel for
-  // resampled edges. A long move needs no larger search than a short one.
-  const minX = Math.max(0, thing.x - 1);
-  const maxX = Math.min(width - image.width, thing.x + thing.width - image.width + 1);
-  const minY = Math.max(0, thing.y - 1);
-  const maxY = Math.min(height - image.height, thing.y + thing.height - image.height + 1);
+  // The reviewed box suggests where to look. A painted continuation
+  // can exceed either edge, and the returned position is always legal.
+  function range(origin: number, start: number, size: number, length: number, frame: number) {
+    const far = start + size - length;
+    return [
+      Math.max(0, Math.min(origin, start, far) - 4),
+      Math.min(frame - length, Math.max(origin, start, far) + 4),
+    ] as const;
+  }
+  const [minX, maxX] = range(cut.x, thing.x, thing.width, image.width, width);
+  const [minY, maxY] = range(cut.y, thing.y, thing.height, image.height, height);
   function consider(x: number, y: number) {
     if (x < minX || x > maxX || y < minY || y > maxY) return;
     let error = 0,
@@ -252,13 +287,21 @@ function align(cut: Cutout, approved: Raster, front: Uint8Array, thing: Thing) {
       const p = (y + Math.floor(i / 4 / image.width)) * width + x + ((i / 4) % image.width);
       if (front[p]) continue;
       count++;
-      for (let c = 0; c < 3; c++) error += Math.abs(data[4 * p + c]! - image.data[i + c]!);
+      let painted = 0,
+        exposed = 0;
+      for (let c = 0; c < 3; c++) {
+        const target = data[4 * p + c]!;
+        painted += Math.abs(target - image.data[i + c]!);
+        exposed += Math.abs(target - background.data[4 * p + c]!);
+      }
+      // Cap the gain from high contrast so an unrelated darker object
+      // cannot outweigh a good colour match.
+      error += Math.max(0, painted - 24) - Math.min(120, exposed);
     }
     if (!count) return;
-    const score = error / count,
-      shift = Math.hypot(x - cut.x, y - cut.y);
-    if (score < least || (score === least && shift < best.shift)) {
-      least = score;
+    const shift = Math.hypot(x - cut.x, y - cut.y);
+    if (error < least || (error === least && shift < best.shift)) {
+      least = error;
       best = { x, y, shift };
     }
   }
@@ -274,6 +317,73 @@ function align(cut: Cutout, approved: Raster, front: Uint8Array, thing: Thing) {
       for (let dx = -2; dx <= 2; dx++) consider(x + dx * stride, y + dy * stride);
   }
   return { ...best, matched: Number.isFinite(least) };
+}
+
+// A clean plate can expose a missing bracket or foot. Measure coherent
+// changes contained in a reviewed box before shadow growth can absorb
+// them. A cast shadow normally projects outside that box.
+function missingParts(approved: Raster, background: Raster, visible: Uint8Array, things: Thing[]) {
+  const { width, height } = approved;
+  const mask = new Uint8Array(visible.length);
+  for (let p = 0; p < mask.length; p++) {
+    if (visible[p]) continue;
+    for (let c = p * 4; c < p * 4 + 3; c++)
+      if (Math.abs(approved.data[c]! - background.data[c]!) > 32) mask[p] = 1;
+  }
+  const missing = things.map(() => 0);
+  for (const { pixels, box } of components(mask, { x: 0, y: 0, width, height }, width)) {
+    // Resampling can leave a thin outline around the entire silhouette.
+    if (
+      box.width < 3 ||
+      box.height < 3 ||
+      !pixels.some(
+        (p) =>
+          p % width > 0 &&
+          p % width < width - 1 &&
+          mask[p - 1] &&
+          mask[p + 1] &&
+          mask[p - width] &&
+          mask[p + width],
+      )
+    )
+      continue;
+    for (const [depth, t] of things.entries()) {
+      if (
+        box.x >= t.x + t.width ||
+        box.y >= t.y + t.height ||
+        box.x + box.width <= t.x ||
+        box.y + box.height <= t.y
+      )
+        continue;
+      const contained =
+        box.x >= t.x &&
+        box.y >= t.y &&
+        box.x + box.width <= t.x + t.width &&
+        box.y + box.height <= t.y + t.height;
+      // A missing foot can join its cast shadow. In that case require
+      // continuous paint across the cut before charging it to the piece.
+      if (
+        !contained &&
+        !pixels.some((p) => {
+          for (const q of [p - width, p + width, p - 1, p + 1]) {
+            if (visible[q] !== depth + 1 || Math.abs((p % width) - (q % width)) > 1) continue;
+            let delta = 0;
+            for (let c = 0; c < 3; c++)
+              delta += Math.abs(approved.data[4 * p + c]! - approved.data[4 * q + c]!);
+            if (delta <= 24) return true;
+          }
+          return false;
+        })
+      )
+        continue;
+      for (const p of pixels) {
+        const x = p % width,
+          y = Math.floor(p / width);
+        if (x >= t.x && y >= t.y && x < t.x + t.width && y < t.y + t.height) missing[depth]!++;
+      }
+    }
+  }
+  return missing;
 }
 
 export function buildLayers(
@@ -294,7 +404,7 @@ export function buildLayers(
       continue;
     }
     const { image } = cutout;
-    const { x, y, shift, matched } = align(cutout, approved, occupied, thing);
+    const { x, y, shift, matched } = align(cutout, approved, background, occupied, thing);
     if (!matched) faults.push(thing.name + ": cannot align with a single shift");
     shifts.set(thing.name, shift);
     const piece = {
@@ -316,11 +426,12 @@ export function buildLayers(
       }
   }
   const visible = occupied.slice();
+  const missing = missingParts(approved, background, visible, things);
   const rebuilt = { ...background, data: background.data.slice() };
   for (const grounded of [true, false])
     for (const piece of pieces) {
       if (things[piece.depth]!.grounded !== grounded) continue;
-      const shadow = shadowOf(piece, approved, background, occupied, grounded);
+      const shadow = shadowOf(piece, approved, background, occupied, grounded, faults);
       if (!shadow) continue;
       piece.shadow = shadow;
       blit(rebuilt, shadow.image, shadow.x, shadow.y);
@@ -369,19 +480,24 @@ export function buildLayers(
           const p = (y + piece.y) * width + x + piece.x;
           if (visible[p] !== piece.depth + 1) continue;
           count++;
-          bad += differences[p]!;
-          for (let c = 4 * p; c < 4 * p + 3; c++)
-            if (Math.abs(approved.data[c]! - background.data[c]!) > 8) {
-              removed++;
-              break;
-            }
+          let cleared = false;
+          let excess = false;
+          for (let c = 4 * p; c < 4 * p + 3; c++) {
+            if (Math.abs(approved.data[c]! - background.data[c]!) > 8) cleared = true;
+            if (Math.abs(approved.data[c]! - rebuilt.data[c]!) > 32) excess = true;
+          }
+          if (cleared) removed++;
+          // A stretched silhouette paints over unchanged ground even
+          // when its contrast is too low for the blurred scene check.
+          if (differences[p] || (!cleared && excess)) bad++;
         }
+      const absent = missing[piece.depth]!;
       if (count && removed / count <= 0.03)
         faults.push(piece.name + ": " + (100 * removed) / count + "% removed from background");
       return {
         name: piece.name,
         shift: shifts.get(piece.name)!,
-        difference: bad / Math.max(1, count),
+        difference: (bad + absent) / Math.max(1, count + absent),
       };
     }),
   };
@@ -405,8 +521,9 @@ export function buildLayers(
     for (let row = 0; row < image.height; row++)
       for (let col = 0; col < image.width; col++) {
         const p = (row + y) * width + x + col;
-        if (visible[p] === depth + 1)
-          image.data.set(approved.data.subarray(p * 4, p * 4 + 4), (row * image.width + col) * 4);
+        const i = (row * image.width + col) * 4;
+        if (visible[p] === depth + 1 && image.data[i + 3])
+          recoverColour(image, i, approved, rebuilt, p * 4);
       }
     blit(rebuilt, image, x, y);
   }
