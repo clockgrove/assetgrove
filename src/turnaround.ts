@@ -52,7 +52,8 @@ import type { Route, Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import { matteChecks, matteFigure } from "./sheet/matte.ts";
-import { hasTransparency, sliceSheet } from "./sheet/slice.ts";
+import { isCutOut } from "./postprocess.ts";
+import { sliceSheet } from "./sheet/slice.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { resolveStyle } from "./style.ts";
@@ -582,17 +583,23 @@ export function cutTurnaround(
   } = {},
 ): { views: Partial<Record<TurnaroundView, Raster>>; reasons: Reason[] } {
   const { columns, rows } = options.layout ?? { columns: 2, rows: 2 };
-  const sliced = sliceSheet(sheet, {
-    tolerance: SLICE_TOLERANCE,
-    cellAlone: true,
-    grid: {
-      columns,
-      rows,
-      cellWidth: Math.floor(sheet.width / columns),
-      cellHeight: Math.floor(sheet.height / rows),
-      origin: { x: 0, y: 0 },
+  const sourceAlpha = isCutOut(sheet);
+  const ground = sourceAlpha ? undefined : options.ground;
+  const sliced = sliceSheet(
+    sheet,
+    {
+      tolerance: SLICE_TOLERANCE,
+      cellAlone: true,
+      grid: {
+        columns,
+        rows,
+        cellWidth: Math.floor(sheet.width / columns),
+        cellHeight: Math.floor(sheet.height / rows),
+        origin: { x: 0, y: 0 },
+      },
     },
-  });
+    sourceAlpha,
+  );
   const views: Partial<Record<TurnaroundView, Raster>> = {};
   const reasons: Reason[] = [];
   const fail = (reason: string): Reason => ({
@@ -605,14 +612,14 @@ export function cutTurnaround(
     const figure = sliced.figures.find(
       (f) => f.cell.row === Math.floor(index / columns) && f.cell.column === index % columns,
     );
-    if (options.ground && !hasTransparency(sheet)) {
-      const [r, g, b] = parseHex(options.ground);
+    if (ground) {
+      const [r, g, b] = parseHex(ground);
       const measured = figure?.background ?? sliced.background;
       const [x, y, z] = measured;
       reasons.push({
         check: `${view}:ground-colour`,
         passed: Math.hypot(r - x, g - y, b - z) <= GROUND_DRIFT,
-        reason: `${view}: requested ${options.ground}, measured ${toHex(measured)} (RGB tolerance ${GROUND_DRIFT})`,
+        reason: `${view}: requested ${ground}, measured ${toHex(measured)} (RGB tolerance ${GROUND_DRIFT})`,
         source: "deterministic",
       });
     }
@@ -621,12 +628,12 @@ export function cutTurnaround(
       return;
     }
     const matted = matteFigure(figure, style, {
-      ...(options.ground && {
-        turnaround: { ground: options.ground, palette: options.palette ?? [] },
+      ...(ground && {
+        turnaround: { ground, palette: options.palette ?? [] },
       }),
       preserveSolidEdges: true,
     });
-    if (options.ground && figure.usesBackgroundColour) {
+    if (ground) {
       reasons.push({
         check: `${view}:ground-overlap`,
         passed: matted.markingPixels === 0 && !matted.broadOverlap,
@@ -655,6 +662,7 @@ export function cutTurnaround(
       reason: `the ${view} cell holds a whole figure clear of its edge`,
       source: "deterministic",
     });
+    if (sourceAlpha) return;
     for (const r of matteChecks(matted.quality, options))
       reasons.push({ ...r, check: `${view}:${r.check}`, reason: `${view}: ${r.reason}` });
   });

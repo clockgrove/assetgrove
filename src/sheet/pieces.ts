@@ -34,6 +34,7 @@ import type {
 import type { PickedPieces } from "./picked-pieces.ts";
 import { reviewPieces } from "./piece-display.ts";
 import { matteFigure } from "./matte.ts";
+import { isCutOut } from "../postprocess.ts";
 import { wholeImageFigure } from "./slice.ts";
 
 export function gridFor(size: string | undefined, frame: Size, count: number) {
@@ -133,9 +134,14 @@ interface Request {
   promptPolicy?: PromptPolicyRecord;
 }
 
-function cutout(raw: Raster, frame: Size, style: ReturnType<typeof resolveStyle>) {
+function cutout(
+  raw: Raster,
+  sourceAlpha: boolean,
+  frame: Size,
+  style: ReturnType<typeof resolveStyle>,
+) {
   if (raw.width < frame.width || raw.height < frame.height) return;
-  const { image } = matteFigure(wholeImageFigure(raw), style);
+  const { image } = matteFigure(wholeImageFigure(raw, undefined, sourceAlpha), style);
   const box = opaqueBox(image, undefined, 128);
   if (!box) return;
   const sides = touchedSides(image);
@@ -301,6 +307,7 @@ export async function drawPieces(request: Request) {
         transparent: true,
       });
       const sheet = decodeImage(sent.image.bytes);
+      const sourceAlpha = isCutOut(sheet);
       const sheetId = `pass-${pass}-sheet-${1 + start / capacity}`;
       const reference = {
         ...sent.image,
@@ -326,7 +333,7 @@ export async function drawPieces(request: Request) {
           width,
           height,
         };
-        const cut = cutout(crop(sheet, cell), frame, style);
+        const cut = cutout(crop(sheet, cell), sourceAlpha, frame, style);
         if (!spec || !cut || cut.sides) {
           if (cut?.sides && !retained) {
             await mkdir(work.runDir, { recursive: true });

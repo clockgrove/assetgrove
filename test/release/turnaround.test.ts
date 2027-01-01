@@ -10,7 +10,7 @@ import { loadBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { GATEWAY_DEFAULT_ROUTES, defaultRoutes, resolveRoutes } from "../../src/routes.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
@@ -343,31 +343,26 @@ test("a turnaround sheet whose provider reports or returns other settings than a
   );
 });
 
-test("a matte that leaves a background edge rejects the sheet", () => {
-  // A transparent sheet whose front figure keeps a rim of the background colour, opaque.
-  const background = [245, 243, 238] as const;
+test("transparent turnaround keeps near-black outlines in every view without ground checks", () => {
   const sheet = createRaster(256, 256);
-  for (let y = 0; y < 256; y++)
-    for (let x = 0; x < 256; x++) setPixel(sheet, x, y, [...background, 0]);
   for (let cell = 0; cell < 4; cell++) {
     const ox = (cell % 2) * 128;
     const oy = Math.floor(cell / 2) * 128;
     for (let y = 30; y < 98; y++)
       for (let x = 30; x < 98; x++) {
-        const rim = cell === 0 && (y < 32 || y >= 96 || x < 32 || x >= 96);
-        setPixel(sheet, ox + x, oy + y, rim ? [...background, 255] : [60, 64, 70, 255]);
+        const rim = y < 32 || y >= 96 || x < 32 || x >= 96;
+        setPixel(sheet, ox + x, oy + y, rim ? [3, 4, 5, 255] : [60, 64, 70, 255]);
       }
   }
-  const cut = cutTurnaround(sheet, style);
-  const failed = cut.reasons.filter((r) => !r.passed);
-  assert.deepEqual(
-    failed.map((r) => r.check),
-    ["front:halo"],
+  const cut = cutTurnaround(sheet, style, { ground: "#00ff00" });
+  assert.deepEqual(Object.keys(cut.views), [...TURNAROUND_VIEWS]);
+  assert.ok(
+    cut.reasons.every(
+      (r) => r.passed && !/:(halo|background|ground-colour|ground-overlap)$/.test(r.check),
+    ),
   );
-  assert.match(
-    failed[0]!.reason,
-    /^front: 268 of 268 edge pixels \(100\.00%\) keep the background colour/,
-  );
+  for (const view of Object.values(cut.views))
+    assert.deepEqual(getPixel(view, 4, 4), [3, 4, 5, 255]);
 });
 
 test("a photo the contact sheet cannot show is refused before any edit is paid for", async () => {

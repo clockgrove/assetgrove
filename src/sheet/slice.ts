@@ -5,8 +5,9 @@
  */
 import { InputError } from "../errors.ts";
 import { largest } from "../extremes.ts";
-import type { Raster } from "../image/raster.ts";
+import { opaqueBox, type Raster } from "../image/raster.ts";
 import type { Box, Point, Rgb, Size, Transform } from "../types.ts";
+import { MIN_VISIBLE_ALPHA } from "./key.ts";
 import type { BlobVerdict, SliceOptions, SliceResult, SlicedFigure } from "./types.ts";
 
 interface Component {
@@ -136,6 +137,8 @@ interface Background {
    */
   usesColour: boolean;
 }
+
+const ALPHA_BACKGROUND: Background = { colour: [0, 0, 0], usesColour: false };
 
 /** Below this alpha a pixel is transparent: background, never figure. */
 const ALPHA_THRESHOLD = 128;
@@ -543,8 +546,18 @@ function build(
   tolerance: number,
   /** The background that other foreground in the crop (labels, specks, neighbours) is found against. */
   segment: Background,
+  keepCell = false,
 ): Omit<SlicedFigure, "id" | "cell"> {
-  const extent = unionBox(found.parts.map((p) => p.box));
+  let extent = unionBox(found.parts.map((p) => p.box));
+  // Locate figures with solid pixels, then include even detached soft paint in their cell.
+  if (keepCell) {
+    const visible = opaqueBox(sheet, cellBox, MIN_VISIBLE_ALPHA);
+    if (visible)
+      extent = unionBox([
+        extent,
+        { ...visible, x: visible.x + cellBox.x, y: visible.y + cellBox.y },
+      ]);
+  }
   const box = clipBox(
     {
       x: extent.x - padding,
@@ -552,7 +565,7 @@ function build(
       width: extent.width + 2 * padding,
       height: extent.height + 2 * padding,
     },
-    limit,
+    keepCell ? cellBox : limit,
   );
   const crop = {
     width: box.width,
@@ -565,15 +578,15 @@ function build(
   }
   const transforms: Transform[] = [
     { op: "crop", box, cell: cellBox },
-    { op: "strip-labels", removed: found.removed },
+    { op: "strip-labels", removed: keepCell ? 0 : found.removed },
   ];
-  const mask = cropMask(found.parts, box, sheet.width);
   const fg = foreground(sheet, hasAlpha, segment, tolerance, box);
+  const mask = keepCell ? fg : cropMask(found.parts, box, sheet.width);
   return {
     box,
     crop,
     mask,
-    excluded: excludedMask(mask, fg, box),
+    ...(!keepCell && { excluded: excludedMask(mask, fg, box) }),
     background: bg.colour,
     usesBackgroundColour: bg.usesColour,
     transforms,
@@ -585,6 +598,7 @@ interface Context {
   sheet: Raster;
   whole: Box;
   hasAlpha: boolean;
+  sourceAlpha: boolean;
   tolerance: number;
   labelFraction: number;
   cellAlone: boolean;
@@ -639,7 +653,9 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
     for (let column = 0; column < grid.columns; column++) {
       const box = cellBoxOf(grid, row, column, whole);
       if (box.width === 0 || box.height === 0) continue;
-      const bg = estimate(sheet, hasAlpha, boxBorder(sheet, box));
+      const bg = ctx.sourceAlpha
+        ? ALPHA_BACKGROUND
+        : estimate(sheet, hasAlpha, boxBorder(sheet, box));
       const parts = components(foreground(sheet, hasAlpha, bg, tolerance, box), box, sheet.width);
       cells.push({ row, column, box, bg, parts });
     }
@@ -668,7 +684,18 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
     figures.push({
       id: 0,
       cell: { row, column, box },
-      ...build(sheet, { parts: own, removed }, box, box, padding, bg, hasAlpha, tolerance, bg),
+      ...build(
+        sheet,
+        { parts: own, removed },
+        box,
+        box,
+        padding,
+        bg,
+        hasAlpha,
+        tolerance,
+        bg,
+        ctx.sourceAlpha,
+      ),
     });
   }
   figures.forEach((f, i) => (f.id = i + 1));
@@ -702,7 +729,9 @@ function sliceDetectedGrid(ctx: Context, grid: GridSpec): Sliced {
   placed.sort((a, b) => a.row - b.row || a.column - b.column);
   const figures: SlicedFigure[] = placed.map((p) => {
     const box = cellBoxOf(grid, p.row, p.column, whole);
-    const bg = estimate(sheet, hasAlpha, boxBorder(sheet, box));
+    const bg = ctx.sourceAlpha
+      ? ALPHA_BACKGROUND
+      : estimate(sheet, hasAlpha, boxBorder(sheet, box));
     return {
       id: 0,
       cell: { row: p.row, column: p.column, box },
@@ -716,6 +745,7 @@ function sliceDetectedGrid(ctx: Context, grid: GridSpec): Sliced {
         hasAlpha,
         tolerance,
         sheetBg,
+        ctx.sourceAlpha,
       ),
     };
   });
@@ -762,7 +792,9 @@ function sliceComponents(ctx: Context): Sliced {
   const placed = big.map((f) => {
     const parts = [f, ...(merged.get(f) as Component[])];
     const extent = unionBox(parts.map((p) => p.box));
-    const bg = estimate(sheet, hasAlpha, ringAround(sheet, extent, 3));
+    const bg = ctx.sourceAlpha
+      ? ALPHA_BACKGROUND
+      : estimate(sheet, hasAlpha, ringAround(sheet, extent, 3));
     return { parts, extent, bg, removed: ownership.get(f) as number };
   });
 
@@ -795,6 +827,7 @@ function sliceComponents(ctx: Context): Sliced {
         hasAlpha,
         tolerance,
         p.bg,
+        ctx.sourceAlpha && big.length === 1,
       );
       figures.push({ id: 0, cell: { row: rowIndex, column, box: built.box }, ...built });
     });
@@ -850,11 +883,13 @@ function explain(sliced: Sliced, count: number): string[] {
 }
 
 /** The sheet-wide segmentation every slicing mode starts from. */
-function context(sheet: Raster, options: SliceOptions): Context {
+function context(sheet: Raster, options: SliceOptions, sourceAlpha?: boolean): Context {
   const tolerance = options.tolerance ?? 40;
   const whole: Box = { x: 0, y: 0, width: sheet.width, height: sheet.height };
-  const hasAlpha = sheet.data.some((_, i) => i % 4 === 3 && sheet.data[i] !== 255);
-  const sheetBg = estimate(sheet, hasAlpha, boxBorder(sheet, whole));
+  const hasAlpha = sourceAlpha ?? sheet.data.some((_, i) => i % 4 === 3 && sheet.data[i] !== 255);
+  const sheetBg = sourceAlpha
+    ? ALPHA_BACKGROUND
+    : estimate(sheet, hasAlpha, boxBorder(sheet, whole));
   const sheetComponents = components(
     foreground(sheet, hasAlpha, sheetBg, tolerance, whole),
     whole,
@@ -865,6 +900,7 @@ function context(sheet: Raster, options: SliceOptions): Context {
     sheet,
     whole,
     hasAlpha,
+    sourceAlpha: sourceAlpha === true,
     tolerance,
     labelFraction,
     cellAlone: options.cellAlone ?? false,
@@ -985,8 +1021,12 @@ function givenGrid(ctx: Context, options: SliceOptions & { grid: object }): Grid
  * many figures is refused with a SliceError that names the cells or figures behind the
  * difference, so a short or long strip is never returned silently.
  */
-export function sliceSheet(sheet: Raster, options: SliceOptions = {}): SliceResult {
-  const ctx = context(sheet, options);
+export function sliceSheet(
+  sheet: Raster,
+  options: SliceOptions = {},
+  sourceAlpha?: boolean,
+): SliceResult {
+  const ctx = context(sheet, options, sourceAlpha);
   let sliced: Sliced;
   if (options.grid) {
     sliced = sliceGivenGrid(ctx, givenGrid(ctx, { ...options, grid: options.grid }));
@@ -1046,8 +1086,12 @@ function ambiguousIn(parts: Component[], cutoff: number, least: number): Compone
  * in. A clean sheet (every component a figure, or a part inside a figure's box) has none. Slicing
  * an ambiguous blob with no verdict keeps the area rule.
  */
-export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): AmbiguousBlob[] {
-  const ctx = context(sheet, { ...options, blobs: [] });
+export function ambiguousBlobs(
+  sheet: Raster,
+  options: SliceOptions = {},
+  sourceAlpha?: boolean,
+): AmbiguousBlob[] {
+  const ctx = context(sheet, { ...options, blobs: [] }, sourceAlpha);
   let grid: GridSpec | undefined;
   let candidates: Component[];
   let figures: Component[];
@@ -1062,7 +1106,9 @@ export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): Ambig
       for (let column = 0; column < grid.columns; column++) {
         const box = cellBoxOf(grid, row, column, ctx.whole);
         if (box.width === 0 || box.height === 0) continue;
-        const bg = estimate(sheet, ctx.hasAlpha, boxBorder(sheet, box));
+        const bg = ctx.sourceAlpha
+          ? ALPHA_BACKGROUND
+          : estimate(sheet, ctx.hasAlpha, boxBorder(sheet, box));
         cells.push(
           components(foreground(sheet, ctx.hasAlpha, bg, ctx.tolerance, box), box, sheet.width),
         );
@@ -1151,10 +1197,14 @@ export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): Ambig
  * border, every pixel at alpha 128 or more) is the figure's: no component is dropped as a label or
  * speck, so small detached parts of an author's image are kept.
  */
-export function wholeImageFigure(image: Raster, tolerance = 40): SlicedFigure {
+export function wholeImageFigure(
+  image: Raster,
+  tolerance = 40,
+  sourceAlpha?: boolean,
+): SlicedFigure {
   const whole: Box = { x: 0, y: 0, width: image.width, height: image.height };
-  const hasAlpha = image.data.some((_, i) => i % 4 === 3 && image.data[i] !== 255);
-  const bg = estimate(image, hasAlpha, boxBorder(image, whole));
+  const hasAlpha = sourceAlpha ?? image.data.some((_, i) => i % 4 === 3 && image.data[i] !== 255);
+  const bg = sourceAlpha ? ALPHA_BACKGROUND : estimate(image, hasAlpha, boxBorder(image, whole));
   return {
     id: 1,
     cell: { row: 0, column: 0, box: whole },
@@ -1162,6 +1212,7 @@ export function wholeImageFigure(image: Raster, tolerance = 40): SlicedFigure {
     crop: image,
     mask: foreground(image, hasAlpha, bg, tolerance, whole),
     background: bg.colour,
+    ...(sourceAlpha !== undefined && { usesBackgroundColour: !sourceAlpha }),
     transforms: [],
   };
 }
