@@ -10,6 +10,7 @@ import { despill, liftKey } from "../sheet/key.ts";
 import { matteFigure } from "../sheet/matte.ts";
 import { components, hasTransparency, wholeImageFigure } from "../sheet/slice.ts";
 import type { ResolvedStyle } from "../style.ts";
+import { bounds, distances, threshold } from "./geometry.ts";
 import type { Parts } from "./runtime.ts";
 export { liftKey };
 export const names = (held: boolean, quadruped = false): (keyof Parts<Raster>)[] => [
@@ -338,6 +339,30 @@ function cleanSpeech(head: Raster, open: Raster) {
     if (!keep.has(id + 1)) for (const p of pixels) open.data.fill(0, 4 * p, 4 * p + 4);
 }
 
+function joinTail(side: Raster, tail: Raster, body: Raster, others: Raster[]) {
+  const radius = 0.04 * bounds(side).height;
+  const near = (image: Raster) => distances(image, (p) => image.data[p * 4 + 3]! >= threshold);
+  const trunk = near(body),
+    hair = near(tail);
+  const strip = new Uint8Array(trunk.length);
+  for (let p = 0; p < strip.length; p++) {
+    const a = p * 4 + 3;
+    if (trunk[p]! > radius ** 2 || hair[p]! > radius ** 2 || !side.data[a]) continue;
+    if ([tail, body, ...others].some((image) => image.data[a] === 255)) continue;
+    tail.data.set(side.data.subarray(a - 3, a + 1), a - 3);
+    strip[p] = 1;
+  }
+  if (!strip.includes(1)) return;
+  // Tuck the repair behind the opaque rump so rotation cannot pull
+  // the two antialiased edges apart.
+  const bridge = distances(side, (p) => !!strip[p]);
+  for (let p = 0; p < strip.length; p++) {
+    const i = p * 4;
+    if (bridge[p]! <= radius ** 2 && body.data[i + 3] === 255 && !tail.data[i + 3])
+      tail.data.set(side.data.subarray(i, i + 4), i);
+  }
+}
+
 export function finish(side: Raster, lifted: Lifted, mouth: Box, animal: boolean): Lifted {
   const result = structuredClone(lifted);
   const { head, arm, body, tail, thigh } = result;
@@ -351,6 +376,7 @@ export function finish(side: Raster, lifted: Lifted, mouth: Box, animal: boolean
       if (image.data[a]! >= 128) visible[p] = image === head && body.data[a]! >= 128 ? 0 : k + 1;
     }
   for (const [k, layer] of layers.entries()) correct(layer, side, visible, k + 1);
+  if (animal) joinTail(side, tail!, body, [arm, thigh, head]);
   correct(result.open, side);
   overlap(side, head, body);
   const open = structuredClone(head);
