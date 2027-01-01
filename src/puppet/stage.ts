@@ -111,16 +111,18 @@ export async function project(args: {
   const names = args.cycles?.split(",").map((s) => s.trim());
   const cycles = args.cycles?.endsWith(".json")
     ? (await readJson(args.cycles)).value
-    : names
-      ? Object.fromEntries(names.map((n) => [n, n]))
-      : rig
-        ? Object.fromEntries(Object.keys(rig.cycles ?? {}).map((n) => [n, n]))
-        : { walk: "walk" };
+    : args.cycles?.trim().startsWith("{")
+      ? inline(args.cycles)
+      : names
+        ? Object.fromEntries(names.map((n) => [n, n]))
+        : rig
+          ? Object.fromEntries(Object.keys(rig.cycles ?? {}).map((n) => [n, n]))
+          : { walk: "walk" };
   if (
     !descriptions.safeParse(cycles).success ||
     ((!rig || args.cycles) && !Object.keys(cycles as object).length)
   )
-    throw new InputError("Expected cycle names or a JSON object of cycle descriptions");
+    throw new InputError(cyclesWanted);
   const dir = args.pictures ?? source?.dir;
   const fromRig = rig && Object.keys(rig.images ?? {});
   const files =
@@ -208,6 +210,16 @@ export async function picked(folder: string, subject: string) {
 
 export function castSheet(source: Awaited<ReturnType<typeof picked>>) {
   return image(numbered(pictureIds(source.rig).map((k) => source.parts[k]!)), "cast");
+}
+
+const cyclesWanted =
+  'Expected cycle names, or descriptions as JSON or a .json file, such as {"walk":"A slow shuffle."}';
+function inline(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new InputError(cyclesWanted);
+  }
 }
 
 function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pending = false) {
