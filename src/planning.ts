@@ -626,11 +626,14 @@ async function prepare(
   // The prompt policy (design section 16): every text that feeds a prompt, before any call.
   const lock = doc.data.identities[subject];
   const concept = spec.likeness === "concept";
-  const description = concept ? doc.data.subjects?.[subject]?.description : undefined;
+  // Without a picture of the subject, its description is all that says what it looks like.
+  const named =
+    concept || !(lock || doc.data.anchors.positive.some((anchor) => anchor.subject === subject));
+  const description = named ? doc.data.subjects?.[subject]?.description : undefined;
   const part = (label: PromptPartLabel) => (text: string) => ({ label, text });
   enforcePromptPolicy(
     [
-      ...(concept ? [part("spec")(subject)] : []),
+      ...(concept || description ? [part("spec")(subject)] : []),
       ...(description ? [part("spec")(description)] : []),
       ...promptStrings(promptSpec, NON_TEXT_FIELDS.spec).map(part("spec")),
       ...promptStrings(originalBrief).map(part("brief")),
@@ -645,7 +648,7 @@ async function prepare(
     "the request",
   );
   const constitution = {
-    ...(concept && { subject: { name: subject, description } }),
+    ...((concept || description) && { subject: { name: subject, description } }),
     dosAndDonts: doDontSection(doc.prose),
     axes,
     tone: doc.data.tone,

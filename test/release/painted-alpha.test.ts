@@ -39,6 +39,22 @@ test("source alpha keeps detached paint through the settle thresholds before sty
   assert.deepEqual(getPixel(styled, 27, 5), [18, 52, 86, 255]);
 });
 
+test("a nearly clear speck at a cell's edge does not refuse a whole figure", () => {
+  const sheet = createRaster(128, 128);
+  for (let y = 16; y < 48; y++)
+    for (let x = 16; x < 48; x++)
+      for (const dx of [0, 64])
+        for (const dy of [0, 64]) setPixel(sheet, x + dx, y + dy, [90, 40, 20, 255]);
+  const failures = () =>
+    cutTurnaround(sheet, resolveStyle({ alpha: { mode: "soft" } }))
+      .reasons.filter((r) => !r.passed)
+      .map((r) => r.reason);
+  setPixel(sheet, 127, 120, [90, 40, 20, 9]);
+  assert.deepEqual(failures(), []);
+  for (let x = 112; x < 128; x++) setPixel(sheet, x, 90, [90, 40, 20, 255]);
+  assert.deepEqual(failures(), ["the back figure touches its cell's edge (right)"]);
+});
+
 test("transparent sheet crops keep each tail and wisp once and exclude rejected marks", () => {
   const sheet = createRaster(192, 64);
   for (let x = 16; x < 48; x++)

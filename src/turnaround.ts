@@ -656,7 +656,8 @@ export function cutTurnaround(
       figure.crop,
       { ...box, x: box.x - cell.box.x, y: box.y - cell.box.y },
       cell.box,
-      (offset) => !!mask[offset / 4],
+      // Nearly clear specks by the edge are kept but are no sign of a cut-off figure.
+      (offset) => !!mask[offset / 4] && figure.crop.data[offset + 3]! >= 128,
     );
     if (sides.length) {
       reasons.push(fail(`the ${view} figure touches its cell's edge (${sides.join(", ")})`));
