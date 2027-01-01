@@ -30,7 +30,7 @@ Within four pixels of the outside, keep declared colours and flat 3×3 patches o
 A matte-only check cannot tell a subject from scenery, and one question per sheet rejected about half of real candidates on `turnaround:not-subject` although the flagged views showed the subject alone. So:
 
 - **Per view.** One `turnaround-subject` choice decision runs per view, shown that view with its name and the subject's description. Named parts count as the subject, and a back view or edge-on profile is still the subject. The answer is `alone`, or an animal, a person, scenery or another object.
-- **Margin.** The prompt asks for a clear margin of 10% of the cell's width each side and 10% of its height above and below (`CELL_MARGIN`). A figure the cell's edge cuts off still fails.
+- **Margin.** The prompt asks for a clear margin of 10% of the cell's width each side and 10% of its height above and below (`CELL_MARGIN`). A figure the cell's edge cuts off still fails. Only pixels at alpha 128 or more count as touching the edge, because a model's transparent ground can hold nearly clear specks in a corner, far from a whole figure.
 - **Flat subjects** get a three-view sheet (front, three-quarter, back), and their lock takes those three. [Flat](#a-turnaround-cell-is-empty-only-when-it-holds-no-figure-flat-is-a-depth-under-a-tenth-of-the-width) is defined below.
 
 **Measured** on `test/fixtures/turnaround-subject/` (`set.json` lists each source, prompt, sha256 and label), which holds back views, edge-on profiles, flat sheets and named parts: on `perplexity/pplx-decider-v1.2`, 3 repeats, 50 cases, no errors, agreement 1.0. The entry is in `src/qa/stability.json`.

@@ -48,11 +48,11 @@ test("a nearly clear speck at a cell's edge does not refuse a whole figure", () 
   const failures = () =>
     cutTurnaround(sheet, resolveStyle({ alpha: { mode: "soft" } }))
       .reasons.filter((r) => !r.passed)
-      .map((r) => r.reason);
+      .map((r) => r.check);
   setPixel(sheet, 127, 120, [90, 40, 20, 9]);
   assert.deepEqual(failures(), []);
   for (let x = 112; x < 128; x++) setPixel(sheet, x, 90, [90, 40, 20, 255]);
-  assert.deepEqual(failures(), ["the back figure touches its cell's edge (right)"]);
+  assert.deepEqual(failures(), ["turnaround-cell"]);
 });
 
 test("transparent sheet crops keep each tail and wisp once and exclude rejected marks", () => {
