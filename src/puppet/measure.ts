@@ -198,13 +198,20 @@ function collarGap(body: Raster, image: Raster, neck: { x: number; y: number }, 
   while (painted(image, left - 1, row)) left--;
   let gap = 0;
   for (let x = left; painted(image, x, row); x++) {
-    const column = Math.floor(head.x + (x + 0.5) * head.scale);
-    if ((column < 0 || column >= body.width) && x !== pin) continue;
-    let collar = 0;
-    while (collar < body.height && !painted(body, column, collar)) collar++;
+    const start = head.x + x * head.scale;
+    // Cover every body sample under an enlarged pixel. Keep the centre
+    // check for a reduced pixel that spans less than one body column.
+    const centre = Math.floor(start + head.scale / 2);
+    const first = head.scale > 1 ? Math.ceil(start - 0.5) : centre;
+    const last = head.scale > 1 ? Math.ceil(start + head.scale - 0.5) : centre + 1;
+    if (x === pin && (centre < 0 || centre >= body.width)) gap = Math.max(gap, 1);
     let end = row + 1;
     while (painted(image, x, end)) end++;
-    gap = Math.max(gap, collar - head.y - end * head.scale, collar === body.height ? 1 : 0);
+    for (let column = Math.max(0, first); column < Math.min(last, body.width); column++) {
+      let collar = 0;
+      while (collar < body.height && !painted(body, column, collar)) collar++;
+      gap = Math.max(gap, collar - head.y - end * head.scale, collar === body.height ? 1 : 0);
+    }
   }
   return gap;
 }

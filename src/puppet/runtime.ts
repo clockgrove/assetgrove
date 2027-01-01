@@ -286,8 +286,9 @@ function player() {
     ctx: {
       beginPath(): void;
       rect(x: number, y: number, w: number, h: number): void;
-      moveTo(x: number, y: number): void;
-      lineTo(x: number, y: number): void;
+      canvas: Size;
+      getTransform(): { transformPoint(point: Point): Point };
+      resetTransform(): void;
       clip(rule: "evenodd"): void;
       save(): void;
       restore(): void;
@@ -310,10 +311,35 @@ function player() {
         ctx.transform(a, b, -b, a, x, y);
         if (layer.clip) {
           const { polygon, inside } = layer.clip;
+          // Complementary antialiased clips leave a translucent seam. Use
+          // device-pixel runs so each sample belongs to exactly one layer.
+          const matrix = ctx.getTransform();
+          const points = polygon.map((p) => matrix.transformPoint(p));
+          const ys = points.map((p) => p.y);
+          const start = Math.max(0, Math.floor(Math.min(...ys)));
+          const stop = Math.min(ctx.canvas.height, Math.max(...ys));
+          ctx.save();
+          ctx.resetTransform();
           ctx.beginPath();
-          if (!inside) ctx.rect(0, 0, image.width, image.height);
-          ctx.moveTo(polygon[0]!.x, polygon[0]!.y);
-          for (const p of polygon.slice(1)) ctx.lineTo(p.x, p.y);
+          if (!inside) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          for (let row = start; row + 0.5 < stop; row++) {
+            const sample = row + 0.5;
+            const crossings: number[] = [];
+            let prev = points[points.length - 1]!;
+            for (const next of points) {
+              if (prev.y > sample !== next.y > sample) {
+                const x = prev.x + ((sample - prev.y) * (next.x - prev.x)) / (next.y - prev.y);
+                crossings.push(Math.ceil(x - 0.5));
+              }
+              prev = next;
+            }
+            crossings.sort((l, r) => l - r);
+            for (let i = 0; i + 1 < crossings.length; i += 2) {
+              const left = crossings[i]!;
+              ctx.rect(left, row, crossings[i + 1]! - left, 1);
+            }
+          }
+          ctx.restore();
           ctx.clip("evenodd");
         }
         ctx.drawImage(layer.far ? darken(image) : image, 0, 0);
