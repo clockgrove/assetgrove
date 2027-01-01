@@ -2,11 +2,12 @@ import { warningLabel } from "./labels.ts";
 import { enclosedAreas } from "../animation/holes.ts";
 import { InputError } from "../errors.ts";
 import { bounds, painted, transform, sample, threshold } from "./geometry.ts";
-import { animalChecks } from "./animal-checks.ts";
+import { animalChecks, fitAnimal } from "./animal-checks.ts";
 import { type Raster } from "../image/raster.ts";
 import {
   layers,
   makeRig,
+  type AnimalBuild,
   type Build,
   type Joints,
   type Layer,
@@ -105,6 +106,7 @@ export function measure(
   readings?: [Rig["pins"], Rig["pins"]],
   approved?: Build,
   neckMask?: Point[],
+  animalBuild?: AnimalBuild,
 ) {
   const warnings: string[] = [];
   const length = parts.tail ? parts.body.width : parts.body.height;
@@ -125,6 +127,16 @@ export function measure(
     farShoulder: joint("farShoulder"),
     hip: joint("hip"),
   };
+  function tuckNeck(rig: Rig) {
+    if (neckMask?.length) {
+      rig.neckMask = neckMask;
+      rig.order.splice(rig.order.indexOf("body"), 0, "neck");
+    } else if (rig.quadruped) {
+      // Older readers supplied no outline. Let the coat cover the overlap.
+      rig.order.splice(rig.order.indexOf("head"), 1);
+      rig.order.splice(rig.order.indexOf("body"), 0, "head");
+    }
+  }
   if (readings) {
     joints.tail = joint("tail");
     joints.tailPin = joint("tailPin");
@@ -142,6 +154,8 @@ export function measure(
       thigh: segment("thigh"),
       shin: segment("shin"),
     });
+    tuckNeck(rig);
+    if (animalBuild) fitAnimal(rig, parts, animalBuild);
     return { rig, warnings };
   }
   const rig = makeRig(joints, {
@@ -152,10 +166,7 @@ export function measure(
   });
   const pose = standing(rig, parts);
   if (approved) fit(rig, pose, approved);
-  if (neckMask?.length) {
-    rig.neckMask = neckMask;
-    rig.order.splice(rig.order.indexOf("body"), 0, "neck");
-  }
+  tuckNeck(rig);
   const { hand } = pose;
   const shoulder = Math.max(joints.shoulder.y, joints.farShoulder.y);
   const reach = joints.hip.y + (rig.lengths.thigh + rig.lengths.shin) / 2 - shoulder;
@@ -168,6 +179,7 @@ export function measure(
 }
 
 export interface Fault {
+  animal?: boolean;
   name: string;
   part: string;
   value: number;

@@ -1,15 +1,34 @@
 import type { Fault } from "./measure.ts";
 
+function piece(key: string) {
+  const names: Record<string, string> = {
+    arm: "upper front leg",
+    forearm: "lower front leg",
+    thigh: "upper hind leg",
+    shin: "lower hind leg",
+  };
+  return names[key] ?? key;
+}
+
 export function warningLabel(key: string, difference: number) {
-  const joint = key.replace(".", " ").replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase());
+  const joint = key
+    .split(".")
+    .map(piece)
+    .join(" ")
+    .replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase());
   return `Warning - readers place the ${joint} joint ${difference.toFixed(1)} px apart`;
 }
 
-export function faultLabel({ name, part, value }: Fault) {
+export function faultLabel({ name, part, value, animal }: Fault) {
+  part = piece(part);
   const amount = Math.abs(value).toFixed(1);
   const label = (message: string) => `${name} - ${message}`;
   switch (name) {
     case "proportion":
+      if (animal)
+        return label(
+          `${part} ${value > 0 ? "exceeds" : "falls short of"} the approved size by ${amount} percent of standing height`,
+        );
       return label(`${part} too ${value > 0 ? "wide" : "narrow"} by ${amount} percent`);
     case "height":
       return label(

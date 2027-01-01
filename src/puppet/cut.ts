@@ -56,7 +56,7 @@ export function cut(
       const b = figure.box;
       if (!b.x || !b.y || b.x + b.width === width || b.y + b.height === height)
         throw new InputError(`Puppet part ${key} reaches the edge of the sheet`);
-      return [key, matteFigure(figure, style).image];
+      return [key, matteFigure(figure, style, { strands: quadruped }).image];
     }),
   ) as Parts<Raster>;
 }

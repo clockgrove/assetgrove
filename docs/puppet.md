@@ -34,7 +34,7 @@ assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/t
 assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --cap 1
 ```
 
-Check the forecast before confirming. Compare Pip's coat, leg lengths and flagged joints with the approved view in `review.png`. In `walk.html`, toggle **Run** to see a gallop. Correct faults before picking. For example, `arm` and `forearm` control both front legs, `thigh` and `shin` both hind legs. Adjust a far foot with `farShoulder` or `farHip`. The tail takes the held object's cell. Its `tail` joint is on the body and `tailPin` is on the tail.
+Check the forecast before confirming. A quadruped `proportion` fault names a body height, body length or visible leg measurement off by more than 5% of standing height. Compare Pip's coat, leg lengths and flagged joints with the approved view in `review.png`. In `walk.html`, toggle **Run** to see a gallop. Correct faults before picking. For example, `arm` and `forearm` control both front legs, `thigh` and `shin` both hind legs. Adjust a far foot with `farShoulder` or `farHip`. The tail takes the held object's cell. Its `tail` joint is on the body and `tailPin` is on the tail.
 
 ```sh
 assetgrove pick --run "$RUN" --candidate c1 --target pip
@@ -90,6 +90,8 @@ Coordinates are pixels from the top left, right and down positive. The body star
 | `pins`                           | Each limb's measured top and bottom points in its own image                                            |
 | `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                            |
 | `approved`                       | For people, approved head and visible leg heights and body and leg widths divided by standing height   |
+| `animalBuild`                    | Approved visible legs, body height and length divided by standing height, where available              |
+| `farScale`                       | Extra scale for each far leg when its socket height differs, keyed by upper segment                    |
 | `headScale`, `neckMask`          | Uniform head scale and optional neck polygon in fractional head coordinates behind the collar          |
 | `stride`                         | World pixels travelled in a complete left and right cycle                                              |
 | `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                   |

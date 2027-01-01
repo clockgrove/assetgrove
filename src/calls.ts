@@ -1436,6 +1436,7 @@ export class Caller {
     options?: {
       json?: true;
       accept?: (text: string) => boolean;
+      requireComplete?: boolean;
       /**
        * The most output tokens (thinking included) the call may return. On a route with token
        * prices it is sent, and the call is forecast from what it sends and this cap rather than at
@@ -1478,10 +1479,18 @@ export class Caller {
         }),
       (provider, request) => callMedia(provider, "vision", request),
       undefined,
-      options?.accept && ((answer) => options.accept!(answer.text)),
+      options?.accept || options?.requireComplete
+        ? (answer) =>
+            !(options.requireComplete && answer.finishReason === "length") &&
+            (options.accept?.(answer.text) ?? true)
+        : undefined,
       undefined,
       forecastUsd,
     );
+    if (options?.requireComplete && result.finishReason === "length")
+      throw new ProviderError(`${operation} reply was cut off at the output token limit`, {
+        providerCode: "length",
+      });
     return result.text;
   }
 

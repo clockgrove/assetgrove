@@ -97,7 +97,11 @@ export class OpenAICompatibleProvider implements GenerationProvider {
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
       }),
     );
-    return { text: result.text, ...requestId(result.response.id) };
+    return {
+      text: result.text,
+      ...(result.finishReason === "length" && { finishReason: result.finishReason }),
+      ...requestId(result.response.id),
+    };
   }
 
   /** A typed decision through structured output (src/gateway/structured.ts). */

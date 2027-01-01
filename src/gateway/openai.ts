@@ -138,6 +138,7 @@ export class OpenAIProvider implements GenerationProvider {
     );
     return {
       text: result.text,
+      ...(result.finishReason === "length" && { finishReason: result.finishReason }),
       ...requestIdOf(result.response.headers?.["x-request-id"], result.response.id),
     };
   }

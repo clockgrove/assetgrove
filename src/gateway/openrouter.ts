@@ -436,6 +436,7 @@ export class OpenRouterProvider implements GenerationProvider {
       : {};
     return {
       text: result.text,
+      ...(result.finishReason === "length" && { finishReason: result.finishReason }),
       ...requestIdOf(result.response.id, body["id"]),
       ...costOf(body["usage"]),
       ...tokensOf(body["usage"]),
