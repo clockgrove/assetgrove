@@ -171,7 +171,8 @@ export async function project(args: {
     );
   const requested = Object.fromEntries(
     Object.entries(cycles as Record<string, string>).filter(
-      ([k]) => !rig || !Object.hasOwn(rig.cycles, k),
+      // A name keeps the movement the rig has. A description asks for a new one in its place.
+      ([k, wanted]) => !rig || !Object.hasOwn(rig.cycles, k) || wanted !== k,
     ),
   );
   return {

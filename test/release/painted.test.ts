@@ -149,6 +149,10 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   const local = await run(...command, "--rig", file);
   assert.equal(local.spentUsd, 0);
   assert.deepEqual(local.rig, { ...moved.rig, height: 19 });
+  const other = command.map((v) => (v === args.cycles ? '{"walk":"A slow shuffle."}' : v));
+  const { plan } = await run(...other, "--rig", file, "--dry-run");
+  const purposes = plan.perCall.map((c: { purpose: string }) => c.purpose);
+  assert.ok(purposes.includes("joints") && !purposes.includes("sheet"), purposes.join());
   const project = target + "-project";
   await run("pick", "--candidate", "c1", "--run", local.runDir, "--target", project);
   const external = JSON.parse(await readFile(join(project, "rig.json"), "utf8"));
