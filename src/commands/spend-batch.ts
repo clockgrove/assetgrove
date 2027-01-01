@@ -1,3 +1,4 @@
+import { useLimitLines } from "../use-limits.ts";
 /**
  * One spend confirmation for a named list of runs. Each entry is a paid command and
  * its tool arguments, as `estimate` takes them, and is planned by that command's own free plan
@@ -50,6 +51,7 @@ export interface BatchRun {
 
 /** An entry planned: its request as the run itself will compute it, and where it would run. */
 interface PlannedRun extends BatchRun {
+  jobs: WorkPlan["jobs"];
   tool: string | null;
   /** What the run is of, for the line a person reads: its `subject`, or its spec's. */
   subject?: string;
@@ -245,6 +247,7 @@ async function planRun(
     runDir: f.runDir,
     forecastUsd,
     capUsd,
+    jobs,
     paid: f.paid,
     inputs,
   };
@@ -287,6 +290,7 @@ export async function spendBatchRequest(
       throw new RunError(i, entry, classify(error), reason);
     }
   }
+  const limits = useLimitLines(runs.flatMap((run) => run.jobs));
   const totalUsd = runs.reduce((sum, run) => sum + run.forecastUsd, 0);
   const body = {
     command: SPEND_BATCH,
@@ -330,6 +334,7 @@ export async function spendBatchRequest(
     totalUsd,
     request: {
       kind: "spend",
+      ...(limits.length && { terms: limits }),
       id,
       question: `Spend about ${dollars(totalUsd)} on ${runs.length} run${runs.length === 1 ? "" : "s"}?`,
       points: [
@@ -346,6 +351,7 @@ export async function spendBatchRequest(
       summary: `${runs.length} run${runs.length === 1 ? "" : "s"} would spend up to ${usd(totalUsd)} in total, each as listed`,
       details: {
         ...lines,
+        ...(limits.length && { useLimits: limits }),
         total: `up to ${usd(totalUsd)}`,
         ...(everyRun.length > 0 && { "every run": everyRun.join("; ") }),
         ...(shortened && { paths: `relative to ${shown(here)}` }),

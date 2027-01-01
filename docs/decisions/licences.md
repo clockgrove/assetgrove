@@ -10,6 +10,10 @@ Which provider and model serve an operation decides what is spent and what the o
 - The direct routes use the AI SDK's own provider packages (`@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/openai-compatible`), pinned exactly. Each is given its key and endpoint explicitly, so no `*_BASE_URL` variable applies.
 - Typed decisions on these routes use the SDK's structured output (`Output.object`), and the call's `decision.decisionSource` is `structured-output`. The gateway's decision models record `decision-model`.
 
+## Model use limits
+
+A route can carry `useLimits`, each with `text`, a terms `url` and the date read (`asOf`). Settings can add to the model’s limits. Jobs bind them to spend confirmation and calls preserve them for hand-off, so readers see the terms in effect for that run. They are notices only. A model’s permitted audience cannot be inferred from the machine running Assetgrove.
+
 ## Provider output grants
 
 Provider terms differ on who owns an output, so each route declares its `outputGrant` (`license`, `plan`, `commercial`, `relabel`, `attribution`). Each call records it when available, and the provenance carries the most restrictive combination over its calls.

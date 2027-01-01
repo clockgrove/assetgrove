@@ -280,6 +280,9 @@ export async function pickBatchRequest(
   const collision = checkBatchPaths(paths);
   if (collision) throw collisionError(entries, collision);
   const offersFinal = picks.some((p) => p.final === "offered");
+  const limits = picks.flatMap((p, i) =>
+    ((p.body["useLimits"] ?? []) as string[]).map((line) => `Entry ${i + 1}: ${line}`),
+  );
   return {
     picks,
     profiles,
@@ -306,14 +309,17 @@ export async function pickBatchRequest(
         ...(offersFinal ? [] : notFinalFacts(picks)),
       ],
       // Every entry's supplier terms, one line per supplier's terms.
-      terms: termsLines(
-        picks.flatMap((p, i) =>
-          ((p.body?.["terms"] ?? []) as Array<{ candidate: string } & ShownTerms>).map((t) => ({
-            candidate: `${t.candidate} of entry ${i + 1}`,
-            shown: t,
-          })),
+      terms: [
+        ...termsLines(
+          picks.flatMap((p, i) =>
+            ((p.body?.["terms"] ?? []) as Array<{ candidate: string } & ShownTerms>).map((t) => ({
+              candidate: `${t.candidate} of entry ${i + 1}`,
+              shown: t,
+            })),
+          ),
         ),
-      ),
+        ...limits,
+      ],
       points: picks.flatMap((p, i) =>
         (p.points ?? [])
           .filter((point) => !point.startsWith("Choices: "))
@@ -322,6 +328,7 @@ export async function pickBatchRequest(
       summary: `pick ${entries.length} entries, each as listed`,
       details: {
         ...lines,
+        ...(limits.length && { useLimits: limits }),
         ...(previews.length > 0 && { previews }),
         ...(previewsSkipped.length > 0 && { previewsSkipped }),
         digest: id,

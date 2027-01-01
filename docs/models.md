@@ -47,6 +47,14 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 
 `--dry-run` prints a run's forecast from these estimates.
 
+## Muse Video 2
+
+For `generate-sheet --technique video`, set `"routes": { "video": { "provider": "vercel-ai-gateway", "model": "meta/muse-video-2.0" } }` in settings, using your gateway’s provider ID. A five-second 720p clip costs $0.40. Muse animates the first frame at the nearest [supported aspect ratio](https://vercel.com/changelog/muse-image-2-0-and-muse-video-2-0-now-available-on-ai-gateway). It cannot use a last frame. Assetgrove discards the sound.
+
+Meta’s [geographic use policy](https://dev.meta.ai/legal/geographic-use-policy) excludes Illinois, Texas and its restricted territories. The [Meta Model API terms](https://dev.meta.ai/legal/terms-of-service) give you ownership of outputs and restrict making them available where the policy does not permit it. Both pages were read on December 31, 2026.
+
+Whoever chooses the model is responsible for following its terms because Assetgrove neither checks anyone’s location nor blocks runs over these limits.
+
 ## Gemini image models
 
 Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround`; others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.

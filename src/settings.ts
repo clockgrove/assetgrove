@@ -1,3 +1,4 @@
+import { useLimitSchema } from "./use-limits.ts";
 import { TRIPO_GAME, TRIPO_STANDARD, retiredTripoModel } from "./gateway/tripo-models.ts";
 import { modelDeclarationsSchema } from "./model-declarations.ts";
 /**
@@ -140,6 +141,7 @@ const routeSchema = z.strictObject({
   model: name,
   outputGrant: outputGrantSchema.optional(),
   modelDeclarations: modelDeclarationsSchema.optional(),
+  useLimits: z.array(useLimitSchema).min(1).optional(),
   providerTerms: z.string().optional(),
   providerTermsAsOf: z
     .string()

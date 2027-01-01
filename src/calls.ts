@@ -1,3 +1,5 @@
+import type { VideoDecode } from "./silent-video.ts";
+import { checkLastFrame, museVideo } from "./muse-video.ts";
 import { checkAudioDuration } from "./audio/duration.ts";
 import { retryDelay } from "./picture-check.ts";
 import { speechPrice } from "./audio/speech-price.ts";
@@ -123,6 +125,7 @@ export class Caller {
   private readonly log: (message: string) => void;
   /** The candidate or frame index these calls are for, part of each call's journal key. */
   readonly index: number | undefined;
+  private readonly videoDecode: VideoDecode | undefined;
   private readonly polling: Required<JobPolling>;
   private readonly plannedCalls: Map<string, number> | undefined;
   private readonly styleReferences:
@@ -145,9 +148,11 @@ export class Caller {
     plannedCalls?: ReadonlyMap<string, number>;
     /** How a queued job is polled; tests shorten it. */
     jobPolling?: JobPolling;
+    videoDecode?: VideoDecode;
     /** The request's chosen style references, ranked; sent on `image` calls of these operations only. */
     styleReferences?: { operations: readonly string[]; references: readonly LoadedReference[] };
   }) {
+    this.videoDecode = options.videoDecode;
     this.styleReferences = options.styleReferences;
     this.provider = options.provider;
     this.providerName = options.providerName;
@@ -462,6 +467,7 @@ export class Caller {
     const output = outputOf?.(result);
     const record: CallRecord = {
       modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
+      ...(route.useLimits && { useLimits: structuredClone(route.useLimits) }),
       operation,
       model: route.model,
       route: name,
@@ -516,6 +522,18 @@ export class Caller {
         trainingOptOut: { ...route.trainingOptOut, source: "declared by the developer" as const },
       }),
     };
+    if (kind === "video" && route.model === museVideo.model) {
+      const clip = (result as VideoResult).video;
+      const { silentVideo } = await import("./silent-video.ts");
+      // Only a completed remux can rule out video. Local failures leave the job resumable.
+      const video = await silentVideo(clip.bytes, this.videoDecode);
+      if (video) {
+        result = { ...result, video };
+      } else {
+        parameters["unreadableVideoSha256"] = createHash("sha256").update(clip.bytes).digest("hex");
+        result = { ...result, video: { mediaType: clip.mediaType, bytes: new Uint8Array() } };
+      }
+    }
     this.keep(record);
     if (journal !== undefined && callKey !== undefined) {
       journal.write({
@@ -1257,10 +1275,11 @@ export class Caller {
     prompt: string,
     frames: { first: LoadedReference; last?: LoadedReference },
     options: { aspectRatio?: `${number}:${number}`; durationS?: number; seed?: number } = {},
-  ): Promise<ImageInput> {
+  ): Promise<ImageInput | { mediaType: string; unreadableSha256: string }> {
     const route = this.route(operation);
     const sendSeed = route.supportsSeed ? options.seed : undefined;
     const { first, last } = frames;
+    checkLastFrame(route.model, last);
     const frame = (f: LoadedReference) => ({ role: f.role, path: f.path, sha256: f.sha256 });
     const parameters: Record<string, unknown> = {
       ...(options.aspectRatio && { aspectRatio: options.aspectRatio }),
@@ -1269,7 +1288,7 @@ export class Caller {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       frames: { first: frame(first), ...(last !== undefined && { last: frame(last) }) },
     };
-    const { result }: { result: VideoResult } = await this.record(
+    const { result, record } = await this.record(
       "video",
       operation,
       prompt,
@@ -1295,6 +1314,9 @@ export class Caller {
     );
     const video = result.video as ImageInput | undefined;
     if (video === undefined) throw new ProviderError(`the ${operation} call returned no video`);
+    const unreadableSha256 = record.parameters["unreadableVideoSha256"];
+    if (typeof unreadableSha256 === "string")
+      return { mediaType: video.mediaType, unreadableSha256 };
     return video;
   }
 
