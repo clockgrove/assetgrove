@@ -7,6 +7,7 @@ import {
   layers,
   makeRig,
   motion,
+  unreachableLegs,
   type Joints,
   type Parts,
   type Point,
@@ -135,12 +136,25 @@ function fade(
   const length = rig.lengths[part];
   const dx = (bottom.x - top.x) / length,
     dy = (bottom.y - top.y) / length;
-  const roots = [top, far];
-  const ranges = Object.values(motion).map(({ stance, rise, drop }) => ({
-    swing: (rig.stride * stance) / (2 * length),
-    high: 1 + (drop * rig.stride) / length,
-    low: 1 - rise,
-  }));
+  const { walk, run } = motion;
+  const { hip, shoulder } = rig.joints;
+  const span = Math.abs(shoulder.x - hip.x) * walk.separation;
+  const farX = top.x + Math.max(-span, Math.min(span, far.x - top.x));
+  // During a walk the upper leg rotates at fixed length. Bound its vertical
+  // reach from below by subtracting the maximum paw lift and lower reach.
+  const ground = rig.paws!.ground;
+  const lift = (part === "arm" ? walk.front : walk.hind).rise * rig.stride;
+  const reach = rig.radii![part === "arm" ? "forearm" : "shin"];
+  const low = (ground - top.y - (ground - hip.y) * walk.drop - lift - reach) / length;
+  const ranges = [
+    {
+      roots: [top, far],
+      swing: (rig.runStride! * run.stance) / (2 * length),
+      high: 1 + (run.drop * rig.runStride!) / length,
+      low: 1 - run.rise,
+    },
+    { roots: [top, { x: farX, y: top.y }], swing: 1, high: 1, low: Math.max(-1, Math.min(1, low)) },
+  ];
   const box = bounds(image);
   for (let y = box.y; y < box.y + box.height; y++)
     for (let x = box.x; x < box.x + box.width; x++) {
@@ -154,9 +168,10 @@ function fade(
       // The segment maps (across, along) by the knee vector (stride offset,
       // length - rise - drop) divided by length. Bound every phase, including
       // the original angled stance, for both copies of this painting.
-      const safe = roots.every((root) => {
-        if (!covered(root.x + u, root.y + v, root.x + u, root.y + v)) return false;
-        return ranges.every(({ swing, high, low }) => {
+      const safe = ranges.every(({ roots, swing, high, low }) =>
+        roots.every((root) => {
+          if (!covered(root.x + u, root.y + v, root.x + u, root.y + v)) return false;
+
           const w = Math.abs(along) * swing,
             h = Math.abs(across) * swing;
           return covered(
@@ -165,8 +180,8 @@ function fade(
             root.x + Math.max(across * low, across * high) + w,
             root.y + Math.max(along * low, along * high) + h,
           );
-        });
-      });
+        }),
+      );
       if (safe) image.data[i] = Math.round(image.data[i]! * Math.max(0, along / (0.2 * length)));
     }
 }
@@ -185,6 +200,7 @@ export function measure(lifted: Lifted, joints: Joints) {
       shin: { top: knee, bottom: foot },
     },
     soleProfile(shin),
+    joints.tail ? soleProfile(forearm) : undefined,
   );
   if (rig.quadruped) {
     rig.radii = { forearm: radius(forearm, elbow), shin: radius(shin, knee) };
@@ -256,6 +272,7 @@ function outline(parts: Parts<Raster>, side: Raster): Fault | undefined {
 
 export function checks(rig: Rig, parts: Parts<Raster>, side: Raster): Fault[] {
   const faults: Fault[] = [];
+  for (const part of unreachableLegs(rig)) faults.push({ name: "reach", part, value: 1 });
   const silhouette = outline(parts, side);
   if (silhouette) faults.push(silhouette);
   const pose = layers(rig, parts);

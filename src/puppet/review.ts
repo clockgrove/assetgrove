@@ -39,6 +39,7 @@ function render(out: Raster, image: Raster, layer: Layer) {
     s = Math.sin(angle) / scale;
   const { left, top, right, bottom } = bounds(image, layer);
   for (let row = Math.max(0, Math.floor(top)); row < Math.min(out.height, bottom); row++) {
+    if (layer.clipY !== undefined && row + 0.5 < layer.clipY) continue;
     for (let col = Math.max(0, Math.floor(left)); col < Math.min(out.width, right); col++) {
       const dx = col + 0.5 - x,
         dy = row + 0.5 - y;
@@ -120,6 +121,9 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
         ...layer,
         x: col + width / 2 + (layer.x - (left + right) / 2) * scale,
         y: row + baseline + (layer.y - bottom) * scale,
+        ...(layer.clipY === undefined
+          ? {}
+          : { clipY: row + baseline + (layer.clipY - bottom) * scale }),
         scale: layer.scale * scale,
       });
   });
@@ -161,7 +165,7 @@ function tick(now){
  const running=run?.checked;
  if(!paused)time+=(now-last)/1000*(running?2:1);
  last=now;
- const distance=time*rig.stride;
+ const distance=time*(running?rig.runStride:rig.stride);
  ctx.clearRect(0,0,1200,620);
  ctx.save();
  ctx.translate(600,310);ctx.scale(${scale},${scale});

@@ -277,6 +277,18 @@ test("the shipped skill describes every registry command with exactly its flags"
   assert.ok(skill.has("references/commands.md"), "SKILL.md links the command reference");
   assert.ok(skill.has("references/first-run.md"), "SKILL.md links the first-run guide");
   assert.deepEqual(referenceProblems(skill.values()), []);
+  // The index sends an agent to the file that holds each command's section.
+  const index = new Map<string, string>();
+  for (const [, file, names] of skill
+    .get("references/commands.md")!
+    .matchAll(/^\| \[([^\]]+)\]\([^)]+\) \| (.*) \|$/gm))
+    for (const [, name] of names!.matchAll(/`([^`]+)`/g)) index.set(name!, file!);
+  assert.deepEqual(
+    commands
+      .map(({ name }) => name)
+      .filter((name) => !skill.get(`references/${index.get(name)}`)?.includes(`\n### \`${name}\``)),
+    [],
+  );
   // The first-run guide names tools to call; each must be one.
   const tools = new Set(commands.map((c) => c.tool));
   const named = [...skill.get("references/first-run.md")!.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)];

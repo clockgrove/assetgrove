@@ -18,9 +18,9 @@ import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts"
 import type { Inspect } from "./stage.ts";
 import { names, type Lifted } from "./cut.ts";
 import { faultLabels } from "./labels.ts";
-import { checks, measure } from "./measure.ts";
+import { checks, measure, soleProfile } from "./measure.ts";
 import { animation, review } from "./review.ts";
-import { browserSource, type Parts, type Rig } from "./runtime.ts";
+import { browserSource, makeRig, type Parts, type Rig } from "./runtime.ts";
 
 interface Puppet {
   left: boolean;
@@ -165,6 +165,18 @@ async function load(dir: string) {
   const parts = Object.fromEntries(
     images.map((key, i) => [key, decodePng(bytes[i]!)]),
   ) as Parts<Raster>;
+  // Older stages lack paw profiles or a separate gallop distance. Let the usual review hash
+  // check require a fresh preview before exporting the changed poses.
+  if (state.rig.quadruped && (!state.rig.paws || !state.rig.runStride))
+    state.rig = {
+      radii: state.rig.radii,
+      ...makeRig(
+        state.rig.joints,
+        state.rig.pins,
+        soleProfile(parts.shin),
+        soleProfile(parts.forearm),
+      ),
+    };
   return { state, images, bytes, parts, side: decodePng(side!) };
 }
 
