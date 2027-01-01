@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { missingCheck, pictureCheck, unanswered } from "../picture-check.ts";
 import type { Caller } from "../calls.ts";
 import type { Box, LoadedReference } from "../types.ts";
 import type { Raster } from "./raster.ts";
@@ -25,21 +26,37 @@ const comparison = z.strictObject({
   wordsMatch: z.boolean(),
 });
 
+function readComparison(text: string) {
+  try {
+    const parsed = comparison.safeParse(
+      JSON.parse(text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1")),
+    );
+    return parsed.success ? parsed.data : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 export async function compareWeather(
   caller: Caller,
   source: LoadedReference,
   version: LoadedReference,
 ) {
+  let text: string;
   try {
-    const text = await caller.vision("vision", question, [source, version], {
-      json: true,
-      requireComplete: true,
-    });
-    return comparison.parse(
-      JSON.parse(text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1")),
+    text = await pictureCheck(() =>
+      caller.vision("vision", question, [source, version], {
+        json: true,
+        requireComplete: true,
+        accept: (answer) => readComparison(answer) !== null,
+      }),
     );
-  } catch {
-    // A paid edit remains available for individual review even if vision fails.
+  } catch (error) {
+    missingCheck("layout", "vision", error);
     return null;
   }
+  const result = readComparison(text);
+  if (!result) unanswered("layout", "vision", "not compared");
+  return result;
 }

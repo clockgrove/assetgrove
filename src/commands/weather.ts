@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
-import { type Budget, BudgetExceededError } from "../budget.ts";
+import type { Budget } from "../budget.ts";
 import {
   type CandidateCrash,
   crashMessage,
@@ -20,7 +20,7 @@ import {
   recordCrash,
 } from "../candidate-error.ts";
 import { Caller } from "../calls.ts";
-import { InputError } from "../errors.ts";
+import { InputError, ProviderError } from "../errors.ts";
 import { decodeImage, encodePng, sizedTo } from "../image/raster.ts";
 import { sameShape } from "../image/masked-edit.ts";
 import { sideBySide } from "../postprocess.ts";
@@ -178,7 +178,7 @@ export async function makeWeather(
     try {
       image = await caller.image("edit", prompt, references, seed);
     } catch (error) {
-      if (error instanceof BudgetExceededError) throw error;
+      if (!(error instanceof ProviderError)) throw error;
       errors.push(name + ": " + classify(error).message);
       results.push({ name, failed: "edit" });
       continue;
@@ -295,6 +295,7 @@ export async function makeWeather(
                 passed,
                 reason,
                 ...(!passed && { shadow: true }),
+                ...(comparison === null && { notMade: true }),
               },
             ],
           },

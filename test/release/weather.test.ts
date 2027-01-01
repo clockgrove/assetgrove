@@ -23,7 +23,7 @@ async function setup(
     origin?: unknown;
     paid?: boolean;
     crash?: boolean;
-    verdict?: "shift" | "words" | "invalid" | "error" | "resize";
+    verdict?: "shift" | "words" | "invalid" | "error" | "resize" | "busy" | "stopped";
   } = {},
 ) {
   const project = tempProject();
@@ -56,14 +56,17 @@ async function setup(
     script,
     `
 import {PNG} from ${JSON.stringify(import.meta.resolve("pngjs"))};
-import {appendFileSync} from "node:fs";
+import {appendFileSync,existsSync} from "node:fs";
+import {ProviderError,JobStoppedError} from ${JSON.stringify(new URL("../../src/errors.ts", import.meta.url).href)};
 import {decodeImage,encodePng,createRaster} from ${JSON.stringify(new URL("../../src/image/raster.ts", import.meta.url).href)};
 export default {
 paid:${!!options.paid},
 promptPolicy:()=>{appendFileSync("policy","called");return {answer:{type:"boolean",probability:0}}},
-vision:({images})=>{
+vision:({images},index)=>{
  const [source,finished]=images.map(i=>decodeImage(i.bytes));
- const mode=${JSON.stringify(options.verdict)};
+ const mode=existsSync("recovered")?undefined:${JSON.stringify(options.verdict)};
+ if(mode==="busy" && index===0) throw new ProviderError("busy",{status:429,retryAfterMs:0});
+ if(mode==="stopped") throw new JobStoppedError("cancelled");
  if(mode==="error") throw Error("comparison unavailable");
  if(mode==="invalid") return {text:"{}"};
  if(images.length!==2 || source.data[0]!==200 || finished.data[36]!==200 || finished.width!==8 || finished.height!==8) throw Error("wrong comparison inputs");
@@ -258,7 +261,7 @@ async function jsonReport(set: Record<string, unknown>) {
 
 for (const verdict of ["shift", "words", "invalid", "error"] as const)
   test(`weather holds back a finished edit on ${verdict}`, async (t) => {
-    const { cli, vary } = await setup(t, { verdict, paid: true });
+    const { cli, vary, file, write } = await setup(t, { verdict, paid: true });
     const set = await cli(...vary, "--only", "dim");
     const [result] = (await jsonReport(set)).results;
     assert.equal(set["pickFile"], undefined);
@@ -270,8 +273,26 @@ for (const verdict of ["shift", "words", "invalid", "error"] as const)
     } else {
       assert.equal(result.review, "not compared");
       assert.equal(result.comparison, null);
+      await write("recovered", true);
+      assert.ok((await cli(...vary, "--only", "dim"))["pickFile"]);
+      assert.equal((await readFile(file("edits"), "utf8")).trim().split("\n").length, 1);
     }
   });
+
+test("weather retries a rate limited comparison within the same request", async (t) => {
+  const { cli, vary } = await setup(t, { verdict: "busy", paid: true });
+  assert.ok((await cli(...vary, "--only", "dim"))["pickFile"]);
+});
+
+test("weather propagates a stopped comparison and resumes without another edit", async (t) => {
+  const { project, cli, vary, file, write } = await setup(t, { verdict: "stopped", paid: true });
+  const args = [...vary, "--only", "dim"];
+  const result = await inProject(project.dir, () => runCli([...args, "--json"]));
+  assert.equal(JSON.parse(result.stdout).error?.code, "provider_error");
+  await write("recovered", true);
+  assert.ok((await cli(...args))["pickFile"]);
+  assert.equal((await readFile(file("edits"), "utf8")).trim().split("\n").length, 1);
+});
 
 test("weather scales a matching ratio before restoring words and comparing both pictures", async (t) => {
   const { cli, vary } = await setup(t, { verdict: "resize" });
