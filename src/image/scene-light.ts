@@ -1,5 +1,5 @@
 import { components } from "../sheet/slice.ts";
-import { shadowMargin, type LayerPiece, type Thing } from "./layers.ts";
+import type { LayerPiece, Thing } from "./layers.ts";
 import { createRaster, type Raster } from "./raster.ts";
 
 // Estimate the edit bias on the same surface used to measure attenuation.
@@ -52,7 +52,7 @@ function darkened(
 
 function touchesFoot(pixels: number[], frame: Raster, piece: LayerPiece, base: number) {
   const { width } = frame;
-  const margin = shadowMargin(frame, piece.height / 20);
+  const margin = Math.ceil(piece.height / 20);
   return pixels.some((p) => {
     const x = p % width;
     return (
@@ -146,6 +146,7 @@ export function sceneLight(
   const shaded = [0, 0, 0],
     lit = [0, 0, 0];
   const casts = new Map<LayerPiece, { h: number; dx: number; dy: number }>();
+  const directions: { dx: number; dy: number }[] = [];
   let heightX = 0,
     heightY = 0,
     heightSquared = 0;
@@ -162,12 +163,13 @@ export function sceneLight(
     const down = box.y + box.height - 1 - base;
     // A rim spreads on both sides of the foot. Require a projection
     // outside the contact zone, or a clear extension toward the viewer.
-    const margin = shadowMargin(approved, h / 20);
+    const margin = Math.ceil(h / 20);
     if (
       Math.max(left, right, up, down) <= margin ||
       (left > 0 &&
         right > 0 &&
         Math.abs(left - right) <= margin &&
+        Math.min(up, down) >= Math.min(left, right) - margin &&
         down <= Math.max(left, right) + margin)
     )
       continue;
@@ -180,16 +182,35 @@ export function sceneLight(
       }
     }
 
-    if (owners.length > 1 || clipped(pixels, width, height, visible, piece.depth + 1, ground))
+    // A detached fleck above the contact line or a sliver inside
+    // the rounded footprint supplies no visible projection tip.
+    if (
+      (down < -Math.ceil(h / 50) && up <= margin) ||
+      (left <= 0 && right <= 0 && box.y >= base && box.y + box.height <= piece.groundY) ||
+      owners.length > 1 ||
+      clipped(pixels, width, height, visible, piece.depth + 1, ground)
+    )
       continue;
-    let dy = down >= up ? down : -up;
-    let dx: number;
+    function record(dx: number, dy: number) {
+      directions.push({ dx, dy });
+      const previous = casts.get(piece);
+      if (!previous || Math.hypot(dx, dy) > Math.hypot(previous.dx, previous.dy))
+        casts.set(piece, { h, dx, dy });
+    }
+    const dy = down >= up ? down : -up;
     if (Math.max(left, right) > 0) {
-      const end = right > left ? box.x + box.width - 1 : box.x;
-      dx = h * horizontal(piece, base, end, right > left ? 1 : -1);
-      // For a deep footprint the near and far rims move with the cast.
-      // Read its offset at the side tip, clear of both rims.
-      if (piece.groundY - base > margin) dy = midpoint(pixels, width, end, true) - base;
+      // Two casts can join under the same foot. Measure each exposed
+      // side tip separately, clear of the rims of a deep footprint.
+      const both = Math.min(left, right) > margin;
+      function side(end: number, direction: number) {
+        const dx = h * horizontal(piece, base, end, direction);
+        record(
+          dx,
+          both || piece.groundY - base > margin ? midpoint(pixels, width, end, true) - base : dy,
+        );
+      }
+      if (both || left >= right) side(box.x, -1);
+      if (both || right > left) side(box.x + box.width - 1, 1);
     } else {
       // A projected peak can remain inside a wide base. Match the
       // terminal row of the cast to the top of the cutout instead.
@@ -197,11 +218,8 @@ export function sceneLight(
         last = piece.width - 1;
       while (first < last && !piece.image.data[4 * first + 3]) first++;
       while (last > first && !piece.image.data[4 * last + 3]) last--;
-      dx = midpoint(pixels, width, base + dy, false) - piece.x - (first + last) / 2;
+      record(midpoint(pixels, width, base + dy, false) - piece.x - (first + last) / 2, dy);
     }
-    const previous = casts.get(piece);
-    if (!previous || Math.hypot(dx, dy) > Math.hypot(previous.dx, previous.dy))
-      casts.set(piece, { h, dx, dy });
   }
   // One observation per caster in a shared least-squares fit through the origin.
   for (const { h, dx, dy } of casts.values()) {
@@ -213,7 +231,7 @@ export function sceneLight(
   const consistent =
     light === "one" &&
     length > 0 &&
-    [...casts.values()].every(
+    directions.every(
       ({ dx, dy }) =>
         dx * heightX + dy * heightY >= Math.cos(Math.PI / 6) * Math.hypot(dx, dy) * length,
     );

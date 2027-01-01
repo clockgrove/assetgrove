@@ -584,7 +584,7 @@ test("smooth drift on textured ground stops at shade", () => {
       assert.deepEqual(getPixel(result.background, x, y), getPixel(approved, x, y));
 });
 
-function lamps(scale: number, firstWidth = 28) {
+function lamps(scale: number, firstWidth = 28, second = [160, 120, 80]) {
   const plate = createRaster(250 * scale, 160 * scale);
   paint(plate, 0, 0, plate.width, plate.height, [200, 200, 200]);
   const frame = structuredClone(plate),
@@ -598,8 +598,8 @@ function lamps(scale: number, firstWidth = 28) {
       (x + (i ? -20 : 4)) * scale,
       90 * scale,
       (i ? 28 : firstWidth) * scale,
-      (i || firstWidth === 28 ? 10 : 1) * scale,
-      i ? [160, 120, 80] : [80, 120, 160],
+      (i || firstWidth >= 28 ? 10 : 1) * scale,
+      i ? second : [80, 120, 160],
     );
     return {
       name: String(i),
@@ -625,6 +625,13 @@ test("two coloured casts rebuild with their own factors", () => {
   );
   assert.deepEqual(getPixel(rebuilt, 50, 95), [80, 120, 160, 255]);
   assert.deepEqual(getPixel(rebuilt, 125, 95), [160, 120, 80, 255]);
+});
+
+test("a long dark cast past the midpoint leaves the lighter neighbour its own tint", () => {
+  const { pieces, faults, rebuilt } = lamps(1, 70, [190, 160, 120]);
+  assert.deepEqual(faults, []);
+  assert.deepEqual(pieces[1]!.shadowColour, [0.95, 0.8, 0.6]);
+  assert.deepEqual(getPixel(rebuilt, 125, 95), [190, 160, 120, 255]);
 });
 
 test("doubling a scene preserves layer order, faults and scaled bounds", () => {

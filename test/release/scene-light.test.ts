@@ -116,6 +116,19 @@ test("opposing lamp shadows invalidate a single sun even with an unequal fit", (
   for (const light of ["one", "several"] as const) assert.ok(!("sun" in scene.measure(light)));
 });
 
+test("opposing casts from one post rule out sun whether separate or joined at the foot", () => {
+  for (const joined of [false, true]) {
+    const scene = square();
+    scene.post(70, 60, 50);
+    const foot = joined ? 60 : 59;
+    scene.cast(70, foot, 30, -6);
+    scene.cast(70, foot, -25, -5);
+    const { sun, shade } = scene.measure();
+    assert.equal(sun, undefined);
+    assert.equal(getPixel(shade, 45, foot - 5)[0], 255);
+  }
+});
+
 test("both complete tips must lie within thirty degrees of the fitted direction", () => {
   for (const dx of [17, 18]) {
     const scene = square();

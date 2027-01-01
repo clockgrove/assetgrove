@@ -22,10 +22,6 @@ export interface LayerPiece extends Box {
   shadow?: Point & { image: Raster };
 }
 
-export function shadowMargin(frame: Raster, distance: number) {
-  return Math.ceil(Math.max(Math.min(frame.width, frame.height) / 80, distance));
-}
-
 export function liftGroups(things: Thing[]) {
   const groups: Thing[][] = [];
   for (const t of things) {
@@ -200,7 +196,7 @@ function footGaps(
   for (const piece of pieces) {
     const t = things[piece.depth]!;
     const bottom = piece.y + piece.height;
-    const margin = shadowMargin(approved, Math.max(t.width, t.height) / 12);
+    const margin = Math.ceil(Math.max(t.width, t.height) / 12);
     if (!t.grounded || t.y + t.height - bottom <= margin) continue;
     const limit = t.y + t.height;
     const start = Math.max(t.y, bottom);
@@ -371,9 +367,6 @@ function sceneShade(
   const samples = () => ({ strong: new Set<number>(), weak: new Set<number>() });
   const all = samples();
   const colours = new Map<LayerPiece, number[]>();
-  function distance(piece: LayerPiece, x: number, y: number) {
-    return Math.max(0, piece.x - x, x - piece.x - piece.width + 1) ** 2 + (piece.groundY - y) ** 2;
-  }
   function dark(p: number) {
     const i = 4 * p;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
@@ -385,19 +378,19 @@ function sceneShade(
   for (const piece of pieces) {
     const own = samples();
     const reach = Math.max(piece.width, piece.height);
-    const margin = shadowMargin(approved, reach / 12);
+    const margin = Math.ceil(reach / 12);
     const above = piece.groundY - Math.ceil(reach / 2);
-    for (
-      let x = Math.max(0, piece.x - reach);
-      x < Math.min(width, piece.x + piece.width + reach);
-      x++
-    ) {
+    const top = Math.max(0, piece.groundY - margin);
+    const stop = Math.min(height, piece.groundY + margin + 1);
+    const left = Math.max(0, piece.x - reach);
+    const right = Math.min(width, piece.x + piece.width + reach);
+    const strip = { x: left, y: top, width: right - left, height: stop - top };
+    const mask = new Uint8Array(strip.width * strip.height);
+    for (let x = left; x < right; x++) {
       if (above >= 0 && dark(above * width + x)) continue;
       // A deep cast can rise well above the sampling strip. Where
       // there is a continuous change up the side, screen out strongly
       // coloured paint before it can supply its own illumination.
-      const top = Math.max(0, piece.groundY - margin);
-      const stop = Math.min(height, piece.groundY + margin + 1);
       const side = Math.max(0, piece.groundY - Math.ceil(margin / 2)) * width + x;
       if (dark(side)) {
         const i = 4 * side;
@@ -411,13 +404,19 @@ function sceneShade(
         if (high > 2.5 * low) continue;
       }
       for (let y = top; y < stop; y++) {
-        const p = y * width + x;
-        const kind = dark(p);
-        if (!kind) continue;
+        const kind = dark(y * width + x);
+        if (kind) mask[(y - top) * strip.width + x - left] = kind === "strong" ? 2 : 1;
+      }
+    }
+    // A long cast can pass the midpoint between feet without touching both.
+    for (const { pixels, box } of components(mask, strip, width)) {
+      if (box.x + box.width <= piece.x - margin || box.x >= piece.x + piece.width + margin)
+        continue;
+      for (const p of pixels) {
+        const index = (Math.floor(p / width) - top) * strip.width + (p % width) - left;
+        const kind = mask[index] === 2 ? "strong" : "weak";
+        own[kind].add(4 * p);
         if (things[piece.depth]!.grounded) all[kind].add(4 * p);
-        const d = distance(piece, x, y);
-        if (!pieces.some((other) => other !== piece && distance(other, x, y) < d))
-          own[kind].add(4 * p);
       }
     }
     const colour = tint(own);
@@ -567,7 +566,7 @@ function shadowOf(
     mask.data[4 * j + 3] = Math.round(255 * alpha);
     queue[end++] = j;
   };
-  const margin = shadowMargin(approved, reach / 12);
+  const margin = Math.ceil(reach / 12);
   for (let v = top - margin; v <= bottom + margin; v++)
     for (let u = piece.x - margin; u < piece.x + piece.width + margin; u++) visit(u - x, v - y);
   seeding = false;
