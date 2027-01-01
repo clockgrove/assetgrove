@@ -19,6 +19,7 @@ import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 async function setup(
   t: TestContext,
   options: {
+    compare?: { provider: string; model: string; estimatedCostUsd: number };
     nested?: boolean;
     origin?: unknown;
     paid?: boolean;
@@ -97,7 +98,10 @@ image:({prompt,references})=>{
 }};`,
   );
   const { hash, kind, argv } = scriptIdentity(script);
-  project.writeSettings({ commands: { approved: [{ hash, kind, argv }] } });
+  project.writeSettings({
+    ...(options.compare && { routes: { compare: options.compare } }),
+    commands: { approved: [{ hash, kind, argv }] },
+  });
   const runs = ["--runs", file("runs")];
   const staged = await cli(
     "stage-source",
@@ -326,11 +330,33 @@ test("weather forecasts a comparison for each selected name", async (t) => {
     [["--only", "dim"], 1],
   ] as const) {
     const dry = await cli(...vary, ...args, "--dry-run");
-    const jobs = dry["jobs"] as { operation: string; count: number; estimatedCostUsd: number }[];
+    const jobs = dry["jobs"] as {
+      model: string;
+      operation: string;
+      count: number;
+      estimatedCostUsd: number;
+    }[];
     assert.equal(
       dry["forecastUsd"],
       jobs.reduce((sum, job) => sum + job.count * job.estimatedCostUsd, 0),
     );
-    assert.equal(jobs.find((j) => j.operation === "vision")?.count, count);
+    const comparison = jobs.find((j) => j.operation === "compare");
+    assert.equal(comparison?.count, count);
+    assert.equal(comparison?.model, "anthropic/claude-opus-5.6");
+    assert.equal(comparison?.estimatedCostUsd, 0.02);
   }
+});
+
+test("weather uses the configured compare route for the finished version", async (t) => {
+  const compare = { provider: "scripted", model: "scene-judge", estimatedCostUsd: 0.03 };
+  const { cli, vary } = await setup(t, { compare });
+  const set = await cli(...vary, "--only", "dim");
+  const [dim] = (await jsonReport(set)).results;
+  const run = JSON.parse(await readFile(join(dim.runDir, "run.json"), "utf8"));
+  const calls = run.candidates[0].provenance.calls;
+  assert.deepEqual(
+    calls.map((c: { operation: string }) => c.operation),
+    ["edit", "compare"],
+  );
+  assert.equal(calls[1].model, compare.model);
 });
