@@ -6,6 +6,7 @@
  * them, are background. The style profile then decides whether alpha stays soft or is thresholded,
  * and whether colours are snapped to a palette. Nothing here assumes a style.
  */
+import { coatDistances, colourId, solidPatch } from "./coat.ts";
 import { createRaster, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
@@ -38,10 +39,6 @@ const GAP_FLAT_SHARE = 0.5;
 const GAP_MIN_FLAT = 4;
 /** RGB distance within which a blend of the background and a colour explains a pixel. */
 const EXPLAINED = 3 * NOISE;
-const RIM = 4;
-// Reach across an eight-pixel patch and its antialiased rim to find solid paint.
-const SAMPLE_RADIUS = 8 + RIM;
-
 function distance(a: readonly number[], b: readonly number[]): number {
   return Math.hypot(
     (a[0] ?? 0) - (b[0] ?? 0),
@@ -51,21 +48,14 @@ function distance(a: readonly number[], b: readonly number[]): number {
 }
 
 /** Per pixel: whether a pixel with the opposite mask value lies within `band` px (Euclidean). */
-function nearOpposite(
-  mask: Uint8Array,
-  width: number,
-  height: number,
-  band: number,
-  depth?: Uint8Array,
-): Uint8Array {
+function nearOpposite(mask: Uint8Array, width: number, height: number, band: number): Uint8Array {
   const out = new Uint8Array(width * height);
   const r = Math.ceil(band);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const own = mask[y * width + x];
       let near = 0;
-      let nearest = band * band + 1;
-      for (let dy = -r; dy <= r && (!near || depth); dy++) {
+      for (let dy = -r; dy <= r && !near; dy++) {
         const yy = y + dy;
         if (yy < 0 || yy >= height) continue;
         for (let dx = -r; dx <= r; dx++) {
@@ -73,13 +63,11 @@ function nearOpposite(
           if (xx < 0 || xx >= width || dx * dx + dy * dy > band * band) continue;
           if (mask[yy * width + xx] !== own) {
             near = 1;
-            if (!depth) break;
-            nearest = Math.min(nearest, dx * dx + dy * dy);
+            break;
           }
         }
       }
       out[y * width + x] = near;
-      if (depth) depth[y * width + x] = nearest;
     }
   }
   return out;
@@ -388,27 +376,27 @@ function reclaimMarkings(
   return { mask: out, flat, reclaimed };
 }
 
-// A flat outline can lie exactly on a blend line. Look for the same paint
-// across the rim, not just along it (a one-pixel antialiased edge repeats too).
-function solidPatch({ width, height, data }: Raster, p: number) {
-  const x = p % width,
-    y = Math.floor(p / width);
-  for (let top = Math.max(0, y - 2); top <= Math.min(y, height - 3); top++) {
-    square: for (let left = Math.max(0, x - 2); left <= Math.min(x, width - 3); left++) {
-      for (let row = top; row < top + 3; row++)
-        for (let col = left; col < left + 3; col++) {
-          const q = row * width + col;
-          if (
-            data[4 * q] !== data[4 * p] ||
-            data[4 * q + 1] !== data[4 * p + 1] ||
-            data[4 * q + 2] !== data[4 * p + 2]
-          )
-            continue square;
-        }
-      return true;
-    }
+// Only a boundary pixel can be the nearest opposite pixel. Scatter its
+// squared distance over the rim, avoiding a full search for every interior pixel.
+function rimDepth(mask: Uint8Array, width: number, height: number, rim: number) {
+  const depth = new Uint32Array(mask.length).fill(rim * rim + 1);
+  for (let p = 0; p < mask.length; p++) {
+    const x = p % width,
+      y = Math.floor(p / width);
+    if (
+      (!x || mask[p - 1] === mask[p]) &&
+      (x === width - 1 || mask[p + 1] === mask[p]) &&
+      (!y || mask[p - width] === mask[p]) &&
+      (y === height - 1 || mask[p + width] === mask[p])
+    )
+      continue;
+    for (let row = Math.max(0, y - rim); row <= Math.min(height - 1, y + rim); row++)
+      for (let col = Math.max(0, x - rim); col <= Math.min(width - 1, x + rim); col++) {
+        const q = row * width + col;
+        if (mask[p] !== mask[q]) depth[q] = Math.min(depth[q]!, (row - y) ** 2 + (col - x) ** 2);
+      }
   }
-  return false;
+  return depth;
 }
 
 function blendError(c: Rgb, bg: Rgb, data: Raster["data"], q: number) {
@@ -421,24 +409,17 @@ function blendError(c: Rgb, bg: Rgb, data: Raster["data"], q: number) {
 // than the foreground channels. Look inward before seeding a solid root.
 function blendSample(
   { crop: { width, height, data }, background: bg, mask }: SlicedFigure,
-  depth: Uint8Array,
+  depth: Uint32Array,
   p: number,
   c: Rgb,
+  radius: number,
 ) {
   const x = p % width,
     y = Math.floor(p / width);
   let best = -1,
     error = EXPLAINED;
-  for (
-    let yy = Math.max(0, y - SAMPLE_RADIUS);
-    yy <= Math.min(height - 1, y + SAMPLE_RADIUS);
-    yy++
-  ) {
-    for (
-      let xx = Math.max(0, x - SAMPLE_RADIUS);
-      xx <= Math.min(width - 1, x + SAMPLE_RADIUS);
-      xx++
-    ) {
+  for (let yy = Math.max(0, y - radius); yy <= Math.min(height - 1, y + radius); yy++) {
+    for (let xx = Math.max(0, x - radius); xx <= Math.min(width - 1, x + radius); xx++) {
       const q = yy * width + xx;
       if (!mask[q] || depth[q]! <= depth[p]!) continue;
       const d = blendError(c, bg, data, q);
@@ -459,8 +440,8 @@ function strandRoots(
   near: Uint8Array,
   flat: Uint8Array,
   key: PaintKey,
-  depth: Uint8Array,
-  palette: Rgb[],
+  depth: Uint32Array,
+  { rim, sample: radius }: ReturnType<typeof coatDistances>,
 ) {
   const {
     crop: { width, data },
@@ -477,16 +458,16 @@ function strandRoots(
       near[p] = 1;
       continue;
     }
-    if (depth[p]! > RIM * RIM) {
+    if (depth[p]! > rim * rim) {
       roots[p] = p;
       continue;
     }
     const c: Rgb = [data[4 * p]!, data[4 * p + 1]!, data[4 * p + 2]!];
-    if (palette.some((rgb) => rgb.every((v, k) => v === c[k])) || solidPatch(figure.crop, p)) {
+    if (key.own.has(colourId(data, 4 * p)) || solidPatch(figure.crop, p)) {
       roots[p] = p;
       continue;
     }
-    const sample = blendSample(figure, depth, p, c);
+    const sample = blendSample(figure, depth, p, c, radius);
     if (sample >= 0) {
       near[p] = 1;
       roots[p] = sample;
@@ -511,7 +492,7 @@ function strandRoots(
             continue;
           if (flat[q] || excluded?.[q]) continue;
           if (verify) {
-            if (!mask[q] || depth[q]! > RIM * RIM) continue;
+            if (!mask[q] || depth[q]! > rim * rim) continue;
             const c: Rgb = [data[4 * q]!, data[4 * q + 1]!, data[4 * q + 2]!];
             if (blendError(c, figure.background, data, root) > EXPLAINED) continue;
             near[q] = 1;
@@ -560,9 +541,12 @@ export function matteFigure(
     ? { tolerance: 0, noise: 0 }
     : flatTolerance(crop, figure.mask, excluded, background, tolerance);
   const keyed = !hasAlpha && options.turnaround && pureKey(options.turnaround.ground);
+  const distances = coatDistances(figure.cell.box);
   const depth =
-    keyed || (!hasAlpha && options.strands) ? new Uint8Array(width * height) : undefined;
-  const edge = depth ? nearOpposite(figure.mask, width, height, RIM, depth) : undefined;
+    keyed || (!hasAlpha && options.strands)
+      ? rimDepth(figure.mask, width, height, distances.rim)
+      : undefined;
+  const edge = depth ? Uint8Array.from(depth, (d) => Number(d <= distances.rim ** 2)) : undefined;
   const key =
     options.key ??
     (edge && options.turnaround
@@ -573,30 +557,22 @@ export function matteFigure(
     : keyed
       ? { mask: figure.mask, reclaimed: 0, flat: Uint8Array.from(figure.mask, (m) => 1 - m) }
       : reclaimMarkings(figure, {
-          reach: band + 1,
+          reach: key ? distances.alpha + 1 : band + 1,
           flat,
           ...(options.turnaround && { noise }),
         });
-  const near = nearOpposite(mask, width, height, band);
+  const near = nearOpposite(mask, width, height, key ? distances.alpha : band);
   const wide =
     edge && !reclaimed
       ? edge
       : reclaim.flat
-        ? nearOpposite(mask, width, height, band + 2)
+        ? nearOpposite(mask, width, height, key ? distances.local : band + 2)
         : undefined;
-  const broadOverlap = !!(key && options.turnaround && broadSpill(figure, key));
+  const broadOverlap = !!(key && options.turnaround && broadSpill(figure, key, distances.patch));
   const refused = broadOverlap || (options.turnaround && reclaimed > 0);
   const strands =
     key && depth && reclaim.flat && !refused
-      ? strandRoots(
-          figure,
-          mask,
-          near,
-          reclaim.flat,
-          key,
-          depth,
-          options.turnaround?.palette.map(parseHex) ?? [],
-        )
+      ? strandRoots(figure, mask, near, reclaim.flat, key, depth, distances)
       : undefined;
   // A pixel off the figure that is not the flat background colour, within reach of the figure, is a
   // blend (a strand of fur over the background) and is unmixed too, so a fur fringe is not riddled
@@ -637,7 +613,10 @@ export function matteFigure(
       const inRegion = m || grown?.[p] === 1;
       alpha = inRegion ? settledAlpha(crop.data[i + 3] ?? 0) : 0;
       colour = px;
-    } else if (((refused || strands?.[p] === p) && m) || (!near[p] && (m || !blend(p)))) {
+    } else if (
+      ((refused || strands?.[p] === p || options.key?.own.has(colourId(crop.data, i))) && m) ||
+      (!near[p] && (m || !blend(p)))
+    ) {
       if (m) {
         alpha = 255;
         colour = px;
@@ -655,7 +634,7 @@ export function matteFigure(
             near,
             p % width,
             Math.floor(p / width),
-            band + 2,
+            key ? distances.local : band + 2,
             background,
             root,
           );
@@ -676,7 +655,7 @@ export function matteFigure(
     out.data[i + 3] = alpha;
   }
 
-  if (key && !refused) despill(out, key, options.turnaround ? edge : undefined);
+  if (key && !refused) despill(out, key, distances);
 
   if (style.alpha.mode === "binary") {
     for (let i = 3; i < out.data.length; i += 4) {

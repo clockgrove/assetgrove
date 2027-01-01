@@ -15,9 +15,11 @@ A turnaround asks for a painted sheet even when the route supports transparency.
 
 Check each opaque cell's border median against the request (`ground-colour`). On a pure key, cut every pixel within the slice tolerance, including enclosed gaps between tufts. Muted imports still recover markings and fail `ground-overlap` when they do.
 
-Turnarounds and lifted parts share strand extraction and spill removal. Lifts use the approved picture’s limit. Each turnaround takes the greater of the palette reach and the 98th percentile of interior reach to protect thin declared colours without learning isolated ground pixels. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint.
+Pure turnarounds and puppet lifts scale cleanup distances by the square root of the cell area relative to 1248 × 832, using the whole edit for a lift. A tight crop would give a narrow limb less cleanup than the body. The distances below are at that reference size.
 
-Within four pixels of the outside, keep declared colours and flat 3×3 patches of non-spilling paint solid. A repeated outline can lie on the same colour line as an antialiased edge. For other pixels, unmix a colour within 12 RGB levels of a blend of ground and nearby deeper paint at 10–90% coverage. Carry the deeper sample along connected blends before choosing solid roots so long hairs need no opaque core. Keep other solid paint less than a tenth of the remaining span past the limit opaque, removing its tint only in that rim.
+Turnarounds use the greater of palette reach and the 98th percentile of interior reach. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint. Keep declared colours and repeated solid outlines, and carry deeper samples along connected blends so long hairs need no opaque core.
+
+In the outer eight pixels, compare the key channel with the mean of the others, reversing the sign for secondary keys. Even a weak tint can exceed the nearby coat’s median by six levels. Cap that allowance at the inside’s 99.5th percentile and unmix only the extra ground. Reduce coverage in the outer two pixels to keep deeper paint solid.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 

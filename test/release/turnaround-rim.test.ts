@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getPixel } from "../../src/image/raster.ts";
-import { figures, generate } from "../fixtures/turnaround-ground.ts";
+import { cut, hair, checkHair } from "../fixtures/coat.ts";
 
-test("a faint cream tint is removed only within four pixels and stays opaque", async () => {
-  const { view } = await generate(["#fff1d4"], (bg) =>
-    figures(bg, (x, y) => (x < 5 && y < 32 ? [230, 242, 191] : [255, 241, 212])),
-  );
-  const image = await view("front");
-  for (const x of [4, 7]) assert.deepEqual(getPixel(image, x, 30), [241, 241, 200, 255]);
-  assert.deepEqual(getPixel(image, 8, 30), [230, 242, 191, 255]);
+test("cream, brown and white hair stays within both excess tails at every scale", () => {
+  for (const scale of [0.5, 1, 2])
+    for (const ground of ["#00ff00", "#ff00ff"]) {
+      const { failed, image } = cut(hair(scale, ground), ground);
+      assert.deepEqual(failed, []);
+      checkHair(image, scale, ground);
+    }
 });

@@ -1,3 +1,4 @@
+import { chroma, coatDistances, coatEdge, colourId } from "./coat.ts";
 import { parseHex, type Raster } from "../image/raster.ts";
 import type { SlicedFigure } from "./types.ts";
 
@@ -17,12 +18,6 @@ export function pureKey(ground: string) {
   return keys.includes(ground.toUpperCase());
 }
 
-function chroma(data: ArrayLike<number>, i: number, key: number) {
-  const a = data[i + (key % 3)]!,
-    b = data[i + ((key + 1) % 3)]!,
-    c = data[i + ((key + 2) % 3)]!;
-  return key < 3 ? a - Math.max(b, c) : Math.min(b, c) - a;
-}
 export function liftKey({ data }: Raster) {
   let index = 1,
     limit = Infinity;
@@ -36,7 +31,10 @@ export function liftKey({ data }: Raster) {
     }
     if (!limit) break;
   }
-  return { colour: keys[index]!, index, limit, rgb: parseHex(keys[index]!) };
+  const own = new Set<number>();
+  for (let i = 0; i < data.length; i += 4)
+    if (settledAlpha(data[i + 3]!) === 255) own.add(colourId(data, i));
+  return { own, colour: keys[index]!, index, limit, rgb: parseHex(keys[index]!) };
 }
 
 function paletteReach(palette: string[], index: number) {
@@ -63,7 +61,7 @@ export function countPhotoPixels(choices: ReturnType<typeof turnaroundKeys>, { d
   }
 }
 
-export type PaintKey = Pick<ReturnType<typeof liftKey>, "index" | "limit" | "rgb"> & {
+export type PaintKey = Pick<ReturnType<typeof liftKey>, "own" | "index" | "limit" | "rgb"> & {
   minimum?: number;
 };
 
@@ -98,26 +96,36 @@ export function interiorKey(
   const limit = Math.max(value, paletteReach(palette, index));
   const span = chroma(background, 0, index) - limit;
   if (span <= 0) return undefined;
-  return { index, limit, rgb: background, minimum: span / 10 };
+  return {
+    own: new Set(palette.map((hex) => colourId(parseHex(hex), 0))),
+    index,
+    limit,
+    rgb: background,
+    minimum: span / 10,
+  };
 }
 
 // Test the original slice before strand extraction changes colour or alpha.
 // A flat opening in the ground itself is outside the slice mask.
-export function broadSpill({ crop: { width, data }, mask }: SlicedFigure, key: PaintKey) {
+export function broadSpill(
+  { crop: { width, data }, mask }: SlicedFigure,
+  key: PaintKey,
+  size: number,
+) {
   const heights = new Uint32Array(width);
   let run = 0;
   for (let p = 0; p < mask.length; p++) {
     const x = p % width;
     if (!x) run = 0;
     heights[x] = mask[p] && spills(data, p, key) ? heights[x]! + 1 : 0;
-    run = heights[x]! >= 8 ? run + 1 : 0;
-    if (run < 8) continue;
+    run = heights[x]! >= size ? run + 1 : 0;
+    if (run < size) continue;
     let flat = true;
     for (let c = 0; c < 3 && flat; c++) {
       let low = 255,
         high = 0;
-      for (let dy = 0; dy < 8 && flat; dy++) {
-        for (let dx = 0; dx < 8; dx++) {
+      for (let dy = 0; dy < size && flat; dy++) {
+        for (let dx = 0; dx < size; dx++) {
           const value = data[4 * (p - dy * width - dx) + c]!;
           low = Math.min(low, value);
           high = Math.max(high, value);
@@ -140,49 +148,51 @@ function continuousCast(
   p: number,
   index: number,
   minimum: number,
+  radius: number,
 ) {
   const x = p % width,
     y = Math.floor(p / width);
-  if (x < 3 || y < 3 || x >= width - 3 || y >= height - 3) return false;
+  if (x < radius || y < radius || x >= width - radius || y >= height - radius) return false;
   let support = 0;
-  for (let dy = -3; dy <= 3; dy++) {
-    for (let dx = -3; dx <= 3; dx++) {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
       const i = 4 * (p + dy * width + dx);
       if (settledAlpha(data[i + 3]!) !== 255) return false;
-      if ((Math.abs(dx) === 3 || Math.abs(dy) === 3) && chroma(data, i, index) >= minimum)
+      if ((Math.abs(dx) === radius || Math.abs(dy) === radius) && chroma(data, i, index) >= minimum)
         support++;
     }
   }
-  return support >= 12;
+  return support >= 4 * radius;
 }
 
 // Matte extraction can leave key islands inside solid paint. Native alpha
 // can also arrive with key already mixed into the edge RGB.
-export function despill(paint: Raster, key: PaintKey, rim?: Uint8Array) {
+export function despill(paint: Raster, key: PaintKey, distances = coatDistances(paint)) {
   const { index, limit, rgb } = key;
   const span = chroma(rgb, 0, index) - limit;
   const { data } = paint;
+  for (let i = 3; i < data.length; i += 4) data[i] = settledAlpha(data[i]!);
+  const edge = coatEdge(paint, key, distances);
   // Classify against the unchanged neighbourhood before unmixing any pixels.
   const cast = new Uint8Array(data.length / 4);
   for (let i = 0; i < data.length; i += 4) {
-    if (settledAlpha(data[i + 3]!) !== 255) continue;
+    if (edge[i / 4] || data[i + 3] !== 255) continue;
     const value = chroma(data, i, index);
     const excess = value - limit;
     if (
       excess > 0 &&
       excess <= 50 &&
       excess < 0.9 * span &&
-      continuousCast(paint, i / 4, index, Math.max(limit + 1, value - 5))
+      continuousCast(paint, i / 4, index, Math.max(limit + 1, value - 5), distances.cast)
     )
       cast[i / 4] = 1;
   }
   for (let i = 0; i < data.length; i += 4) {
-    const alpha = settledAlpha(data[i + 3]!);
-    data[i + 3] = alpha;
-    if (!alpha) continue;
+    const alpha = data[i + 3]!;
+    if (!alpha || edge[i / 4]) continue;
     const excess = chroma(data, i, index) - limit;
     const solid = alpha === 255 && excess < (key.minimum ?? 1);
-    if (excess <= 0 || (solid ? !rim?.[i / 4] : cast[i / 4])) continue;
+    if (excess <= 0 || solid || cast[i / 4]) continue;
     const spill = excess / span;
     if (spill >= 0.9) {
       data[i + 3] = 0;
@@ -195,6 +205,6 @@ export function despill(paint: Raster, key: PaintKey, rim?: Uint8Array) {
         Math.min(255, Math.round((data[i + c]! - spill * ground) / (1 - spill))),
       );
     }
-    if (!solid) data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));
+    data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));
   }
 }

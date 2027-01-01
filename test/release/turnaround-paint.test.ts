@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getPixel, parseHex } from "../../src/image/raster.ts";
+import { cut, picture, sheet } from "../fixtures/coat.ts";
 import { figures, generate, requested } from "../fixtures/turnaround-ground.ts";
 
 test("declared outlines, thin legs and cream on white retain every solid pixel", async () => {
@@ -48,8 +49,8 @@ test("a four-pixel declared blue outline sets a floor on a blue key", async () =
     ["#646464", "#323296", "#ff0000", "#00ff00", "#ff00ff", "#00ffff", "#ffff00"],
     (bg) => {
       assert.deepEqual(bg, [0, 0, 255]);
-      return figures(bg, (x, y) =>
-        Math.min(x, y, 55 - x, 55 - y) < 4 ? [50, 50, 150] : [100, 100, 100],
+      return sheet(bg, (x, y) =>
+        Math.min(x, y, 899 - x, 599 - y) < 4 ? [50, 50, 150] : [100, 100, 100],
       );
     },
   );
@@ -67,7 +68,7 @@ test("only flat eight-pixel squares beyond the allowance refuse a named view", a
     [26, 8, 25],
   ] as const) {
     const { candidate, view } = await generate(["#ffffff"], (bg) =>
-      figures(bg, (x, y) =>
+      sheet(bg, (x, y) =>
         x < width && y >= 20 && y < 28
           ? [100, 100 + excess, x === 0 ? 100 - spread : 100]
           : [255, 255, 255],
@@ -79,4 +80,15 @@ test("only flat eight-pixel squares beyond the allowance refuse a named view", a
     if (!passed || excess === 25)
       assert.deepEqual(getPixel(await view("front"), 9, 26), [100, 100 + excess, 100, 255]);
   }
+});
+
+test("faint cream tint stops changing just beyond the scaled rim", () => {
+  const tint = [230, 242, 191] as const;
+  const { image, failed } = cut(
+    picture(2, "#00ff00", (x, y) => (x < 17 && y < 100 ? tint : [255, 241, 212])),
+    "#00ff00",
+  );
+  assert.deepEqual(failed, []);
+  assert.deepEqual(getPixel(image, 19, 50), [255, 241, 212, 255]);
+  assert.deepEqual(getPixel(image, 20, 50), [...tint, 255]);
 });
