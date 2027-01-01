@@ -5,8 +5,10 @@ import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { decodeAs } from "../image/decode.ts";
-import { buildLayers, type Thing } from "../image/layers.ts";
+import { buildLayers, liftGroups, lift, type Thing, type Cutout } from "../image/layers.ts";
 import { parseHex, type Raster } from "../image/raster.ts";
+import { resampleTo } from "../image/resample.ts";
+import { imageForecastUsd, languageImageSettings } from "../image-model.ts";
 import { sourceRecord } from "../image/region.ts";
 import { imagePricingForecastUsd, requestedOutput } from "../image-output.ts";
 import { loadProfile, readJson } from "../inputs.ts";
@@ -21,7 +23,7 @@ import { modelEditSourceType, readRasterSourceType } from "../metadata.ts";
 import { parseOrigin } from "../origin.ts";
 import { checkLayout } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { loadReference } from "../request.ts";
+import { loadReference, plainLayout } from "../request.ts";
 import { visionForecastUsd } from "../routes.ts";
 import { currentPromptPolicy } from "../runs/journal.ts";
 import {
@@ -50,7 +52,7 @@ interface Args {
   dryRun?: boolean;
 }
 
-const maxOutputTokens = 4096;
+const maxOutputTokens = 16384;
 const coordinate = z.int().nonnegative();
 const inventory = z.strictObject({
   things: z
@@ -92,7 +94,34 @@ function checked(input: unknown, { width, height }: Raster): Thing[] {
 
 // A proposal is a draft. Preserve even an unusable answer for correction
 // without another paid call. Only --things must pass checked().
-function proposalFrom(text: string) {
+function proposalFrom(text: string, { width, height }: Raster) {
+  const fraction = z.number().min(0).max(1);
+  const box = z.looseObject({
+    x: fraction,
+    y: fraction,
+    width: fraction,
+    height: fraction,
+    groundY: fraction.optional(),
+  });
+  function pixels(value: unknown) {
+    const parsed = box.safeParse(value);
+    if (!parsed.success) throw new Error("Invalid normalized box");
+    const t = parsed.data;
+    const x = Math.min(width - 1, Math.round(t.x * width)),
+      y = Math.min(height - 1, Math.round(t.y * height));
+    const w = Math.max(1, Math.min(width - x, Math.round(t.width * width)));
+    const h = Math.max(1, Math.min(height - y, Math.round(t.height * height)));
+    return {
+      ...t,
+      x,
+      y,
+      width: w,
+      height: h,
+      ...(t.groundY !== undefined && {
+        groundY: Math.max(y, Math.min(y + h, Math.round(t.groundY * height))),
+      }),
+    };
+  }
   for (const [open, close] of [
     ["{", "}"],
     ["[", "]"],
@@ -102,9 +131,9 @@ function proposalFrom(text: string) {
     if (start < 0 || end <= start) continue;
     try {
       const value: unknown = JSON.parse(text.slice(start, end + 1));
-      if (Array.isArray(value)) return { things: value };
+      if (Array.isArray(value)) return { things: value.map(pixels) };
       if (value && typeof value === "object" && "things" in value && Array.isArray(value.things))
-        return { things: value.things };
+        return { things: value.things.map(pixels) };
     } catch {
       // Try a bare array before falling back to the raw reply.
     }
@@ -166,28 +195,22 @@ async function prepare(args: Args, ctx: RunContext) {
       : checked((await readJson<unknown>(args.things)).value, frame);
   const size = width + "x" + height;
   const key = things ? keyFor(frame, things) : "";
-  const shared =
-    "Keep the entire " +
-    size +
-    " canvas, camera, exact pixel positions, edges, colours and scale. No text or labels. Listed objects with pixel boxes from top left: " +
-    JSON.stringify(things);
+  const groups = things ? liftGroups(things) : [];
+  const shared = (list: Thing[]) =>
+    `Keep the entire ${size} canvas, camera, exact pixel positions, edges, colours and scale. No text or labels. Listed objects with pixel boxes from top left: ${JSON.stringify(list)}`;
   const prompts = things
     ? [
         "Remove only the listed objects and their cast shadows. Fill behind them naturally. Leave all other pixels untouched. " +
-          shared,
-        "Keep only the listed objects exactly as seen, including clipped edges. Replace everything else, including cast shadows, with solid flat " +
-          key +
-          ". No outline. " +
-          shared,
+          shared(things),
+        ...groups.map(
+          (group) =>
+            `Keep only the listed objects whole. Paint in parts hidden by other objects, preserving visible details and clipping at the frame. Replace everything else, including cast shadows, with solid flat ${key}. No outline. ${shared(group)}`,
+        ),
       ]
     : [
-        `Identify up to 32 distinct movable foreground objects in this ${size} scene. Return only JSON {"things":[{"name":"left lamp","x":10,"y":20,"width":50,"height":100,"grounded":true,"groundY":119}]}. Give unique descriptive names, back to front. Use integer pixel boxes from top left, inside the frame with a small margin, excluding shadows. grounded means standing on the ground. groundY is the absolute foot line in pixels. Omit it if unsure.`,
+        `Identify up to 32 whole things a person could walk behind or in front of in this scene, such as a lamp including its post and foot, a well or a cart. Exclude small goods on shelves or in windows. Return only JSON {"things":[{"name":"left lamp","x":0.1,"y":0.2,"width":0.05,"height":0.4,"grounded":true,"groundY":0.59}]}. Give unique descriptive names, back to front. Use decimals from 0 to 1 measured from top left: x and width as fractions of picture width, y, height and groundY as fractions of picture height. Box the whole object including hidden parts with a small margin inside the frame, excluding shadows. grounded means standing on the ground. groundY is the absolute foot line. Omit it if unsure.`,
       ];
-  if (things) {
-    checkLayout(profile.value, spec, "ai-generated");
-    if (edit.imageModel || edit.size !== size)
-      throw new InputError("Choose an exact-pixel edit route with size " + size + " in settings");
-  }
+  if (things) checkLayout(profile.value, spec, "ai-generated");
   const jobs = prompts.map((prompt) => {
     const bytes = Buffer.byteLength(prompt);
     if (!things)
@@ -198,7 +221,23 @@ async function prepare(args: Args, ctx: RunContext) {
           vision.estimatedCostUsd,
       };
     const job = jobOf("edit", edit);
-    if (edit.imagePricing)
+    if (edit.imageModel) {
+      const sent = languageImageSettings(
+        edit.model,
+        edit.imageModel,
+        edit.size,
+        edit.providerOptions,
+        edit.inputShaped ? frame : undefined,
+      );
+      if ("refused" in sent) throw new InputError(sent.refused);
+      job.estimatedCostUsd = imageForecastUsd(edit.imageModel, {
+        promptBytes: Buffer.byteLength(
+          [...plainLayout(prompt, [reference]).labels, prompt].join("\n"),
+        ),
+        references: 1,
+        ...(sent.settings.imageSize && { imageSize: sent.settings.imageSize }),
+      });
+    } else if (edit.imagePricing)
       job.estimatedCostUsd = Math.min(
         edit.estimatedCostUsd,
         imagePricingForecastUsd(edit.imagePricing, {
@@ -231,6 +270,7 @@ async function prepare(args: Args, ctx: RunContext) {
     origin,
     frame,
     spec,
+    groups,
     prompts,
     things,
     key,
@@ -244,7 +284,7 @@ export const layerSceneCommand = defineCommand<Args>({
   summary:
     "Propose objects in an approved scene or lift a reviewed list into one pickable set of layers",
   details:
-    "Omit --things for one vision proposal. Supply the edited JSON for two exact-size edits. Review the reconstruction before pick --batch.",
+    "Omit --things for one vision proposal. Supply the edited JSON for a background edit and one lift per non-overlapping group. Review the reconstruction before pick --batch.",
   input: {
     type: "object",
     properties: {
@@ -279,6 +319,7 @@ export const layerSceneCommand = defineCommand<Args>({
       origin,
       frame,
       spec,
+      groups,
       prompts,
       things,
       key,
@@ -288,7 +329,7 @@ export const layerSceneCommand = defineCommand<Args>({
       return refusal("plan_changed", "Scene inputs changed after confirmation", {}, "");
     const ledger = spendLedger(ctx, args.workItem);
     const action = things
-      ? "Two edits to separate scene layers"
+      ? prompts.length + " edits to separate scene layers"
       : "One vision call to propose objects";
     if (args.dryRun) return dryRunOutcome(work, formatWork(action, work), ledger, { action });
     const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
@@ -325,11 +366,12 @@ export const layerSceneCommand = defineCommand<Args>({
     if (!things) {
       const text = await caller.vision("vision", prompts[0]!, [reference], {
         json: true,
+        requireComplete: true,
         maxOutputTokens,
       });
       const proposal = join(runDir, "things.json");
       await writeFile(proposal + ".provenance.json", JSON.stringify(provenance(), null, 2));
-      const list = proposalFrom(text);
+      const list = proposalFrom(text, frame);
       await writeFile(proposal, JSON.stringify(list, null, 2) + "\n");
       return {
         exitCode: 0,
@@ -342,19 +384,34 @@ export const layerSceneCommand = defineCommand<Args>({
         "edit",
         prompts[index]!,
         [reference],
-        Number.parseInt(work.digest.slice(index * 8, index * 8 + 8), 16),
+        Number.parseInt(sha256Hex(work.digest + ":" + index).slice(0, 8), 16),
         { opaque: true },
       );
       const result = await decodeAs(image.bytes, image.mediaType, "scene edit");
-      if (result.width !== frame.width || result.height !== frame.height)
-        throw new InputError("Edit changed the canvas size");
-      return result;
+      if (result.width * frame.height !== frame.width * result.height)
+        throw new InputError(
+          `Scene edit ${index + 1} changed aspect ratio from ${frame.width}x${frame.height} to ${result.width}x${result.height}`,
+        );
+      if (index === 0)
+        for (let i = 3; i < result.data.length; i += 4)
+          if (result.data[i] !== 255) throw new InputError("Background edit must be opaque");
+      if (result.width === frame.width) return result;
+      const scaled = resampleTo(
+        result,
+        frame.width / result.width,
+        { x: 0, y: 0 },
+        frame,
+        "antialiased",
+      );
+      // The resampler treats taps beyond the canvas as transparent.
+      if (index === 0) for (let i = 3; i < scaled.data.length; i += 4) scaled.data[i] = 255;
+      return scaled;
     }
-    const background = await edit(0);
-    for (let i = 3; i < background.data.length; i += 4)
-      if (background.data[i] !== 255) throw new InputError("Background edit must be opaque");
-    const keyed = await edit(1);
-    const result = buildLayers(frame, background, keyed, key, things);
+    const plate = await edit(0);
+    const cuts = new Map<Thing, Cutout>();
+    for (const [index, group] of groups.entries()) lift(await edit(index + 1), group, key, cuts);
+    const result = buildLayers(frame, plate, cuts, things);
+    const { background } = result;
     const record = provenance();
     const review = await reviewLayers(runDir, frame, background, result, record);
     const fields = { runDir, review, metrics: result.metrics, spentUsd: budget.spentUsd };

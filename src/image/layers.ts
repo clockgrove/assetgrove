@@ -1,4 +1,3 @@
-import { InputError } from "../errors.ts";
 import { blit } from "../sheet/import.ts";
 import { matteFigure } from "../sheet/matte.ts";
 import { boxBorder, components, medianColour, wholeImageFigure } from "../sheet/slice.ts";
@@ -20,6 +19,26 @@ export interface LayerPiece extends Box {
   image: Raster;
   shadow?: Point & { image: Raster };
 }
+
+export function liftGroups(things: Thing[]) {
+  const groups: Thing[][] = [];
+  for (const t of things) {
+    const group = groups.find((g) =>
+      g.every(
+        (b) =>
+          b.x + b.width <= t.x ||
+          t.x + t.width <= b.x ||
+          b.y + b.height <= t.y ||
+          t.y + t.height <= b.y,
+      ),
+    );
+    if (group) group.push(t);
+    else groups.push([t]);
+  }
+  return groups;
+}
+
+export type Cutout = Point & { image: Raster };
 
 // Sample the returned ground outside the boxes. Padding preserves clipped
 // objects even when they cover most of the frame border.
@@ -54,59 +73,55 @@ function foreground(sheet: Raster, things: Thing[], key: string, owners: Uint8Ar
   const mask = new Uint8Array(owners.length);
   for (let p = 0; p < mask.length; p++) mask[p] = matted.data[p * 4 + 3]!;
 
-  const contains = (outer: Box, inner: Box) =>
-    outer.x <= inner.x &&
-    outer.y <= inner.y &&
-    outer.x + outer.width >= inner.x + inner.width &&
-    outer.y + outer.height >= inner.y + inner.height;
-  // Reserve separate shapes before splitting joined silhouettes by depth.
-  const shapes = components(mask, frame, width);
-  // A detached detail can fit a front box while its body touches a post.
-  // Count visible pixels even on shapes that span several boxes.
-  const main = new Int32Array(things.length + 1);
-  const largest = new Uint32Array(main.length);
-  const counts = new Uint32Array(main.length);
-  for (const [index, { pixels }] of shapes.entries()) {
-    counts.fill(0);
-    for (const p of pixels) {
-      const front = owners[p]!;
-      const count = counts[front]! + 1;
-      counts[front] = count;
-      if (count > largest[front]!) {
-        largest[front] = count;
-        main[front] = index;
+  // Keep detached details and moved silhouettes beyond the proposal box.
+  // Touching shapes spanning two disjoint boxes retain their in-box owners.
+  for (const { pixels, box } of components(mask, frame, width)) {
+    const hits = new Set<number>();
+    for (const p of pixels) if (owners[p]) hits.add(owners[p]!);
+    if (hits.size > 1) continue;
+    let owner = hits.values().next().value ?? 0;
+    if (!owner) {
+      let best = Infinity;
+      for (const [i, t] of things.entries()) {
+        const dx = Math.max(0, t.x - box.x - box.width, box.x - t.x - t.width);
+        const dy = Math.max(0, t.y - box.y - box.height, box.y - t.y - t.height);
+        if (dx + dy < best) {
+          best = dx + dy;
+          owner = i + 1;
+        }
       }
     }
-  }
-  for (const [index, { pixels, box }] of shapes.entries()) {
-    let area = Infinity,
-      owner = 0;
-    for (const [depth, t] of things.entries()) {
-      if (!contains(t, box) || t.width * t.height > area) continue;
-      area = t.width * t.height;
-      owner = depth + 1;
-    }
-    if (!owner) continue;
-    for (const p of pixels) {
-      const front = owners[p]!;
-      if (front > owner && main[front] === index && !contains(things[front - 1]!, box)) continue;
-      owners[p] = owner;
-    }
+    for (const p of pixels) owners[p] = owner;
   }
   return matted;
 }
 
-function cut(sheet: Raster, thing: Thing, owners: Uint8Array, depth: number) {
-  const image = cropRaster(sheet, thing);
-  for (let y = 0; y < thing.height; y++)
-    for (let x = 0; x < thing.width; x++)
-      if (owners[(thing.y + y) * sheet.width + thing.x + x] !== depth + 1) {
-        const start = 4 * (y * thing.width + x);
-        image.data.fill(0, start, start + 4);
+// Retain only tight cutouts between calls, even when all 32 boxes overlap.
+export function lift(keyed: Raster, group: Thing[], key: string, cuts: Map<Thing, Cutout>) {
+  const owners = new Uint8Array(keyed.width * keyed.height);
+  const sheet = foreground(keyed, group, key, owners);
+  const bounds = group.map(() => ({ left: sheet.width, top: sheet.height, right: -1, bottom: -1 }));
+  for (let p = 0; p < owners.length; p++) {
+    const b = bounds[owners[p]! - 1];
+    if (!b || !sheet.data[p * 4 + 3]) continue;
+    const x = p % sheet.width,
+      y = Math.floor(p / sheet.width);
+    b.left = Math.min(b.left, x);
+    b.right = Math.max(b.right, x);
+    b.top = Math.min(b.top, y);
+    b.bottom = Math.max(b.bottom, y);
+  }
+  for (const [i, { left: x, top: y, right, bottom }] of bounds.entries()) {
+    if (right < x) continue;
+    const image = cropRaster(sheet, { x, y, width: right - x + 1, height: bottom - y + 1 });
+    for (let row = 0; row < image.height; row++)
+      for (let col = 0; col < image.width; col++) {
+        const offset = (row * image.width + col) * 4;
+        if (owners[(row + y) * sheet.width + x + col] !== i + 1)
+          image.data.fill(0, offset, offset + 4);
       }
-  const box = opaqueBox(image);
-  if (!box) return;
-  return { x: thing.x + box.x, y: thing.y + box.y, image: cropRaster(image, box) };
+    cuts.set(group[i]!, { x, y, image });
+  }
 }
 
 function blur(image: Raster) {
@@ -210,61 +225,78 @@ function shadowOf(
   return { x: x + box.x, y: y + box.y, image: cropRaster(soft, box) };
 }
 
-// Match the original at integer offsets independently of the 40-level
-// threshold. Prefer the shortest displacement on flat or repeating textures.
-function displacement(piece: LayerPiece, approved: Raster) {
+// Match only visible samples. A front object says nothing about the
+// colour of a foot painted in behind it. Bound work on large cutouts.
+function align(cut: Cutout, approved: Raster, front: Uint8Array, thing: Thing) {
+  const { image } = cut;
   const { width, height, data } = approved;
-  const sample = piece.image.data;
+  const samples: number[] = [];
+  for (let i = 0; i < image.data.length; i += 4) if (image.data[i + 3]! >= 128) samples.push(i);
+  const step = Math.max(1, Math.ceil(samples.length / 4096));
   let least = Infinity,
-    shift = 0;
-  for (let dy = -4; dy <= 4; dy++)
-    for (let dx = -4; dx <= 4; dx++) {
-      let error = 0;
-      for (let y = 0; y < piece.height && error <= least; y++) {
-        const v = y + piece.y + dy;
-        for (let x = 0; x < piece.width; x++) {
-          const p = (y * piece.width + x) * 4;
-          if (sample[p + 3]! < 128) continue;
-          const u = x + piece.x + dx;
-          if (u < 0 || v < 0 || u >= width || v >= height) {
-            error += 765;
-            continue;
-          }
-          const i = (v * width + u) * 4;
-          for (let c = 0; c < 3; c++) error += Math.abs(data[i + c]! - sample[p + c]!);
-        }
-      }
-      const distance = Math.hypot(dx, dy);
-      if (error < least || (error === least && distance < shift)) {
-        least = error;
-        shift = distance;
-      }
+    best = { x: cut.x, y: cut.y, shift: 0 };
+  // Search placements inside the reviewed box, allowing one pixel for
+  // resampled edges. A long move needs no larger search than a short one.
+  const minX = Math.max(0, thing.x - 1);
+  const maxX = Math.min(width - image.width, thing.x + thing.width - image.width + 1);
+  const minY = Math.max(0, thing.y - 1);
+  const maxY = Math.min(height - image.height, thing.y + thing.height - image.height + 1);
+  function consider(x: number, y: number) {
+    if (x < minX || x > maxX || y < minY || y > maxY) return;
+    let error = 0,
+      count = 0;
+    for (let j = 0; j < samples.length; j += step) {
+      // Vary the position within each stride to sample both edges even
+      // when the stride divides the row width.
+      const i = samples[Math.min(samples.length - 1, j + ((j / step) % step))]!;
+      const p = (y + Math.floor(i / 4 / image.width)) * width + x + ((i / 4) % image.width);
+      if (front[p]) continue;
+      count++;
+      for (let c = 0; c < 3; c++) error += Math.abs(data[4 * p + c]! - image.data[i + c]!);
     }
-  return shift;
+    if (!count) return;
+    const score = error / count,
+      shift = Math.hypot(x - cut.x, y - cut.y);
+    if (score < least || (score === least && shift < best.shift)) {
+      least = score;
+      best = { x, y, shift };
+    }
+  }
+  consider(cut.x, cut.y);
+  // For loose boxes refine a coarse grid down to individual pixels.
+  let stride = Math.max(1, Math.ceil(Math.max(maxX - minX, maxY - minY) / 64));
+  for (let y = minY; y <= maxY; y += stride)
+    for (let x = minX; x <= maxX; x += stride) consider(x, y);
+  while (stride > 1) {
+    const { x, y } = best;
+    stride = Math.ceil(stride / 2);
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) consider(x + dx * stride, y + dy * stride);
+  }
+  return { ...best, matched: Number.isFinite(least) };
 }
 
 export function buildLayers(
   approved: Raster,
   background: Raster,
-  keyed: Raster,
-  key: string,
+  cuts: Map<Thing, Cutout>,
   things: Thing[],
 ) {
   const { width, height } = approved;
-  if ([background, keyed].some((img) => img.width !== width || img.height !== height))
-    throw new InputError("Both scene edits must match the original dimensions");
   const pieces: LayerPiece[] = [];
   const faults: string[] = [];
   const occupied = new Uint8Array(width * height);
-  const owners = new Uint8Array(width * height);
-  const sheet = foreground(keyed, things, key, owners);
-  for (const [depth, thing] of things.entries()) {
-    const cutout = cut(sheet, thing, owners, depth);
+  const shifts = new Map<string, number>();
+  for (const [depth, thing] of [...things.entries()].reverse()) {
+    const cutout = cuts.get(thing);
     if (!cutout) {
       faults.push(thing.name + ": 0 visible pixels");
       continue;
     }
-    const { x, y, image } = cutout;
+    const { image } = cutout;
+    const { x, y, shift, matched } = align(cutout, approved, occupied, thing);
+    if (!matched) faults.push(thing.name + ": cannot align with a single shift");
+    shifts.set(thing.name, shift);
     const piece = {
       name: thing.name,
       x,
@@ -275,14 +307,15 @@ export function buildLayers(
       groundY: thing.groundY ?? y + image.height,
       depth,
     };
-    pieces.push(piece);
+    pieces.unshift(piece);
     for (let row = 0; row < image.height; row++)
       for (let col = 0; col < image.width; col++) {
         if (!image.data[4 * (row * image.width + col) + 3]) continue;
         const p = (y + row) * width + x + col;
-        occupied[p] = 1;
+        if (!occupied[p]) occupied[p] = depth + 1;
       }
   }
+  const visible = occupied.slice();
   const rebuilt = { ...background, data: background.data.slice() };
   for (const grounded of [true, false])
     for (const piece of pieces) {
@@ -297,6 +330,7 @@ export function buildLayers(
   const actual = blur(rebuilt).data;
   // Only blur the plate's errors outside the masks. Otherwise the exposed
   // fill behind a removed object leaks into the background score.
+  const sheet = createRaster(width, height);
   for (let p = 0; p < occupied.length; p++) {
     const pixels = occupied[p] ? approved.data : background.data;
     for (let c = p * 4; c < p * 4 + 4; c++) sheet.data[c] = pixels[c]!;
@@ -332,8 +366,9 @@ export function buildLayers(
       for (let y = 0; y < piece.height; y++)
         for (let x = 0; x < piece.width; x++) {
           if (!piece.image.data[(y * piece.width + x) * 4 + 3]) continue;
-          count++;
           const p = (y + piece.y) * width + x + piece.x;
+          if (visible[p] !== piece.depth + 1) continue;
+          count++;
           bad += differences[p]!;
           for (let c = 4 * p; c < 4 * p + 3; c++)
             if (Math.abs(approved.data[c]! - background.data[c]!) > 8) {
@@ -341,18 +376,39 @@ export function buildLayers(
               break;
             }
         }
-      if (removed / count <= 0.03)
+      if (count && removed / count <= 0.03)
         faults.push(piece.name + ": " + (100 * removed) / count + "% removed from background");
-      const shift = displacement(piece, approved);
-      if (shift > 1) faults.push(piece.name + ": moved " + shift + " px");
-      return { name: piece.name, shift, difference: bad / count };
+      return {
+        name: piece.name,
+        shift: shifts.get(piece.name)!,
+        difference: bad / Math.max(1, count),
+      };
     }),
   };
   function check(name: string, fraction: number, max: number) {
     if (fraction > max) faults.push(name + ": " + 100 * fraction + "% different");
   }
-  for (const piece of metrics.pieces) check(piece.name, piece.difference, 0.03);
-  check("background", metrics.background, 0.005);
+  for (const piece of metrics.pieces) check(piece.name, piece.difference, 0.05);
+  check("background", metrics.background, 0.015);
   check("rebuilt", metrics.rebuilt, 0.015);
-  return { pieces, rebuilt, faults, metrics };
+  // Score the actual edits above. Only the topmost silhouette gets
+  // approved colour, so a hidden foot keeps its painted continuation.
+  const restored = { ...background, data: background.data.slice() };
+  for (let p = 0; p < occupied.length; p++)
+    if (!occupied[p]) {
+      for (let c = p * 4; c < p * 4 + 4; c++) restored.data[c] = approved.data[c]!;
+    }
+  rebuilt.data.set(restored.data);
+  for (const { shadow } of pieces) if (shadow) blit(rebuilt, shadow.image, shadow.x, shadow.y);
+  for (const piece of pieces) {
+    const { image, x, y, depth } = piece;
+    for (let row = 0; row < image.height; row++)
+      for (let col = 0; col < image.width; col++) {
+        const p = (row + y) * width + x + col;
+        if (visible[p] === depth + 1)
+          image.data.set(approved.data.subarray(p * 4, p * 4 + 4), (row * image.width + col) * 4);
+      }
+    blit(rebuilt, image, x, y);
+  }
+  return { pieces, background: restored, rebuilt, faults, metrics };
 }

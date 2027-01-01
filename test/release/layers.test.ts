@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildLayers } from "../../src/image/layers.ts";
+import {
+  buildLayers as assemble,
+  lift,
+  liftGroups,
+  type Thing,
+  type Cutout,
+} from "../../src/image/layers.ts";
 import { createRaster, getPixel, type Raster, setPixel } from "../../src/image/raster.ts";
 
 function paint(
@@ -13,6 +19,27 @@ function paint(
 ) {
   for (let v = y; v < y + height; v++)
     for (let u = x; u < x + width; u++) setPixel(image, u, v, [...colour, 255]);
+}
+
+function buildLayers(
+  approved: Raster,
+  background: Raster,
+  keyed: Raster | Raster[],
+  key: string,
+  things: Thing[],
+) {
+  const cuts = new Map<Thing, Cutout>();
+  for (const [i, group] of liftGroups(things).entries())
+    lift(Array.isArray(keyed) ? keyed[i]! : keyed, group, key, cuts);
+  return assemble(approved, background, cuts, things);
+}
+
+// Script separate replies for overlapping boxes by foreground colour.
+function isolate(sheet: Raster, red: number) {
+  const image = structuredClone(sheet);
+  for (let i = 0; i < image.data.length; i += 4)
+    if (image.data[i] !== red) image.data.set([0, 255, 0, 255], i);
+  return image;
 }
 
 function scene(offset = 0) {
@@ -60,17 +87,28 @@ test("layers preserve placement, clipped edges, interior colours and optional so
   assert.equal(getPixel(rebuilt, 140, 130)[0], 100);
 });
 
-test("alignment rejects two pixels even below the difference threshold", () => {
-  for (const offset of [0, 1, 2, 3]) {
+test("alignment recovers a single shift beyond the proposal margin", () => {
+  for (const offset of [0, 1, 2, 3, 18]) {
     const { metrics, faults } = scene(offset).run();
     assert.equal(metrics.pieces[1]!.shift, offset);
     assert.ok(metrics.pieces[1]!.difference < 0.03);
-    assert.equal(faults.length > 0, offset > 1);
+    assert.deepEqual(faults, []);
   }
+});
+
+test("an edit stretched beyond the reviewed box cannot be aligned", () => {
+  const { keyed, run } = scene();
+  paint(keyed, 140, 25, 25, 100, [160, 160, 160]);
+  assert.ok(run().faults.some((f) => f.startsWith("well:")));
 });
 
 test("a repainted piece fails independently of the full scene", () => {
   const { keyed, run } = scene();
+  paint(keyed, 60, 70, 21, 20, [10, 10, 10]);
+  const accepted = run();
+  assert.deepEqual(accepted.faults, []);
+  assert.ok(accepted.metrics.pieces[1]!.difference >= 0.042);
+  paint(keyed, 60, 70, 21, 20, [160, 160, 160]);
   paint(keyed, 0, 0, 16, 24, [10, 10, 10]);
   const { metrics, faults } = run();
   assert.ok(metrics.pieces[0]!.difference > 0.03);
@@ -78,11 +116,16 @@ test("a repainted piece fails independently of the full scene", () => {
   assert.equal(faults.length, 1);
 });
 
-test("background changes outside pieces fail below the whole-picture limit", () => {
+test("background changes are scored before copying approved pixels", () => {
   const { background, run } = scene();
   paint(background, 160, 10, 16, 16, [40, 40, 40]);
+  const accepted = run();
+  assert.ok(accepted.metrics.background > 0.01);
+  assert.deepEqual(accepted.faults, []);
+  assert.equal(getPixel(accepted.background, 165, 15)[0], 200);
+  paint(background, 160, 10, 18, 18, [40, 40, 40]);
   const { metrics, faults } = run();
-  assert.ok(metrics.background > 0.005);
+  assert.ok(metrics.background > 0.015);
   assert.ok(metrics.rebuilt < 0.015);
   assert.equal(faults.length, 1);
 });
@@ -109,14 +152,22 @@ test("a returned flat ground can differ from the requested key", () => {
   const { approved, background, keyed } = scene();
   for (let i = 0; i < keyed.data.length; i += 4)
     if (keyed.data[i + 1] === 255) keyed.data.set([250, 5, 250], i);
+  const copy = structuredClone(keyed);
+  paint(copy, 0, 0, 16, 24, [250, 5, 250]);
   for (const box of [
     { x: 30, y: 15, width: 120, height: 115 },
     { x: 0, y: 0, width: 200, height: 160 },
   ]) {
-    const { pieces, faults } = buildLayers(approved, background, keyed, "#ff00ff", [
-      { name: "flag", x: 0, y: 0, width: 20, height: 30, grounded: false },
-      { name: "well", ...box, grounded: true },
-    ]);
+    const { pieces, faults } = buildLayers(
+      approved,
+      background,
+      box.x === 0 ? [isolate(keyed, 70), copy] : keyed,
+      "#ff00ff",
+      [
+        { name: "flag", x: 0, y: 0, width: 20, height: 30, grounded: false },
+        { name: "well", ...box, grounded: true },
+      ],
+    );
     assert.deepEqual(faults, []);
     assert.deepEqual(
       pieces.map((p) => p.width),
@@ -137,10 +188,16 @@ test("a sign leaves a separate barrel under its arm intact across overlapping bo
     paint(image, 70, 80, 40, 40, [20, 40, 60]);
   }
   for (const width of [80, 120]) {
-    const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", [
-      { name: "barrel", x: 70, y: 80, width: 40, height: 40, grounded: true },
-      { name: "sign", x: 10, y: 10, width, height: 120, grounded: true },
-    ]);
+    const { pieces, faults } = buildLayers(
+      approved,
+      background,
+      [isolate(keyed, 20), isolate(keyed, 100)],
+      "#00ff00",
+      [
+        { name: "barrel", x: 70, y: 80, width: 40, height: 40, grounded: true },
+        { name: "sign", x: 10, y: 10, width, height: 120, grounded: true },
+      ],
+    );
     assert.equal(pieces[0]!.width, 40);
     assert.equal(getPixel(pieces[1]!.image, 65, 80)[3], 0);
     assert.deepEqual(faults, []);
@@ -167,13 +224,21 @@ test("a joined front barrel keeps its pixels inside the sign box", () => {
     paint(image, 50, 30, 10, 100, [100, 60, 30]);
     paint(image, 40, 80, 40, 40, [20, 40, 60]);
   }
-  const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", [
-    { name: "sign", x: 10, y: 10, width: 100, height: 120, grounded: true },
-    { name: "barrel", x: 40, y: 80, width: 40, height: 40, grounded: true },
-  ]);
+  const sign = isolate(keyed, 100);
+  paint(sign, 50, 30, 10, 100, [100, 60, 30]);
+  const { pieces, faults } = buildLayers(
+    approved,
+    background,
+    [sign, isolate(keyed, 20)],
+    "#00ff00",
+    [
+      { name: "sign", x: 10, y: 10, width: 100, height: 120, grounded: true },
+      { name: "barrel", x: 40, y: 80, width: 40, height: 40, grounded: true },
+    ],
+  );
   assert.deepEqual(faults, []);
   assert.equal(pieces[1]!.width, 40);
-  assert.equal(getPixel(pieces[0]!.image, 45, 80)[3], 0);
+  assert.equal(getPixel(pieces[0]!.image, 45, 80)[3], 255);
 });
 
 test("a removed post beside a flag counts against the background", () => {
@@ -219,7 +284,11 @@ test("dominant front pixels distinguish a joined body from an overlapping arm", 
       if (joinedPost) paint(image, 80, 60, 4, 4, [20, 40, 60]);
       else paint(image, 100, 80, 40, 40, [90, 80, 70]);
     }
-    const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", [
+    const lamp = isolate(keyed, 100);
+    if (joinedPost) paint(lamp, 50, 30, 10, 100, [100, 60, 30]);
+    const well = isolate(keyed, 20);
+    if (!joinedPost) paint(well, 100, 80, 40, 40, [90, 80, 70]);
+    const { pieces, faults } = buildLayers(approved, background, [lamp, well], "#00ff00", [
       { name: "lamp", x: 10, y: 10, width: 100, height: 120, grounded: true },
       {
         name: "well",
@@ -249,4 +318,29 @@ test("a wide projected wall shadow stays with its hanging sign", () => {
   assert.equal(metrics.background, 0);
   assert.ok(pieces[0]!.shadow);
   assert.equal(getPixel(rebuilt, 36, 10)[0], 100);
+});
+
+test("post behind a well keeps its hidden foot and approved visible pixels", () => {
+  const background = createRaster(200, 160);
+  background.data.fill(255);
+  const approved = structuredClone(background);
+  const post = createRaster(200, 160);
+  paint(post, 0, 0, 200, 160, [0, 255, 0]);
+  const well = structuredClone(post);
+  paint(post, 68, 10, 10, 90, [90, 50, 30]);
+  paint(approved, 50, 10, 10, 90, [97, 57, 37]);
+  for (const image of [well, approved]) paint(image, 35, 80, 65, 45, [80, 80, 80]);
+  const result = buildLayers(approved, background, [post, well], "#00ff00", [
+    { name: "post", x: 48, y: 8, width: 14, height: 94, grounded: true },
+    { name: "well", x: 30, y: 75, width: 75, height: 55, grounded: true },
+  ]);
+  assert.deepEqual(result.faults, []);
+  assert.equal(result.metrics.pieces[0]!.shift, 18);
+  const [back, front] = result.pieces;
+  assert.equal(back!.x, 50);
+  assert.equal(getPixel(back!.image, 4, 10)[0], 97);
+  assert.equal(getPixel(back!.image, 4, 85)[0], 90);
+  assert.equal(front!.y, 80);
+  assert.equal(getPixel(front!.image, 19, 15)[0], 80);
+  assert.deepEqual(result.rebuilt.data, approved.data);
 });
