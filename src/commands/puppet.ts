@@ -151,7 +151,14 @@ export const puppetCommand = defineCommand<Args>({
     const { profile, providers, side, raster, prompt, readers, work, jobs, capUsd, version } =
       await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
-    const perCall = withPolicyCalls(work, jobs);
+    const perCall = withPolicyCalls(
+      work,
+      jobs.map(({ operation, model, estimatedCostUsd }) => ({
+        operation,
+        model,
+        estimatedCostUsd,
+      })),
+    );
     if (args.dryRun)
       return dryRunOutcome(work, formatCalls(work, perCall).join("\n"), ledger, {
         kind: "puppet",
