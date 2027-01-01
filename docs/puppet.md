@@ -10,7 +10,7 @@ Start with an approved side view in the style bible. A picture of your own works
 assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --cycles walk,run,sit,hammer --dry-run
 ```
 
-For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose. A person's walk starts from joint angles measured on 42 adults and a run from 25 runners, scaled for age, load and clothes. To ask for another walk, describe it: `--cycles '{"walk":"A slow, stiff shuffle."}'`. With `--rig` and its pictures this replaces only that movement, without painting again.
+For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose. A person's walk starts from joint angles measured on 42 adults at three speeds, and a run from up to 26 runners at two, scaled for pace, age, load and clothes. To ask for another walk, describe it: `--cycles '{"walk":"A slow, stiff shuffle."}'`. With `--rig` and its pictures this replaces only that movement, without painting again.
 
 Planning uses a right-facing view. When a part description or planning warning identifies writing or a badge, painting and review use the original artwork so the painter can copy the mark the right way round. The outline stays right-facing. A sheet report of reversed writing can trigger the same switch for a repaint. Check the standing pose and `walk.html` before picking. A detail the model missed may need a replacement picture.
 

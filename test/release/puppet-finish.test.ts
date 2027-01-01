@@ -106,6 +106,20 @@ test("both pieces end round at a joint that bends, however far the paint runs pa
     [0, 0],
   );
   assert.equal(out.body, parts.body);
+
+  // A load in the hand can be taller than the elbow. Only the limb's own stub is cut.
+  const held = createRaster(60, 100);
+  const paint = (x0: number, x1: number, y0: number, y1: number) => {
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) held.data.fill(255, 4 * (y * 60 + x), 4 * (y * 60 + x) + 4);
+  };
+  paint(0, 20, 0, 100);
+  paint(20, 60, 80, 100);
+  paint(30, 60, 5, 80);
+  limbs.parts[2]!.pin = [10 / 60, 0.3];
+  const kept = finished(limbs, { ...parts, shin: held }, ["shin"]).shin!;
+  const there = (x: number, y: number) => kept.data[4 * (y * 60 + x) + 3]!;
+  assert.deepEqual([there(10, 2), there(45, 5), there(45, 60)], [0, 255, 255]);
 });
 
 const limb = (name: string, parent: string | null, more: Partial<Rig["parts"][number]>) => ({
