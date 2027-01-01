@@ -38,7 +38,7 @@ To send **both the script and recording** to `google/gemini-3.8-flash`, add `rou
 
 The gateway route reserves against the run cap and ledger. Without a receipt, it charges the full reservation and sets `estimated`. Make checks the same ceiling against `capUsd`. Replacement providers must respect it.
 
-Both packages allow 512 tokens for fixed instructions and framing, one per UTF-8 byte of the JSON-quoted script (angle brackets escaped), and [32 audio tokens per started second](https://ai.google.dev/gemini-api/docs/audio#technical-details). Reserve all 2048 output tokens, including thinking at low reasoning. [Gemini 3.8 Flash standard prices](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) per million tokens are $0.75 input and $3.75 output through December 31, 2026, then $1.50 and $7.50 from January 1, 2027 UTC. Round the total up to whole microdollars. One second of “Go” reserves $0.008091, then $0.016182.
+Both packages allow 512 tokens for fixed instructions and framing, one per UTF-8 byte of the JSON-quoted script (angle brackets escaped), and [32 audio tokens per started second](https://ai.google.dev/gemini-api/docs/audio#technical-details). Reserve all 2048 output tokens, including thinking at low reasoning. [Gemini 3.8 Flash standard prices](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) per million tokens are $1.50 input and $7.50 output. Round the total up to whole microdollars. One second of “Go” reserves $0.016182.
 
 ## Paid measurement
 

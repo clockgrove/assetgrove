@@ -5,7 +5,7 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 ## Contents
 
 - [Which way to animate](#which-way-to-animate)
-- [A walking puppet](#a-walking-puppet)
+- [A jointed puppet](#a-jointed-puppet)
 - [A new cycle](#a-new-cycle)
 - [When sheets drift](#when-sheets-drift)
 - [Fill in missing directions](#fill-in-missing-directions)
@@ -15,18 +15,18 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 
 | The game needs | Use |
 | --- | --- |
-| A side view that walks at any speed, with a mouth or hand the game controls | [`puppet`](#a-walking-puppet) |
+| A side view that walks, runs, sits or works at any speed, with a mouth or hand the game controls | [`puppet`](#a-jointed-puppet) |
 | A few drawn frames, pixel art, several directions or a turn toward the viewer | [`generate-sheet`](#a-new-cycle) |
 | The same, when sheets keep changing the character | [the video technique](#when-sheets-drift) |
 | A moving camera, or views from any angle | [a 3D model](models-3d.md) |
 
-## A walking puppet
+## A jointed puppet
 
-Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Five trial figures cost $0.23–$0.46 each. A sprite sheet suits top-down views and thick fur that would expose seams (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
+Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Trial figures with two or three movements cost $0.47–$0.72 and took three to five minutes each. A sprite sheet suits top-down views and thick fur that would expose seams (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
 
 Start from a picked side view. Forecast first and show the person the cost including a possible repaint and two corrections. Inspect warnings, the assembly beside the reference in `review.png` and every cycle in the offline `walk.html`. Let the person pick into a new folder. The game can change cycles and pictures by name using the [standalone player](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#browser-page).
 
-For a cast, refine the first walk carefully and have the person pick into a subject folder such as `game/fern`. A trial cost $0.29 for the first figure and $0.16–$0.19 each for three more. With each side view approved, forecast the whole group together.
+For a cast, refine the first walk carefully and have the person pick into a subject folder such as `game/fern`. In a trial, two more figures of very different build cost $0.36 each and took three minutes together, about half the cost of starting fresh. With each side view approved, forecast the whole group together.
 
 ```sh
 assetgrove puppet --subject oak,ash,elm --like fern --cast game --bible art/BIBLE.md --profile art/target-profile.json --cap 5 --dry-run

@@ -44,9 +44,8 @@ export function scriptData(script: string) {
 export function speechCeiling(frames: number, data: string) {
   const audioTokens = 32 * Math.ceil(frames / 16000);
   const input = 512 + Buffer.byteLength(data) + audioTokens;
-  // Standard rates per million tokens double when introductory pricing ends.
-  const rate = Date.now() < Date.UTC(2027, 0, 1) ? 0.75 : 1.5;
-  return Math.ceil(input * rate + maxOutputTokens * rate * 5) / 1_000_000;
+  // USD per million tokens: $1.50 in, $7.50 out.
+  return Math.ceil(input * 1.5 + maxOutputTokens * 7.5) / 1_000_000;
 }
 
 export function speechRequest(pcm: Float64Array, data: string) {

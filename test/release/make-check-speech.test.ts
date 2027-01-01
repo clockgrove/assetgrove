@@ -151,8 +151,7 @@ test("Make speech verdict rejects incomplete, malformed and indistinct answers",
   }
 });
 
-test("Make speech ceiling rounds duration up and refuses before submission", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31) });
+test("Make speech ceiling rounds duration up and refuses before submission", async () => {
   const sent: number[] = [];
   const provider: Context["provider"] = async (call) => {
     assert.equal(call.maxOutputTokens, 2048);
@@ -160,10 +159,9 @@ test("Make speech ceiling rounds duration up and refuses before submission", asy
     return { requestId: "a", text: "{}" };
   };
   for (const [length, capUsd] of [
-    [16000, 0.008106],
-    [16001, 0.00813],
+    [16000, 0.016212],
+    [16001, 0.01626],
   ] as const) {
-    assert.ok(capUsd < 0.01);
     const input = line(length);
     assert.deepEqual(await checkSpeech(input, { ...ctx, provider, capUsd: capUsd - 0.000001 }), {
       ok: false,
@@ -172,7 +170,6 @@ test("Make speech ceiling rounds duration up and refuses before submission", asy
     });
     assert.ok((await checkSpeech(input, { ...ctx, provider, capUsd })).ok);
   }
-  t.mock.timers.setTime(Date.UTC(2027, 0, 1));
   assert.ok((await checkSpeech({ ...line(), script: "Å<" }, { ...ctx, provider })).ok);
-  assert.deepEqual(sent, [0.008106, 0.00813, 0.016191]);
+  assert.deepEqual(sent, [0.016212, 0.01626, 0.016191]);
 });

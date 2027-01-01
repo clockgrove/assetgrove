@@ -4,7 +4,7 @@ description: Makes, imports and checks game assets for a game project with the A
 license: MIT
 compatibility: Needs Node 26 or later, Git and Git LFS. Paid steps need network access and a provider key.
 metadata:
-  version: "1.8.4"
+  version: "1.8.5"
 ---
 
 # Assetgrove
@@ -85,9 +85,11 @@ Read the one file for the request: it has the steps and the commands' options.
 | Setting up, or their first asset, with no `.assetgrove` folder | [first-run.md](references/first-run.md) |
 | A picture, icon or scene; a character's reference views from photos; a change to one picked | [images.md](references/images.md) |
 | A character that moves: which way to animate it | [animation.md](references/animation.md#which-way-to-animate) |
-| A jointed side-view figure with game-controlled movement and expressions | [A walking puppet](references/animation.md#a-walking-puppet) |
+| A jointed side-view figure that walks, runs, sits or works under the game's control, or a whole cast of them | [A jointed puppet](references/animation.md#a-jointed-puppet) |
 | A walk cycle, sprite sheet, missing directions, one bad frame | [animation.md](references/animation.md) |
 | A painted scene that characters walk behind and in front of | [`layer-scene`](references/images.md#layer-scene) |
+| The same scene at night, in rain or in another season | [`vary --versions`](references/images.md#vary) |
+| Many props, crops or tiles in one style, with their states | [`generate-pieces`](references/images.md#generate-pieces) |
 | A `.glb` they made or bought | `stage-source` with a 3D spec ([own-files.md](references/own-files.md#stage-source)) |
 | A 3D character or prop to make | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
 | A sound effect, ambience, music, a voice or spoken lines, or a mix of them | [sound.md](references/sound.md) |

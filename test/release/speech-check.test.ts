@@ -29,11 +29,10 @@ function clip(level: number, steady = false) {
   });
 }
 
-test("speech cap refuses before provider access", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30) });
+test("speech cap refuses before provider access", async () => {
   await assert.rejects(
-    checkSpeech({ route: "gateway", wav: clip(0.1), script: "Go", maxCostUsd: 0.00809 }),
-    (error: unknown) => error instanceof BudgetExceededError && error.requestedUsd === 0.008091,
+    checkSpeech({ route: "gateway", wav: clip(0.1), script: "Go", maxCostUsd: 0.01618 }),
+    (error: unknown) => error instanceof BudgetExceededError && error.requestedUsd === 0.016182,
   );
 });
 
@@ -53,7 +52,6 @@ test("a steady tone cannot verify a local line", async () => {
 });
 
 test("a scripted Gateway response settles the separate speech reservation", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30) });
   writeSettings({
     providers: { "vercel-ai-gateway": { keyAttached: true, limit: SCRIPTED_LIMIT } },
   });
@@ -66,7 +64,7 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
     route: "gateway",
     script: "close door",
     wav: clip(0.1),
-    maxCostUsd: 0.01,
+    maxCostUsd: 0.02,
   });
   assert.equal(call.mock.callCount(), 1);
   assert.equal(result.costUsd, 0.0002);
@@ -87,7 +85,7 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
   assert.deepEqual(
     entries.slice(-2).map((e) => [e.op, e.amountUsd ?? e.costUsd]),
     [
-      ["reserve", 0.008097],
+      ["reserve", 0.016194],
       ["settle", 0.0002],
     ],
   );
