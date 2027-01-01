@@ -9,9 +9,9 @@ assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profi
 assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --held lantern --cap 1
 ```
 
-The person faces right in the run’s `side.png`, including when the approved view faced left. Four edits lift the body, the near arm, the head with the near leg, and the whole picture with the mouth open. Omit `--held lantern` to skip the separate object edit. The forecast also includes a Boolean check per lifted part, two joint readings and any prompt checks.
+A choice on `puppet-clean` reads the nose direction from the picture. The person faces right in the run’s `side.png`, including when the approved view faced left. Four edits lift the body, the near arm, the head with the near leg, and the whole picture with the mouth open. Omit `--held lantern` to skip the separate object edit. The forecast also includes a Boolean check per lifted part, a separate body mark check, two joint readings and any prompt checks.
 
-Confirm the spend after checking the forecast. Open `review.png` beside the offline `walk.html`. Pause the walk and toggle speech and grip. Compare the standing pose with the approved picture. A `repaint` fault names a part with a stray mark or leftover paint. Repeat the command with a higher `--round` in the same runs directory to repaint just the flagged parts. Check the new forecast first.
+Confirm the spend after checking the forecast. Open `review.png` beside the offline `walk.html`. Pause the walk and toggle speech and grip. Compare the standing pose with the approved picture. A `repaint` fault names a part with paint left from another part. An armhole, ring or disc on the body gets a warning only. Repeat the command with a higher `--round` in the same runs directory to repaint just the flagged parts. Check the new forecast first.
 
 The readers on `puppet-pins-a` and `puppet-pins-b` must use distinct models. Check disagreements in the review. Move a joint using pixels from the top left of `side.png`. Editing recuts the limbs and updates both previews for free.
 

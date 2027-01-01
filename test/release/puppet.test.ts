@@ -1,3 +1,6 @@
+import { decodePng, getPixel } from "../../src/image/raster.ts";
+import { transform } from "../../src/puppet/geometry.ts";
+import { layers, type Rig } from "../../src/puppet/runtime.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -53,6 +56,43 @@ async function setup() {
   ];
   return { w, args, run, command, providerScript };
 }
+
+test("people labelled left face right and bend both knees forward at every tenth of the walk", async () => {
+  for (const view of ["approved", "open"]) {
+    const { w, run, command } = await setup();
+    // The open fixture has the same silhouette facing right.
+    await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(false, view));
+    const { runDir } = await run(...command);
+    const { rig }: { rig: Rig } = JSON.parse(await readFile(join(runDir, "puppet.json"), "utf8"));
+    const read = async (name: string) => decodePng(await readFile(join(runDir, name + ".png")));
+    const parts = {
+      head: await read("head"),
+      open: await read("open"),
+      body: await read("body"),
+      arm: await read("arm"),
+      forearm: await read("forearm"),
+      thigh: await read("thigh"),
+      shin: await read("shin"),
+    };
+    for (const image of [parts.head, await read("side")]) {
+      assert.equal(getPixel(image, 660, 200)[3], 255);
+      assert.equal(getPixel(image, 363, 200)[3], 0);
+    }
+    for (let i = 0; i < 10; i++) {
+      const frame = layers(rig, parts, (rig.stride * i) / 10);
+      for (const far of [false, true]) {
+        const point = (part: "thigh" | "shin", pin: "top" | "bottom") => {
+          const { x, y } = rig.pins[part][pin];
+          return transform(frame.find((l) => l.part === part && l.far === far)!, x, y);
+        };
+        const hip = point("thigh", "top"),
+          knee = point("thigh", "bottom"),
+          ankle = point("shin", "bottom");
+        assert.ok((ankle.x - knee.x) * (knee.y - hip.y) <= (ankle.y - knee.y) * (knee.x - hip.x));
+      }
+    }
+  }
+});
 
 test("puppet retries only the malformed reading without repainting", async () => {
   const { command, run, w } = await setup();
@@ -135,6 +175,10 @@ test("puppet quotes every edit and decision, stages over MCP and gates browser p
   const { w, args, run, command, providerScript } = await setup();
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
+  assert.equal(
+    result.plan.perCall.find((c: { operation: string }) => c.operation === "puppet-clean").purpose,
+    "facing",
+  );
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
@@ -151,7 +195,7 @@ test("puppet quotes every edit and decision, stages over MCP and gates browser p
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-clean")
       .map((c: { model: string }) => c.model),
-    Array(4).fill("google/gemini-decision-2"),
+    Array(6).fill("google/gemini-decision-2"),
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -215,7 +259,7 @@ test("puppet quotes every edit and decision, stages over MCP and gates browser p
     const body = layers.findIndex((l: { part: string }) => l.part === "body");
     assert.equal(layers[body + 1].part, talking ? "open" : "head");
   }
-  assert.equal(rig.provenance.calls.length, 11);
+  assert.equal(rig.provenance.calls.length, 13);
   assert.ok(
     rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),
   );
@@ -249,6 +293,7 @@ test("a dirty lift requires confirmation and only its edit is paid again", async
     },
   });
   const stage = await run(...command);
+  assert.equal(stage.warnings.length, 2);
   assert.deepEqual(
     stage.faults.map((f: { name: string }) => f.name),
     ["repaint"],
@@ -283,5 +328,11 @@ test("a dirty lift requires confirmation and only its edit is paid again", async
     forecast.plan.perCall.filter((c: { operation: string }) => c.operation === "edit").length,
     1,
   );
-  await run(...next);
+  assert.deepEqual(
+    forecast.plan.perCall
+      .filter((c: { operation: string }) => c.operation === "puppet-clean")
+      .map((c: { purpose: string }) => c.purpose),
+    ["arm"],
+  );
+  assert.equal((await run(...next)).warnings.length, 2);
 });

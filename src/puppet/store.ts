@@ -23,6 +23,8 @@ import { animation, review } from "./review.ts";
 import { browserSource, type Parts, type Rig } from "./runtime.ts";
 
 interface Puppet {
+  left: boolean;
+  bodyMark: boolean;
   rig: Rig;
   warnings: string[];
   repaint: Inspect[];

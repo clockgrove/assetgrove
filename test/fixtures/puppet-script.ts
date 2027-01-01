@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
-import type { ImageRequest } from "../../src/gateway/provider.ts";
+import type { DecisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
 
 let malformedSent = false,
   repaints = 0,
@@ -33,7 +33,7 @@ export function reply({ prompt, references }: ImageRequest, animal = false) {
   const side = decodePng(references[0]!.bytes);
   assert.equal(side.width, animal ? 1536 : 1024);
   assert.equal(side.height, animal ? 1024 : 1536);
-  // The approved view is left facing. Its nose must now be on the right.
+  // The nose must now be on the right regardless of the anchor label.
   assert.equal(side.data[4 * (200 * side.width + (animal ? 1400 : 660)) + 3], 255);
   const key = prompt.match(/Lift (body|arm|group|open|held)/)?.[1];
   assert.ok(key);
@@ -45,9 +45,25 @@ export default {
     if (malformedSent) repaints++;
     return reply(request);
   },
-  decide({ model }: { model: string }, index: number) {
+  decide({ model, images, question, prompt }: DecisionRequest) {
+    if (question.type === "choice") {
+      assert.equal(images.length, 1);
+      const side = decodePng(images[0]!.bytes);
+      const right =
+        side.data[4 * (200 * side.width + (side.width === 1536 ? 1400 : 660)) + 3] === 255;
+      return { answer: { type: "choice" as const, choice: right ? "right" : "left" } };
+    }
+    assert.equal(images.length, 2);
+    const reference = decodePng(images[1]!.bytes);
+    assert.equal(
+      reference.data[4 * (200 * reference.width + (reference.width === 1536 ? 1400 : 660)) + 3],
+      255,
+    );
     return {
-      answer: { type: "boolean" as const, probability: model === "dirty" && index === 0 ? 1 : 0 },
+      answer: {
+        type: "boolean" as const,
+        probability: model === "dirty" && /Inspect (arm|mark)\./.test(prompt) ? 1 : 0,
+      },
     };
   },
   vision({ model, images }: { model: string; images: { bytes: Uint8Array }[] }) {

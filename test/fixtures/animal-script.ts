@@ -7,7 +7,7 @@ export default {
   decide: person.decide,
   vision({ model, maxOutputTokens }: { model: string; maxOutputTokens?: number }) {
     const first = model.startsWith("google");
-    const tokens = { reasoning: 6000, output: 6600 };
+    const tokens = { reasoning: 15000, output: 15600 };
     if (first && (maxOutputTokens ?? 0) < tokens.output)
       return { text: "{", finishReason: "length" };
     return {

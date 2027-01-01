@@ -44,7 +44,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   ];
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
-  const gemini = ((Buffer.byteLength(animalPrompt) + 3 * 1120) * 1.5 + 8000 * 7.5) / 1e6;
+  const gemini = ((Buffer.byteLength(animalPrompt) + 3 * 1120) * 1.5 + 16000 * 7.5) / 1e6;
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
@@ -62,7 +62,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   useHeadless();
   const stage = await run(...command);
   const state = JSON.parse(await readFile(join(stage.runDir, "puppet.json"), "utf8"));
-  assert.equal(state.provenance.calls.length, 10);
+  assert.equal(state.provenance.calls.length, 12);
   assert.equal(state.provenance.answers.length, 2);
   assert.equal(stage.rig.joints.tail.x, 360);
   assert.equal(stage.rig.pins.arm.bottom.y, 730);
@@ -77,7 +77,15 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
     .filter(
       (row) => row.includes('"reserve"') && /:(edit|puppet-clean|puppet-pins-[ab]):/.test(row),
     );
-  assert.equal(reserves.length, 10);
+  assert.equal(reserves.length, 12);
+  const estimate = result.plan.perCall.find(
+    (c: { operation: string }) => c.operation === "edit",
+  ).estimatedCostUsd;
+  assert.ok(estimate >= 0.1078);
+  assert.deepEqual(
+    reserves.filter((row) => row.includes(":edit:")).map((row) => JSON.parse(row).amountUsd),
+    Array(3).fill(estimate),
+  );
   assert.equal(
     JSON.parse(reserves.find((row) => row.includes(":puppet-pins-a:"))!).amountUsd,
     gemini,

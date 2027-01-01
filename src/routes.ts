@@ -1364,7 +1364,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   [LOOKDEV_LOCATE_OPERATION]: ["references", "library", "generated"],
   [LOOKDEV_GROOM_OPERATION]: ["references"],
   [LOOKDEV_MARKINGS_OPERATION]: ["references", "library", "generated"],
-  "puppet-clean": ["generated"],
+  "puppet-clean": ["references", "generated"],
   [PUPPET_READERS[0]]: ["references", "sources", "library", "generated"],
   [PUPPET_READERS[1]]: ["references", "sources", "library", "generated"],
   [IDENTITY_CAST_OPERATION]: ["references", "sources", "library", "generated"],
