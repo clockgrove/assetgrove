@@ -210,6 +210,36 @@ test("a running body follows one smooth path while the standing leg keeps its fo
     return (h - before) * (after - h) < 0;
   });
   assert.equal(turns.length, 4, "one low and one high for each of the two steps");
+
+  // Where the weight rolls from heel to toe, the two disagree on the body's height.
+  const roll = rig.cycles.run!;
+  const pin = (i: number): [number, number] => [i % 4 < 2 ? 0 : 1, 1];
+  for (const [i, moment] of roll.moments.entries()) {
+    moment.contact = { part: i < 4 ? "near_foot" : "far_foot", pin: pin(i) };
+    delete moment.rise;
+  }
+  // A straight trailing leg has nothing left to reach further with.
+  for (const [i, side] of [
+    [4, "near_"],
+    [0, "far_"],
+  ] as const)
+    Object.assign(roll.moments[i]!.angles, {
+      [side + "thigh"]: 40,
+      [side + "shin"]: 0,
+      [side + "foot"]: -40,
+    });
+  for (let i = 0; i < 8; i++) {
+    const edge = i / 8;
+    assert.ok(Math.abs(height((edge + 1 - 1e-9) % 1) - height(edge)) < 1e-4, "no step at " + i);
+    for (const t of [0, 0.04, 0.08, 0.12]) {
+      const foot = at(edge + t).find((p) => p.name === (i < 4 ? "near_foot" : "far_foot"))!;
+      const size = images.link!,
+        a = (foot.angle * Math.PI) / 180;
+      const across = (pin(i)[0] - 0.5) * size.width * foot.size,
+        down = size.height * foot.size;
+      assert.ok(Math.abs(foot.y + across * Math.sin(a) + down * Math.cos(a)) < 1e-6, "floats " + i);
+    }
+  }
 });
 
 test("alternative crops use the first picture's joint frame", () => {

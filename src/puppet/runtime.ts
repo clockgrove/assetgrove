@@ -289,11 +289,11 @@ function player() {
     // Joints that turn evenly lift and drop the body between two moments. Where the
     // legs can take it up, the body follows a smooth path and the leg keeps the foot down.
     const smooth = steps.every((step) => !step.contact || legOf(rig, step.contact.part));
-    // Heel and toe, or two feet, seldom agree on the body's height at a moment: meet halfway.
+    // Heel and toe, or two feet, seldom agree on the body's height at a moment: take the lower, which both can reach.
     if (smooth)
       steps.forEach((step, i) => {
         const after = steps[(i + 1) % steps.length]!;
-        if (step.contact && after.contact) step.end = after.y = (step.end + after.y) / 2;
+        if (step.contact && after.contact) step.end = after.y = Math.max(step.end, after.y);
       });
     const speeds = steps.map((step, i) => {
       const before = steps.at(i - 1)!;
