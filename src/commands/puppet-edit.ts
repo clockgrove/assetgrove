@@ -1,69 +1,77 @@
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
-import { faultLabels } from "../puppet/labels.ts";
+import { readJson } from "../json.ts";
+import type { Rig } from "../puppet/runtime.ts";
 import { editPuppet } from "../puppet/store.ts";
-import { type Rig } from "../puppet/runtime.ts";
 import { defineCommand } from "./types.ts";
 
 interface Edit {
   run: string;
-  joint?: keyof Rig["joints"];
-  x?: number;
-  y?: number;
+  rig?: string;
+  path?: string;
+  value?: string;
+}
+
+function changeAt(path: string, value: string) {
+  const steps = path.split(".");
+  let replacement: unknown;
+  try {
+    replacement = JSON.parse(value);
+  } catch {
+    throw new InputError("Expected a JSON value for --value");
+  }
+  return (rig: Rig) => {
+    let parent: unknown = rig;
+    for (const [index, key] of steps.entries()) {
+      if (
+        !parent ||
+        typeof parent !== "object" ||
+        (!Object.prototype.propertyIsEnumerable.call(parent, key) &&
+          !(
+            index === 2 &&
+            steps.length === 3 &&
+            steps[0] === "parts" &&
+            (key === "size" || key === "offsets")
+          ))
+      )
+        throw new InputError("Expected an existing rig path");
+      const record = parent as Record<string, unknown>;
+      if (index === steps.length - 1) record[key] = replacement;
+      else parent = record[key];
+    }
+  };
 }
 
 export const puppetEditCommand = defineCommand<Edit>({
   name: "puppet-edit",
   tool: "puppet_edit",
-  summary: "move a puppet joint, then check and redraw for free",
-  details:
-    "Set --joint with --x and --y in the approved frame, in pixels. Replaces the run's review.",
+  summary: "edit a puppet rig and redraw the review for free",
+  details: "Use --rig FILE or set a value with --path parts.0.rest --value 15.",
   input: {
     type: "object",
     properties: {
       run: { type: "string", description: "puppet run directory" },
-      joint: {
-        type: "string",
-        description: "neck, shoulder, elbow, hand, hip, knee, foot, farShoulder, farHip or tail",
-      },
-      x: { type: "number", description: "joint x from left" },
-      y: { type: "number", description: "joint y from top" },
+      rig: { type: "string", description: "edited rig JSON file" },
+      path: { type: "string", description: "dot-separated keys and zero-based array indices" },
+      value: { type: "string", description: "replacement value as JSON" },
     },
-    required: ["run", "joint", "x", "y"],
+    required: ["run"],
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "runs" },
-  async run({ run, joint, x, y }) {
-    const fields = await editPuppet(resolve(run), (rig, parts) => {
-      if (
-        joint !== undefined &&
-        Object.hasOwn(rig.joints, joint) &&
-        x !== undefined &&
-        y !== undefined
-      ) {
-        const image = parts.body;
-        if (!(Math.abs(x) <= 2 * image.width && Math.abs(y) <= 2 * image.height))
-          throw new InputError("Place the pin within twice the part dimensions");
-        const { shoulder, farShoulder } = rig.joints;
-        if (
-          !rig.quadruped &&
-          joint === "shoulder" &&
-          shoulder.x === farShoulder.x &&
-          shoulder.y === farShoulder.y
-        )
-          rig.joints.farShoulder = { x, y };
-        rig.joints[joint] = { x, y };
-      } else throw new InputError("Set a known --joint with --x and --y");
-    });
+  async run({ run, rig, path, value }) {
+    let change: Rig | ((rig: Rig) => void);
+    if (rig !== undefined && path === undefined && value === undefined) {
+      change = (await readJson<Rig>(rig)).value;
+      if (!change) throw new InputError("Expected an edited rig");
+    } else if (rig === undefined && path !== undefined && value !== undefined)
+      change = changeAt(path, value);
+    else throw new InputError("Use --rig or both --path and --value");
+    const fields = await editPuppet(resolve(run), change);
     return {
       exitCode: 0,
       fields,
-      human: [
-        fields.review,
-        fields.animation,
-        ...faultLabels(fields.rig, fields.faults),
-        ...fields.warnings,
-      ].join("\n"),
+      human: [fields.review, fields.animation, ...fields.warnings].join("\n"),
     };
   },
 });

@@ -1438,8 +1438,13 @@ export class Caller {
     images: LoadedReference[],
     options?: {
       json?: true;
+      responseSchema?: Record<string, unknown>;
+      shortReading?: boolean;
+      sparseResponse?: boolean;
       accept?: (text: string) => boolean;
       requireComplete?: boolean;
+      /** Reproduce a failed round (including truncation) when subsequent calls depend on it. */
+      replayRejected?: boolean | undefined;
       /**
        * The most output tokens (thinking included) the call may return. On a route with token
        * prices it is sent, and the call is forecast from what it sends and this cap rather than at
@@ -1452,15 +1457,23 @@ export class Caller {
     const route = this.route(operation);
     const forecastUsd =
       options?.maxOutputTokens === undefined
-        ? undefined
+        ? options?.shortReading
+          ? route.shortReadingUsd
+          : undefined
         : visionForecastUsd(route, {
             promptBytes: Buffer.byteLength(prompt),
             images: images.length,
             maxOutputTokens: options.maxOutputTokens,
           });
     const maxOutputTokens = forecastUsd === undefined ? undefined : options?.maxOutputTokens;
+    const providerOptions = route.providerOptions;
+    const response = {
+      ...(options?.sparseResponse && { sparseResponse: true as const }),
+      ...(options?.responseSchema && { responseSchema: options.responseSchema }),
+    };
     const parameters = {
-      ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
+      ...response,
+      ...(providerOptions !== undefined && { providerOptions }),
       ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       images: images.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
     };
@@ -1476,13 +1489,14 @@ export class Caller {
           model: r.model,
           prompt,
           images: sent.map(bytesOf),
-          providerOptions: r.providerOptions,
-          json: options?.json ? true : undefined,
+          providerOptions,
+          json: options?.json || options?.responseSchema ? true : undefined,
+          ...response,
           maxOutputTokens,
         }),
       (provider, request) => callMedia(provider, "vision", request),
       undefined,
-      options?.accept || options?.requireComplete
+      !options?.replayRejected && (options?.accept || options?.requireComplete)
         ? (answer) =>
             !(options.requireComplete && answer.finishReason === "length") &&
             (options.accept?.(answer.text) ?? true)

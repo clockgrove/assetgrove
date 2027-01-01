@@ -425,7 +425,7 @@ export class OpenRouterProvider implements GenerationProvider {
         // The body carries OpenRouter's `usage.cost`, which the SDK's usage leaves out.
         include: { responseBody: true },
         messages: userMessage(req.prompt, req.images),
-        ...(req.json && { output: jsonText(ai.Output) }),
+        ...(req.json && { output: jsonText(ai.Output, req.responseSchema) }),
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
         ...(req.reasoning !== undefined && { reasoning: req.reasoning }),
         providerOptions: { openrouter: { ...own, provider } } as never,

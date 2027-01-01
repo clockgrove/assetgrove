@@ -22,14 +22,9 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 
 ## A walking puppet
 
-A puppet is one painted figure cut into parts that a small script moves, so it walks without foot sliding and never changes its looks between frames. Use a side view of any person or a four-legged animal with a tail, whatever their clothing, proportions or surface. Every person walks with the same adult gait, even a child. Every animal uses a walk measured on dogs.
+Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Five trial figures cost $0.23–$0.46 each. A sprite sheet suits top-down views and thick fur that would expose seams (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
 
-1. **Start from a picked [turnaround](images.md#reference-views-from-photos)** with a side view. The puppet can only be as clean as that view: holes, a coloured rim or a cropped foot come along.
-2. **Forecast `puppet`** and tell the person the cost, then run it.
-3. **Look at `review.png` beside the approved view, and play `walk.html`,** before you show them. Watch each knee and elbow bend the right way, the feet hold the ground, and both shoulders and hips stay on the body.
-4. **Clear each fault.** A joint in the wrong place is free to move with `puppet-edit`. For a `repaint` fault, run the same request with the next `--round`: only the named parts are painted again. Warnings don't block a pick.
-5. **Show them both,** then `pick` into a new folder. Only the person can accept a fault that is left, each by name with `--accept-fault`.
-6. **Put it in the game.** The folder holds `rig.json`, `puppet.js` and the parts as PNG files. `draw` in `puppet.js` takes the distance walked, so the game moves the figure and the steps follow. See [the browser example](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#browser-page).
+Start from a picked side view. Forecast first and show the person the cost including a possible repaint and two corrections. Inspect warnings, the assembly beside the reference in `review.png` and every cycle in the offline `walk.html`. Let the person pick into a new folder. The game can change cycles and pictures by name using the [standalone player](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#browser-page).
 
 ## A new cycle
 
@@ -67,22 +62,22 @@ See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animatio
 ### `puppet`
 
 ```text
-puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--held <object> | --quadruped] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
+puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--cycles <names-or-json>] [--parts <json>] [--pictures <dir>] [--rig <json>] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
 ```
 
-Cuts and repaints an approved side view into jointed parts, as [A walking puppet](#a-walking-puppet) describes. `--held` adds an object in the hand of a person; `--quadruped` makes an animal that walks and runs. Two models read the joints. Check disagreements and any notes about unusual features on `review.png`. Pick the run on its own, not in a batch.
+Paint missing pictures together, then join and animate them. Give comma-separated names (default `walk`) or a JSON map from names to sentences. A complete [project rig](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#rig-format) beside its pictures needs no model.
 
-MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `quadruped`, `cap`, `runs`, `round`, `workItem`.
+MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `parts`, `pictures`, `rig`, `cycles`, `cap`, `runs`, `round`, `workItem`.
 
 ### `puppet-edit`
 
 ```text
-puppet-edit --run <dir> --joint <name> --x <px> --y <px> [--json]
+puppet-edit --run <dir> (--path parts.0.rest --value 15 | --rig <edited.json>) [--json]
 ```
 
-Free. Move neck, shoulder, elbow, hand, hip, knee, foot or farShoulder in side.png pixels. Animals also have farHip and tail. The command recuts the painted limbs. Show the refreshed review before pick.
+Redraw both previews for free. Give a dotted path to an existing value and a JSON literal, or replace the rig using the same picture IDs.
 
-MCP tool: `puppet_edit`, arguments `run`, `joint`, `x`, `y`.
+MCP tool: `puppet_edit`, arguments `run`, `path`, `value`, `rig`.
 
 ### `generate-sheet`
 

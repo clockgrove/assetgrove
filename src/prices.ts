@@ -68,6 +68,7 @@ const PRICED = (adapter: ProviderAdapter) =>
  */
 const PLANNED_IMAGES: Readonly<Record<string, number>> = {
   [LOOKDEV_OPERATION]: 1 + LOOKDEV_REFERENCES,
+  "puppet-paint": 1,
 };
 
 const usd = (value: number) => Math.round(value * 1e6) / 1e6;

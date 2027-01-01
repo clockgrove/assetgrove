@@ -13,7 +13,7 @@ import { flattenOnMatte, hasTransparency } from "../image/masked-edit.ts";
 import { createRaster, decodeImage, encodeModelPng, setPixel, sizedTo } from "../image/raster.ts";
 import { maskInside } from "../regions.ts";
 import type { LanguageImageSettings } from "../image-model.ts";
-import { jsonText } from "./structured.ts";
+import { visionOptions, jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
 import { reportedImageSettings } from "./provider.ts";
 import type {
@@ -580,12 +580,13 @@ export class VercelGateway implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
+    const options = visionOptions(req, "openai");
     const result = await this.#guard("vision", (gateway, ai) =>
       ai.generateText({
         ...(this.#quiet && { onWarning: () => {} }),
         model: gateway.languageModel(req.model),
         maxRetries: 0,
-        ...(req.json && { output: jsonText(ai.Output) }),
+        ...(req.json && { output: jsonText(ai.Output, req.responseSchema) }),
         messages: [
           {
             role: "user",
@@ -599,8 +600,8 @@ export class VercelGateway implements GenerationProvider {
             ],
           },
         ],
-        ...(req.providerOptions !== undefined && {
-          providerOptions: req.providerOptions as Record<string, never>,
+        ...(options !== undefined && {
+          providerOptions: options as Record<string, never>,
         }),
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
         ...(req.reasoning !== undefined && { reasoning: req.reasoning }),

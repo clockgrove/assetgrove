@@ -66,6 +66,8 @@ export function visionRequest({
   images,
   providerOptions,
   json,
+  responseSchema,
+  sparseResponse,
   maxOutputTokens,
   reasoning,
 }: VisionRequest): VisionRequest {
@@ -75,6 +77,8 @@ export function visionRequest({
     images,
     ...(providerOptions !== undefined && { providerOptions }),
     ...(json && { json }),
+    ...(responseSchema && { responseSchema }),
+    ...(sparseResponse && { sparseResponse }),
     ...(maxOutputTokens !== undefined && { maxOutputTokens }),
     ...(reasoning !== undefined && { reasoning }),
   };

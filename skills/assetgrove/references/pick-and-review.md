@@ -77,7 +77,7 @@ The profile's `handoff` lists presets, applied in order at `pick` and `write-fam
 
 ```text
 pick --run <run directory> --target <target directory> [--candidate <id>] [--profile <profile.json>] [--duplicate <existing-version|keep-separate|exit>] [--existing-version <assetId>@<version>] [--labels <labels.json>] [--json]
-pick --run <puppet run> --target <new folder> [--candidate c1] [--accept-fault <name> ...] [--json]
+pick --run <puppet run> --target <new folder> [--candidate c1] [--json]
 pick --run <turnaround run> [--candidate <id>] [--json]
 ```
 
@@ -94,7 +94,7 @@ Writes the candidate and its manifest into the target, review pending, then runs
 
 See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
-A puppet pick writes the browser bundle after review. Only a person can accept faults, each by name.
+A puppet pick writes the browser bundle after review. Check the rig and both previews before picking.
 
 MCP tool: `pick`, arguments `acceptFault`, `run`, `candidate`, `target`, `profile`, `duplicate`, `existingVersion`, `labels`.
 
