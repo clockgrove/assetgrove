@@ -131,9 +131,7 @@ export async function lockFor(
  * animation QA. The gait picks each motion template's rule for it (the spec's over the profile's
  * `animation.gait`); the template is the one its `animationFamily` is judged by.
  */
-export async function specForQa(
-  specPath: string | undefined,
-): Promise<{
+export async function specForQa(specPath: string | undefined): Promise<{
   raw?: AssetSpec;
   subject?: string;
   gait?: string;
