@@ -6,7 +6,7 @@ import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { decodeAs } from "../image/decode.ts";
 import { buildLayers, liftGroups, lift, type Thing, type Cutout } from "../image/layers.ts";
-import { sceneDepth } from "../image/scene-depth.ts";
+import { sceneDepth, sceneMirror } from "../image/scene-depth.ts";
 import { sceneLight } from "../image/scene-light.ts";
 import { encodePng, parseHex, type Raster } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
@@ -57,8 +57,15 @@ interface Args {
 const maxOutputTokens = 16384;
 const coordinate = z.int().nonnegative();
 const scaleSchema = z.object({ vanish: z.int(), person: z.int().positive(), foot: coordinate });
+const view = z.enum(["perspective", "side", "top", "other"]);
+const light = z.enum(["one", "several", "none"]);
 const inventory = z.strictObject({
-  ...scaleSchema.shape,
+  view,
+  light,
+  note: z.string().nullish(),
+  vanish: z.number().nullish(),
+  person: z.number().nullish(),
+  foot: z.number().nullish(),
   things: z
     .array(
       z.strictObject({
@@ -76,13 +83,24 @@ const inventory = z.strictObject({
 });
 
 function checked(input: unknown, { width, height }: Raster) {
-  const scale = scaleSchema.safeParse(input);
-  if (!scale.success || scale.data.foot > height || scale.data.foot <= scale.data.vanish)
-    throw new InputError(
-      "scene_scale: supply vanish, positive person and a foot line below vanish within the picture",
-    );
   const parsed = inventory.safeParse(input);
-  if (!parsed.success) throw new InputError(parsed.error.message);
+  if (!parsed.success) {
+    const issues = parsed.error.issues;
+    if (issues.some((issue) => issue.path[0] === "view"))
+      throw new InputError("scene_view: supply perspective, side, top or other");
+    if (issues.some((issue) => issue.path[0] === "light"))
+      throw new InputError("scene_light: supply one, several or none");
+    throw new InputError(parsed.error.message);
+  }
+  let scale: z.infer<typeof scaleSchema> | undefined;
+  if (parsed.data.view === "perspective") {
+    const result = scaleSchema.safeParse(input);
+    if (!result.success || result.data.foot > height || result.data.foot <= result.data.vanish)
+      throw new InputError(
+        "scene_scale: supply vanish, positive person and a foot line below vanish within the picture",
+      );
+    scale = result.data;
+  }
   const { things } = parsed.data;
   if (new Set(things.map((t) => t.name)).size !== things.length)
     throw new InputError("Each thing needs a unique name");
@@ -98,7 +116,7 @@ function checked(input: unknown, { width, height }: Raster) {
   }
   if (area > width * height * 3)
     throw new InputError("Tighten the boxes around the things to lift");
-  return { things, scale: scale.data };
+  return { things, light: parsed.data.light, scale };
 }
 
 // A proposal is a draft. Preserve even an unusable answer for correction
@@ -146,18 +164,16 @@ function proposalFrom(text: string, { width, height }: Raster) {
       const value: unknown = JSON.parse(text.slice(start, end + 1));
       if (Array.isArray(value)) return draft(value);
       if (value && typeof value === "object" && "things" in value && Array.isArray(value.things)) {
-        const scale = z
-          .object({ vanish: z.number(), person: z.number(), foot: z.number() })
-          .safeParse(value);
+        const fields = value as Record<string, unknown>;
+        const row = (n: unknown) => (typeof n === "number" ? Math.round(n * height) : null);
         return {
           ...draft(value.things),
-          ...(scale.success
-            ? {
-                vanish: Math.round(scale.data.vanish * height),
-                person: Math.round(scale.data.person * height),
-                foot: Math.round(scale.data.foot * height),
-              }
-            : { rawAnswer: text }),
+          view: fields.view ?? null,
+          light: fields.light ?? null,
+          note: fields.note ?? null,
+          vanish: row(fields.vanish),
+          person: row(fields.person),
+          foot: row(fields.foot),
         };
       }
     } catch {
@@ -233,11 +249,15 @@ async function prepare(args: Args, ctx: RunContext) {
           (group) =>
             `Keep only the listed objects whole. Paint in parts hidden by other objects, preserving visible details and clipping at the frame. Replace everything else, including cast shadows, with solid flat ${key}. No outline. ${shared(group)}`,
         ),
-        `Turn the approved picture into its depth map. Smooth greyscale, white nearest, black farthest. Ground gets steadily nearer down the picture. Preserve every outline and position, one even grey per upright object matching the ground at its foot. No texture, lines, light or shadow. Keep the entire ${size} canvas.`,
-        `Make a binary mirror mask of the cleared background. White only on reflective ground such as puddles. Everything else solid black including sky, windows and water inside containers. Keep the entire ${size} canvas and exact positions.`,
+        ...(list?.scale
+          ? [
+              `Turn the approved picture into its depth map. Smooth greyscale, white nearest, black farthest. Ground gets steadily nearer down the picture. Preserve every outline and position, one even grey per upright object matching the ground at its foot. No texture, lines, light or shadow. Keep the entire ${size} canvas.`,
+            ]
+          : []),
+        `Make a binary mirror mask of the cleared background. If nothing mirrors, return a fully black mask. White only on reflective ground such as puddles. Everything else solid black including sky, windows and water inside containers. Keep the entire ${size} canvas and exact positions.`,
       ]
     : [
-        `Identify up to 32 whole things a person could walk behind or in front of in this scene, such as a lamp including its post and foot, a well or a cart. Exclude small goods on shelves or in windows. Estimate perspective from doors, lamps and other familiar objects. Give the line where size vanishes (vanish, possibly negative above the picture), and a grown person’s height (person) at a given foot line (foot), all as fractions of picture height from top left. Return only JSON {"vanish":0.25,"person":0.35,"foot":0.8,"things":[{"name":"left lamp","x":0.1,"y":0.2,"width":0.05,"height":0.4,"grounded":true,"groundY":0.59}]}. Give unique descriptive names, back to front. Use decimals from 0 to 1 measured from top left: x and width as fractions of picture width, y, height and groundY as fractions of picture height. Box the whole object including hidden parts with a small margin inside the frame, excluding shadows. grounded means standing on the ground. groundY is the absolute foot line. Omit it if unsure.`,
+        `Identify up to 32 whole things a moving figure could pass behind or in front of. Take each whole with everything that holds it up, whatever it is. Give unique descriptive names, back to front. Return only JSON with view (perspective, side, top or other), light (one source, several sources or none, using "one", "several" or "none"), note, vanish, person, foot and things. Only for perspective give the line where size vanishes (vanish, possibly negative above the picture), and a grown person's height (person) at a given foot line (foot), as fractions of picture height from top left. Use null for anything this scene does not have. Do not guess to fill a field. In note say in one or two sentences what about this scene does not fit these questions, or null. Each entry of the things array has name, x, y, width, height, grounded (boolean) and groundY. Use decimals from 0 to 1 measured from top left: x and width as fractions of picture width, y, height and groundY as fractions of picture height. Box the whole object including hidden parts with a small margin inside the frame, excluding shadows. grounded means standing on the ground. groundY is the absolute foot line. Use null if unsure.`,
       ];
   if (things) checkLayout(profile.value, spec, "ai-generated");
   const jobs = prompts.map((prompt, index) => {
@@ -250,8 +270,8 @@ async function prepare(args: Args, ctx: RunContext) {
           vision.estimatedCostUsd,
       };
     const job = jobOf("edit", edit);
-    if (index === groups.length + 1) job.purpose = "depth";
-    if (index === groups.length + 2) job.purpose = "mirror";
+    if (list?.scale && index === groups.length + 1) job.purpose = "depth";
+    if (index === prompts.length - 1) job.purpose = "mirror";
     if (edit.imageModel) {
       const sent = languageImageSettings(
         edit.model,
@@ -308,6 +328,7 @@ async function prepare(args: Args, ctx: RunContext) {
     spec,
     groups,
     scale: list?.scale,
+    lightingMode: list?.light,
     prompts,
     things,
     key,
@@ -321,14 +342,14 @@ export const layerSceneCommand = defineCommand<Args>({
   summary:
     "Propose objects in an approved scene or lift a reviewed list into one pickable set of layers",
   details:
-    "Omit --things for one vision proposal. Supply the edited JSON for background, depth and mirror edits and one lift per non-overlapping group. Review the reconstruction before pick --batch.",
+    "Omit --things for one vision proposal. Supply the edited JSON for background, perspective-only depth and mirror edits and one lift per non-overlapping group. Compare review.png with the approved picture. Inspect flagged cutouts, shadows and masks. A person can pick --batch <pick.json> with --accept-fault <name> per kind, or use a new --round to redo edits.",
   input: {
     type: "object",
     properties: {
       source: { type: "string", description: "approved library picture, card or review record" },
       things: {
         type: "string",
-        description: "edited JSON scale and object list with pixel boxes, back to front",
+        description: "edited JSON view, light and object list with pixel boxes, back to front",
       },
       profile: { type: "string", description: "target profile" },
       target: { type: "string", description: "destination for the later batch pick" },
@@ -358,6 +379,7 @@ export const layerSceneCommand = defineCommand<Args>({
       spec,
       groups,
       scale,
+      lightingMode,
       prompts,
       things,
       key,
@@ -414,7 +436,11 @@ export const layerSceneCommand = defineCommand<Args>({
       return {
         exitCode: 0,
         fields: { runDir, proposal, ...list, spentUsd: budget.spentUsd },
-        human: "Edit " + proposal + " and supply it with --things",
+        human:
+          ("note" in list && typeof list.note === "string" ? list.note + "\n" : "") +
+          "Edit " +
+          proposal +
+          " and supply it with --things",
       };
     }
     async function edit(index: number, input = reference) {
@@ -453,10 +479,10 @@ export const layerSceneCommand = defineCommand<Args>({
     const cuts = new Map<Thing, Cutout>();
     for (const [index, group] of groups.entries()) lift(await edit(index + 1), group, key, cuts);
     const result = buildLayers(frame, plate, cuts, things);
-    const { background, pieces, visible } = result;
-    const depth = await edit(groups.length + 1);
+    const { background, pieces, visible, failures, faults } = result;
+    const depth = scale && (await edit(groups.length + 1));
     const mirror = await edit(
-      groups.length + 2,
+      prompts.length - 1,
       partReference(
         {
           role: "cleared background",
@@ -466,18 +492,28 @@ export const layerSceneCommand = defineCommand<Args>({
         reference,
       ),
     );
-    const maps = sceneDepth(depth, mirror, pieces, visible);
-    result.faults.push(...maps.faults);
-    const lighting = sceneLight(frame, plate, maps.ground, pieces, things, visible);
-    const scene = { ...scale!, ...maps, ...lighting };
+    const perspective =
+      scale && depth ? { ...scale, ...sceneDepth(depth, mirror, pieces, visible) } : undefined;
+    const maps = perspective ?? sceneMirror(mirror);
+    faults.push(...maps.faults);
+    const lighting = sceneLight(
+      frame,
+      plate,
+      perspective?.ground,
+      pieces,
+      things,
+      visible,
+      lightingMode,
+    );
+    const scene = { mirror: maps.mirror, perspective, ...lighting };
     const record = provenance();
     const review = await reviewLayers(runDir, frame, background, result, scene, record);
     const fields = { runDir, review, metrics: result.metrics, spentUsd: budget.spentUsd };
-    if (result.faults.length)
+    if (failures.length)
       return refusal(
         "qa_found_nothing",
-        result.faults.join("\n"),
-        { ...fields, faults: result.faults },
+        failures.join("\n"),
+        { ...fields, faults: failures },
         review,
       );
     const staged = await stageLayers(
@@ -490,11 +526,19 @@ export const layerSceneCommand = defineCommand<Args>({
       scene,
       record,
       budget.spentUsd,
+      faults,
     );
+    const flags = [...new Set(faults.map((f) => f.name))]
+      .map((name) => " --accept-fault " + name)
+      .join("");
     return {
       exitCode: 0,
-      fields: { ...fields, ...staged },
-      human: `Review ${review}\nThen pick --batch "${staged.batch}"`,
+      fields: { ...fields, ...staged, faults },
+      human: [
+        `Review ${review}: compare the rebuilt picture, cutouts and masks with the approved scene.`,
+        ...faults.map((f) => f.name + ": " + f.detail),
+        `If satisfied, pick --batch "${staged.batch}"${flags}`,
+      ].join("\n"),
     };
   },
 });

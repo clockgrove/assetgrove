@@ -79,6 +79,7 @@ test("layers preserve placement, clipped edges, interior colours and optional so
     height: 100,
     groundY: 125,
     depth: 1,
+    shadowColour: [0.5, 0.5, 0.5],
     name: "well",
   });
   assert.deepEqual(getPixel(image, 15, 15), [200, 200, 200, 255]);
@@ -99,7 +100,7 @@ test("alignment recovers a single shift beyond the proposal margin", () => {
 test("an edit stretched beyond the reviewed box cannot be aligned", () => {
   const { keyed, run } = scene();
   paint(keyed, 140, 25, 25, 100, [160, 160, 160]);
-  assert.ok(run().faults.some((f) => f.startsWith("well:")));
+  assert.ok(run().faults.some((f) => f.name === "piece" && f.detail.startsWith("well:")));
 });
 
 test("a repainted piece fails independently of the full scene", () => {
@@ -386,7 +387,7 @@ test("repainted wall beside a foot counts against the plate", () => {
   paint(background, 140, 40, 50, 85, [220, 190, 155]);
   const { metrics, faults } = run();
   assert.ok(metrics.background > 0.1);
-  assert.ok(faults.some((f) => f.startsWith("background:")));
+  assert.ok(faults.some((f) => f.name === "background"));
 });
 
 test("ordinary plate drift beside a foot preserves approved ground", () => {
@@ -426,7 +427,7 @@ test("long tinted shadows travel with the post", () => {
 test("missing foot counts against its owner before shadow recovery", () => {
   const { keyed, run } = scene();
   paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
-  assert.ok(run().faults.some((f) => f.startsWith("well:")));
+  assert.ok(run().faults.some((f) => f.name === "piece" && f.detail.startsWith("well:")));
 });
 
 test("soft edges retain their alpha and foreground colour", () => {
@@ -581,4 +582,88 @@ test("smooth drift on textured ground stops at shade", () => {
   for (let y = 134; y < 160; y++)
     for (let x = 0; x < 200; x++)
       assert.deepEqual(getPixel(result.background, x, y), getPixel(approved, x, y));
+});
+
+function lamps(scale: number, firstWidth = 28, second = [160, 120, 80]) {
+  const plate = createRaster(250 * scale, 160 * scale);
+  paint(plate, 0, 0, plate.width, plate.height, [200, 200, 200]);
+  const frame = structuredClone(plate),
+    sheet = structuredClone(plate);
+  paint(sheet, 0, 0, sheet.width, sheet.height, [0, 255, 0]);
+  const things = [30, 140].map((x, i) => {
+    for (const image of [frame, sheet])
+      paint(image, x * scale, 50 * scale, 12 * scale, 40 * scale, [50, 40, 30]);
+    paint(
+      frame,
+      (x + (i ? -20 : 4)) * scale,
+      90 * scale,
+      (i ? 28 : firstWidth) * scale,
+      (i || firstWidth >= 28 ? 10 : 1) * scale,
+      i ? second : [80, 120, 160],
+    );
+    return {
+      name: String(i),
+      x: (x - 2) * scale,
+      y: 48 * scale,
+      width: 16 * scale,
+      height: 44 * scale,
+      grounded: true,
+    };
+  });
+  return buildLayers(frame, plate, sheet, "#00ff00", things);
+}
+
+test("two coloured casts rebuild with their own factors", () => {
+  const { pieces, rebuilt, faults } = lamps(1);
+  assert.deepEqual(faults, []);
+  assert.deepEqual(
+    pieces.map((p) => p.shadowColour),
+    [
+      [0.4, 0.6, 0.8],
+      [0.8, 0.6, 0.4],
+    ],
+  );
+  assert.deepEqual(getPixel(rebuilt, 50, 95), [80, 120, 160, 255]);
+  assert.deepEqual(getPixel(rebuilt, 125, 95), [160, 120, 80, 255]);
+});
+
+test("a long dark cast past the midpoint leaves the lighter neighbour its own tint", () => {
+  const { pieces, faults, rebuilt } = lamps(1, 70, [190, 160, 120]);
+  assert.deepEqual(faults, []);
+  assert.deepEqual(pieces[1]!.shadowColour, [0.95, 0.8, 0.6]);
+  assert.deepEqual(getPixel(rebuilt, 125, 95), [190, 160, 120, 255]);
+});
+
+test("doubling a scene preserves layer order, faults and scaled bounds", () => {
+  const small = lamps(1),
+    large = lamps(2);
+  assert.deepEqual(large.faults, small.faults);
+  assert.deepEqual(
+    large.pieces.map((p) => p.name),
+    small.pieces.map((p) => p.name),
+  );
+  for (const [i, p] of small.pieces.entries()) {
+    const q = large.pieces[i]!;
+    for (const k of ["x", "y", "width", "height"] as const)
+      assert.ok(Math.abs(q[k] - 2 * p[k]) <= 2);
+    const a = p.shadow!,
+      b = q.shadow!;
+    for (const k of ["x", "y"] as const) assert.ok(Math.abs(b[k] - 2 * a[k]) <= 2);
+    for (const k of ["width", "height"] as const)
+      assert.ok(Math.abs(b.image[k] - 2 * a.image[k]) <= 2);
+  }
+});
+
+test("four exposed pixels qualify for local colour in a 40000 pixel scene", () => {
+  for (const width of [3, 4, 5]) {
+    const piece = lamps(1, width).pieces[0]!;
+    if (width < 4) {
+      assert.ok(!("shadowColour" in piece));
+      const shadow = piece.shadow!;
+      assert.deepEqual(
+        getPixel(shadow.image, 35 - shadow.x, 90 - shadow.y).slice(0, 3),
+        [133, 67, 0],
+      );
+    } else assert.deepEqual(piece.shadowColour, [0.4, 0.6, 0.8]);
+  }
 });

@@ -7,59 +7,24 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fill } from "../../src/contact.ts";
 import { createRaster, encodePng, decodePng, getPixel } from "../../src/image/raster.ts";
-import {
-  appendAnnotation,
-  appendVersion,
-  emptyReview,
-  writeReview,
-} from "../../src/library/review.ts";
+import { approved, version, sceneArgs } from "../fixtures/scene.ts";
+import { writeReview } from "../../src/library/review.ts";
 import { pickedRecord } from "../../src/library/picked.ts";
 import { readRun } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { fixtureLibrary, sha256, GAME } from "../fixtures/library.ts";
+import { fixtureLibrary, sha256 } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { useSigning } from "../fixtures/signing.ts";
 
-function command(dir: string, source: string, script: string, runsDir: string) {
+function command(dir: string, source: string, script: string, runsDir: string, human = false) {
   return async (...flags: string[]) => {
     const result = await cli([
-      "layer-scene",
-      "--source",
-      source,
-      "--profile",
-      join(dir, ".assetgrove", "profile.json"),
-      "--target",
-      dir,
-      "--provider-script",
-      script,
-      "--runs",
-      runsDir,
-      "--json",
+      ...sceneArgs(dir, source, script, runsDir),
+      ...(human ? [] : ["--json"]),
       ...flags,
     ]);
-    return JSON.parse(result.stdout);
+    return human ? result.stdout : JSON.parse(result.stdout);
   };
-}
-function version(bytes: Uint8Array) {
-  const hash = sha256(bytes);
-  return appendVersion(emptyReview(`asset://${GAME}/big/review`), {
-    sha256: hash,
-    at: "2026-01-01T00:00:00Z",
-    run: "r-0123456789abcdef",
-    candidate: "c1",
-    confirmation: { method: "headless", operator: "test" },
-  });
-}
-function approved(review: ReturnType<typeof version>, hash: string) {
-  return writeReview(
-    appendAnnotation(review, {
-      type: "Annotation",
-      motivation: "assessing",
-      "ag:action": "approve",
-      created: "2026-01-02T00:00:00Z",
-      target: { source: "big.png", "ag:version": hash },
-    }),
-  );
 }
 function depthMap(width: number, height: number, boxes: [number, number, number, number][]) {
   const map = createRaster(width, height);
@@ -128,6 +93,9 @@ test("scene proposal stops for editing and four capped edits produce one review 
   const review = version(bytes);
   await writeFile(record, writeReview(review));
   const list = {
+    view: "perspective",
+    light: "one",
+    note: "The path curves.",
     vanish: -12,
     person: 24,
     foot: 72,
@@ -142,6 +110,7 @@ test("scene proposal stops for editing and four capped edits produce one review 
     join(dir, "answer.txt"),
     "Suggested objects:\n```json\n" +
       JSON.stringify({
+        ...list,
         vanish: -0.125,
         person: 0.25,
         foot: 0.75,
@@ -173,8 +142,8 @@ test("scene proposal stops for editing and four capped edits produce one review 
     `import {readFileSync} from "node:fs";
 const read = name => readFileSync(new URL(name,import.meta.url));
 export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUsd:0.01}),
- image:({references},i)=>{if(references.length!==1||i>3)throw Error("unexpected request")
- return {images:[{mediaType:"image/png",bytes:read(["plate.png","keyed.png","depth.png","mirror.png"][i])}],costUsd:0.05}}}`,
+ image:({references,prompt},i)=>{if(references.length!==1||i>3)throw Error("unexpected request")
+ return {images:[{mediaType:"image/png",bytes:read(prompt.includes("mirror mask")?"mirror.png":["plate.png","keyed.png","depth.png"][i])}],costUsd:0.05}}}`,
   );
   approve(script);
   const run = command(dir, source, script, runsDir);
@@ -194,10 +163,42 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
   assert.equal(proposed.spentUsd, 0.01);
   assert.deepEqual(JSON.parse(await readFile(proposed.proposal, "utf8")), draft);
   assert.equal(proposed.batch, undefined);
+  const human = await command(dir, source, script, runsDir, true)("--round", "5");
+  assert.ok(human.includes(list.note));
+  const flatDraft = {
+    view: "top",
+    light: "none",
+    note: null,
+    vanish: null,
+    person: null,
+    foot: null,
+    things: [{ name: "arch", x: 0, y: 0, width: 1, height: 1, grounded: true }],
+  };
+  await writeFile(join(dir, "answer.txt"), JSON.stringify(flatDraft));
+  const top = await run("--round", "6");
+  assert.deepEqual(JSON.parse(await readFile(top.proposal, "utf8")), {
+    ...flatDraft,
+    things: [{ ...flatDraft.things[0], width: 128, height: 96 }],
+  });
+  assert.equal(
+    (await run("--things", top.proposal, "--dry-run")).jobs.filter(
+      (j: { operation: string }) => j.operation === "edit",
+    ).length,
+    3,
+  );
   const args = ["--things", proposed.proposal];
   assert.equal((await run(...args, "--dry-run")).error.code, "invalid_input");
-  await writeFile(proposed.proposal, JSON.stringify({ things: list.things }));
+  await writeFile(
+    proposed.proposal,
+    JSON.stringify({ view: list.view, light: list.light, things: list.things }),
+  );
   assert.equal((await run(...args, "--dry-run")).error.code, "invalid_input");
+  for (const field of ["view", "light"]) {
+    await writeFile(proposed.proposal, JSON.stringify({ ...list, [field]: undefined }));
+    const error = (await run(...args, "--dry-run")).error;
+    assert.equal(error.code, "invalid_input");
+    assert.ok(error.message.includes("scene_" + field));
+  }
   await writeFile(proposed.proposal, JSON.stringify(list));
   assert.equal(
     (await run(...args, "--dry-run")).jobs.filter(
@@ -228,6 +229,30 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
   );
   assert.equal(plan.forecastUsd, 0.401, JSON.stringify(plan));
   assert.equal((await run(...args, "--cap", "0.39")).error.code, "cap_refused");
+  await writeFile(
+    proposed.proposal,
+    JSON.stringify({ ...list, view: "side", light: "several", person: -1 }),
+  );
+  const flatPlan = await run(...args, "--dry-run");
+  assert.equal(flatPlan.jobs.length, 3);
+  assert.equal(flatPlan.jobs.at(-1).purpose, "mirror");
+  assert.equal(flatPlan.forecastUsd, 0.1 + 0.1 + 0.1 + 0.001);
+  const black = createRaster(128, 96);
+  fill(black, 0, 0, 128, 96, [0, 0, 0, 255]);
+  await writeFile(join(dir, "mirror.png"), encodePng(black));
+  const flat = await run(...args, "--round", "4");
+  await writeFile(join(dir, "mirror.png"), encodePng(mirror));
+  assert.equal(flat.ok, true, JSON.stringify(flat));
+  for (const key of ["depth", "ground", "vanish", "foot", "person", "sun"])
+    assert.ok(!(key in flat.scene));
+  assert.deepEqual(
+    flat.scene.pieces.map((p: { name: string }) => p.name),
+    ["post", "well"],
+  );
+  for (const piece of flat.scene.pieces) assert.ok(piece.shadow && !("depth" in piece));
+  assert.equal(decodePng(await readFile(flat.review)).height, 3 * 472);
+  assert.deepEqual(flat.scene.pieces[1].shadowColour, [105 / 255, 148 / 255, 195 / 255]);
+  await writeFile(proposed.proposal, JSON.stringify(list));
   const staged = await run(...args, "--cap", "0.401");
   assert.equal(staged.ok, true, JSON.stringify(staged));
   assert.equal(staged.spentUsd, 0.2);
@@ -323,6 +348,9 @@ test("normalized scene proposals and grouped edits use the default route", async
   await writeFile(
     answer,
     JSON.stringify({
+      view: "perspective",
+      light: "none",
+      note: null,
       vanish: 0.1,
       person: 0.2,
       foot: 0.8,
