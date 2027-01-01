@@ -33,6 +33,12 @@ function renderManifest(profile: PresetContext["profile"], context: PresetContex
       throw new InputError("Use {{output.anchor}} for the set piece foot point");
     setPath(manifest as Record<string, unknown>, key, foot);
   }
+  const height = lookup(context, "output.drawHeight");
+  if (foot !== undefined && height !== undefined) {
+    if ("drawHeight" in manifest && manifest.drawHeight !== height)
+      throw new InputError("Use {{output.drawHeight}} for the set piece height");
+    setPath(manifest as Record<string, unknown>, "drawHeight", height);
+  }
   return manifest;
 }
 

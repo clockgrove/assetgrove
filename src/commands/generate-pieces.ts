@@ -16,6 +16,7 @@ import { loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { checkLayout } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { frameGrid, styleText } from "../request.ts";
+import { heightPlan } from "../sheet/piece-heights.ts";
 import { type Route, visionForecastUsd } from "../routes.ts";
 import {
   buildWorkPlan,
@@ -156,6 +157,7 @@ async function prepare(args: Args, ctx: RunContext) {
   const recognition = recognitionPrompt(grid, pieces, !!picked);
   // Reasoning counts against the limit, and it took 611 tokens for 24 cells.
   const maxOutputTokens = 4096 + grid.capacity * 16;
+  const sizing = setScale ? heightPlan(pieces, inputs.heights) : undefined;
   const jobs = [
     ...sheetJobs,
     {
@@ -168,6 +170,16 @@ async function prepare(args: Args, ctx: RunContext) {
         }) ?? vision.estimatedCostUsd,
     },
   ];
+  if (sizing)
+    jobs.push({
+      ...jobOf("vision", vision, 1),
+      estimatedCostUsd:
+        visionForecastUsd(vision, {
+          promptBytes: Buffer.byteLength(sizing.prompt),
+          images: 1,
+          maxOutputTokens: sizing.maxOutputTokens,
+        }) ?? vision.estimatedCostUsd,
+    });
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(generatePiecesCommand, args, {
     inputs: ["spec", "bible", "profile", "palette"],
@@ -203,6 +215,7 @@ async function prepare(args: Args, ctx: RunContext) {
     grid,
     sheets,
     recognition,
+    sizing,
     maxOutputTokens,
     work,
     estimate: forecastOf(jobs),
@@ -222,7 +235,8 @@ export const generatePiecesCommand = defineCommand<Args>({
     properties: {
       spec: {
         type: "string",
-        description: "JSON subjects with name and states, optional shows, references and set scale",
+        description:
+          "JSON subjects with name and states, optional shows, height, references and set scale",
       },
       restyle: {
         type: "boolean",
@@ -273,6 +287,7 @@ export const generatePiecesCommand = defineCommand<Args>({
           sheets,
           grid,
           repairSheets: sheets,
+          ...(request.sizing && { heightPrompt: request.sizing.prompt }),
           firstPass,
           repair,
           maxReferences: request.maxReferences,

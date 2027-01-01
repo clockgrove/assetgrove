@@ -57,7 +57,7 @@ test("set scale includes repairs across subjects and preserves each picked foot 
         if(!i && references.length) writeFileSync(new URL("./identity.png",import.meta.url),references[0].bytes);
         return {images:[{mediaType:"image/png",bytes:Buffer.from(sheets[i],"base64")}]};
       },
-      vision:(_,i)=>({text:JSON.stringify([[1,null],[3,null],[2,null]][i])})
+      vision:(_,i)=>({text:JSON.stringify([[1,null],[3,null],[2,null],[1,2,3]][i])})
     }`,
   );
   approve(script);
