@@ -54,24 +54,33 @@ function foreground(sheet: Raster, things: Thing[], key: string, owners: Uint8Ar
   const mask = new Uint8Array(owners.length);
   for (let p = 0; p < mask.length; p++) mask[p] = matted.data[p * 4 + 3]!;
 
-  // Prefer the tightest enclosing box for each separate shape. Where
-  // touching shapes span multiple boxes, keep the frontmost pixel owner.
-  for (const { box, pixels } of components(mask, frame, width)) {
+  const contains = (outer: Box, inner: Box) =>
+    outer.x <= inner.x &&
+    outer.y <= inner.y &&
+    outer.x + outer.width >= inner.x + inner.width &&
+    outer.y + outer.height >= inner.y + inner.height;
+  // Reserve separate shapes before splitting joined silhouettes by depth.
+  const shapes = components(mask, frame, width);
+  const assigned = new Set<number>();
+  const matches = shapes.map(({ box }) => {
     let area = Infinity,
       owner = 0;
     for (const [depth, t] of things.entries()) {
-      if (
-        t.x > box.x ||
-        t.y > box.y ||
-        t.x + t.width < box.x + box.width ||
-        t.y + t.height < box.y + box.height ||
-        t.width * t.height > area
-      )
-        continue;
+      if (!contains(t, box) || t.width * t.height > area) continue;
       area = t.width * t.height;
       owner = depth + 1;
     }
-    if (owner) for (const p of pixels) owners[p] = owner;
+    if (owner) assigned.add(owner);
+    return owner;
+  });
+  for (const [index, { pixels, box }] of shapes.entries()) {
+    const owner = matches[index]!;
+    if (!owner) continue;
+    for (const p of pixels) {
+      const front = owners[p]!;
+      if (front > owner && !assigned.has(front) && !contains(things[front - 1]!, box)) continue;
+      owners[p] = owner;
+    }
   }
   return matted;
 }
@@ -141,7 +150,8 @@ function shadowOf(
   const visit = (u: number, v: number) => {
     if (u < 0 || v < 0 || u >= mask.width || v >= mask.height) return;
     const p = (v + y) * width + u + x;
-    if (occupied[p]) return;
+    const j = v * mask.width + u;
+    if (occupied[p] || mask.data[4 * j + 3]) return;
     const i = p * 4;
     const a = approved.data,
       b = background.data;
@@ -150,8 +160,6 @@ function shadowOf(
     if (loss < 18) return;
     const alpha = loss / light;
     for (let c = i; c < i + 3; c++) if (Math.abs(a[c]! - b[c]! * (1 - alpha)) > 32) return;
-    occupied[p] = 1;
-    const j = v * mask.width + u;
     mask.data[4 * j + 3] = Math.round(255 * alpha);
     queue[end++] = j;
   };
@@ -167,7 +175,18 @@ function shadowOf(
     visit(u, v - 1);
     visit(u, v + 1);
   }
-  if (!end && !grounded) return;
+  if (!grounded) {
+    if (!end) return;
+    // A wall shadow is a displaced silhouette. A long post or rail
+    // continuing past it must still count against the plate.
+    const bounds = opaqueBox(mask)!;
+    if (bounds.width > piece.width + 2 * margin || bounds.height > piece.height + 2 * margin)
+      return;
+  }
+  for (let i = 0; i < end; i++) {
+    const p = queue[i]!;
+    occupied[(y + Math.floor(p / mask.width)) * width + x + (p % mask.width)] = 1;
+  }
   const soft = blur(mask);
   const box = opaqueBox(soft);
   if (!box)
@@ -249,12 +268,14 @@ export function buildLayers(
       }
   }
   const rebuilt = { ...background, data: background.data.slice() };
-  for (const piece of pieces) {
-    const shadow = shadowOf(piece, approved, background, occupied, things[piece.depth]!.grounded);
-    if (!shadow) continue;
-    piece.shadow = shadow;
-    blit(rebuilt, shadow.image, shadow.x, shadow.y);
-  }
+  for (const grounded of [true, false])
+    for (const piece of pieces) {
+      if (things[piece.depth]!.grounded !== grounded) continue;
+      const shadow = shadowOf(piece, approved, background, occupied, grounded);
+      if (!shadow) continue;
+      piece.shadow = shadow;
+      blit(rebuilt, shadow.image, shadow.x, shadow.y);
+    }
   for (const piece of pieces) blit(rebuilt, piece.image, piece.x, piece.y);
   const original = blur(approved).data;
   const actual = blur(rebuilt).data;

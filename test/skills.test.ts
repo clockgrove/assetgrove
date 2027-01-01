@@ -244,6 +244,34 @@ function referenceProblems(texts: Iterable<string>): string[] {
   return problems;
 }
 
+test("the registry lists every exported command exactly once", async () => {
+  const dir = new URL("../src/commands/", import.meta.url);
+  const exported = new Set<unknown>();
+  for (const file of await readdir(dir)) {
+    if (!file.endsWith(".ts")) continue;
+    const module = await import(new URL(file, dir).href);
+    for (const [key, value] of Object.entries(module)) {
+      if (
+        !value ||
+        typeof value !== "object" ||
+        !("run" in value && "name" in value && "tool" in value)
+      )
+        continue;
+      exported.add(value);
+      assert.ok(
+        commands.some((c) => c === value),
+        `${file} exports unlisted ${key} (${value.name})`,
+      );
+    }
+  }
+  const names = new Set<string>();
+  for (const command of commands) {
+    assert.ok(exported.has(command), `unexported command ${command.name}`);
+    assert.ok(!names.has(command.name), `duplicate command ${command.name}`);
+    names.add(command.name);
+  }
+});
+
 test("the shipped skill describes every registry command with exactly its flags", async () => {
   const skill = await shippedSkill();
   assert.ok(skill.has("references/commands.md"), "SKILL.md links the command reference");

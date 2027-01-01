@@ -12,6 +12,8 @@ A runtime caller provides its own keys, clock, cancellation and price bounds. It
 
 ## CLI contract
 
+Keep command specs in a static list grouped in help order so CLI and MCP load the same commands together. A contract test checks every exported spec occurs once and every listed spec has an export.
+
 Every command follows one contract, so scripts and agents drive Assetgrove without parsing prose.
 
 - With `--json`, stdout is one JSON document: `ok`, `exitCode`, `command` and, on refusal, `error` with `code` and `message`. Logs go to stderr. A command prompts only when stdin and stderr are a terminal.

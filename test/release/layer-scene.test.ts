@@ -13,6 +13,7 @@ import {
   emptyReview,
   writeReview,
 } from "../../src/library/review.ts";
+import { pickedRecord } from "../../src/library/picked.ts";
 import { readRun } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { fixtureLibrary, sha256, GAME } from "../fixtures/library.ts";
@@ -37,6 +38,40 @@ test("scene proposal stops for editing and two capped edits produce one review a
   fill(frame, 88, 84, 32, 6, [125, 125, 125, 255]);
   const bytes = encodePng(frame);
   await writeFile(source, bytes);
+  const sidecar = source + ".provenance.json";
+  const original = JSON.parse(await readFile(sidecar, "utf8"));
+  const origin = {
+    kind: "third-party",
+    source: "https://example.test/art",
+    evidence: "Synthetic supplier",
+    license: "Credit the artist",
+    terms: {
+      commercial: "yes",
+      modification: "yes",
+      redistribution: "yes",
+      reference: "yes",
+      wording: "Game use permitted",
+    },
+  };
+  const outputGrant = {
+    license: "MIT",
+    plan: "original",
+    commercial: true,
+    relabel: true,
+    attribution: "Synthetic artist",
+  };
+  original.calls.push({
+    operation: "generate",
+    model: "test",
+    route: "scripted:test",
+    requestId: "original",
+    referenceHashes: [],
+    startedAt: original.startedAt,
+    finishedAt: original.finishedAt,
+    costUsd: 0.04,
+    outputGrant,
+  });
+  await writeFile(sidecar, JSON.stringify({ ...original, origin }));
   const hash = sha256(bytes);
   const review = appendVersion(emptyReview(`asset://${GAME}/big/review`), {
     sha256: hash,
@@ -146,16 +181,22 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
     assert.equal(getPixel(preview, index * 448 + 74, 166)[0], colour);
   assert.deepEqual(getPixel(preview, 224, 720), [10, 20, 30, 255]);
   assert.deepEqual(getPixel(preview, 672, 720), [80, 40, 30, 255]);
-  const { candidates } = await readRun(staged.runDir);
+  const { candidates, spentUsd } = await readRun(staged.runDir);
+  assert.equal(spentUsd, 0.1);
+  assert.deepEqual(candidates[0]!.provenance.origin, origin);
+  assert.equal(candidates[0]!.provenance.outputGrant?.attribution, outputGrant.attribution);
   assert.equal(candidates.length, 1);
   assert.deepEqual(
     candidates[0]!.provenance.calls.map((c) => c.operation),
-    ["edit", "edit"],
+    ["generate", "edit", "edit"],
   );
   const picked = await cli(["pick", "--batch", staged.batch, "--json"]);
   assert.equal(picked.code, 0, picked.stdout);
   const scene = JSON.parse(await readFile(join(root, staged.manifest), "utf8"));
   assert.deepEqual(scene, staged.scene);
+  const handedOff = pickedRecord(join(root, scene.background)).record;
+  assert.deepEqual(handedOff?.origin, origin);
+  assert.deepEqual(handedOff?.outputGrant, candidates[0]!.provenance.outputGrant);
   const pixel = async (file: string, x = 0, y = 0) =>
     getPixel(decodePng(await readFile(join(root, file))), x, y);
   assert.deepEqual(await pixel(scene.background, 12, 12), [255, 255, 255, 255]);

@@ -155,3 +155,52 @@ test("a hanging flag takes its wall shadow with it", () => {
   assert.ok(pieces[0]!.shadow);
   assert.equal(getPixel(rebuilt, 24, 10)[0], 100);
 });
+
+test("a joined front barrel keeps its pixels inside the sign box", () => {
+  const background = createRaster(200, 160);
+  background.data.fill(255);
+  const approved = structuredClone(background),
+    keyed = createRaster(200, 160);
+  paint(keyed, 0, 0, 200, 160, [0, 255, 0]);
+  for (const image of [approved, keyed]) {
+    paint(image, 10, 10, 100, 20, [100, 60, 30]);
+    paint(image, 50, 30, 10, 100, [100, 60, 30]);
+    paint(image, 40, 80, 40, 40, [20, 40, 60]);
+  }
+  const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", [
+    { name: "sign", x: 10, y: 10, width: 100, height: 120, grounded: true },
+    { name: "barrel", x: 40, y: 80, width: 40, height: 40, grounded: true },
+  ]);
+  assert.deepEqual(faults, []);
+  assert.equal(pieces[1]!.width, 40);
+  assert.equal(getPixel(pieces[0]!.image, 45, 80)[3], 0);
+});
+
+test("a removed post beside a flag counts against the background", () => {
+  for (const colour of [
+    [90, 60, 30],
+    [60, 60, 60],
+  ]) {
+    const { approved, run } = scene();
+    paint(approved, 16, 0, 10, 120, colour);
+    const { metrics, pieces } = run();
+    assert.ok(metrics.background > 0.005);
+    assert.equal(pieces[0]!.shadow, undefined);
+  }
+});
+
+test("the well keeps its shadow under a hanging flag in either depth order", () => {
+  const { approved, keyed, background } = scene();
+  for (const image of [approved, keyed]) paint(image, 145, 100, 28, 24, [70, 30, 50]);
+  const things = [
+    { name: "flag", x: 145, y: 100, width: 28, height: 24, grounded: false },
+    { name: "well", x: 40, y: 25, width: 100, height: 100, grounded: true },
+    { name: "corner", x: 0, y: 0, width: 16, height: 24, grounded: false },
+  ];
+  for (const order of [things, things.toReversed()]) {
+    const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", order);
+    assert.deepEqual(faults, []);
+    assert.equal(pieces.find((p) => p.name === "flag")!.shadow, undefined);
+    assert.equal(pieces.find((p) => p.name === "well")!.shadow!.image.width, 38);
+  }
+});

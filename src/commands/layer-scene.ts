@@ -12,9 +12,13 @@ import { imagePricingForecastUsd, requestedOutput } from "../image-output.ts";
 import { loadProfile, readJson } from "../inputs.ts";
 import { stageLayers, reviewLayers } from "../layer-output.ts";
 import { loadAsset, locateAsset } from "../library/actions.ts";
+import { sha256Hex } from "../library/canonical.ts";
+import { readRecordInput, recordLocation } from "../library/picked.ts";
 import { versionStatus } from "../library/review.ts";
+import { findProvenance } from "../manifest.ts";
 import { provenanceOf } from "../loop.ts";
 import { modelEditSourceType, readRasterSourceType } from "../metadata.ts";
+import { parseOrigin } from "../origin.ts";
 import { checkLayout } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { loadReference } from "../request.ts";
@@ -135,6 +139,11 @@ async function prepare(args: Args, ctx: RunContext) {
   const current = asset.record.versions.at(-1)!;
   if (versionStatus(asset.record, current.sha256) !== "approved")
     throw new InputError("The current picture needs human approval");
+  const input = readRecordInput(recordLocation(asset.mediaPath, asset.assetId));
+  const source = findProvenance(input.record);
+  if (input.record && (!source || !Array.isArray(source.calls)))
+    throw new InputError("Invalid approved picture provenance");
+  const origin = source?.origin && parseOrigin(source.origin);
   const reference = await loadReference(asset.mediaPath, "approved scene", ".");
   if (sourceRecord(reference).sha256 !== current.sha256)
     throw new InputError("The approved picture has changed");
@@ -203,7 +212,7 @@ async function prepare(args: Args, ctx: RunContext) {
   const work = await buildWorkPlan(layerSceneCommand, args, {
     inputs: ["source", "profile", "things"],
     reads: { picture: asset.mediaPath, approval: asset.reviewPath, card: asset.cardPath },
-    hashes: { picture: current.sha256 },
+    hashes: { picture: current.sha256, ...(input.bytes && { provenance: sha256Hex(input.bytes) }) },
     promptText: things?.map((t) => t.name) ?? [],
     promptAllow: ctx.settings.promptPolicy.allow,
     jobs,
@@ -218,6 +227,8 @@ async function prepare(args: Args, ctx: RunContext) {
     providers,
     profile,
     reference,
+    source,
+    origin,
     frame,
     spec,
     prompts,
@@ -264,6 +275,8 @@ export const layerSceneCommand = defineCommand<Args>({
       providers,
       profile,
       reference,
+      source,
+      origin,
       frame,
       spec,
       prompts,
@@ -296,7 +309,7 @@ export const layerSceneCommand = defineCommand<Args>({
         ),
         ...provenanceOf(
           { kind: "layer-scene" },
-          caller.records,
+          [...(source?.calls ?? []), ...caller.records],
           prompts.join("\n"),
           { source: sourceRecord(reference), things, key },
           { version, palette: [], references: [] },
@@ -304,6 +317,8 @@ export const layerSceneCommand = defineCommand<Args>({
           caller.records[0]?.seed,
           profile.dir,
         ),
+        ...(origin && { origin }),
+        ...(source?.referenceLicenses && { referenceLicenses: source.referenceLicenses }),
         ...(policy && { promptPolicy: policy }),
       };
     };
@@ -358,6 +373,7 @@ export const layerSceneCommand = defineCommand<Args>({
       background,
       result.pieces,
       record,
+      budget.spentUsd,
     );
     return {
       exitCode: 0,

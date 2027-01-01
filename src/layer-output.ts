@@ -69,6 +69,7 @@ export async function stageLayers(
   background: Raster,
   pieces: LayerPiece[],
   provenance: Provenance,
+  spentUsd: number,
 ) {
   const { runDir } = work;
   const { width, height } = background;
@@ -137,7 +138,7 @@ export async function stageLayers(
     profileDir: profile.dir,
     capUsd: work.capUsd,
     estimateUsd: work.forecastUsd,
-    spentUsd: provenance.costUsd ?? 0,
+    spentUsd,
     requested: 1,
     filtered: 0,
     errors: [],
