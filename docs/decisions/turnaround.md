@@ -13,9 +13,11 @@ Turnarounds from scene photos on the `edit` route keep the photo's look and scen
 
 A turnaround asks for a painted sheet even when the route supports transparency. Muted grounds can make a solid outline indistinguishable from a half-covered hair. Choose the pure lift key with the least channel excess in the palette. Break ties by counting visible photo pixels with positive excess, then by lift order. One pixel of grass or sky should have little influence.
 
-Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Compare the median inside an opening, excluding its rim, with the ground. Allow the border’s 99th percentile RGB distance or one step for rounding, whichever is larger. Narrow gaps may show only ground or blends with nearby colours. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
+Check each opaque cell's border median against the request (`ground-colour`). On a pure key, cut every pixel within the slice tolerance, including enclosed gaps between tufts. Muted imports still recover markings and fail `ground-overlap` when they do.
 
-Turnarounds and lifted parts propagate solid strand colours and remove spill together. Lifts use the approved picture’s limit. For each turnaround view take the greater of the palette reach and the 98th percentile of interior reach. This protects thin declared colours without learning the ground between tufts. Leave solid pixels less than a tenth of the remaining span beyond the limit alone. Refuse a five-by-five patch beyond that threshold as ground overlap before unmixing it. A gap of flat ground lies outside the figure mask.
+Turnarounds and lifted parts share strand extraction and spill removal. Lifts use the approved picture’s limit. Each turnaround takes the greater of the palette reach and the 98th percentile of interior reach to protect thin declared colours without learning isolated ground pixels. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint.
+
+Within four pixels of the outside, unmix a colour within 12 RGB levels of a blend of ground and nearby deeper paint at 10–90% coverage. Such edges cannot serve as solid strand roots. Keep other solid paint less than a tenth of the remaining span past the limit opaque, removing its tint only in that rim.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 

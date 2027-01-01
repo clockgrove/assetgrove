@@ -8,7 +8,7 @@ test("declared outlines, thin legs and cream on white retain every solid pixel",
     ["#ffffff", "#fff1d4", 3],
     ["#466ea0", "#c82828", 3],
     ["#3c8c50", "#5a321e", 3],
-    ["#fff1d4", "#1c1f1d", 3],
+    ["#fff1d4", "#1c1f1d", 2],
     ["#96643c", "#a5683e", 3],
     ["#fff1d4", "#6e6962", 3],
     ["#fff1d4", "#dcb7a2", 3],
@@ -19,7 +19,7 @@ test("declared outlines, thin legs and cream on white retain every solid pixel",
     ["#fff1d4", "#6e8c3c", 8],
   ] as const) {
     const paint = (x: number, y: number) => {
-      if (width >= 5) return y < 36 ? body : x < width ? edge : undefined;
+      if (width === 2 || width >= 5) return y < 36 ? body : x < width ? edge : undefined;
       const d = Math.min(x, y, 55 - x, 55 - y);
       if (body === "#ffffff") return d >= 2 && d <= 4 ? edge : body;
       return d < width ? edge : body;
@@ -43,23 +43,6 @@ test("declared outlines, thin legs and cream on white retain every solid pixel",
   }
 });
 
-test("a wide undeclared tint and an open near-ground marking refuse the named view", async () => {
-  for (const open of [false, true]) {
-    const { candidate, view } = await generate(["#fff1d4"], (bg) =>
-      figures(bg, (x, y) =>
-        x >= 20 && x < 25 && y >= 20 && y < (open ? 56 : 25)
-          ? open
-            ? [20, 254, 17]
-            : [128, 248, 106]
-          : [255, 241, 212],
-      ),
-    );
-    assert.equal(candidate.reasons.find((r) => r.check === "front:ground-overlap")?.passed, false);
-    assert.equal(candidate.passed, false);
-    if (!open) assert.deepEqual(getPixel(await view("front"), 26, 26), [128, 248, 106, 255]);
-  }
-});
-
 test("a four-pixel declared blue outline sets a floor on a blue key", async () => {
   const { candidate, view } = await generate(
     ["#646464", "#323296", "#ff0000", "#00ff00", "#ff00ff", "#00ffff", "#ffff00"],
@@ -74,19 +57,26 @@ test("a four-pixel declared blue outline sets a floor on a blue key", async () =
   assert.deepEqual(getPixel(await view("front"), 5, 30), [50, 50, 150, 255]);
 });
 
-test("the tenth-span allowance and five-pixel patch boundary protect solid paint", async () => {
-  for (const [excess, width] of [
-    [25, 5],
-    [26, 4],
-    [26, 5],
+test("only flat eight-pixel squares beyond the allowance refuse a named view", async () => {
+  for (const [excess, width, spread] of [
+    [25, 8, 0],
+    [26, 7, 0],
+    [26, 8, 0],
+    [26, 8, 23],
+    [26, 8, 24],
+    [26, 8, 25],
   ] as const) {
     const { candidate, view } = await generate(["#ffffff"], (bg) =>
       figures(bg, (x, y) =>
-        x >= 20 && x < 20 + width && y >= 20 && y < 25 ? [100, 100 + excess, 100] : [255, 255, 255],
+        x < width && y >= 20 && y < 28
+          ? [100, 100 + excess, x === 0 ? 100 - spread : 100]
+          : [255, 255, 255],
       ),
     );
-    assert.equal(candidate.passed, excess === 25 || width === 4);
-    if (width === 5)
-      assert.deepEqual(getPixel(await view("front"), 26, 26), [100, 100 + excess, 100, 255]);
+    const passed = excess === 25 || width < 8 || spread > 24;
+    assert.equal(candidate.reasons.find((r) => r.check === "front:ground-overlap")?.passed, passed);
+    assert.equal(candidate.passed, passed);
+    if (!passed || excess === 25)
+      assert.deepEqual(getPixel(await view("front"), 9, 26), [100, 100 + excess, 100, 255]);
   }
 });

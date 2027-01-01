@@ -22,6 +22,8 @@ test("open tufts keep their half-covered hairs without the requested ground in a
         // A pinhole and a slit of shaded blends deep beyond the edge band.
         if (x === 12 && y === 32) return bg;
         if (x === 12 && y > 32 && y <= 40) return blend(y % 2 ? 0.5 : 0.2);
+        if (x === 47 && y >= 20 && y < 28) return bg;
+        if (x >= 48 && x < 56 && y >= 20 && y < 28) return blend(0.3 + (x % 6) / 10);
         if (y >= 18) return blend(1);
         if (x % 14 >= 9) return bg;
         if (x % 14 === 2 || x % 14 === 6) return blend(1);
@@ -52,7 +54,7 @@ test("open tufts keep their half-covered hairs without the requested ground in a
       }
       for (let x = 4; x < 60; x += 14) {
         assert.equal(getPixel(image, x + 2, 18)[3], 255);
-        assert.ok(getPixel(image, x + 4, 12)[3] > 0);
+        assert.equal(getPixel(image, x + 4, 12)[3], 0);
         const alpha = getPixel(image, x, 8)[3];
         assert.ok(alpha >= 125 && alpha <= 130, String(alpha));
         assert.equal(getPixel(image, x + 11, 8)[3], 0);

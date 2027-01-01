@@ -13,6 +13,10 @@ export function settledAlpha(alpha: number): number {
 // same property in the negative. Leave room for every approved colour.
 const order = [1, 4, 2, 0, 3, 5];
 const keys = ["#FF0000", "#00FF00", "#0000FF", "#00FFFF", "#FF00FF", "#FFFF00"];
+export function pureKey(ground: string) {
+  return keys.includes(ground.toUpperCase());
+}
+
 function chroma(data: ArrayLike<number>, i: number, key: number) {
   const a = data[i + (key % 3)]!,
     b = data[i + ((key + 1) % 3)]!,
@@ -106,8 +110,25 @@ export function broadSpill({ crop: { width, data }, mask }: SlicedFigure, key: P
     const x = p % width;
     if (!x) run = 0;
     heights[x] = mask[p] && spills(data, p, key) ? heights[x]! + 1 : 0;
-    run = heights[x]! >= 5 ? run + 1 : 0;
-    if (run >= 5) return true;
+    run = heights[x]! >= 8 ? run + 1 : 0;
+    if (run < 8) continue;
+    let flat = true;
+    for (let c = 0; c < 3 && flat; c++) {
+      let low = 255,
+        high = 0;
+      for (let dy = 0; dy < 8 && flat; dy++) {
+        for (let dx = 0; dx < 8; dx++) {
+          const value = data[4 * (p - dy * width - dx) + c]!;
+          low = Math.min(low, value);
+          high = Math.max(high, value);
+          if (high - low > 24) {
+            flat = false;
+            break;
+          }
+        }
+      }
+    }
+    if (flat) return true;
   }
   return false;
 }
@@ -137,7 +158,7 @@ function continuousCast(
 
 // Matte extraction can leave key islands inside solid paint. Native alpha
 // can also arrive with key already mixed into the edge RGB.
-export function despill(paint: Raster, key: PaintKey) {
+export function despill(paint: Raster, key: PaintKey, rim?: Uint8Array) {
   const { index, limit, rgb } = key;
   const span = chroma(rgb, 0, index) - limit;
   const { data } = paint;
@@ -160,7 +181,8 @@ export function despill(paint: Raster, key: PaintKey) {
     data[i + 3] = alpha;
     if (!alpha) continue;
     const excess = chroma(data, i, index) - limit;
-    if (excess <= 0 || (alpha === 255 && excess < (key.minimum ?? 1)) || cast[i / 4]) continue;
+    const solid = alpha === 255 && excess < (key.minimum ?? 1);
+    if (excess <= 0 || (solid ? !rim?.[i / 4] : cast[i / 4])) continue;
     const spill = excess / span;
     if (spill >= 0.9) {
       data[i + 3] = 0;
@@ -173,6 +195,6 @@ export function despill(paint: Raster, key: PaintKey) {
         Math.min(255, Math.round((data[i + c]! - spill * ground) / (1 - spill))),
       );
     }
-    data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));
+    if (!solid) data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));
   }
 }
