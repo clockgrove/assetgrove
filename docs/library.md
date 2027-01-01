@@ -462,7 +462,7 @@ Renditions are tracked media named with the card's asset prefix (`lamp.small.png
 
 ## Light and weather sets
 
-For a picked still, give `vary` the run, picked candidate and a JSON file. The source names the current card, media or review record relative to the JSON file. Mark every painted word with a rectangle in source pixels from the top left. Supply `words: []` for a picture without text. These pixels are copied back exactly, including their original lighting.
+To paint the same scene at another hour or in other weather with nothing moved, give `vary` the run, picked still candidate and a JSON file. The source names the current card, media or review record relative to the JSON file. Mark every painted word with a rectangle in source pixels from the top left. Supply `words: []` for a picture without text. These pixels are copied back exactly, including their original lighting.
 
 ```json
 {
@@ -482,6 +482,6 @@ assetgrove vary --run "$run" --candidate c1 --versions set.json --only wet --pal
 
 ### Picking the set
 
-Each unique lowercase name (letters, digits, internal underscores or hyphens) adds a suffix to the source id. The list replaces the count. Each selected name costs one edit plus the request's prompt check. Use `--dry-run` to forecast. Change `--round` to repeat identical inputs.
+Each unique lowercase name (letters, digits, internal underscores or hyphens) adds a suffix to the source id. The list replaces the count. Allow one edit and one vision comparison per selected name, plus the request's prompt check. Edits close to the source aspect ratio scale to its dimensions. Other shapes are named and dropped. Use `--dry-run` to forecast. Change `--round` to repeat identical inputs.
 
-Review `versions.json` in the result directory for named failures and finished runs. Give `pick --batch` the printed pick file, or pick individually. A version with `review: "layout"` may have moved the scene, and heavy snow or hard shadows can look the same to the check. It stays out of the pick file: look at it, then pick it on its own. Each hand-off's provenance lists the whole requested set, including outstanding names. Each picked member links to the original library version by `variant-of`. A retry keeps that source and takes an optional second picture for colours alone.
+Review `versions.json` and each run’s `compare.png` (source left, finished version right). Vision checks for shifted framing, moved, missing or new objects and changed lettering. Give `pick --batch` the printed file for unchanged scenes. Inspect versions marked `review: "layout"` or `review: "not compared"` separately and pick them individually. Each hand-off's provenance lists the whole requested set, including outstanding names. Each picked member links to the original library version by `variant-of`. A retry keeps that source and takes an optional second picture for colours alone.

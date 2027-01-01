@@ -112,6 +112,11 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
   if (!route) throw new InputError('no model route for operation "edit"');
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const jobs = [jobOf("edit", route, weather?.selected.length ?? count)];
+  if (weather) {
+    const vision = providers.routes["vision"];
+    if (!vision) throw new InputError('no model route for operation "vision"');
+    jobs.push(jobOf("vision", vision, weather.selected.length));
+  }
   const file = join(resolve(args.run), candidate.file);
   const choice = await editStyleReferences({
     route,
@@ -152,9 +157,10 @@ v<n>.<ext> and its provenance, contact.png and compare.png (each variation again
 numbers only) to the run directory, and reports each variation's outsideChange. The request
 asks for spend once; the same request again returns the finished run (reused true) with no
 provider call. Variations are not QA-filtered and are never marked approved.
-With --versions <json>, edit the picked still once per named light and weather description
-instead of using --count. Mark lettering boxes in the file (docs/library.md). Redo --only <name>
-with an optional --palette <image>. Each passing version has its own run for pick.
+With --versions <json>, paint the same picked scene at another hour or in other weather
+with nothing moved. Names replace --count. Budget one edit and one vision comparison per name.
+Mark lettering boxes in the file (docs/library.md). Redo --only <name> with an optional
+--palette <image>. Review compare.png and pick flagged versions individually.
 --dry-run prints the planned calls and the forecast, and needs no key.`,
   input: {
     type: "object",
