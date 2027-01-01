@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { layerPlayerSource } from "../../src/layer-player.ts";
+
+const { createScene } = await import(
+  `data:text/javascript;base64,${Buffer.from(layerPlayerSource()).toString("base64")}`
+);
+const width = 24,
+  height = 20;
+function picture(value = 0) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) data.set([value, value, value, 255], i);
+  return { width, height, data };
+}
+type Picture = ReturnType<typeof picture>;
+type Call = {
+  target: Picture;
+  image: Picture;
+  mode: string;
+  alpha: number;
+  matrix: number[];
+  args: number[];
+};
+const sceneColour = [0.44, 0.57, 0.76];
+const local = [0.3, 0.4, 0.5];
+const lamp = {
+  file: "lamp",
+  x: 0,
+  y: 0,
+  depth: 0.7,
+  groundY: 3,
+  shadowColour: local,
+  shadow: { file: "shadow", x: 10, y: 12 },
+};
+const arch = { file: "arch", x: 5, y: 0, depth: 0.3, groundY: 18 };
+function fixture(options: Record<string, unknown> = {}) {
+  const calls: Call[] = [];
+  const fills: string[] = [];
+  const contexts: ReturnType<typeof context>[] = [];
+  let loading = true;
+  function context() {
+    const canvas = picture();
+    const stack: { globalCompositeOperation: string; globalAlpha: number; matrix: number[] }[] = [];
+    return {
+      canvas,
+      globalCompositeOperation: "source-over",
+      globalAlpha: 1,
+      matrix: [] as number[],
+      fillStyle: "",
+      save() {
+        stack.push({
+          globalCompositeOperation: this.globalCompositeOperation,
+          globalAlpha: this.globalAlpha,
+          matrix: this.matrix,
+        });
+      },
+      restore() {
+        Object.assign(this, stack.pop()!);
+      },
+      transform(...args: number[]) {
+        this.matrix = args;
+      },
+      translate() {},
+      fillRect() {
+        fills.push(this.fillStyle);
+      },
+      clearRect() {},
+      createRadialGradient() {
+        return { addColorStop() {} };
+      },
+      drawImage(image: Picture, ...args: number[]) {
+        if (loading) canvas.data.set(image.data);
+        else
+          calls.push({
+            target: canvas,
+            image,
+            args,
+            mode: this.globalCompositeOperation,
+            alpha: this.globalAlpha,
+            matrix: this.matrix,
+          });
+      },
+      ...(loading && {
+        getImageData(_x: number, _y: number, w: number, h: number) {
+          return { data: canvas.data.slice(0, w * h * 4) };
+        },
+        putImageData(map: Picture) {
+          canvas.data.set(map.data);
+        },
+      }),
+    };
+  }
+  const document = {
+    createElement() {
+      const ctx = context();
+      contexts.push(ctx);
+      return Object.assign(ctx.canvas, { getContext: () => ctx });
+    },
+  };
+  const shade = picture(),
+    ground = picture(255),
+    mirror = picture(),
+    depth = picture(128);
+  const index = (x: number, y: number) => 4 * (y * width + x);
+  shade.data[index(10, 12)] = shade.data[index(11, 12)] = 255;
+  mirror.data[index(7, 14)] = 255;
+  ground.data[index(9, 10)] = 0;
+  depth.data[index(9, 10)] = 255;
+  const images = {
+    shade,
+    ground,
+    mirror,
+    depth,
+    background: picture(),
+    lamp: picture(),
+    arch: picture(),
+    shadow: { width: 2, height: 1, data: new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0]) },
+  };
+  Object.assign(globalThis, { document });
+  const scene = createScene(
+    {
+      width,
+      height,
+      vanish: 0,
+      person: 10,
+      foot: 10,
+      depth: "depth",
+      ground: "ground",
+      shade: "shade",
+      mirror: "mirror",
+      background: "background",
+      shadowColour: sceneColour,
+      sun: { x: 1, y: 0.5 },
+      pieces: [lamp, arch],
+      ...options,
+    },
+    images,
+  );
+  loading = false;
+  for (const ctx of contexts) {
+    delete ctx.getImageData;
+    delete ctx.putImageData;
+  }
+  const out = context();
+  const sizes: number[] = [];
+  function frame(x = 6, y = 10, n = 1) {
+    calls.length = 0;
+    scene.draw(
+      out,
+      Array.from({ length: n }, () => ({
+        x,
+        y,
+        height: 2,
+        draw(_ctx: unknown, h: number) {
+          sizes.push(h);
+        },
+      })),
+    );
+    return calls.filter((c) => c.target === out.canvas);
+  }
+  return { images, calls, contexts, fills, frame, sizes, index };
+}
+function order(f: ReturnType<typeof fixture>, x: number, y: number) {
+  return f
+    .frame(x, y)
+    .filter((c) => c.mode === "source-over" || (c.mode === "destination-out" && c.alpha === 1))
+    .map((c) =>
+      c.image === f.images.lamp ? "lamp" : c.image === f.images.arch ? "arch" : "figure",
+    )
+    .slice(1);
+}
+
+test("hidden feet use ground depth between a high lamp and a wide arch", () => {
+  const f = fixture();
+  assert.deepEqual(order(f, 9, 10), ["arch", "figure", "lamp"]);
+  f.frame(4, 5);
+  assert.deepEqual(f.sizes, [20, 10]);
+});
+test("flat figures keep pixel height and cross piece foot lines", () => {
+  const f = fixture({
+    depth: undefined,
+    ground: undefined,
+    vanish: undefined,
+    pieces: [
+      { ...arch, depth: undefined },
+      { ...lamp, depth: undefined },
+    ],
+  });
+  assert.deepEqual(order(f, 9, 10), ["lamp", "figure", "arch"]);
+  assert.deepEqual(order(f, 9, 19), ["lamp", "arch", "figure"]);
+  assert.deepEqual(f.sizes, [2, 2]);
+});
+test("casts share one ground-clipped multiply below pieces and outside existing shade", () => {
+  const f = fixture();
+  const output = f.frame(5, 10, 2);
+  const multiplies = output.filter((c) => c.mode === "multiply");
+  assert.equal(multiplies.length, 1);
+  const [ground] = multiplies;
+  assert.equal(output[1], ground);
+  const ops = f.calls.filter((c) => c.target === ground!.image);
+  assert.equal(ops.filter((c) => c.matrix[2] === -1 && c.matrix[3] === -0.5).length, 10);
+  const [clip, cut, add] = ops.filter((c) => c.mode !== "source-over").slice(0, 3);
+  assert.deepEqual(
+    [clip!.mode, cut!.mode, add!.mode],
+    ["destination-in", "destination-out", "lighter"],
+  );
+  assert.equal(clip!.image.data[f.index(9, 10) + 3], 0);
+  assert.equal(cut!.image, add!.image);
+  assert.equal(cut!.image.data[f.index(10, 12) + 3], 255);
+  assert.equal(f.fills[0], "rgb(112,145,194)");
+  assert.equal(cut!.image.data[f.index(11, 12) + 3], 255);
+});
+test("walking past a lamp to the side shades only the projected strip, with local and fallback factors", () => {
+  const f = fixture();
+  const samples = [];
+  for (const x of [5, 6, 7, 8]) {
+    f.frame(x);
+    const { matrix, image } = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!;
+    const [a, b, c, d, e, g] = matrix as [number, number, number, number, number, number];
+    // Map the two adjacent lit-mask samples back onto the moving torso.
+    const hit = [10, 11].find((u) => a * u + c * 12 + e === x && b * u + d * 12 + g === 6);
+    const i = f.index(hit ?? 0, 12);
+    samples.push(image.data[i + 3] ? Array.from(image.data.slice(i, i + 3)) : null);
+  }
+  assert.deepEqual(samples, [null, [77, 102, 128], [112, 145, 194], null]);
+});
+test("shade multiplies boots and fur while soft outlines retain their coverage", () => {
+  const f = fixture();
+  const output = f.frame();
+  const tint = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const i = f.index(11, 12);
+  const factors = Array.from(tint.data.slice(i, i + 3));
+  assert.deepEqual(
+    output
+      .filter((c) => c.alpha === 1 && c.mode !== "source-over" && c.mode !== "multiply")
+      .map((c) => c.mode),
+    ["destination-out", "lighter"],
+  );
+  const rgb = (channels: number[]) => channels.map((v, k) => Math.round((v * factors[k]!) / 255));
+  assert.deepEqual(rgb([40, 28, 22]), [18, 16, 17]);
+  assert.deepEqual(rgb([240, 235, 225]), [105, 134, 171]);
+});
+test("without sun only a soft contact patch remains and the foot row supplies shade", () => {
+  const f = fixture({ sun: undefined });
+  f.frame();
+  assert.equal(typeof f.fills[0], "object");
+  assert.deepEqual(f.calls.find((c) => c.mode === "multiply" && c.args.length === 8)!.args, [
+    0,
+    10,
+    width,
+    1,
+    0,
+    0,
+    width,
+    height,
+  ]);
+});
+test("a weaker inverted reflection is clipped to the puddle", () => {
+  const f = fixture();
+  const reflected = f.frame().find((c) => c.alpha === 0.3 && c.mode === "lighter")!;
+  assert.deepEqual(reflected.matrix, [1, 0, 0, -1, 0, 20]);
+  const mask = f.calls.find((c) => c.mode === "destination-in" && c.target === reflected.image)!;
+  assert.deepEqual(mask.matrix, reflected.matrix);
+  assert.equal(mask.image.data[f.index(7, 14) + 3], 255);
+  assert.equal(mask.image.data[f.index(8, 14) + 3], 0);
+});
+test("100 frames of six pieces and five figures reuse canvases without pixel APIs", () => {
+  const f = fixture({ pieces: Array(6).fill(arch) });
+  f.frame(5, 10, 5);
+  const count = f.contexts.length;
+  for (let i = 0; i < 100; i++) {
+    const output = f.frame(i % width, 10, 5);
+    assert.equal(output.filter((c) => c.image === f.images.arch).length, 6);
+    assert.equal(output.filter((c) => c.mode === "lighter" && c.alpha === 1).length, 5);
+  }
+  assert.equal(f.contexts.length, count);
+});

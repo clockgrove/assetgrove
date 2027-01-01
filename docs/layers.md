@@ -63,3 +63,29 @@ For a source called `square`, the profile names the background as a still with a
 - Only `light: "one"` with at least one visible tip and all such directions within 30° of the fit yields `sun`. It gives the shadow tip offset from the feet as `(h * sun.x, h * sun.y)`. Multiply unshaded ground RGB by the three `shadowColour` factors (0–1) under the projected figure. Skip the projection without a reliable sun. With no cast shadows, shade is black and the factors are all 1.
 
 Correct the list or inspect the edits if checks fail. In perspective, ground must get nearer down the image. The middle 80% of each visible piece's depths must span at most 0.15. At most a quarter of nonblack mirror samples can be grey (25–230 inclusive).
+
+## Walk through a picked scene
+
+Serve the picked folder over HTTP and open `square-layers-walk.html`. The figure walks automatically until you click a destination. To walk a [picked puppet](puppet.md) instead, pick it into a folder named `fern` beside the page and open `square-layers-walk.html?puppet=fern`.
+
+```html
+<canvas></canvas>
+<script type="module">
+  import { loadScene } from "./square-layers-player.js"
+  const scene = await loadScene("./square-layers-scene.json")
+  const canvas = document.querySelector("canvas")
+  canvas.width = scene.width
+  canvas.height = scene.height
+  const actor = {
+    x: scene.width / 2, y: scene.height * .8,
+    height: scene.perspective ? 1 : 80,
+    draw(ctx, h) {
+      ctx.fillStyle = "coral"
+      ctx.fillRect(-h / 6, -h, h / 3, h)
+    }
+  }
+  scene.draw(canvas.getContext("2d"), [actor])
+</script>
+```
+
+Update the foot point `x, y` and call `scene.draw` each frame with all figures. In perspective, `height` is a multiple of adult height. In flat views it is pixels. Draw upwards from the foot origin `(0, 0)` using the supplied pixel height `h`. The player orders figures and pieces, shades figures, reflects them in puddles and projects shadows onto ground. Without a sun it adds only a soft contact patch.

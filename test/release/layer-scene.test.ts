@@ -13,6 +13,8 @@ import {
   emptyReview,
   writeReview,
 } from "../../src/library/review.ts";
+import { layerPlayerSource } from "../../src/layer-player.ts";
+import { walkPage } from "../../src/layer-walk.ts";
 import { pickedRecord } from "../../src/library/picked.ts";
 import { readRun } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -315,6 +317,13 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
   assert.equal(picked.code, 0, picked.stdout);
   const scene = JSON.parse(await readFile(join(root, staged.manifest), "utf8"));
   assert.deepEqual(scene, staged.scene);
+  const prefix = staged.manifest.slice(0, -"scene.json".length);
+  const module = prefix + "player.js";
+  assert.equal(await readFile(join(root, module), "utf8"), layerPlayerSource());
+  assert.equal(
+    await readFile(join(root, prefix + "walk.html"), "utf8"),
+    walkPage("./" + module, "./" + staged.manifest),
+  );
   const handedOff = pickedRecord(join(root, scene.background)).record;
   assert.deepEqual(handedOff?.origin, origin);
   assert.deepEqual(handedOff?.outputGrant, candidates[0]!.provenance.outputGrant);

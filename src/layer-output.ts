@@ -8,6 +8,8 @@ import type { buildLayers, LayerPiece } from "./image/layers.ts";
 import { createRaster, encodePng, setPixel, type Raster } from "./image/raster.ts";
 import type { sceneDepth } from "./image/scene-depth.ts";
 import type { sceneLight } from "./image/scene-light.ts";
+import { layerPlayerSource } from "./layer-player.ts";
+import { walkPage } from "./layer-walk.ts";
 import { writeRun, type StagedCandidate } from "./loop.ts";
 import { embedDigitalSourceType } from "./metadata.ts";
 import { overContrast } from "./postprocess.ts";
@@ -182,14 +184,14 @@ export async function stageLayers(
   const media = plannedMedia(profile.value, run, candidate, target);
   if (!media) throw new InputError("The target must give the background a predictable media name");
   const writes: Promise<void>[] = [];
-  function add(field: string, data: Uint8Array, json = false) {
-    const name = id + "-" + field + (json ? ".json" : ".png");
+  function add(field: string, data: Uint8Array, extension = ".png", mediaType = "image/png") {
+    const name = id + "-" + field + extension;
     sidecars.push({
       name,
       file: name,
       field: "scene." + field,
       sha256: sha256(data),
-      mediaType: json ? "application/json" : "image/png",
+      mediaType,
     });
     writes.push(writeFile(join(runDir, name), data));
     return name;
@@ -223,7 +225,19 @@ export async function stageLayers(
       }),
     })),
   };
-  const manifest = add("scene", Buffer.from(JSON.stringify(scene, null, 2) + "\n"), true);
+  const manifest = add(
+    "scene",
+    Buffer.from(JSON.stringify(scene, null, 2) + "\n"),
+    ".json",
+    "application/json",
+  );
+  const module = add("player", Buffer.from(layerPlayerSource()), ".js", "text/javascript");
+  add(
+    "walk",
+    Buffer.from(walkPage("./" + encodeURIComponent(module), "./" + encodeURIComponent(manifest))),
+    ".html",
+    "text/html",
+  );
   await Promise.all([...writes, writeFile(join(runDir, candidate.file), bytes)]);
   await writeRun(runDir, {
     ...run,
