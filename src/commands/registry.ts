@@ -57,6 +57,8 @@ import { mcpCommand } from "./mcp.ts";
 import { opCommand } from "./op.ts";
 import { opsCommand } from "./ops.ts";
 import { pickCommand } from "./pick.ts";
+import { puppetCommand } from "./puppet.ts";
+import { puppetEditCommand } from "./puppet-edit.ts";
 import { pickBatchCommand } from "./pick-batch.ts";
 import { planCommand } from "./plan.ts";
 import { deliverCommand } from "./deliver.ts";
@@ -117,6 +119,8 @@ export const commands: readonly CommandSpec[] = [
   generateSheetCommand,
   fillFacingsCommand,
   turnaroundCommand,
+  puppetCommand,
+  puppetEditCommand,
   writeFamiliesCommand,
   identityEvalCommand,
   identityCheckCommand,

@@ -7,7 +7,7 @@ Read this for a walk cycle or any other sprite animation, for missing directions
 - [A new cycle](#a-new-cycle)
 - [When sheets drift](#when-sheets-drift)
 - [Fill in missing directions](#fill-in-missing-directions)
-- [Commands](#commands): [`generate-sheet`](#generate-sheet), [`write-families`](#write-families), [`animation-qa`](#animation-qa), [`fix-frame`](#fix-frame), [`fill-facings`](#fill-facings)
+- [Commands](#commands): [`puppet`](#puppet), [`puppet-edit`](#puppet-edit), [`generate-sheet`](#generate-sheet), [`write-families`](#write-families), [`animation-qa`](#animation-qa), [`fix-frame`](#fix-frame), [`fill-facings`](#fill-facings)
 
 ## A new cycle
 
@@ -39,6 +39,28 @@ With a rigged `.glb` of the character and a `camera` in the profile, `render-spr
 See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
 ## Commands
+
+### `puppet`
+
+Choose a painted puppet for a biped seen from the side whose walk, mouth and grip need independent control. Choose a sprite strip for a turn toward the viewer, a four-legged walk or individually painted poses. Use a 3D model for a moving camera and views from any angle.
+
+```text
+puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--held <object>] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
+```
+
+Start with a picked [turnaround](images.md#turnaround) with a side view. Forecast before staging. Show the person the review picture and open or share the local walk.html animation. Call out pin disagreements and every fault. Pick this run individually into a fresh folder only after they choose.
+
+MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `cap`, `runs`, `round`, `workItem`.
+
+### `puppet-edit`
+
+```text
+puppet-edit --run <dir> (--joint <name> --x <px> --y <px> | --limb <name> --length <px>) [--json]
+```
+
+Free. Set neck, shoulder, farShoulder or hip in body pixels, head in head pixels, or change arm, forearm, thigh or shin length. Show the refreshed review before pick.
+
+MCP tool: `puppet_edit`, arguments `run`, `joint`, `x`, `y`, `limb`, `length`.
 
 ### `generate-sheet`
 

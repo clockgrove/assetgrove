@@ -1,0 +1,78 @@
+import { resolve } from "node:path";
+import { InputError } from "../errors.ts";
+import { editPuppet } from "../puppet/store.ts";
+import type { Limb, Rig } from "../puppet/runtime.ts";
+import { defineCommand } from "./types.ts";
+
+interface Edit {
+  run: string;
+  joint?: keyof Rig["joints"];
+  x?: number;
+  y?: number;
+  limb?: Limb;
+  length?: number;
+}
+
+export const puppetEditCommand = defineCommand<Edit>({
+  name: "puppet-edit",
+  tool: "puppet_edit",
+  summary: "move a puppet joint or set a limb length, then check and redraw for free",
+  details:
+    "Set --joint with --x and --y in body pixels (head pin in head pixels), or --limb with --length in pixels. Replaces the run's review.",
+  input: {
+    type: "object",
+    properties: {
+      run: { type: "string", description: "puppet run directory" },
+      joint: { type: "string", description: "neck, head, shoulder, farShoulder or hip" },
+      x: { type: "number", description: "joint x from left" },
+      y: { type: "number", description: "joint y from top" },
+      limb: { type: "string", description: "arm, forearm, thigh or shin" },
+      length: { type: "number", description: "distance between pins" },
+    },
+    required: ["run"],
+    additionalProperties: false,
+  },
+  effect: { readOnly: false, spends: "never", writes: "runs" },
+  async run({ run, joint, x, y, limb, length }) {
+    const fields = await editPuppet(resolve(run), (rig, parts) => {
+      if (
+        joint !== undefined &&
+        Object.hasOwn(rig.joints, joint) &&
+        limb === undefined &&
+        length === undefined &&
+        x !== undefined &&
+        y !== undefined
+      ) {
+        const image = joint === "head" ? parts.head : parts.body;
+        if (!(Math.abs(x) <= 2 * image.width && Math.abs(y) <= 2 * image.height))
+          throw new InputError("Place the pin within twice the part dimensions");
+        rig.joints[joint] = { x, y };
+      } else if (
+        limb !== undefined &&
+        Object.hasOwn(rig.lengths, limb) &&
+        joint === undefined &&
+        x === undefined &&
+        y === undefined &&
+        length !== undefined &&
+        length > 0 &&
+        length <= 2 * parts[limb].height
+      ) {
+        rig.lengths[limb] = length;
+        if (limb === "thigh") rig.stride = 1.6 * length;
+      } else
+        throw new InputError(
+          "Set a known --joint with --x and --y or a known --limb with positive --length up to twice its height",
+        );
+    });
+    return {
+      exitCode: 0,
+      fields,
+      human: [
+        fields.review,
+        fields.animation,
+        ...fields.faults.map((f) => [f.name, f.part, f.value].join(" ")),
+        ...fields.warnings,
+      ].join("\n"),
+    };
+  },
+});
