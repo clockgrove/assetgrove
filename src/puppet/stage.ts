@@ -18,6 +18,8 @@ import {
   box,
   paintParts,
   writingEdit,
+  checkEdit,
+  texts,
   restoreFrame,
   type Vision,
   type Paint,
@@ -272,9 +274,9 @@ const notes = z.array(sentence);
 const planning = z.strictObject({
   warnings: notes.describe("Visible concerns for the picker."),
   biped: z.boolean().describe("Walks or runs on two legs like a person."),
-  writing: z
-    .boolean()
-    .describe("The approved picture contains writing or digits in any script, even if reversed."),
+  writing: texts.describe(
+    "Transcribe each inscription including repeated texts and digits in any script from the original unmirrored picture. Empty list if none.",
+  ),
   parts: z
     .array(
       z.strictObject({
@@ -376,10 +378,14 @@ export async function makePuppet(
   paint: Paint,
   nativeAlpha: boolean,
   template: { rig: Rig; sheet: ReturnType<typeof image> } | undefined,
-  left: boolean,
+  original: Raster | undefined,
   forecastRepairs: (count: number) => void,
 ) {
   const aligned = image(side, "approved");
+  const originals = original ? [image(original, "original")] : [];
+  const sourceRule = original
+    ? "\nUse the original picture only for writing.\nLocate all boxes on picture 1."
+    : "";
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
   const { parts, hashes, requested } = input;
@@ -389,14 +395,14 @@ export async function makePuppet(
     ? await vision(
         readingPrompt(
           "Plan the differences needed to fit the picked puppet to the approved figure.",
-          differences,
+          differences + sourceRule,
           {
             parts: template.rig.parts,
             pictures: pictureIds(template.rig),
             cycles: template.rig.cycles,
           },
         ),
-        [aligned, template.sheet],
+        [aligned, template.sheet, ...originals],
         planning.extend(delta.shape).transform((value) => {
           const plan = unpack(value);
           const result = adapt(template.rig, value, plan.pictures);
@@ -411,10 +417,10 @@ export async function makePuppet(
       ? await vision(
           readingPrompt(
             "Plan the cut-out parts for the requested movements.",
-            input.specs ? supplied : planParts,
+            (input.specs ? supplied : planParts) + sourceRule,
             { requested, specs: input.specs },
           ),
-          [aligned],
+          [aligned, ...originals],
           planning.transform((value) => unpack(value, input.specs)),
           "short",
         )
@@ -423,10 +429,11 @@ export async function makePuppet(
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
   const raster =
-    left && planned?.writing
-      ? restoreFrame(decodeImage(await paint(writingEdit, [aligned])), side)
+    original && planned?.writing.length
+      ? restoreFrame(decodeImage(await paint(writingEdit, [aligned, ...originals])), side)
       : side;
   const reference = raster === side ? aligned : image(raster, "approved");
+  if (raster !== side) await checkEdit(vision, reference, planned!.writing);
   const outline = silhouette(raster) ? [outlineNote] : [];
   const gait = planned?.biped ? gaitNote : "";
   const specs = input.specs ?? planned!.specs;
@@ -435,6 +442,7 @@ export async function makePuppet(
   if (missing.length)
     await paintParts(
       planned!.pictures.filter((p) => missing.includes(p.id)),
+      planned!.writing,
       raster,
       reference,
       dir,

@@ -33,7 +33,7 @@ test("sheet numbering leaves plain puppet calls aligned and buys no extra paint"
           if (images[0]?.role === "cutouts") return schema.parse(JSON.parse(checked(1).text));
           assert.deepEqual(images[0], image(side, "approved"));
           if (kind === "joints") throw reachedJoints;
-          if (images.length === 1)
+          if (images[1]?.role === "original")
             return schema.parse({
               ...plan([{ name: "arm", pictures: { arm: value } }]),
               warnings: ["A coat with a number of buttons"],
@@ -57,7 +57,7 @@ test("sheet numbering leaves plain puppet calls aligned and buys no extra paint"
         },
         true,
         undefined,
-        true,
+        source,
         (count) => assert.equal(count, 0),
       ),
       reachedJoints,

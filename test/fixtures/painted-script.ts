@@ -25,7 +25,7 @@ export function drawing() {
 export const specs = [{ name: "bud", pictures: { shut: "closed", wide: "open" } }];
 export function plan(list: { name: string; pictures: Record<string, string> }[] = specs) {
   return {
-    writing: false,
+    writing: [],
     biped: true,
     warnings: [],
     parts: list.map((p) => ({
@@ -50,6 +50,7 @@ export function checked(count: number) {
         shows: "",
         side: "none",
         writing: "absent",
+        texts: [],
       })),
     }),
   };
@@ -74,10 +75,11 @@ export default {
       assert.deepEqual(responseSchema?.["required"], ["readings"]);
       return checked(2);
     }
+    const planning = images.length === 1 || images[1]?.caption?.includes("original");
     const field =
       images.length === 3
         ? "change"
-        : images.length === 1
+        : planning
           ? "parts"
           : prompt.includes("labels")
             ? "labels"
@@ -99,7 +101,7 @@ export default {
     }
     checkRequiredKeys(responseSchema);
     const reply = (data: unknown) => ({ text: JSON.stringify(data) });
-    if (images.length === 1) {
+    if (planning) {
       const data = JSON.parse(prompt.split("<data>")[1]!.split("</data>")[0]!);
       if (!data.specs) assert.deepEqual(data.requested, { walk: "walk", wave: "wave" });
       return reply(plan(data.specs));

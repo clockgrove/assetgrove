@@ -16,7 +16,7 @@ import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { picked, castSheet, facing, InvalidReading, project, makePuppet } from "../puppet/stage.ts";
-import { paintPrompt, checkPrompt, writingEdit } from "../puppet/paint.ts";
+import { paintPrompt, checkPrompt, writingCheck, writingEdit } from "../puppet/paint.ts";
 import {
   planParts,
   supplied,
@@ -172,12 +172,7 @@ async function prepare(args: Args, ctx: RunContext) {
       : []),
     // Facing can override either anchor direction. Budget the conditional edit before that reading.
     ...(input.joint || input.paint
-      ? [
-          {
-            ...edit("restore writing if mirrored"),
-            estimatedCostUsd: imageCallEstimateUsd(route, 1),
-          },
-        ]
+      ? [edit("restore writing if mirrored"), read("check restored writing", "short")]
       : []),
     ...(input.paint
       ? [
@@ -255,7 +250,7 @@ async function prepare(args: Args, ctx: RunContext) {
             ? [supplied]
             : []),
       ...(input.paint ? [paintPrompt, labelPrompt, checkPrompt] : []),
-      ...(input.paint || input.joint ? [writingEdit] : []),
+      ...(input.paint || input.joint ? [writingEdit, writingCheck] : []),
       ...(!painting && input.joint
         ? [jointPrompt, correctPrompt, gaitNote, outlineNote, JSON.stringify(input.requested)]
         : []),
@@ -505,7 +500,7 @@ export const puppetCommand = defineCommand<Args>({
           },
           !!nativeAlphaRoute(providers.routes["puppet-paint"]!),
           sheet && template ? { rig: template.rig, sheet } : undefined,
-          left,
+          left ? raster : undefined,
           (count) => {
             if (count)
               budget.check(

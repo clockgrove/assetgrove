@@ -30,7 +30,7 @@ export default {
       return reply({
         remove: [],
         ...plan(width === 81 ? [{ name: "tail", pictures: { tail: "tail" } }, ...specs] : specs),
-        writing: true,
+        writing: ["27"],
         add:
           width === 81
             ? [

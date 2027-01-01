@@ -25,6 +25,8 @@ for (const scenario of [
   "second failure",
   "local flip",
   "四文字",
+  "wrong edit digits",
+  "wrong part digits",
   "quadruped",
 ]) {
   test("camera check – " + scenario, async (t) => {
@@ -62,7 +64,10 @@ for (const scenario of [
     ];
     const both = scenario === "two repairs";
     const far = both || scenario === "far repair" || scenario === "second failure";
-    const writing = scenario === "四文字";
+    const badEdit = scenario === "wrong edit digits";
+    const digits = badEdit || scenario === "wrong part digits";
+    const writing = scenario === "四文字" || digits;
+    const inscription = digits ? "27" : "四文字";
     const flip = scenario === "local flip";
     const aligned = flipHorizontal(decodePng(drawing()));
     const approved = decodePng(encodePng(aligned));
@@ -75,19 +80,27 @@ for (const scenario of [
     const replacement = encodePng(
       resampleTo(second, 2, { x: 1, y: 1 }, { width: 34, height: 52 }, "crisp"),
     );
-    const padded = resampleTo(approved, 2, { x: 32, y: 0 }, { width: 256, height: 128 }, "crisp");
+    const padded = resampleTo(
+      approved,
+      digits ? 1 : 2,
+      { x: digits ? 80 : 32, y: digits ? 32 : 0 },
+      { width: 256, height: 128 },
+      "crisp",
+    );
     const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
     const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
     const calls: ImageRequest[] = [];
-    let checks = 0,
+    let editChecks = 0,
+      checks = 0,
       joints = 0;
     t.mock.method(ScriptedProvider.prototype, "generateImage", async (req: ImageRequest) => {
       calls.push(req);
       const edit = writing && calls.length === 1;
       const repair = calls.length > (writing ? 2 : 1);
       samePixels(req.references[0]!.bytes, edit ? aligned : approved);
-      assert.equal(req.references.length, !edit && (far || repair) ? 2 : 1);
-      if (req.references.length === 2)
+      assert.equal(req.references.length, edit || far || repair ? 2 : 1);
+      if (edit) samePixels(req.references[1]!.bytes, decodePng(drawing()));
+      else if (req.references.length === 2)
         samePixels(
           req.references[1]!.bytes,
           numbered([crop(approved, { x: 48, y: 0, width: 48, height: 32 })]),
@@ -118,6 +131,13 @@ for (const scenario of [
       async ({ prompt, images, responseSchema }: VisionRequest) => {
         const reply = (data: unknown) => ({ requestId: "read", text: JSON.stringify(data) });
         const required = responseSchema?.["required"] as string[];
+        if (required.includes("texts")) {
+          editChecks++;
+          assert.equal(images.length, 1);
+          samePixels(images[0]!.bytes, approved);
+          assert.ok(!prompt.includes(inscription));
+          return reply({ writing: "right", texts: [badEdit ? "21" : inscription] });
+        }
         if (required.includes("readings")) {
           checks++;
           assert.equal(images.length, 1);
@@ -133,6 +153,7 @@ for (const scenario of [
             shows: "",
             side: "none",
             writing: "absent",
+            texts: [],
           };
           const wrong = checks === 1 || scenario === "second failure";
           const part = far
@@ -143,7 +164,13 @@ for (const scenario of [
                 shows: "thumb",
                 side: wrong ? "right" : "left",
               }
-            : { ...single, writing: writing && wrong ? "mirrored" : "absent" };
+            : writing
+              ? {
+                  ...single,
+                  writing: !digits && wrong ? "mirrored" : "right",
+                  texts: [{ text: digits && wrong ? "21" : inscription, covered: false }],
+                }
+              : single;
           return reply({
             readings:
               checks === 1
@@ -154,6 +181,10 @@ for (const scenario of [
                       : {
                           number: 1,
                           ...single,
+                          ...(digits && {
+                            writing: "right",
+                            texts: [{ text: "2", covered: true }],
+                          }),
                           ...(flip && { pair: true, side: "left", points: "left" }),
                         },
                   ]
@@ -168,14 +199,15 @@ for (const scenario of [
         }
         if (required.includes("writing")) {
           samePixels(images[0]!.bytes, aligned);
+          samePixels(images[1]!.bytes, decodePng(drawing()));
           return reply({
             warnings: [],
             biped: scenario !== "quadruped",
-            writing,
+            writing: writing ? [inscription] : [],
             parts: names.map((name, i) => ({
               name,
               side: i && far ? "far" : both || (flip && !i) ? "near" : "single",
-              pictures: [{ name, value: writing ? "四文字" : name, box }],
+              pictures: [{ name, value: name, box }],
             })),
           });
         }
@@ -234,6 +266,13 @@ for (const scenario of [
     );
     const result = await cli([...args, "--cap", String(plan.estimateUsd + (both ? extra : 0))]);
     const data = JSON.parse(result.stdout);
+    assert.equal(editChecks, Number(writing), result.stderr.slice(-500));
+    if (badEdit) {
+      assert.notEqual(result.code, 0);
+      assert.ok(data.error.message.includes("21") && data.error.message.includes("27"));
+      assert.deepEqual([calls.length, checks, joints], [1, 0, 0]);
+      return;
+    }
     if (scenario === "second failure") {
       assert.notEqual(result.code, 0);
       assert.ok(

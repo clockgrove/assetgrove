@@ -76,6 +76,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "facing",
       "parts",
       "restore writing if mirrored",
+      "check restored writing",
       "sheet",
       "label sheet",
       "repaint",
@@ -92,7 +93,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -256,7 +257,7 @@ test("a supplied list keeps its descriptions and both failed sheets survive the 
   const plan = await run(...args, "--dry-run");
   assert.equal(
     plan.plan.perCall.filter((c: { operation: string }) => c.operation === "puppet-joints").length,
-    9,
+    10,
   );
   const result = await cli([...args, "--json"]);
   assert.notEqual(result.code, 0);
@@ -329,7 +330,7 @@ test("invalid joints use the correction allowance and retain the last valid rig"
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
       const result = await read.call(this, request);
-      if (request.images.length > 1 && !request.prompt.includes("labels")) {
+      if (request.images[1]?.caption?.includes("pictures")) {
         if (++joints === 1) return { ...result, text: "{" };
         if (joints === 3) {
           const data = JSON.parse(result.text);
@@ -424,7 +425,7 @@ test("resuming joints replays a rejected reading and its paid correction", async
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
       const result = await read.call(this, request);
-      if (request.images.length > 1 && !request.prompt.includes("labels")) {
+      if (request.images[1]?.caption?.includes("pictures")) {
         if (++joints === 1) return { ...result, text: "{" };
         if (joints === 3) throw new Error("interrupted");
       }
@@ -447,7 +448,7 @@ test("after three truncated joint readings only the final one is bought again", 
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
       const result = await read.call(this, request);
-      if (request.images.length > 1 && !request.prompt.includes("labels") && ++joints <= 3)
+      if (request.images[1]?.caption?.includes("pictures") && ++joints <= 3)
         return { ...result, finishReason: "length" };
       return result;
     },
@@ -509,7 +510,7 @@ test("the forecast cap covers a repaint and two rejected placements", async (t) 
     ScriptedProvider.prototype,
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
-      if (request.images.length === 2) {
+      if (request.images.length === 2 && !request.images[1]?.caption?.includes("original")) {
         if (request.prompt.includes("labels")) {
           if (++labels === 1)
             return read.call(this, { ...request, prompt: "joined-fixture labels" });
@@ -546,7 +547,7 @@ test("compatible vision relaxes strict output only for sparse corrections", asyn
     ScriptedProvider.prototype,
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
-      if (request.images.length > 1 && !request.prompt.includes("labels"))
+      if (request.images[1]?.caption?.includes("pictures"))
         await provider.analyzeImages({ ...request, model: "local" });
       return read.call(this, request);
     },

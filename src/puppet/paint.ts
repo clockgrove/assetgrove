@@ -9,6 +9,7 @@ import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { combine, numbered, shapes } from "./cut.ts";
+import { silhouette } from "./review.ts";
 import { reading, labelPrompt } from "./prompts.ts";
 
 export function image(raster: Raster, path: string) {
@@ -23,17 +24,64 @@ export type Vision = <T>(
 ) => Promise<T>;
 export type Paint = (prompt: string, images: ReturnType<typeof image>[]) => Promise<Uint8Array>;
 
-export const writingEdit =
-  "Restore only the writing and digits on this mirrored picture to their readable form in the original script. Keep the whole picture centered at its original proportions, padding only the margins if needed. Leave every other pixel unchanged.";
-// Undo the centered padding a fixed-size edit adds around the approved frame.
+export const writingEdit = `Picture 1 is a mirror image of a figure, so its writing is backwards. Picture 2 is the same figure before mirroring, where the writing is right.
+Paint picture 1 again with only the writing changed: every letter and number stands in the same place, size and slant, and reads the right way round, as in picture 2. Everything else stays exactly as it is in picture 1: pose, outline, hands, colours and painting.`;
+
+export const writingCheck = reading(
+  "Read the writing on this figure from its picture alone.",
+  "Include every visible occurrence, even when the same text appears twice.",
+);
+export const texts = z
+  .array(z.string().trim().min(1))
+  .describe(
+    "Exact texts and numbers in any script, one string per inscription including repeats, empty if absent.",
+  );
+const direction = z
+  .enum(["right", "mirrored", "absent"])
+  .describe(
+    "Mirrored if any writing or digits read backwards, right if all read correctly, absent if none.",
+  );
+
+export async function checkEdit(
+  vision: Vision,
+  reference: ReturnType<typeof image>,
+  expected: string[],
+) {
+  const result = await vision(
+    writingCheck,
+    [reference],
+    z.strictObject({ writing: direction, texts }),
+    "short",
+  );
+  const actual = result.texts.toSorted();
+  if (
+    result.writing !== "right" ||
+    actual.length !== expected.length ||
+    expected.toSorted().some((text, i) => actual[i] !== text)
+  )
+    throw new InputError(
+      "Puppet writing edit failed: " +
+        result.writing +
+        ", expected " +
+        JSON.stringify(expected) +
+        ", read " +
+        JSON.stringify(actual),
+    );
+}
+
+// Edits may pad the figure even when the canvas aspect ratio stays the same.
 export function restoreFrame(edited: Raster, side: Raster) {
-  const scale = Math.max(side.width / edited.width, side.height / edited.height);
+  const source = silhouette(edited)?.box;
+  const target = silhouette(side)?.box;
+  const from = source && target ? source : { x: 0, y: 0, ...edited };
+  const to = source && target ? target : { x: 0, y: 0, ...side };
+  const scale = Math.max(to.width / from.width, to.height / from.height);
   const result = resampleTo(
     edited,
     scale,
     {
-      x: (side.width - edited.width * scale) / 2,
-      y: (side.height - edited.height * scale) / 2,
+      x: to.x + to.width / 2 - (from.x + from.width / 2) * scale,
+      y: to.y + to.height / 2 - (from.y + from.height / 2) * scale,
     },
     side,
     "antialiased",
@@ -86,9 +134,15 @@ const classification = z.strictObject({
     .describe(
       "Body's own left or right, unsure if the paint gives no evidence, none for a non-pair.",
     ),
-  writing: z
-    .enum(["right", "mirrored", "absent"])
-    .describe("Writing or digits in any script, reading correctly, mirrored or absent."),
+  writing: direction,
+  texts: z
+    .array(
+      z.strictObject({
+        text: z.string().trim().min(1).describe("Exact visible writing or digits in any script."),
+        covered: z.boolean().describe("Another part covers the rest of this inscription."),
+      }),
+    )
+    .describe("One entry per inscription on the cut-out, empty if absent."),
 });
 const fraction = z.number().min(0).max(1);
 export const box = z
@@ -125,6 +179,7 @@ function board(side: Raster, pictures: Picture[]) {
 
 export async function paintParts(
   pictures: Picture[],
+  expectedTexts: string[],
   side: Raster,
   approved: ReturnType<typeof image>,
   dir: string,
@@ -244,9 +299,16 @@ export async function paintParts(
         const p = list[i]!;
         const faults = [];
         if (r.writing === "mirrored") faults.push("mirrored writing");
+        if (r.writing === "right" && !r.texts.length) faults.push("unreadable writing");
+        for (const { text, covered } of r.texts) {
+          if (
+            !expectedTexts.some((planned) => (covered ? planned.includes(text) : planned === text))
+          )
+            faults.push("unexpected writing " + text);
+        }
         let side = r.side;
         if (r.points === "left") {
-          if (r.writing === "absent") {
+          if (r.writing === "absent" && !r.texts.length) {
             parts[p.id] = flipHorizontal(parts[p.id]!);
             if (side === "left") side = "right";
             else if (side === "right") side = "left";
