@@ -204,3 +204,49 @@ test("the well keeps its shadow under a hanging flag in either depth order", () 
     assert.equal(pieces.find((p) => p.name === "well")!.shadow!.image.width, 38);
   }
 });
+
+test("dominant front pixels distinguish a joined body from an overlapping arm", () => {
+  for (const joinedPost of [true, false]) {
+    const background = createRaster(200, 160);
+    background.data.fill(255);
+    const approved = structuredClone(background),
+      keyed = createRaster(200, 160);
+    paint(keyed, 0, 0, 200, 160, [0, 255, 0]);
+    for (const image of [approved, keyed]) {
+      paint(image, 10, 10, 100, 20, [100, 60, 30]);
+      paint(image, joinedPost ? 50 : 10, 30, 10, 100, [100, 60, 30]);
+      paint(image, 40, 80, 60, 40, [20, 40, 60]);
+      if (joinedPost) paint(image, 80, 60, 4, 4, [20, 40, 60]);
+      else paint(image, 100, 80, 40, 40, [90, 80, 70]);
+    }
+    const { pieces, faults } = buildLayers(approved, background, keyed, "#00ff00", [
+      { name: "lamp", x: 10, y: 10, width: 100, height: 120, grounded: true },
+      {
+        name: "well",
+        x: 40,
+        y: joinedPost ? 60 : 24,
+        width: 60,
+        height: joinedPost ? 60 : 96,
+        grounded: true,
+      },
+      ...(joinedPost
+        ? []
+        : [{ name: "barrel", x: 100, y: 80, width: 40, height: 40, grounded: true }]),
+    ]);
+    assert.deepEqual(faults, []);
+    assert.equal(getPixel(pieces[0]!.image, 45, 16)[3], 255);
+    assert.equal(pieces[1]!.y, joinedPost ? 60 : 80);
+    assert.equal(pieces[1]!.width, 60);
+    assert.equal(getPixel(pieces[1]!.image, 15, 90 - pieces[1]!.y)[3], 255);
+  }
+});
+
+test("a wide projected wall shadow stays with its hanging sign", () => {
+  const { approved, run } = scene();
+  paint(approved, 16, 2, 22, 20, [100, 100, 100]);
+  const { pieces, faults, metrics, rebuilt } = run();
+  assert.deepEqual(faults, []);
+  assert.equal(metrics.background, 0);
+  assert.ok(pieces[0]!.shadow);
+  assert.equal(getPixel(rebuilt, 36, 10)[0], 100);
+});

@@ -61,8 +61,24 @@ function foreground(sheet: Raster, things: Thing[], key: string, owners: Uint8Ar
     outer.y + outer.height >= inner.y + inner.height;
   // Reserve separate shapes before splitting joined silhouettes by depth.
   const shapes = components(mask, frame, width);
-  const assigned = new Set<number>();
-  const matches = shapes.map(({ box }) => {
+  // A detached detail can fit a front box while its body touches a post.
+  // Count visible pixels even on shapes that span several boxes.
+  const main = new Int32Array(things.length + 1);
+  const largest = new Uint32Array(main.length);
+  const counts = new Uint32Array(main.length);
+  for (const [index, { pixels }] of shapes.entries()) {
+    counts.fill(0);
+    for (const p of pixels) {
+      const front = owners[p]!;
+      const count = counts[front]! + 1;
+      counts[front] = count;
+      if (count > largest[front]!) {
+        largest[front] = count;
+        main[front] = index;
+      }
+    }
+  }
+  for (const [index, { pixels, box }] of shapes.entries()) {
     let area = Infinity,
       owner = 0;
     for (const [depth, t] of things.entries()) {
@@ -70,15 +86,10 @@ function foreground(sheet: Raster, things: Thing[], key: string, owners: Uint8Ar
       area = t.width * t.height;
       owner = depth + 1;
     }
-    if (owner) assigned.add(owner);
-    return owner;
-  });
-  for (const [index, { pixels, box }] of shapes.entries()) {
-    const owner = matches[index]!;
     if (!owner) continue;
     for (const p of pixels) {
       const front = owners[p]!;
-      if (front > owner && !assigned.has(front) && !contains(things[front - 1]!, box)) continue;
+      if (front > owner && main[front] === index && !contains(things[front - 1]!, box)) continue;
       owners[p] = owner;
     }
   }
@@ -177,10 +188,15 @@ function shadowOf(
   }
   if (!grounded) {
     if (!end) return;
-    // A wall shadow is a displaced silhouette. A long post or rail
-    // continuing past it must still count against the plate.
+    // A projection can be wider than its owner. A patch cut short by
+    // the search window could be a lost support extending beyond it.
     const bounds = opaqueBox(mask)!;
-    if (bounds.width > piece.width + 2 * margin || bounds.height > piece.height + 2 * margin)
+    if (
+      (bounds.x === 0 && x > 0) ||
+      (bounds.y === 0 && y > 0) ||
+      (bounds.x + bounds.width === mask.width && x + mask.width < width) ||
+      (bounds.y + bounds.height === mask.height && y + mask.height < height)
+    )
       return;
   }
   for (let i = 0; i < end; i++) {
