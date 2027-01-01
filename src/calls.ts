@@ -1439,7 +1439,7 @@ export class Caller {
     options?: {
       json?: true;
       responseSchema?: Record<string, unknown>;
-      shortReading?: boolean;
+      reading?: "short" | "correction" | "joints";
       sparseResponse?: boolean;
       accept?: (text: string) => boolean;
       requireComplete?: boolean;
@@ -1457,9 +1457,11 @@ export class Caller {
     const route = this.route(operation);
     const forecastUsd =
       options?.maxOutputTokens === undefined
-        ? options?.shortReading
-          ? route.shortReadingUsd
-          : undefined
+        ? options?.reading === "correction"
+          ? route.correctionUsd
+          : options?.reading === "short"
+            ? route.shortReadingUsd
+            : undefined
         : visionForecastUsd(route, {
             promptBytes: Buffer.byteLength(prompt),
             images: images.length,

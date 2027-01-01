@@ -12,7 +12,7 @@ assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profi
 
 For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose.
 
-The run mirrors a left-facing picture. It plans the parts around visible bends in the requested movements, paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. The default joint route allows $0.45 for placement and $0.10 each for parts planning, sheet labeling and corrections. A clean review stops corrections. Each correction returns only changed values. The picture shows up to three lines to check before picking. The run reports all corrections and warnings. The forecast budgets both correction slots at the full placement rate because an invalid placement uses the next slot to try again. Once a rig exists, each correction reserves only the short rate. The last valid rig survives a failed correction. Repeat a failed command with the same options to reuse paid answers. Rejected joint readings replay in order so later corrections still match. If all three failed, the last reading is retried. Settings can change `puppet-paint` and `puppet-joints` independently.
+The run mirrors a left-facing picture. It plans the parts around visible bends in the requested movements, paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. The default joint route allows $0.45 for placement and $0.10 each for parts planning and sheet labeling, with $0.15 per correction or cast fit. A clean review stops corrections. Each correction returns only changed values. The picture shows up to three lines to check before picking. The run reports all corrections and warnings. The forecast budgets both correction slots at the full placement rate because an invalid placement uses the next slot to try again. Once a rig exists, each correction reserves only the correction rate. The last valid rig survives a failed correction. Repeat a failed command with the same options to reuse paid answers. Rejected joint readings replay in order so later corrections still match. If all three failed, the last reading is retried. Settings can change `puppet-paint` and `puppet-joints` independently.
 
 Inspect the approved picture, standing pose and four samples per cycle in `review.png`. Open `walk.html` offline to play cycles and change pictures. Check warnings and corrections before picking. Editing a value (a JSON literal at a dotted path) or replacing the rig redraws both previews locally.
 
@@ -22,6 +22,26 @@ assetgrove puppet-edit --run "$RUN" --path parts.0.size --value 0.9
 assetgrove puppet-edit --run "$RUN" --rig edited.json
 assetgrove pick --run "$RUN" --target game/fern
 ```
+
+## Make a cast
+
+Take time over the first figure’s joints and walk, then pick it into a folder named for its subject, such as `game/fern` above. Approve each new figure’s side view. In one trial the first puppet cost $0.29 and took 167 seconds. Three more of different builds cost $0.16–$0.19 each in about 100 seconds apiece. Forecast your own routes first.
+
+```sh
+assetgrove puppet --like fern --cast game --subject oak,ash,elm --bible art/BIBLE.md --profile art/target-profile.json --cap 5 --dry-run
+```
+
+Remove `--dry-run` to run them together under that one cap. Use one subject for a single stage. `--cast` defaults to the current directory. The pick supplies the parts, parents, order, rest and cycles, so leave out `--parts`, `--pictures`, `--rig` and `--cycles`. Before painting, the model reports additions or removals for this figure. The second reference shows part order, orientation and joint ends. Appearance and proportions come from the new figure alone. Check the assembly, fit corrections and reasons for any movement changes. Only a remaining fault gets a second look.
+
+A batch lists each subject’s run folder or error. Even on a failed batch, inspect and pick successful members individually, for example into `game/oak`. Repeating the same failed request keeps completed stages and their edits. Use the individual member folder for `runs declare-grant` if a grant is missing.
+
+To share a revised walk, edit and review Fern, pick into a new directory and put that pick at `game/fern`, keeping the old folder separately. Then run
+
+```sh
+assetgrove puppet --like fern --cast game --subject oak,ash --copy-cycle walk --bible art/BIBLE.md --profile art/target-profile.json
+```
+
+This costs nothing. It keeps each target’s pins and other cycles, matches angles by part name and keeps extra parts’ existing angles by phase (or rest for a new cycle). A missing contact part needs manual adjustment. Review each new stage and pick into a fresh folder. Existing picks stay unchanged.
 
 ## Supply project work
 

@@ -26,6 +26,14 @@ Use a puppet for a side view with distinct moving parts, especially when the gam
 
 Start from a picked side view. Forecast first and show the person the cost including a possible repaint and two corrections. Inspect warnings, the assembly beside the reference in `review.png` and every cycle in the offline `walk.html`. Let the person pick into a new folder. The game can change cycles and pictures by name using the [standalone player](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#browser-page).
 
+For a cast, refine the first walk carefully and have the person pick into a subject folder such as `game/fern`. A trial cost $0.29 for the first figure and $0.16–$0.19 each for three more. With each side view approved, forecast the whole group together.
+
+```sh
+assetgrove puppet --subject oak,ash,elm --like fern --cast game --bible art/BIBLE.md --profile art/target-profile.json --cap 5 --dry-run
+```
+
+Omit manual part, picture, rig and cycle options. Remove `--dry-run` to proceed. Check each member’s review, part differences and reasons for movement changes, even if a sibling failed. Pick each separately. With a revised pick at `game/fern` and the others picked under their own names, add `--copy-cycle walk` to the live command to stage just that movement locally for free. Pins stay put. Inspect the new reviews and request fresh picks.
+
 ## A new cycle
 
 1. **Check the references.** The bible needs a picture of the subject and a `perspective` sample ([images.md](images.md#which-command)). Without them, make and pick a still first, add it with `bible anchor add --role positive --subject fox`, and set a picture that shows the game's camera angle with `bible perspective` ([style-bible.md](style-bible.md)). If one is missing, say which and offer the next step: a picture they send, or one you make first.
@@ -62,12 +70,12 @@ See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animatio
 ### `puppet`
 
 ```text
-puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--cycles <names-or-json>] [--parts <json>] [--pictures <dir>] [--rig <json>] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
+puppet --subject <id[,id...]> [--like <subject>] [--cast <dir>] [--copy-cycle <name>] --bible <BIBLE.md> --profile <profile.json> [--cycles <names-or-json>] [--parts <json>] [--pictures <dir>] [--rig <json>] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
 ```
 
 Paint missing pictures together, then join and animate them. Give comma-separated names (default `walk`) or a JSON map from names to sentences. A complete [project rig](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#rig-format) beside its pictures needs no model.
 
-MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `parts`, `pictures`, `rig`, `cycles`, `cap`, `runs`, `round`, `workItem`.
+MCP tool: `puppet`, arguments `subject`, `like`, `cast`, `copyCycle`, `bible`, `profile`, `parts`, `pictures`, `rig`, `cycles`, `cap`, `runs`, `round`, `workItem`.
 
 ### `puppet-edit`
 

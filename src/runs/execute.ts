@@ -658,7 +658,11 @@ export async function executeRun(options: {
     }
     progress.finish();
     // What the agent sends the person before the run's pick, as the pick's form lists it.
-    const previews = listPreviews(outcome) ? await resultPreviews(command, plan, outcome) : {};
+    const previews =
+      listPreviews(outcome) ||
+      (command === "puppet" && modelRuns(command, outcome.fields, plan.runDir, plan.digest).length)
+        ? await resultPreviews(command, plan, outcome)
+        : {};
     outcome = {
       ...outcome,
       fields: { ...outcome.fields, ...runFields(plan, false), ...previews },

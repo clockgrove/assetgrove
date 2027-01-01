@@ -160,8 +160,9 @@ export function readCallRoute(call: unknown) {
 
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
-  /** Smaller vision responses on the same route (planning, labels and sparse corrections). */
+  /** Smaller vision responses on the same route (planning and labels). */
   shortReadingUsd?: number;
+  correctionUsd?: number;
   /** A stock generation route can choose another model for smaller meshes. */
   smallMesh?: { maxTriangles: number; model: string };
   /** The estimate buys one clip, even if a request batches several. */
@@ -1019,7 +1020,12 @@ export const defaultRoutes: Routes = {
       "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  "puppet-joints": { ...opusVision, estimatedCostUsd: 0.45, shortReadingUsd: 0.1 },
+  "puppet-joints": {
+    ...opusVision,
+    estimatedCostUsd: 0.45,
+    shortReadingUsd: 0.1,
+    correctionUsd: 0.15,
+  },
   "puppet-paint": puppetPaint(),
   // Identity as a choice among the whole cast's references: one vision call per candidate.
   [IDENTITY_CAST_OPERATION]: {
@@ -1704,7 +1710,10 @@ export function resolveRoute(
         }),
         ...routeOptionsOf(override),
       };
-      if (override.estimatedCostUsd !== undefined) delete route.shortReadingUsd;
+      if (override.estimatedCostUsd !== undefined) {
+        delete route.shortReadingUsd;
+        delete route.correctionUsd;
+      }
     } else {
       missingEstimate = override.estimatedCostUsd === undefined ? field : undefined;
       route = {

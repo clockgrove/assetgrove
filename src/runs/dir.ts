@@ -26,6 +26,10 @@ export function modelRunDir(root: string, digest: string, index: number): string
   return runDirOf(root, sha256Hex(`${digest}:${index}`));
 }
 
+export function puppetMemberDir(root: string, index: number) {
+  return join(root, "member-" + (index + 1));
+}
+
 /** Only follow stage children at the directories assigned by the request, including on replay. */
 export function modelRuns(
   command: string,
@@ -33,11 +37,12 @@ export function modelRuns(
   root: string,
   digest: string,
 ) {
-  const runs = fields["runs"];
-  if (command !== "stage" || !Array.isArray(runs)) return [];
+  const puppet = command === "puppet";
+  const runs = fields[puppet ? "members" : "runs"];
+  if ((!puppet && command !== "stage") || !Array.isArray(runs)) return [];
   return runs.filter(
     (run, i): run is Record<string, unknown> & { runDir: string } =>
-      run?.runDir === modelRunDir(root, digest, i),
+      run?.runDir === (puppet ? puppetMemberDir(root, i) : modelRunDir(root, digest, i)),
   );
 }
 
