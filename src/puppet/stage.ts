@@ -46,11 +46,27 @@ function checkList(value: unknown) {
   return parsed;
 }
 
+type Bundle = Rig & {
+  confirmation?: unknown;
+  provenance?: Provenance & {
+    pictureSources?: Record<string, DigitalSourceType>;
+    answers?: unknown[];
+  };
+};
+
 async function stagedSource(dir: string | undefined) {
   if (!dir || !existsSync(dir)) return;
   const folder = await realpath(dir);
   const run = dirname(folder);
   if (basename(folder) === "parts" && isPuppetRun(run)) return (await readPuppet(run)).provenance;
+}
+
+async function pictureHistory(dir: string | undefined) {
+  if (!dir) return;
+  const staged = await stagedSource(dir);
+  if (staged) return staged;
+  const bundle = join(dir, "rig.json");
+  if (existsSync(bundle)) return (await readJson<Bundle>(bundle)).value?.provenance;
 }
 
 export async function project(args: {
@@ -59,28 +75,18 @@ export async function project(args: {
   pictures?: string;
   rig?: string;
 }) {
-  const source = args.rig
-    ? await readJson<
-        Rig & {
-          confirmation?: unknown;
-          provenance?: Provenance & {
-            pictureSources?: Record<string, DigitalSourceType>;
-            answers?: unknown[];
-          };
-        }
-      >(args.rig)
-    : undefined;
+  const source = args.rig ? await readJson<Bundle>(args.rig) : undefined;
   const rig = source?.value;
   if (source && (!rig || !rig.images || !rig.cycles))
     throw new InputError("Expected a complete puppet rig");
-  const [stagedRig, stagedPictures] = await Promise.all([
+  const [stagedRig, pictureProvenance] = await Promise.all([
     stagedSource(source?.dir),
-    stagedSource(args.pictures),
+    pictureHistory(args.pictures),
   ]);
   const provenance = stagedRig ?? rig?.provenance;
-  const pictureSource = args.pictures ? stagedPictures : provenance;
-  const sources = [provenance, stagedPictures].filter((s) => s !== undefined);
-  // Explicit --rig and --pictures can refer to the same staged run.
+  const pictureSource = args.pictures ? pictureProvenance : provenance;
+  const sources = [provenance, pictureProvenance].filter((s) => s !== undefined);
+  // Explicit --rig and --pictures can refer to the same bundle.
   if (sources.length === 2 && digestOf(sources[0]) === digestOf(sources[1])) sources.pop();
   if (rig) {
     delete rig.provenance;

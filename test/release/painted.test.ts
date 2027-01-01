@@ -319,6 +319,40 @@ test("invalid joints use the correction allowance and retain the last valid rig"
   assert.equal(stage.rig.cycles.walk.travels, false);
 });
 
+test("picked pictures retain the paint call and enforce its grant when re-jointed", async () => {
+  const { w, run, command } = await setup();
+  const staged = await run(...command);
+  const dir = join(w.dir, "picked");
+  await run("pick", "--candidate", "c1", "--run", staged.runDir, "--target", dir);
+  const file = join(dir, "rig.json");
+  const bundle = JSON.parse(await readFile(file, "utf8"));
+  const paint = bundle.provenance.calls.find(
+    (c: { operation: string }) => c.operation === "puppet-paint",
+  );
+  const list = join(w.dir, "parts.json");
+  await writeFile(list, JSON.stringify(specs));
+  const reuse = [...command, "--pictures", dir, "--parts", list];
+  const first = await run(...reuse);
+  const record = JSON.parse(await readFile(join(first.runDir, "puppet.json"), "utf8"));
+  assert.deepEqual(
+    record.provenance.calls.filter((c: { operation: string }) => c.operation === "puppet-paint"),
+    [paint],
+  );
+  paint.outputGrant = { ...paint.outputGrant, commercial: false, relabel: false };
+  await writeFile(file, JSON.stringify(bundle));
+  const restricted = await run(...reuse);
+  const pick = await cli([
+    "pick",
+    "--candidate",
+    "c1",
+    "--run",
+    restricted.runDir,
+    "--target",
+    join(w.dir, "restricted"),
+  ]);
+  assert.equal(pick.code, 7);
+});
+
 test("staged pictures retain their paint grant on reuse", async () => {
   const { w, run, command } = await setup();
   const staged = await run(...command);
