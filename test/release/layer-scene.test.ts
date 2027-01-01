@@ -122,7 +122,7 @@ test("scene proposal stops for editing and two capped edits produce one review a
     ],
   };
   const script = join(dir, "layers.mjs");
-  const draft = { things: [...list.things, { ...list.things[0], x: 127, width: 1 }] };
+  const draft = { things: [...list.things, { ...list.things[0]!, x: 127, width: 1 }] };
   await writeFile(
     join(dir, "answer.txt"),
     "Suggested objects:\n```json\n" +
