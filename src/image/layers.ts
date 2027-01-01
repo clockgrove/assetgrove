@@ -879,5 +879,5 @@ export function buildLayers(
       }
     blit(rebuilt, image, x, y);
   }
-  return { pieces, background: restored, rebuilt, faults, metrics };
+  return { visible, pieces, background: restored, rebuilt, faults, metrics };
 }
