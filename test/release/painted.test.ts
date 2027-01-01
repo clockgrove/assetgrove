@@ -2,7 +2,7 @@ import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { Routes } from "../../src/routes.ts";
-import script from "../fixtures/painted-script.ts";
+import script, { specs } from "../fixtures/painted-script.ts";
 import { decodePng, encodePng } from "../../src/image/raster.ts";
 import { drawing } from "../fixtures/painted-script.ts";
 import { fileURLToPath } from "node:url";
@@ -134,10 +134,10 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   const project = target + "-project";
   await run("pick", "--candidate", "c1", "--run", local.runDir, "--target", project);
   const external = JSON.parse(await readFile(join(project, "rig.json"), "utf8"));
-  assert.equal(external.provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.undeclared);
+  assert.equal(external.provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.generated);
   assert.equal(
     readDigitalSourceType(await readFile(join(project, "shut.png")), "image/png"),
-    undefined,
+    DIGITAL_SOURCE_TYPES.generated,
   );
   assert.ok(
     rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),
@@ -317,4 +317,82 @@ test("invalid joints use the correction allowance and retain the last valid rig"
   assert.equal(joints, 3);
   assert.equal(stage.rig.parts[0].rest, 0);
   assert.equal(stage.rig.cycles.walk.travels, false);
+});
+
+test("staged pictures retain their paint grant on reuse", async () => {
+  const { w, run, command } = await setup();
+  const staged = await run(...command);
+  const dir = join(staged.runDir, "parts");
+  const file = join(dir, "rig.json");
+  const path = join(staged.runDir, "puppet.json");
+  const state = JSON.parse(await readFile(path, "utf8"));
+  const first = await run(...command, "--rig", file);
+  const record = JSON.parse(await readFile(join(first.runDir, "puppet.json"), "utf8"));
+  assert.deepEqual(record.provenance.calls, state.provenance.calls);
+  const paint = state.provenance.calls.find(
+    (c: { operation: string }) => c.operation === "puppet-paint",
+  );
+  paint.outputGrant = { ...paint.outputGrant, commercial: false, relabel: false };
+  await writeFile(path, JSON.stringify(state));
+  const list = join(w.dir, "parts.json");
+  await writeFile(list, JSON.stringify(specs));
+  for (const args of [
+    ["--rig", file],
+    ["--pictures", dir, "--parts", list],
+  ]) {
+    const reused = await run(...command, ...args);
+    const pick = await cli([
+      "pick",
+      "--candidate",
+      "c1",
+      "--run",
+      reused.runDir,
+      "--target",
+      join(w.dir, "restricted"),
+    ]);
+    assert.equal(pick.code, 7);
+  }
+});
+
+test("resuming joints replays a rejected reading and its paid correction", async (t) => {
+  const { run, command } = await setup();
+  const read = ScriptedProvider.prototype.analyzeImages;
+  let joints = 0;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      const result = await read.call(this, request);
+      if (request.images.length > 1 && !request.prompt.includes("labels")) {
+        if (++joints === 1) return { ...result, text: "{" };
+        if (joints === 3) throw new Error("interrupted");
+      }
+      return result;
+    },
+  );
+  assert.notEqual((await cli(command)).code, 0);
+  assert.equal(joints, 3);
+  const stage = await run(...command);
+  assert.equal(joints, 4);
+  assert.equal(stage.rig.parts[0].rest, 15);
+});
+
+test("after three truncated joint readings only the final one is bought again", async (t) => {
+  const { run, command } = await setup();
+  const read = ScriptedProvider.prototype.analyzeImages;
+  let joints = 0;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      const result = await read.call(this, request);
+      if (request.images.length > 1 && !request.prompt.includes("labels") && ++joints <= 3)
+        return { ...result, finishReason: "length" };
+      return result;
+    },
+  );
+  assert.notEqual((await cli(command)).code, 0);
+  assert.equal(joints, 3);
+  await run(...command);
+  assert.equal(joints, 4);
 });

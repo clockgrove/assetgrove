@@ -107,6 +107,7 @@ async function prepare(args: Args, ctx: RunContext) {
     hashes: {
       side: side.sha256,
       pictures: digestOf(input.hashes),
+      ...(input.sources.length && { provenance: digestOf(input.sources) }),
       cycles: digestOf(input.requested),
     },
     sends: jobs.length
@@ -251,7 +252,7 @@ export const puppetCommand = defineCommand<Args>({
         input,
         raster,
         runDir,
-        async (prompt, images, parse) => {
+        async (prompt, images, parse, replayRejected) => {
           function read(text: string) {
             try {
               const data: unknown = JSON.parse(
@@ -271,6 +272,7 @@ export const puppetCommand = defineCommand<Args>({
             {
               json: true,
               requireComplete: true,
+              replayRejected,
               accept(text) {
                 try {
                   read(text);
@@ -298,7 +300,8 @@ export const puppetCommand = defineCommand<Args>({
       );
       return { ...result, raster };
     });
-    const source = input.provenance;
+    const { sources } = input;
+    const source = sources[0];
     const pictureSources = Object.fromEntries(
       Object.keys(rig.images).map((key) => [
         key,
@@ -314,8 +317,8 @@ export const puppetCommand = defineCommand<Args>({
           : DIGITAL_SOURCE_TYPES.undeclared;
     const history = provenanceOf(
       { kind: "puppet" },
-      [...(source?.calls ?? []), ...calls],
-      [source?.prompt, ...prompts].filter(Boolean).join("\n"),
+      [...sources.flatMap((s) => s.calls ?? []), ...calls],
+      [...sources.map((s) => s.prompt), ...prompts].filter(Boolean).join("\n"),
       { subject: args.subject, cycles: input.requested },
       bible,
       profile.value,
@@ -323,7 +326,7 @@ export const puppetCommand = defineCommand<Args>({
       doc.dir,
     );
     const references = [
-      ...(source?.referenceLicenses ?? []),
+      ...sources.flatMap((s) => s.referenceLicenses ?? []),
       ...(source && !calls.length ? [] : (history.referenceLicenses ?? [])),
     ];
     const provenance = {
@@ -336,7 +339,7 @@ export const puppetCommand = defineCommand<Args>({
       version,
       side: side.sha256,
       editHashes: input.hashes,
-      answers: [...(source?.answers ?? []), ...answers],
+      answers: [...sources.flatMap((s) => s.answers ?? []), ...answers],
     };
     const staged = await stagePuppet(
       runDir,

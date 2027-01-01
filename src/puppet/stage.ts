@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
+import { digestOf } from "../confirm/index.ts";
 import type { Provenance } from "../types.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -15,6 +16,7 @@ import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { combine, numbered, shapes } from "./cut.ts";
+import { isPuppetRun, readPuppet } from "./store.ts";
 import { review } from "./review.ts";
 import { validate, type Rig, type Parts } from "./runtime.ts";
 
@@ -44,6 +46,13 @@ function checkList(value: unknown) {
   return parsed;
 }
 
+async function stagedSource(dir: string | undefined) {
+  if (!dir || !existsSync(dir)) return;
+  const folder = await realpath(dir);
+  const run = dirname(folder);
+  if (basename(folder) === "parts" && isPuppetRun(run)) return (await readPuppet(run)).provenance;
+}
+
 export async function project(args: {
   cycles?: string;
   parts?: string;
@@ -64,7 +73,15 @@ export async function project(args: {
   const rig = source?.value;
   if (source && (!rig || !rig.images || !rig.cycles))
     throw new InputError("Expected a complete puppet rig");
-  const provenance = rig?.provenance;
+  const [stagedRig, stagedPictures] = await Promise.all([
+    stagedSource(source?.dir),
+    stagedSource(args.pictures),
+  ]);
+  const provenance = stagedRig ?? rig?.provenance;
+  const pictureSource = args.pictures ? stagedPictures : provenance;
+  const sources = [provenance, stagedPictures].filter((s) => s !== undefined);
+  // Explicit --rig and --pictures can refer to the same staged run.
+  if (sources.length === 2 && digestOf(sources[0]) === digestOf(sources[1])) sources.pop();
   if (rig) {
     delete rig.provenance;
     delete rig.confirmation;
@@ -116,9 +133,8 @@ export async function project(args: {
         parts[k] = decodeImage(bytes);
         supplied[k] =
           readDigitalSourceType(bytes, "image/png") ??
-          (args.pictures
-            ? undefined
-            : (provenance?.pictureSources?.[k] ?? provenance?.digitalSourceType)) ??
+          pictureSource?.pictureSources?.[k] ??
+          pictureSource?.digitalSourceType ??
           DIGITAL_SOURCE_TYPES.undeclared;
         hashes[k] = sha256(bytes);
         sends.push({ path, option: args.pictures ? "--pictures" : "--rig" });
@@ -137,7 +153,7 @@ export async function project(args: {
   );
   return {
     rig,
-    provenance,
+    sources,
     supplied,
     requested,
     specs,
@@ -170,6 +186,7 @@ type Vision = <T>(
   prompt: string,
   images: ReturnType<typeof image>[],
   parse: (value: unknown) => T,
+  replayRejected?: boolean,
 ) => Promise<T>;
 const notes = z.array(sentence).default([]);
 const report = z.object({ warnings: notes, changes: notes });
@@ -310,6 +327,9 @@ export async function makePuppet(
           ]
         : [reference, pictures],
       readRig,
+      // A rejection determines the next prompt. Only replace it if no rig
+      // survived and this is the final opportunity to produce one.
+      round < 2 || !!rig,
     ).catch((error: unknown) => {
       if (
         !(
