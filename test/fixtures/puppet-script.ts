@@ -42,14 +42,15 @@ export function reply({ prompt, references, model }: ImageRequest, animal = fals
     const pixel = 4 * (600 * side.width + 500);
     assert.ok([120, 121].includes(side.data[pixel]!));
     paint.data[pixel] = side.data[pixel]! + 1;
+    if (model === "moved") {
+      paint.data.copyWithin(0, 300 * 4);
+    }
     const image =
       model === "empty"
         ? createRaster(1024, 1536)
         : model === "ratio"
           ? createRaster(40, 40)
-          : model === "moved"
-            ? decodePng(drawing(false, "held"))
-            : paint;
+          : paint;
     return { images: [{ mediaType: "image/png", bytes: encodePng(image) }] };
   }
   // The nose must now be on the right regardless of the anchor label.
@@ -83,11 +84,9 @@ export default {
     const fault =
       model === "dirty"
         ? /Inspect (arm|mark)\./.test(prompt)
-        : model === "arm"
-          ? prompt.startsWith("Inspect arm.") && red < 122
-          : model === "mark" || model === "stumps"
-            ? prompt.startsWith("Inspect " + model + ".") && red === 120
-            : false;
+        : ["arm", "mark", "stumps"].includes(model) &&
+          prompt.startsWith("Inspect " + model + ".") &&
+          red < (model === "mark" ? 121 : 122);
     return {
       answer: {
         type: "boolean" as const,

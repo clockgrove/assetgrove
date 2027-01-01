@@ -27,7 +27,7 @@ A puppet is one painted figure cut into parts that a small script moves, so it w
 1. **Start from a picked [turnaround](images.md#reference-views-from-photos)** with a side view. The puppet can only be as clean as that view: holes, a coloured rim or a cropped foot come along.
 2. **Forecast `puppet`** and tell the person the cost, then run it.
 3. **Look at `review.png` beside the approved view, and play `walk.html`,** before you show them. Watch each knee and elbow bend the right way, the feet hold the ground, and both shoulders and hips stay on the body.
-4. **Clear each fault.** A joint in the wrong place is free to move with `puppet-edit`. For a `repaint` fault, run the same request with the next `--round`: only the named parts are painted again. Warnings don't block a pick.
+4. **Clear each fault.** A joint in the wrong place is free to move with `puppet-edit`. The run tries one correction per faulty part if the cap allows, then checks it again. For remaining `repaint` faults, repeat the request with the next `--round` to correct only those parts from their latest usable paint. Warnings don't block a pick.
 5. **Show them both,** then `pick` into a new folder. Only the person can accept a fault that is left, each by name with `--accept-fault`.
 6. **Put it in the game.** The folder holds `rig.json`, `puppet.js` and the parts as PNG files. `draw` in `puppet.js` takes the distance walked, so the game moves the figure and the steps follow. See [the browser example](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md#browser-page).
 

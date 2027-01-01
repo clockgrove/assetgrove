@@ -373,13 +373,16 @@ export const puppetCommand = defineCommand<Args>({
     );
     const raw = reused ?? lift(raster, edits, style, animal, background);
     async function examine(checks: typeof questions) {
+      const pictures = new Map<Inspect, ReturnType<typeof pinImage>>();
+      for (const { part } of checks)
+        if (!pictures.has(part)) pictures.set(part, pinImage(raw[part]!, part));
       const decisions = await collectCalls(calls, () =>
         concurrentCalls(
           checks.map(({ part, prompt, question }) => async () => {
             const { result } = await caller.decide(
               "puppet-clean",
               prompt,
-              [pinImage(raw[part]!, part), reference],
+              [pictures.get(part)!, reference],
               question,
             );
             if (result.answer.type !== "boolean")

@@ -59,7 +59,7 @@ export interface WorkPlan {
   jobs: PlanJob[];
   /** How many candidates the request makes (0 for a command that makes none). */
   candidates: number;
-  /** The sum of every job's `count × estimatedCostUsd`. */
+  /** Sum of job estimates, counting optional calls only up to the remaining cap. */
   forecastUsd: number;
   capUsd: number;
   /** Where the cap came from, when the command says. Not part of the request digest. */

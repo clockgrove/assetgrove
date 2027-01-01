@@ -97,7 +97,8 @@ test("a corrected body mark clears the warning", async () => {
 test("stumps trigger one recorded body edit and three rechecks before free replay", async () => {
   const run = await setup("stumps");
   const { state, runDir } = await run();
-  assert.deepEqual(state.findings, []);
+  assert.deepEqual(state.findings, ["stumps"]);
+  assert.deepEqual(state.repaint, ["body"]);
   assert.equal(state.provenance.calls.length, 17);
   const [correction] = state.provenance.corrections;
   const expected = decodePng(drawing(true, "body"));
@@ -108,6 +109,9 @@ test("stumps trigger one recorded body edit and three rechecks before free repla
   const ledger = await readFile(ledgerPath, "utf8");
   assert.equal((await run()).runDir, runDir);
   assert.equal(await readFile(ledgerPath, "utf8"), ledger);
+  const next = await run("--round", "2");
+  assert.deepEqual(next.state.repaint, []);
+  assert.equal(next.state.provenance.corrections[1].prompt, correction.prompt);
 });
 
 test("unusable replies leave the faulty paint in the puppet", async () => {
