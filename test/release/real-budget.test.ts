@@ -267,6 +267,7 @@ test("each live file's reservations fit its share of one funded run", () => {
         cost(a["vision"]!, a["identity"]!) +
         cost(o["compiler"]!, o["identity"]!, o["still"]!, o["edit"]!),
     ],
+    weather: [0.04, cost(d.vision)],
   };
   const live = readdirSync(join(import.meta.dirname, "../real")).filter((f) =>
     f.endsWith(".real.ts"),
