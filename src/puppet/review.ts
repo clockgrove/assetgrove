@@ -58,6 +58,22 @@ function render(out: Raster, image: Raster, layer: Layer) {
   }
 }
 
+function wrapLabel(label: string) {
+  const lines: string[] = [];
+  let line = "";
+  for (const char of label) {
+    if (textWidth(line + char, 2) > 4 * width - 2 * pad) {
+      const space = line.lastIndexOf(" ");
+      const end = space > 0 && char !== " " ? space : line.length;
+      lines.push(line.slice(0, end));
+      line = line.slice(end).trimStart();
+    }
+    if (line || char !== " ") line += char;
+  }
+  lines.push(line);
+  return lines;
+}
+
 export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: string[]): Uint8Array {
   const poses: Pose[] = [{ name: "standing" }, { name: "talking", talking: true }];
   if (parts.held) poses.push({ name: "holding", holding: true });
@@ -65,10 +81,8 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
   phases.forEach((phase, i) =>
     poses.push({ name: "stride " + (i + 1), distance: rig.stride * phase }),
   );
-  const out = createRaster(
-    Math.max(4 * width, ...labels.map((line) => textWidth(line, 2) + pad * 2)),
-    2 * height + labels.length * 22 + pad,
-  );
+  const lines = labels.flatMap(wrapLabel);
+  const out = createRaster(4 * width, 2 * height + lines.length * 22 + pad);
   for (let i = 0; i < out.data.length; i += 4) out.data.set([241, 242, 240, 255], i);
   const frames = poses.map((pose) => {
     const layers: { image: Raster; layer: Layer }[] = [];
@@ -127,7 +141,7 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
         scale: layer.scale * scale,
       });
   });
-  labels.forEach((line, i) => drawText(out, line, pad, height * 2 + i * 22, 2, [161, 38, 11, 255]));
+  lines.forEach((line, i) => drawText(out, line, pad, height * 2 + i * 22, 2, [161, 38, 11, 255]));
   return encodePng(out);
 }
 

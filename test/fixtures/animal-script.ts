@@ -13,6 +13,7 @@ export default {
     return {
       tokens,
       text: JSON.stringify({
+        note: first ? "  Hidden\r\n ankle. " : "Tail " + "x".repeat(196),
         neck: p(1150, 350),
         shoulder: p(1005, 550),
         elbow: p(1005, 730),
