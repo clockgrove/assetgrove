@@ -176,9 +176,18 @@ function player() {
           const dx = !walking
             ? 0
             : rig.stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
-          const dy = l[upper] * (1 - lift * (running ? 0.28 : 0.14)) - drop;
+          const rise = l[upper] * lift * (running ? 0.28 : 0.14);
+          const dy = l[upper] - rise - drop;
           const knee = segment(upper, world(origin), Math.atan2(dx, dy), Math.hypot(dx, dy));
-          segment(lower, knee, (front ? -1 : 1) * lift * (running ? 0.65 : 0.35));
+          // Even the farthest corner must travel a shorter arc than the knee rises.
+          // Measure from the actual pivot so this covers long toes and angled pins.
+          const { top, bottom } = pins[lower];
+          const { width, height } = parts[lower];
+          const scale = l[lower] / Math.hypot(bottom.x - top.x, bottom.y - top.y);
+          const radius =
+            scale * Math.hypot(Math.max(top.x, width - top.x), Math.max(top.y, height - top.y));
+          const bend = Math.min(lift * (running ? 0.65 : 0.35), (0.9 * rise) / radius);
+          segment(lower, knee, front ? -bend : bend);
         }
         continue;
       }

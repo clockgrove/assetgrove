@@ -21,7 +21,7 @@ test("browser walk and gallop plant four soles in gait order without sliding", a
     },
     { arm: pins, forearm: pins, thigh: pins, shin: pins },
   );
-  const image = { width: 20, height: 120 };
+  const image = { width: 80, height: 120 };
   const parts = Object.fromEntries(
     ["body", "head", "tail", "arm", "forearm", "thigh", "shin"].map((k) => [k, image]),
   );
@@ -47,7 +47,7 @@ test("browser walk and gallop plant four soles in gait order without sliding", a
           (l) => l.part === (i % 2 ? "forearm" : "shin") && l.far === i >= 2,
         )!;
         assert.ok(foot);
-        return [0, 20].map((x) => ({
+        return [0, image.width].map((x) => ({
           x: foot.x + foot.scale * (x * Math.cos(foot.angle) - 120 * Math.sin(foot.angle)),
           y: foot.y + foot.scale * (x * Math.sin(foot.angle) + 120 * Math.cos(foot.angle)),
         }));
