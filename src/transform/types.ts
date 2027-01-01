@@ -23,6 +23,8 @@ export interface ImageItem {
   meta: Record<string, unknown>;
   /** Set by `slice`: the figure's mask and background, which `matte` uses. Not serialised. */
   figure?: SlicedFigure;
+  /** For a painted sheet, the alpha decision made before slicing its cells. */
+  sourceAlpha?: boolean;
 }
 
 /** What every operation can read besides its parameters. */

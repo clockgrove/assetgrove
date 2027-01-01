@@ -539,7 +539,6 @@ export function matteFigure(
   options: {
     band?: number;
     tolerance?: number;
-    checkBackgroundColour?: boolean;
     strands?: boolean;
     key?: PaintKey;
     turnaround?: { ground: string; palette: string[] };
@@ -551,10 +550,7 @@ export function matteFigure(
   const tolerance = options.tolerance ?? 24;
   const { crop, background, excluded } = figure;
   const { width, height } = crop;
-  const hasAlpha = (() => {
-    for (let i = 3; i < crop.data.length; i += 4) if ((crop.data[i] ?? 255) < 255) return true;
-    return false;
-  })();
+  const hasAlpha = figure.sourceAlpha ?? crop.data.some((v, i) => i % 4 === 3 && v < 255);
   // On a sheet with real alpha the background is transparency, and the author's holes are meant.
   const { tolerance: flat, noise } = hasAlpha
     ? { tolerance: 0, noise: 0 }
@@ -577,7 +573,7 @@ export function matteFigure(
           flat,
           ...(options.turnaround && { noise }),
         });
-  const near = nearOpposite(mask, width, height, band);
+  const near = figure.sourceAlpha ? mask : nearOpposite(mask, width, height, band);
   const wide =
     edge && !reclaimed
       ? edge
@@ -604,15 +600,6 @@ export function matteFigure(
   const blend = (p: number) =>
     reclaim.flat?.[p] === 0 && (wide?.[p] === 1 || (strands?.[p] ?? -1) >= 0);
   const out = createRaster(width, height);
-  // For source alpha: the mask region is the mask grown by the band.
-  const grown = hasAlpha
-    ? nearOpposite(
-        Uint8Array.from(mask, (m) => 1 - m),
-        width,
-        height,
-        band,
-      )
-    : undefined;
 
   const transforms: Transform[] = [
     ...figure.transforms,
@@ -634,8 +621,8 @@ export function matteFigure(
     if (!m && (excluded?.[p] === 1 || keyed)) {
       // On a pure key the entire area outside the slice is ground, even in enclosed gaps.
     } else if (hasAlpha) {
-      const inRegion = m || grown?.[p] === 1;
-      alpha = inRegion ? settledAlpha(crop.data[i + 3] ?? 0) : 0;
+      // Imports can have a translucent marking on opaque ground. Keep their mask and band.
+      if (figure.sourceAlpha || m || near[p]) alpha = settledAlpha(crop.data[i + 3] ?? 0);
       colour = px;
     } else if (((refused || strands?.[p] === p) && m) || (!near[p] && (m || !blend(p)))) {
       if (m) {
@@ -717,10 +704,9 @@ export function matteFigure(
     // Halo and leftover background are the background colour itself (the flat tolerance), so a
     // light marking given back to the figure is not counted as either.
     quality: matteQuality(out, background, hasAlpha ? tolerance : flat, {
-      interior: options.checkBackgroundColour ?? !hasAlpha,
+      interior: figure.usesBackgroundColour ?? !hasAlpha,
       halo:
-        options.checkBackgroundColour ??
-        (!hasAlpha || !ownColour(crop, mask, background, tolerance)),
+        figure.usesBackgroundColour ?? (!hasAlpha || !ownColour(crop, mask, background, tolerance)),
     }),
     transforms,
   };
@@ -751,7 +737,7 @@ function ownColour(crop: Raster, mask: Uint8Array, background: Rgb, tolerance: n
  * Edge and interior measurements of a matte; a pixel within `tolerance` of the background is its
  * colour. `interior` (default true) counts opaque interior pixels of that colour; off for
  * source-alpha sheets, where the background is transparency and its colour estimate means nothing.
- * `halo` (default true) counts edge pixels of that colour; off when that colour is the figure's own.
+ * `halo` (default true) counts edge pixels of that colour; off for source alpha.
  */
 export function matteQuality(
   image: Raster,
@@ -777,6 +763,7 @@ export function matteQuality(
       if (a === 0) continue;
       visiblePixels++;
       const nearBackground =
+        (halo || interior) &&
         distance([data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0], background) <= tolerance;
       if (
         alphaAt(x - 1, y) === 0 ||

@@ -1,3 +1,4 @@
+import { nativeAlphaRoute } from "../image-output.ts";
 import { currentPromptPolicy } from "../runs/journal.ts";
 import { resolveStyle } from "../style.ts";
 import { requireVideoDecodeApproval } from "../animation/video-decode.ts";
@@ -133,7 +134,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
               routeSize: routes[TURNAROUND_OPERATION]?.size,
             }),
             // Video frames are chosen later. Every ground has the same byte length.
-            ground: "#000000",
+            ...(!nativeAlphaRoute(routes[TURNAROUND_OPERATION]!) && { ground: "#000000" }),
             layout,
             tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
           }),

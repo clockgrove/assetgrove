@@ -165,8 +165,16 @@ test("recognition repairs only gaps and one batch picks registered stills into a
     paths.map((p: string) => basename(p)),
     ["bean--young.png", "bean--grown.png", "soil--dry.png", "soil--wet.png"],
   );
-  const entries = JSON.parse(await readFile(batch, "utf8"));
+  const entries: Array<{ run: string }> = JSON.parse(await readFile(batch, "utf8"));
   const staged = await Promise.all(entries.map(({ run }: { run: string }) => readRun(run)));
+  for (const run of staged) {
+    const { calls, prompt } = run.candidates[0]!.provenance;
+    assert.equal(
+      calls.find((c) => c.operation === "sheet")?.output?.requested.background,
+      "transparent",
+    );
+    assert.doesNotMatch(prompt, /#[a-f0-9]{6}\)? background/i);
+  }
   const repair = staged[2]!.candidates[0]!.provenance;
   assert.ok(repair.prompt.includes("soil") && !repair.prompt.includes("bean"));
   assert.equal(repair.referenceHashes.length > 0, true);

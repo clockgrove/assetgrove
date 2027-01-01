@@ -132,8 +132,9 @@ export async function judgeBlobs(
   slice: SliceOptions,
   subject: string,
   local?: LocalImage,
+  sourceAlpha?: boolean,
 ): Promise<JudgedBlobs> {
-  const blobs = ambiguousBlobs(sheet, slice);
+  const blobs = ambiguousBlobs(sheet, slice, sourceAlpha);
   const asked = blobs.slice(0, SHEET_BLOB_LIMIT);
   const verdicts: BlobVerdict[] = [];
   const judged: JudgedBlobs["judged"] = [];

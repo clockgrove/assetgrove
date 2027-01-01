@@ -7,6 +7,7 @@ import { InputError } from "../errors.ts";
 import { largest } from "../extremes.ts";
 import type { Raster } from "../image/raster.ts";
 import type { Box, Point, Rgb, Size, Transform } from "../types.ts";
+import { MIN_VISIBLE_ALPHA } from "./key.ts";
 import type { BlobVerdict, SliceOptions, SliceResult, SlicedFigure } from "./types.ts";
 
 interface Component {
@@ -136,6 +137,8 @@ interface Background {
    */
   usesColour: boolean;
 }
+
+const ALPHA_BACKGROUND: Background = { colour: [0, 0, 0], usesColour: false };
 
 /** Below this alpha a pixel is transparent: background, never figure. */
 const ALPHA_THRESHOLD = 128;
@@ -532,6 +535,89 @@ function clipBox(box: Box, within: Box): Box {
   return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
 }
 
+/**
+ * Grow all solid components together, including rejected ones so their fringes stay
+ * rejected. Follow visible strands before crossing clear space to reach detached wisps.
+ * Work in the supplied cell for explicit cuts and across the sheet for inferred ones.
+ */
+function includeSoftPaint(sheet: Raster, area: Box, groups: Found[], rejected: Component[]) {
+  if (!groups.length) return;
+  const { x, y, width, height } = area;
+  const owner = new Int32Array(width * height);
+  const queue = new Uint32Array(owner.length);
+  const seed = (part: Component, id: number) => {
+    for (const p of part.pixels)
+      owner[(Math.floor(p / sheet.width) - y) * width + (p % sheet.width) - x] = id;
+  };
+  for (const part of rejected) seed(part, -1);
+  groups.forEach(({ parts }, i) => {
+    for (const part of parts) seed(part, i + 1);
+  });
+  const unclaimed = -2;
+  let end = 0;
+  const soft: number[] = [];
+  for (let p = 0; p < owner.length; p++) {
+    if (owner[p]) queue[end++] = p;
+    else {
+      const index = (y + Math.floor(p / width)) * sheet.width + x + (p % width);
+      if (sheet.data[index * 4 + 3]! >= MIN_VISIBLE_ALPHA) {
+        soft.push(p);
+        owner[p] = unclaimed;
+      }
+    }
+  }
+  if (!soft.length) return;
+  const grow = (visibleOnly: boolean) => {
+    const visit = (p: number, from: number) => {
+      if (owner[p] !== unclaimed && (visibleOnly || owner[p] !== 0)) return;
+      owner[p] = owner[from]!;
+      queue[end++] = p;
+    };
+    for (let head = 0; head < end; head++) {
+      const p = queue[head]!;
+      const left = p % width > 0;
+      const right = p % width < width - 1;
+      if (left) visit(p - 1, p);
+      if (right) visit(p + 1, p);
+      if (p >= width) {
+        visit(p - width, p);
+        if (visibleOnly && left) visit(p - width - 1, p);
+        if (visibleOnly && right) visit(p - width + 1, p);
+      }
+      if (p + width < owner.length) {
+        visit(p + width, p);
+        if (visibleOnly && left) visit(p + width - 1, p);
+        if (visibleOnly && right) visit(p + width + 1, p);
+      }
+    }
+  };
+  grow(true);
+  // Reuse the queue of all connected paint as seeds for detached pixels.
+  if (soft.some((p) => owner[p] === unclaimed)) grow(false);
+  const extras = groups.map(
+    (): Component => ({ pixels: [], box: { x: 0, y: 0, width: 0, height: 0 } }),
+  );
+  for (const p of soft) {
+    const part = extras[owner[p]! - 1];
+    if (!part) continue;
+    const xx = x + (p % width);
+    const yy = y + Math.floor(p / width);
+    const b = part.box;
+    if (!part.pixels.length) {
+      b.x = xx;
+      b.y = yy;
+    }
+    const right = Math.max(b.x + b.width, xx + 1);
+    b.x = Math.min(b.x, xx);
+    b.width = right - b.x;
+    b.height = yy - b.y + 1;
+    part.pixels.push(yy * sheet.width + xx);
+  }
+  extras.forEach((part, i) => {
+    if (part.pixels.length) groups[i]!.parts.push(part);
+  });
+}
+
 function build(
   sheet: Raster,
   found: Found,
@@ -543,6 +629,7 @@ function build(
   tolerance: number,
   /** The background that other foreground in the crop (labels, specks, neighbours) is found against. */
   segment: Background,
+  sourceAlpha?: boolean,
 ): Omit<SlicedFigure, "id" | "cell"> {
   const extent = unionBox(found.parts.map((p) => p.box));
   const box = clipBox(
@@ -568,12 +655,14 @@ function build(
     { op: "strip-labels", removed: found.removed },
   ];
   const mask = cropMask(found.parts, box, sheet.width);
-  const fg = foreground(sheet, hasAlpha, segment, tolerance, box);
   return {
     box,
     crop,
     mask,
-    excluded: excludedMask(mask, fg, box),
+    excluded: sourceAlpha
+      ? Uint8Array.from(mask, (m) => 1 - m)
+      : excludedMask(mask, foreground(sheet, hasAlpha, segment, tolerance, box), box),
+    ...(sourceAlpha !== undefined && { sourceAlpha }),
     background: bg.colour,
     usesBackgroundColour: bg.usesColour,
     transforms,
@@ -585,6 +674,7 @@ interface Context {
   sheet: Raster;
   whole: Box;
   hasAlpha: boolean;
+  sourceAlpha: boolean | undefined;
   tolerance: number;
   labelFraction: number;
   cellAlone: boolean;
@@ -639,7 +729,9 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
     for (let column = 0; column < grid.columns; column++) {
       const box = cellBoxOf(grid, row, column, whole);
       if (box.width === 0 || box.height === 0) continue;
-      const bg = estimate(sheet, hasAlpha, boxBorder(sheet, box));
+      const bg = ctx.sourceAlpha
+        ? ALPHA_BACKGROUND
+        : estimate(sheet, hasAlpha, boxBorder(sheet, box));
       const parts = components(foreground(sheet, hasAlpha, bg, tolerance, box), box, sheet.width);
       cells.push({ row, column, box, bg, parts });
     }
@@ -663,12 +755,24 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
       continue;
     }
     // Anything else in the cell that is figure-sized is dropped, as another figure is not ours.
-    const own = [main, ...(merged.get(main) as Component[])];
-    const removed = parts.length - own.length;
+    const own = new Set([main, ...(merged.get(main) as Component[])]);
+    // A turnaround cell is one view, including detached strokes too small to stand alone.
+    if (ctx.sourceAlpha && ctx.cellAlone) {
+      for (const part of parts) if (!ctx.verdicts.has(blobId(part))) own.add(part);
+    }
+    const found = { parts: [...own], removed: parts.length - own.size };
+    if (ctx.sourceAlpha) {
+      includeSoftPaint(
+        sheet,
+        box,
+        [found],
+        parts.filter((part) => !own.has(part)),
+      );
+    }
     figures.push({
       id: 0,
       cell: { row, column, box },
-      ...build(sheet, { parts: own, removed }, box, box, padding, bg, hasAlpha, tolerance, bg),
+      ...build(sheet, found, box, box, padding, bg, hasAlpha, tolerance, bg, ctx.sourceAlpha),
     });
   }
   figures.forEach((f, i) => (f.id = i + 1));
@@ -699,10 +803,13 @@ function sliceDetectedGrid(ctx: Context, grid: GridSpec): Sliced {
     }).length;
     return { row, column, parts: [f, ...(merged.get(f) as Component[])], removed };
   });
+  if (ctx.sourceAlpha) includeSoftPaint(sheet, whole, placed, dropped);
   placed.sort((a, b) => a.row - b.row || a.column - b.column);
   const figures: SlicedFigure[] = placed.map((p) => {
     const box = cellBoxOf(grid, p.row, p.column, whole);
-    const bg = estimate(sheet, hasAlpha, boxBorder(sheet, box));
+    const bg = ctx.sourceAlpha
+      ? ALPHA_BACKGROUND
+      : estimate(sheet, hasAlpha, boxBorder(sheet, box));
     return {
       id: 0,
       cell: { row: p.row, column: p.column, box },
@@ -716,6 +823,7 @@ function sliceDetectedGrid(ctx: Context, grid: GridSpec): Sliced {
         hasAlpha,
         tolerance,
         sheetBg,
+        ctx.sourceAlpha,
       ),
     };
   });
@@ -762,10 +870,13 @@ function sliceComponents(ctx: Context): Sliced {
   const placed = big.map((f) => {
     const parts = [f, ...(merged.get(f) as Component[])];
     const extent = unionBox(parts.map((p) => p.box));
-    const bg = estimate(sheet, hasAlpha, ringAround(sheet, extent, 3));
+    const bg = ctx.sourceAlpha
+      ? ALPHA_BACKGROUND
+      : estimate(sheet, hasAlpha, ringAround(sheet, extent, 3));
     return { parts, extent, bg, removed: ownership.get(f) as number };
   });
 
+  if (ctx.sourceAlpha) includeSoftPaint(sheet, whole, placed, dropped);
   // Rows by vertical overlap of boxes; columns by x within a row.
   placed.sort((a, b) => centre(a.extent).y - centre(b.extent).y);
   const rowsOf: Array<{ top: number; bottom: number; members: typeof placed }> = [];
@@ -795,6 +906,7 @@ function sliceComponents(ctx: Context): Sliced {
         hasAlpha,
         tolerance,
         p.bg,
+        ctx.sourceAlpha,
       );
       figures.push({ id: 0, cell: { row: rowIndex, column, box: built.box }, ...built });
     });
@@ -850,11 +962,13 @@ function explain(sliced: Sliced, count: number): string[] {
 }
 
 /** The sheet-wide segmentation every slicing mode starts from. */
-function context(sheet: Raster, options: SliceOptions): Context {
+function context(sheet: Raster, options: SliceOptions, sourceAlpha?: boolean): Context {
   const tolerance = options.tolerance ?? 40;
   const whole: Box = { x: 0, y: 0, width: sheet.width, height: sheet.height };
-  const hasAlpha = sheet.data.some((_, i) => i % 4 === 3 && sheet.data[i] !== 255);
-  const sheetBg = estimate(sheet, hasAlpha, boxBorder(sheet, whole));
+  const hasAlpha = sourceAlpha ?? sheet.data.some((_, i) => i % 4 === 3 && sheet.data[i] !== 255);
+  const sheetBg = sourceAlpha
+    ? ALPHA_BACKGROUND
+    : estimate(sheet, hasAlpha, boxBorder(sheet, whole));
   const sheetComponents = components(
     foreground(sheet, hasAlpha, sheetBg, tolerance, whole),
     whole,
@@ -865,6 +979,7 @@ function context(sheet: Raster, options: SliceOptions): Context {
     sheet,
     whole,
     hasAlpha,
+    sourceAlpha,
     tolerance,
     labelFraction,
     cellAlone: options.cellAlone ?? false,
@@ -985,8 +1100,12 @@ function givenGrid(ctx: Context, options: SliceOptions & { grid: object }): Grid
  * many figures is refused with a SliceError that names the cells or figures behind the
  * difference, so a short or long strip is never returned silently.
  */
-export function sliceSheet(sheet: Raster, options: SliceOptions = {}): SliceResult {
-  const ctx = context(sheet, options);
+export function sliceSheet(
+  sheet: Raster,
+  options: SliceOptions = {},
+  sourceAlpha?: boolean,
+): SliceResult {
+  const ctx = context(sheet, options, sourceAlpha);
   let sliced: Sliced;
   if (options.grid) {
     sliced = sliceGivenGrid(ctx, givenGrid(ctx, { ...options, grid: options.grid }));
@@ -1046,8 +1165,12 @@ function ambiguousIn(parts: Component[], cutoff: number, least: number): Compone
  * in. A clean sheet (every component a figure, or a part inside a figure's box) has none. Slicing
  * an ambiguous blob with no verdict keeps the area rule.
  */
-export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): AmbiguousBlob[] {
-  const ctx = context(sheet, { ...options, blobs: [] });
+export function ambiguousBlobs(
+  sheet: Raster,
+  options: SliceOptions = {},
+  sourceAlpha?: boolean,
+): AmbiguousBlob[] {
+  const ctx = context(sheet, { ...options, blobs: [] }, sourceAlpha);
   let grid: GridSpec | undefined;
   let candidates: Component[];
   let figures: Component[];
@@ -1062,7 +1185,9 @@ export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): Ambig
       for (let column = 0; column < grid.columns; column++) {
         const box = cellBoxOf(grid, row, column, ctx.whole);
         if (box.width === 0 || box.height === 0) continue;
-        const bg = estimate(sheet, ctx.hasAlpha, boxBorder(sheet, box));
+        const bg = ctx.sourceAlpha
+          ? ALPHA_BACKGROUND
+          : estimate(sheet, ctx.hasAlpha, boxBorder(sheet, box));
         cells.push(
           components(foreground(sheet, ctx.hasAlpha, bg, ctx.tolerance, box), box, sheet.width),
         );
@@ -1151,10 +1276,14 @@ export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): Ambig
  * border, every pixel at alpha 128 or more) is the figure's: no component is dropped as a label or
  * speck, so small detached parts of an author's image are kept.
  */
-export function wholeImageFigure(image: Raster, tolerance = 40): SlicedFigure {
+export function wholeImageFigure(
+  image: Raster,
+  tolerance = 40,
+  sourceAlpha?: boolean,
+): SlicedFigure {
   const whole: Box = { x: 0, y: 0, width: image.width, height: image.height };
-  const hasAlpha = image.data.some((_, i) => i % 4 === 3 && image.data[i] !== 255);
-  const bg = estimate(image, hasAlpha, boxBorder(image, whole));
+  const hasAlpha = sourceAlpha ?? image.data.some((_, i) => i % 4 === 3 && image.data[i] !== 255);
+  const bg = sourceAlpha ? ALPHA_BACKGROUND : estimate(image, hasAlpha, boxBorder(image, whole));
   return {
     id: 1,
     cell: { row: 0, column: 0, box: whole },
@@ -1162,6 +1291,7 @@ export function wholeImageFigure(image: Raster, tolerance = 40): SlicedFigure {
     crop: image,
     mask: foreground(image, hasAlpha, bg, tolerance, whole),
     background: bg.colour,
+    ...(sourceAlpha !== undefined && { sourceAlpha, usesBackgroundColour: !sourceAlpha }),
     transforms: [],
   };
 }

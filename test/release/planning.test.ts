@@ -563,6 +563,7 @@ test("apply sends exact planned inputs and preserves provenance; a plan has no a
   // The plan forecasts each generation at its route's worst case; the call reserves, and with no
   // reported cost settles at, its own forecast from what it sent, within the plan's.
   const generated = candidate.provenance.calls.find((c) => c.output !== undefined)!;
+  assert.equal(generated.output?.requested.background, "transparent");
   const route = defaultRoutes.still;
   const own = imageForecastUsd(route.imageModel!, {
     promptBytes: Buffer.byteLength(generated.prompt),

@@ -50,7 +50,7 @@ import { sha256, sniffMediaType } from "../request.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import { artHeightBand, detectPixelGrid } from "../image/pixel-grid.ts";
 import type { FittedArt } from "../image/pixel-grid.ts";
-import { pixelFitReason, pixelGridReason } from "../postprocess.ts";
+import { isCutOut, pixelFitReason, pixelGridReason } from "../postprocess.ts";
 import type { PixelGridOutcome } from "../postprocess.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type {
@@ -514,11 +514,14 @@ export async function importSheet(
       (origin?.kind === "human-made"
         ? DIGITAL_SOURCE_TYPES.human
         : DIGITAL_SOURCE_TYPES.undeclared));
+  const generated = options.generation?.calls.some((c) => c.operation === "sheet");
+  const sourceAlpha = generated ? isCutOut(raster) : undefined;
   const sheetItem: ImageItem = {
     name: "sheet",
     raster,
     mediaType: "image/png",
     meta: {},
+    ...(sourceAlpha !== undefined && { sourceAlpha }),
     digitalSourceType,
   };
   const importId =
@@ -531,7 +534,14 @@ export async function importSheet(
   if (options.blobs) {
     const judging = options.blobs;
     blobs = await collectCalls(calls, () =>
-      judgeBlobs(judging, raster, slice, options.subject ?? options.assetId, sheetLocal(options)),
+      judgeBlobs(
+        judging,
+        raster,
+        slice,
+        options.subject ?? options.assetId,
+        sheetLocal(options),
+        sourceAlpha,
+      ),
     );
     if (blobs.verdicts.length > 0) slice = { ...slice, blobs: blobs.verdicts };
   }
