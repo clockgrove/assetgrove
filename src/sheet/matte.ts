@@ -241,7 +241,7 @@ function flatTolerance(
   const p99 = d[Math.floor(0.99 * (d.length - 1))] ?? 0;
   return {
     tolerance: Math.min(cap, Math.max(FLAT_MIN, p99 + NOISE)),
-    noise: Math.min(cap, Math.max(1, p99)),
+    noise: Math.min(cap, p99),
   };
 }
 
@@ -332,11 +332,15 @@ function reclaimMarkings(
       );
       // A lone central pixel in a pinhole can itself be a blend. Require
       // the same minimum sample as a flat gap before comparing medians.
-      if (
-        inside.length >= GAP_MIN_FLAT &&
-        distance(medianColour(crop, false, inside).colour, bg) > options.noise
-      )
-        continue;
+      if (inside.length >= GAP_MIN_FLAT) {
+        const median = medianColour(crop, false, inside).colour;
+        // Even a perfectly uniform border can surround a slightly shifted patch of ground.
+        const tinted =
+          options.noise === 0
+            ? median.some((v, i) => Math.abs(v - bg[i]!) > 3)
+            : distance(median, bg) > options.noise;
+        if (tinted) continue;
+      }
       // A slit between hairs may show only blends, with no solid ground at all.
       for (const p of members) {
         if (flat[p] || backgroundBlend(crop, mask, p, bg)) seed[p] = 1;
@@ -458,7 +462,7 @@ function strandRoots(
   mask: Uint8Array,
   near: Uint8Array,
   flat: Uint8Array,
-  key: PaintKey,
+  key: PaintKey | undefined,
   depth: Uint8Array,
   palette: Rgb[],
 ) {
@@ -473,7 +477,7 @@ function strandRoots(
   for (let p = 0; p < mask.length; p++) {
     // Adjacent antialiased hairs can fill the mask all the way across a tuft.
     if (!mask[p]) continue;
-    if (spills(data, p, key)) {
+    if (key && spills(data, p, key)) {
       near[p] = 1;
       continue;
     }
@@ -525,11 +529,11 @@ function strandRoots(
   spread(true);
   end = 0;
   for (let p = 0; p < mask.length; p++) {
-    if (!mask[p] || spills(data, p, key)) continue;
+    if (!mask[p] || (key && spills(data, p, key))) continue;
     if (roots[p] === -1) roots[p] = p;
-    queue[end++] = p;
+    if (key) queue[end++] = p;
   }
-  spread(false);
+  if (key) spread(false);
   return roots;
 }
 
@@ -557,7 +561,9 @@ export function matteFigure(
     : flatTolerance(crop, figure.mask, excluded, background, tolerance);
   const keyed = !hasAlpha && options.turnaround && pureKey(options.turnaround.ground);
   const depth =
-    keyed || (!hasAlpha && options.strands) ? new Uint8Array(width * height) : undefined;
+    !hasAlpha && (options.turnaround || options.strands)
+      ? new Uint8Array(width * height)
+      : undefined;
   const edge = depth ? nearOpposite(figure.mask, width, height, RIM, depth) : undefined;
   const key =
     options.key ??
@@ -583,7 +589,7 @@ export function matteFigure(
   const broadOverlap = !!(key && options.turnaround && broadSpill(figure, key));
   const refused = broadOverlap || (options.turnaround && reclaimed > 0);
   const strands =
-    key && depth && reclaim.flat && !refused
+    (key || options.turnaround) && depth && reclaim.flat && !refused
       ? strandRoots(
           figure,
           mask,
@@ -618,8 +624,8 @@ export function matteFigure(
     const m = mask[p] === 1;
     let alpha = 0;
     let colour: readonly number[] = [0, 0, 0];
-    if (!m && (excluded?.[p] === 1 || keyed)) {
-      // On a pure key the entire area outside the slice is ground, even in enclosed gaps.
+    if (!m && (excluded?.[p] === 1 || (options.turnaround && reclaim.flat?.[p]))) {
+      // Keep flat ground clear even in the edge band around an opening.
     } else if (hasAlpha) {
       // Imports can have a translucent marking on opaque ground. Keep their mask and band.
       if (figure.sourceAlpha || m || near[p]) alpha = settledAlpha(crop.data[i + 3] ?? 0);
@@ -633,7 +639,7 @@ export function matteFigure(
       const root = strands?.[p];
       // A verified blend on a narrow limb may have no other local sample of that limb.
       const matched =
-        root !== undefined && root >= 0 && root !== p && m && key && !spills(crop.data, p, key);
+        root !== undefined && root >= 0 && root !== p && m && (!key || !spills(crop.data, p, key));
       const candidates = matched
         ? [[crop.data[4 * root]!, crop.data[4 * root + 1]!, crop.data[4 * root + 2]!]]
         : localForeground(
