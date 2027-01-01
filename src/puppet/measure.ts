@@ -53,22 +53,72 @@ function covered(parts: Parts<Raster>, rig: Rig) {
   return count;
 }
 
-// The disc turns with the lower limb. A wide cuff must not pin skin to the sleeve.
-function split(image: Raster, root: Point, joint: Point, end: Point) {
-  const upper = createRaster(image.width, image.height);
-  const lower = createRaster(image.width, image.height);
-  const length = Math.hypot(joint.x - root.x, joint.y - root.y);
+// Measure across the limb, perpendicular to its long axis. Refine the two
+// crossings so a pin on a pixel boundary does not bias the centre by half a pixel.
+function section(image: Raster, root: Point, joint: Point, end: Point, centre: boolean) {
   const span = Math.hypot(end.x - root.x, end.y - root.y);
-  if (!length || !span || (joint.x === end.x && joint.y === end.y))
-    throw new InputError("Puppet limb joints must be distinct");
+  if (!span) throw new InputError("Puppet limb joints must be distinct");
   const dx = (end.x - root.x) / span,
     dy = (end.y - root.y) / span;
   function reach(sign: number) {
+    const inside = (d: number) => painted(image, joint.x + dy * d * sign, joint.y - dx * d * sign);
     let d = 0;
-    while (painted(image, joint.x + dy * d * sign, joint.y - dx * d * sign)) d++;
+    while (inside(d)) d++;
+    if (!d) return d;
+    for (let step = 0.5; step >= 1 / 256; step /= 2) if (!inside(d - step)) d -= step;
     return d;
   }
-  const radius = Math.max(reach(1), reach(-1));
+  const left = reach(-1),
+    right = reach(1);
+  const shift = centre ? Math.round((right - left) * 64) / 128 : 0;
+  return {
+    dx,
+    dy,
+    radius: Math.max(left + shift, right - shift),
+    pin: shift ? { x: joint.x + dy * shift, y: joint.y - dx * shift } : joint,
+  };
+}
+
+// Compare both halves against the same narrow band of joint paint.
+function capFromBelow(image: Raster, { dx, dy, radius, pin }: ReturnType<typeof section>) {
+  const r = Math.ceil(radius),
+    strip = Math.max(1, radius * 0.1);
+  const mean = [0, 0, 0];
+  const sums = [0, 0],
+    counts = [0, 0];
+  let n = 0;
+  for (const reference of [true, false]) {
+    for (let y = Math.max(0, Math.floor(pin.y) - r); y < Math.min(image.height, pin.y + r); y++)
+      for (let x = Math.max(0, Math.floor(pin.x) - r); x < Math.min(image.width, pin.x + r); x++) {
+        const u = x + 0.5 - pin.x,
+          v = y + 0.5 - pin.y;
+        if (u * u + v * v > radius * radius || !painted(image, x, y)) continue;
+        const i = 4 * (y * image.width + x),
+          d = u * dx + v * dy;
+        if (reference) {
+          if (Math.abs(d) > strip) continue;
+          for (let c = 0; c < 3; c++) mean[c]! += image.data[i + c]!;
+          n++;
+        } else {
+          const half = d < 0 ? 0 : 1;
+          sums[half]! += Math.hypot(
+            image.data[i]! - mean[0]!,
+            image.data[i + 1]! - mean[1]!,
+            image.data[i + 2]! - mean[2]!,
+          );
+          counts[half]!++;
+        }
+      }
+    if (reference && n) for (let c = 0; c < 3; c++) mean[c]! /= n;
+  }
+  return sums[1]! * counts[0]! < sums[0]! * counts[1]!;
+}
+
+function split(image: Raster, cut: ReturnType<typeof section>, human: boolean) {
+  const upper = createRaster(image.width, image.height);
+  const lower = createRaster(image.width, image.height);
+  const { dx, dy, pin: joint, radius } = cut;
+  const below = human && capFromBelow(image, cut);
   const box = bounds(image);
   for (let y = box.y; y < box.y + box.height; y++)
     for (let x = box.x; x < box.x + box.width; x++) {
@@ -81,9 +131,8 @@ function split(image: Raster, root: Point, joint: Point, end: Point) {
       const distance = u * dx + v * dy;
       const above = distance < 0;
       const pixels = image.data.subarray(i, i + 4);
-      if (distance < 2) upper.data.set(pixels, i);
-      if (!above || (disc && alpha === 255)) lower.data.set(pixels, i);
-      if (!above && alpha < 255) upper.data[i + 3] = 0;
+      if (above || (alpha === 255 && (below ? disc : distance < 2))) upper.data.set(pixels, i);
+      if (!above || (!below && disc && alpha === 255)) lower.data.set(pixels, i);
     }
   return [upper, lower] as const;
 }
@@ -186,10 +235,22 @@ function fade(
     }
 }
 
-export function measure(lifted: Lifted, joints: Joints) {
-  const { shoulder, elbow, hand, hip, knee, foot } = joints;
-  const [arm, forearm] = split(lifted.arm, shoulder, elbow, hand);
-  const [thigh, shin] = split(lifted.thigh, hip, knee, foot);
+export function measure(lifted: Lifted, readings: Joints, centre = true) {
+  const { shoulder, hand, hip, foot } = readings;
+  const human = !readings.tail;
+  const sleeve = section(lifted.arm, shoulder, readings.elbow, hand, human && centre);
+  const leg = section(lifted.thigh, hip, readings.knee, foot, human && centre);
+  const joints = { ...readings, elbow: sleeve.pin, knee: leg.pin };
+  const { elbow, knee } = joints;
+  for (const [a, b] of [
+    [shoulder, elbow],
+    [elbow, hand],
+    [hip, knee],
+    [knee, foot],
+  ] as const)
+    if (a.x === b.x && a.y === b.y) throw new InputError("Puppet limb joints must be distinct");
+  const [arm, forearm] = split(lifted.arm, sleeve, human);
+  const [thigh, shin] = split(lifted.thigh, leg, human);
   const parts = { ...lifted, arm, forearm, thigh, shin };
   const rig = makeRig(
     joints,

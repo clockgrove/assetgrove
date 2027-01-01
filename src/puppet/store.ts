@@ -194,7 +194,7 @@ export async function editPuppet(dir: string, change: (rig: Rig, parts: Parts<Ra
         decodePng(await readFile(join(dir, "whole-" + key + ".png"))),
       ),
     );
-    const next = measure({ ...parts, arm: arm!, thigh: thigh! }, rig.joints);
+    const next = measure({ ...parts, arm: arm!, thigh: thigh! }, rig.joints, false);
     return await save(dir, { ...state, rig: next.rig }, next.parts, side);
   } finally {
     lock.release();
