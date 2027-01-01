@@ -388,16 +388,45 @@ function reclaimMarkings(
   return { mask: out, flat, reclaimed };
 }
 
+// A flat outline can lie exactly on a blend line. Look for the same paint
+// across the rim, not just along it (a one-pixel antialiased edge repeats too).
+function solidPatch({ width, height, data }: Raster, p: number) {
+  const x = p % width,
+    y = Math.floor(p / width);
+  for (let top = Math.max(0, y - 2); top <= Math.min(y, height - 3); top++) {
+    square: for (let left = Math.max(0, x - 2); left <= Math.min(x, width - 3); left++) {
+      for (let row = top; row < top + 3; row++)
+        for (let col = left; col < left + 3; col++) {
+          const q = row * width + col;
+          if (
+            data[4 * q] !== data[4 * p] ||
+            data[4 * q + 1] !== data[4 * p + 1] ||
+            data[4 * q + 2] !== data[4 * p + 2]
+          )
+            continue square;
+        }
+      return true;
+    }
+  }
+  return false;
+}
+
+function blendError(c: Rgb, bg: Rgb, data: Raster["data"], q: number) {
+  const fg: Rgb = [data[4 * q]!, data[4 * q + 1]!, data[4 * q + 2]!];
+  const a = projection(c, bg, fg);
+  return a >= 0.1 && a <= 0.9 ? residual(c, bg, fg, a) : Infinity;
+}
+
 // A coloured edge can be a blend even when its key channel is weaker
 // than the foreground channels. Look inward before seeding a solid root.
 function blendSample(
   { crop: { width, height, data }, background: bg, mask }: SlicedFigure,
   depth: Uint8Array,
   p: number,
+  c: Rgb,
 ) {
   const x = p % width,
     y = Math.floor(p / width);
-  const c = [data[4 * p]!, data[4 * p + 1]!, data[4 * p + 2]!];
   let best = -1,
     error = EXPLAINED;
   for (
@@ -412,11 +441,7 @@ function blendSample(
     ) {
       const q = yy * width + xx;
       if (!mask[q] || depth[q]! <= depth[p]!) continue;
-      const fg = [data[4 * q]!, data[4 * q + 1]!, data[4 * q + 2]!];
-      if (fg[0] === c[0] && fg[1] === c[1] && fg[2] === c[2]) continue;
-      const a = projection(c, bg, fg);
-      if (a < 0.1 || a > 0.9) continue;
-      const d = residual(c, bg, fg, a);
+      const d = blendError(c, bg, data, q);
       if (d <= error) {
         best = q;
         error = d;
@@ -427,7 +452,7 @@ function blendSample(
 }
 
 // A long hair can fill the entire local search with blends. Carry a solid
-// foreground sample out from its base, visiting each pixel at most once.
+// foreground sample out from its base, visiting each pixel at most once per pass.
 function strandRoots(
   figure: SlicedFigure,
   mask: Uint8Array,
@@ -435,6 +460,7 @@ function strandRoots(
   flat: Uint8Array,
   key: PaintKey,
   depth: Uint8Array,
+  palette: Rgb[],
 ) {
   const {
     crop: { width, data },
@@ -451,27 +477,59 @@ function strandRoots(
       near[p] = 1;
       continue;
     }
-    const sample = depth[p]! <= RIM * RIM ? blendSample(figure, depth, p) : -1;
+    if (depth[p]! > RIM * RIM) {
+      roots[p] = p;
+      continue;
+    }
+    const c: Rgb = [data[4 * p]!, data[4 * p + 1]!, data[4 * p + 2]!];
+    if (palette.some((rgb) => rgb.every((v, k) => v === c[k])) || solidPatch(figure.crop, p)) {
+      roots[p] = p;
+      continue;
+    }
+    const sample = blendSample(figure, depth, p, c);
     if (sample >= 0) {
       near[p] = 1;
       roots[p] = sample;
-    } else {
-      roots[p] = p;
       queue[end++] = p;
     }
   }
-  for (let i = 0; i < end; i++) {
-    const p = queue[i]!;
-    for (let y = p - width; y <= p + width; y += width) {
-      for (let q = y - 1; q <= y + 1; q++) {
-        if (q < 0 || q >= mask.length || roots[q] !== -1 || Math.abs((q % width) - (p % width)) > 1)
-          continue;
-        if (flat[q] || excluded?.[q]) continue;
-        roots[q] = roots[p]!;
-        queue[end++] = q;
+
+  // First extend verified blends. Only then can an unmatched rim pixel
+  // safely seed the usual nearest-foreground search through spill.
+  function spread(verify: boolean) {
+    for (let i = 0; i < end; i++) {
+      const p = queue[i]!;
+      const root = roots[p]!;
+      for (let y = p - width; y <= p + width; y += width) {
+        for (let q = y - 1; q <= y + 1; q++) {
+          if (
+            q < 0 ||
+            q >= mask.length ||
+            roots[q] !== -1 ||
+            Math.abs((q % width) - (p % width)) > 1
+          )
+            continue;
+          if (flat[q] || excluded?.[q]) continue;
+          if (verify) {
+            if (!mask[q] || depth[q]! > RIM * RIM) continue;
+            const c: Rgb = [data[4 * q]!, data[4 * q + 1]!, data[4 * q + 2]!];
+            if (blendError(c, figure.background, data, root) > EXPLAINED) continue;
+            near[q] = 1;
+          }
+          roots[q] = root;
+          queue[end++] = q;
+        }
       }
     }
   }
+  spread(true);
+  end = 0;
+  for (let p = 0; p < mask.length; p++) {
+    if (!mask[p] || spills(data, p, key)) continue;
+    if (roots[p] === -1) roots[p] = p;
+    queue[end++] = p;
+  }
+  spread(false);
   return roots;
 }
 
@@ -530,7 +588,15 @@ export function matteFigure(
   const refused = broadOverlap || (options.turnaround && reclaimed > 0);
   const strands =
     key && depth && reclaim.flat && !refused
-      ? strandRoots(figure, mask, near, reclaim.flat, key, depth)
+      ? strandRoots(
+          figure,
+          mask,
+          near,
+          reclaim.flat,
+          key,
+          depth,
+          options.turnaround?.palette.map(parseHex) ?? [],
+        )
       : undefined;
   // A pixel off the figure that is not the flat background colour, within reach of the figure, is a
   // blend (a strand of fur over the background) and is unmixed too, so a fur fringe is not riddled
@@ -571,7 +637,7 @@ export function matteFigure(
       const inRegion = m || grown?.[p] === 1;
       alpha = inRegion ? settledAlpha(crop.data[i + 3] ?? 0) : 0;
       colour = px;
-    } else if ((refused && m) || (!near[p] && (m || !blend(p)))) {
+    } else if (((refused || strands?.[p] === p) && m) || (!near[p] && (m || !blend(p)))) {
       if (m) {
         alpha = 255;
         colour = px;
@@ -593,8 +659,6 @@ export function matteFigure(
             background,
             root,
           );
-      // A solid whisker can have a different colour from every nearby coat sample.
-      if (m && root === p) candidates.push(px);
       const solid =
         options.preserveSolidEdges &&
         m &&

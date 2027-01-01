@@ -79,3 +79,12 @@ test("a red strand carries its solid colour into a partially covered tip", () =>
     String(pixel),
   );
 });
+
+test("flat leather beside red stays solid in a lifted head", () => {
+  const sheet = group();
+  for (let y = 44; y < 84; y++)
+    for (let x = 44; x < 84; x++)
+      setPixel(sheet, x, y, y < 64 ? [200, 40, 40, 255] : [150, 94, 30, 255]);
+  const { head } = cut(sheet);
+  for (let x = 44; x < 48; x++) assert.deepEqual(getPixel(head, x, 64), [150, 94, 30, 255]);
+});

@@ -17,7 +17,7 @@ Check each opaque cell's border median against the request (`ground-colour`). On
 
 Turnarounds and lifted parts share strand extraction and spill removal. Lifts use the approved picture’s limit. Each turnaround takes the greater of the palette reach and the 98th percentile of interior reach to protect thin declared colours without learning isolated ground pixels. Before unmixing, refuse a masked 8×8 square of spill as `ground-overlap` only if every channel spans at most 24 levels. Blends between tufts vary more than solid paint.
 
-Within four pixels of the outside, unmix a colour within 12 RGB levels of a blend of ground and nearby deeper paint at 10–90% coverage. Such edges cannot serve as solid strand roots. Keep other solid paint less than a tenth of the remaining span past the limit opaque, removing its tint only in that rim.
+Within four pixels of the outside, keep declared colours and flat 3×3 patches of non-spilling paint solid. A repeated outline can lie on the same colour line as an antialiased edge. For other pixels, unmix a colour within 12 RGB levels of a blend of ground and nearby deeper paint at 10–90% coverage. Carry the deeper sample along connected blends before choosing solid roots so long hairs need no opaque core. Keep other solid paint less than a tenth of the remaining span past the limit opaque, removing its tint only in that rim.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 
