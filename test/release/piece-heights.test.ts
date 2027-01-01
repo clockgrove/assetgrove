@@ -58,16 +58,23 @@ test("one forecast set call sizes repaired states, review and picked atlas witho
   await writeFile(
     script,
     `
-    import {writeFileSync} from "node:fs";
+    import {appendFileSync,existsSync,readFileSync,writeFileSync} from "node:fs";
     const sheets = ${JSON.stringify([sheet(64, 16), sheet(64, 48), sheet(128, 32)])};
+    const calls = new URL("./calls.txt",import.meta.url);
+    const promptFile = new URL("./prompt.json",import.meta.url);
     export default {paid:true,
-      image:(_,i)=>({images:[{mediaType:"image/png",bytes:Buffer.from(sheets[i],"base64")}]}),
+      image:(_,i)=>{
+        appendFileSync(calls,"I");
+        return {images:[{mediaType:"image/png",bytes:Buffer.from(sheets[i],"base64")}]};
+      },
       vision:({prompt,images},i)=>{
+        appendFileSync(calls,"V");
+        if(existsSync(promptFile) && prompt===JSON.parse(readFileSync(promptFile,"utf8"))) return {text:"[20,999]"};
         if(i===3){
-          writeFileSync(new URL("./prompt.json",import.meta.url),JSON.stringify(prompt));
+          writeFileSync(promptFile,JSON.stringify(prompt));
           writeFileSync(new URL("./set.png",import.meta.url),images[0].bytes);
         }
-        return {text:JSON.stringify([[1,null],[3,null],[2,null],[20,999]][i])};
+        return {text:JSON.stringify([[1,null],[3,null],[2,null],[20]][i])};
       }
     }`,
   );
@@ -95,7 +102,10 @@ test("one forecast set call sizes repaired states, review and picked atlas witho
       .map((j: { count: number }) => j.count),
     [4, 1],
   );
+  assert.equal((await cli(args)).code, 4);
+  assert.equal(await readFile(join(dir, "calls.txt"), "utf8"), "IVIVIVV");
   const result = await cli(args);
+  assert.equal(await readFile(join(dir, "calls.txt"), "utf8"), "IVIVIVVV");
   assert.equal(result.code, 0, result.stdout + result.stderr);
   const prompt = JSON.parse(await readFile(join(dir, "prompt.json"), "utf8"));
   assert.equal(prompt, dry.plan.heightPrompt);

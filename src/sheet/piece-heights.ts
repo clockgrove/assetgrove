@@ -62,6 +62,20 @@ export async function drawHeights(
       size,
     ),
   );
+  const needsEstimate = subjects.some((subject) => !fixed.has(subject));
+  const schema = z.array(z.number().positive()).length(subjects.length);
+  function readHeights(text: string) {
+    if (!needsEstimate) return fixed;
+    try {
+      const estimates = schema.parse(
+        JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)),
+      );
+      return new Map(subjects.map((subject, i) => [subject, fixed.get(subject) ?? estimates[i]!]));
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof z.ZodError) return null;
+      throw error;
+    }
+  }
   const text = await caller.vision(
     "vision",
     prompt,
@@ -74,24 +88,22 @@ export async function drawHeights(
         sha256: sha256(bytes),
       },
     ],
-    { maxOutputTokens, requireComplete: true },
+    {
+      maxOutputTokens,
+      requireComplete: needsEstimate,
+      accept: (answer) => readHeights(answer) !== null,
+    },
   );
-  try {
-    const estimates = z
-      .array(z.number().positive())
-      .length(subjects.length)
-      .parse(JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)));
-    const heights = new Map(
-      subjects.map((subject, i) => [subject, fixed.get(subject) ?? estimates[i]!]),
+  const heights = readHeights(text);
+  if (!heights)
+    throw new ProviderError(
+      "Expected a positive height for each subject. Rerun to retry sizing and reuse the sheets.",
     );
-    const result = new Map<string, number>();
-    for (const { assetId, subject } of pieces) {
-      const pixels = ready.get(assetId)?.pixels;
-      if (pixels)
-        result.set(assetId, heights.get(subject!)! * (pixels.height / tallest.get(subject!)!));
-    }
-    return result;
-  } catch (cause) {
-    throw new ProviderError("Expected a positive height for each subject", { cause });
+  const result = new Map<string, number>();
+  for (const { assetId, subject } of pieces) {
+    const pixels = ready.get(assetId)?.pixels;
+    if (pixels)
+      result.set(assetId, heights.get(subject!)! * (pixels.height / tallest.get(subject!)!));
   }
+  return result;
 }

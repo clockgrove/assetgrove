@@ -19,7 +19,7 @@ function sheet(cell: number, edge: number) {
   return Buffer.from(encodePng(r)).toString("base64");
 }
 
-test("set scale includes repairs across subjects and preserves each picked foot in restyle", async () => {
+async function setRun(fixed = false) {
   await useSigning({
     routes: {
       sheet: {
@@ -40,7 +40,14 @@ test("set scale includes repairs across subjects and preserves each picked foot 
   const names = ["bean", "soil", "tree"];
   await writeFile(
     spec,
-    JSON.stringify({ scale: "set", subjects: names.map((name) => ({ name, states: ["new"] })) }),
+    JSON.stringify({
+      scale: "set",
+      subjects: names.map((name, i) => ({
+        name,
+        height: fixed ? i + 1 : undefined,
+        states: ["new"],
+      })),
+    }),
   );
   const target = sampleProfile({
     frames: { width: 32, height: 32 },
@@ -57,7 +64,7 @@ test("set scale includes repairs across subjects and preserves each picked foot 
         if(!i && references.length) writeFileSync(new URL("./identity.png",import.meta.url),references[0].bytes);
         return {images:[{mediaType:"image/png",bytes:Buffer.from(sheets[i],"base64")}]};
       },
-      vision:(_,i)=>({text:JSON.stringify([[1,null],[3,null],[2,null],[1,2,3]][i])})
+      vision:(_,i)=>({text:JSON.stringify([[1,null],[3,null],[2,null],${fixed ? "null" : "[1,2,3]"}][i])})
     }`,
   );
   approve(script);
@@ -77,6 +84,23 @@ test("set scale includes repairs across subjects and preserves each picked foot 
     script,
     "--json",
   ];
+  return { args, names, dir, targetDir };
+}
+
+test("supplied heights suffice even when the sizing reply is null", async () => {
+  const { args, names, targetDir } = await setRun(true);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const picked = await cli(["pick", "--batch", JSON.parse(result.stdout).batch, "--json"]);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  for (const [i, name] of names.entries()) {
+    const path = join(targetDir, "assets/manifests", name + "--new.json");
+    assert.equal(JSON.parse(await readFile(path, "utf8")).drawHeight, i + 1);
+  }
+});
+
+test("set scale includes repairs across subjects and preserves each picked foot in restyle", async () => {
+  const { args, names, dir, targetDir } = await setRun();
   const result = await cli(args);
   assert.equal(result.code, 0, result.stdout + result.stderr);
   const picked = await cli(["pick", "--batch", JSON.parse(result.stdout).batch, "--json"]);
