@@ -15,6 +15,8 @@ A turnaround asks for a painted sheet even when the route supports transparency.
 
 Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Compare the median inside an opening, excluding its rim, with the ground. Allow the border’s 99th percentile RGB distance or one step for rounding, whichever is larger. Narrow gaps may show only ground or blends with nearby colours. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
 
+Carry solid paint from the root along a hair when its tip has no solid neighbours. Count blends in open gaps as ground, keeping the enclosed marking check before spill removal. Use the same chroma key as lifted puppet parts, with the measured ground and the strongest matching colour beyond the edge search in each view. When the ground has too little channel separation to distinguish it from a coat cast, rely on the root alone.
+
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 
 A matte-only check cannot tell a subject from scenery, and one question per sheet rejected about half of real candidates on `turnaround:not-subject` although the flagged views showed the subject alone. So:

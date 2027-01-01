@@ -583,6 +583,7 @@ export function cutTurnaround(
       return;
     }
     const matted = matteFigure(figure, style, {
+      strands: options.ground !== undefined,
       preserveSolidEdges: true,
       checkGroundOverlap: options.ground !== undefined,
     });

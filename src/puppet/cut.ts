@@ -6,10 +6,12 @@ import type { Box } from "../types.ts";
 import { InputError } from "../errors.ts";
 
 import { matchesRatio } from "../image-output.ts";
-import { matteFigure, settledAlpha } from "../sheet/matte.ts";
+import { despill, liftKey } from "../sheet/key.ts";
+import { matteFigure } from "../sheet/matte.ts";
 import { components, hasTransparency, wholeImageFigure } from "../sheet/slice.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { Parts } from "./runtime.ts";
+export { liftKey };
 export const names = (held: boolean, quadruped = false): (keyof Parts<Raster>)[] => [
   "head",
   "open",
@@ -53,94 +55,6 @@ export function frame(image: Raster, left: boolean) {
   );
 }
 
-// A primary key exceeds both other channels. A secondary key has the
-// same property in the negative. Leave room for every approved colour.
-const keys = ["#FF0000", "#00FF00", "#0000FF", "#00FFFF", "#FF00FF", "#FFFF00"];
-function chroma(data: Uint8Array, i: number, key: number) {
-  const a = data[i + (key % 3)]!,
-    b = data[i + ((key + 1) % 3)]!,
-    c = data[i + ((key + 2) % 3)]!;
-  return key < 3 ? a - Math.max(b, c) : Math.min(b, c) - a;
-}
-export function liftKey({ data }: Raster) {
-  let index = 1,
-    limit = Infinity;
-  for (const k of [1, 4, 2, 0, 3, 5]) {
-    let peak = 0;
-    for (let i = 0; i < data.length && peak < limit; i += 4)
-      if (data[i + 3]) peak = Math.max(peak, chroma(data, i, k));
-    if (peak < limit) {
-      index = k;
-      limit = peak;
-    }
-    if (!limit) break;
-  }
-  return { colour: keys[index]!, index, limit };
-}
-
-// Opposite channel casts of 25 can shift solid paint by 50. A cast
-// continues into the surrounding coat. Edge blends and small dots do not.
-function continuousCast(
-  { width, height, data }: Raster,
-  p: number,
-  index: number,
-  minimum: number,
-) {
-  const x = p % width,
-    y = Math.floor(p / width);
-  if (x < 3 || y < 3 || x >= width - 3 || y >= height - 3) return false;
-  let support = 0;
-  for (let dy = -3; dy <= 3; dy++) {
-    for (let dx = -3; dx <= 3; dx++) {
-      const i = 4 * (p + dy * width + dx);
-      if (settledAlpha(data[i + 3]!) !== 255) return false;
-      if ((Math.abs(dx) === 3 || Math.abs(dy) === 3) && chroma(data, i, index) >= minimum)
-        support++;
-    }
-  }
-  return support >= 12;
-}
-
-// Matte extraction can leave key islands inside solid paint. Native alpha
-// can also arrive with key already mixed into the edge RGB.
-function despill(paint: Raster, { index, limit }: ReturnType<typeof liftKey>) {
-  const { data } = paint;
-  // Classify against the unchanged neighbourhood before unmixing any pixels.
-  const cast = new Uint8Array(data.length / 4);
-  for (let i = 0; i < data.length; i += 4) {
-    if (settledAlpha(data[i + 3]!) !== 255) continue;
-    const value = chroma(data, i, index);
-    const excess = value - limit;
-    if (
-      excess > 0 &&
-      excess <= 50 &&
-      excess < 0.9 * (255 - limit) &&
-      continuousCast(paint, i / 4, index, Math.max(limit + 1, value - 5))
-    )
-      cast[i / 4] = 1;
-  }
-  for (let i = 0; i < data.length; i += 4) {
-    const alpha = settledAlpha(data[i + 3]!);
-    data[i + 3] = alpha;
-    if (!alpha) continue;
-    const excess = chroma(data, i, index) - limit;
-    if (excess <= 0 || cast[i / 4]) continue;
-    const spill = excess / (255 - limit);
-    if (spill >= 0.9) {
-      data[i + 3] = 0;
-      continue;
-    }
-    for (let c = 0; c < 3; c++) {
-      const key = (c === index % 3) === index < 3 ? 255 : 0;
-      data[i + c] = Math.max(
-        0,
-        Math.min(255, Math.round((data[i + c]! - spill * key) / (1 - spill))),
-      );
-    }
-    data[i + 3] = Math.min(alpha, Math.round(255 * (1 - spill)));
-  }
-}
-
 function extract(
   edit: Raster,
   side: Raster,
@@ -155,9 +69,10 @@ function extract(
   const paint = transparent
     ? structuredClone(edit)
     : matteFigure(wholeImageFigure(edit), style, {
-        strands: animal && ((p) => chroma(edit.data, 4 * p, background.index) > background.limit),
+        strands: animal,
+        key: background,
       }).image;
-  despill(paint, background);
+  if (transparent) despill(paint, background);
   if (!opaqueBox(paint)) throw new LiftError("shape", key);
   return paint;
 }

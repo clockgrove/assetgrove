@@ -10,6 +10,7 @@ import { createRaster, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { Reason, Rgb, Transform } from "../types.ts";
+import { despill, interiorKey, type PaintKey, settledAlpha, spills } from "./key.ts";
 import { medianColour } from "./slice.ts";
 import type { MatteQuality, MattedFigure, SlicedFigure } from "./types.ts";
 
@@ -294,7 +295,9 @@ function reclaimMarkings(
       }
     }
     if (touches) {
-      for (const p of members) if (flat[p]) seed[p] = 1;
+      for (const p of members)
+        if (flat[p] || (options.noise !== undefined && backgroundBlend(crop, mask, p, bg)))
+          seed[p] = 1;
     } else if (options.noise !== undefined) {
       // Judge the interior apart from its antialiased rim. The wider flat tolerance
       // needed at edges can hide a consistent tint even on a slightly noisy sheet.
@@ -359,14 +362,6 @@ function reclaimMarkings(
   return { mask: out, flat, reclaimed };
 }
 
-/**
- * An image model's own transparency is not exact: a solid subject comes back at alpha 250 to 254
- * and an empty background at 1 to 4 (measured on OpenAI's image models). Those are solid and clear.
- */
-export function settledAlpha(alpha: number): number {
-  return alpha >= 250 ? 255 : alpha <= 5 ? 0 : alpha;
-}
-
 // A long hair can fill the entire local search with blends. Carry a solid
 // foreground sample out from its base, visiting each pixel at most once.
 function strandRoots(
@@ -374,20 +369,13 @@ function strandRoots(
   mask: Uint8Array,
   near: Uint8Array,
   flat: Uint8Array,
-  detect: true | ((pixel: number) => boolean),
+  key?: PaintKey,
 ) {
   const {
     crop: { width, data },
-    background,
     excluded,
   } = figure;
-  const key = background.indexOf(Math.max(...background));
-  const spill =
-    detect === true
-      ? (p: number) =>
-          data[p * 4 + key]! >
-          NOISE + Math.max(data[p * 4 + ((key + 1) % 3)]!, data[p * 4 + ((key + 2) % 3)]!)
-      : detect;
+  const spill = (p: number) => key !== undefined && spills(data, p, key);
 
   const roots = new Int32Array(mask.length).fill(-1);
   const queue = new Int32Array(mask.length);
@@ -422,7 +410,8 @@ export function matteFigure(
     band?: number;
     tolerance?: number;
     checkBackgroundColour?: boolean;
-    strands?: boolean | ((pixel: number) => boolean);
+    strands?: boolean;
+    key?: PaintKey;
     /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
     preserveSolidEdges?: boolean;
     checkGroundOverlap?: boolean;
@@ -448,14 +437,15 @@ export function matteFigure(
         ...(options.checkGroundOverlap && { noise }),
       });
   const near = nearOpposite(mask, width, height, band);
+  const wide = reclaim.flat ? nearOpposite(mask, width, height, band + 2) : undefined;
+  const key = options.key ?? (options.strands && wide ? interiorKey(figure, wide) : undefined);
   const strands =
     options.strands && reclaim.flat
-      ? strandRoots(figure, mask, near, reclaim.flat, options.strands)
+      ? strandRoots(figure, mask, near, reclaim.flat, key)
       : undefined;
   // A pixel off the figure that is not the flat background colour, within reach of the figure, is a
   // blend (a strand of fur over the background) and is unmixed too, so a fur fringe is not riddled
   // with transparent specks.
-  const wide = reclaim.flat ? nearOpposite(mask, width, height, band + 2) : undefined;
   const blend = (p: number) =>
     reclaim.flat?.[p] === 0 && (wide?.[p] === 1 || (strands?.roots[p] ?? -1) >= 0);
   const out = createRaster(width, height);
@@ -509,7 +499,7 @@ export function matteFigure(
         strands?.roots[p],
       );
       // A solid whisker can have a different colour from every nearby coat sample.
-      if (strands && m && !strands.spill(p)) candidates.push(px);
+      if (key && strands && m && !strands.spill(p)) candidates.push(px);
       const solid =
         options.preserveSolidEdges &&
         m &&
@@ -526,6 +516,8 @@ export function matteFigure(
     out.data[i + 2] = alpha === 0 ? 0 : (colour[2] ?? 0);
     out.data[i + 3] = alpha;
   }
+
+  if (key) despill(out, key);
 
   if (style.alpha.mode === "binary") {
     for (let i = 3; i < out.data.length; i += 4) {
