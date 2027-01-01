@@ -33,10 +33,11 @@ function liftInstructions(key: PaintKey, animal: boolean, background: string, he
     return `Only the mouth changes: it is open, in the middle of a word, with the jaw and the beard or chin moved down just enough for that. Everything else stays exactly where it is, pixel for pixel, same size, drawing, colours and light, on the same flat pure ${background}.`;
   if (key === "held")
     return `Only this stays or is painted, ready to grip, at the scale of the pictured character: ${held ?? key}.`;
-  const lift = animal
-    ? animalLifts[key] +
-      " Continue the same hair, skin or scales, colour, direction and light. Long hair ends in loose tufts, short hair or skin in a smooth soft edge."
-    : personLifts[key];
+  const lift =
+    animal && key !== "arm"
+      ? animalLifts[key] +
+        " Continue the same hair, skin or scales, colour, direction and light. Long hair ends in loose tufts, short hair or skin in a smooth soft edge."
+      : personLifts[key];
   return `${lift} These words describe a usual ${animal ? "four-legged animal" : "person"}. If this one is made differently, follow the picture. Keep what it really has and finish each hidden end the way this one would look there.`;
 }
 
