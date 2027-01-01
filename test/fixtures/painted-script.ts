@@ -62,7 +62,8 @@ export default {
     }
     checkRequiredKeys(responseSchema);
     const reply = (data: unknown) => ({ text: JSON.stringify(data) });
-    if (images.length === 1)
+    if (images.length === 1) {
+      assert.ok(prompt.includes(JSON.stringify({ requested: { walk: "walk", wave: "wave" } })));
       return reply({
         warnings: [],
         parts: specs.map((p) => ({
@@ -70,6 +71,7 @@ export default {
           pictures: Object.entries(p.pictures).map(([name, value]) => ({ name, value })),
         })),
       });
+    }
     if (prompt.includes("joined-fixture"))
       return reply({
         labels: [{ name: "shut", value: [1, 2, 3] }],

@@ -34,7 +34,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `map-flicker`        | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `clip-map`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `puppet-facing`      | `vercel-ai-gateway` | `google/gemini-decision-2`           | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-12-31 |
-| `puppet-joints`      | `vercel-ai-gateway` | `anthropic/claude-opus-5.6`          | call            | 0.25     |         |           |            | 0.25        |               |          | 2027-01-01 |
+| `puppet-joints`      | `vercel-ai-gateway` | `anthropic/claude-opus-5.6`          | call            | 0.45     |         |           |            | 0.45        |               |          | 2027-01-01 |
 | `puppet-paint`       | `vercel-ai-gateway` | `openai/gpt-image-2.6-sunburst`      | 1536x1024 image | 0.1028   | high    | 1536x1024 | 1          | 0.14376     |               |          | 2026-12-27 |
 | `identity-cast`      | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
@@ -72,7 +72,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `map-flicker`        | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `clip-map`           | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `puppet-facing`      | `openrouter`        | `google/gemini-decision-2`           | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-12-31 |
-| `puppet-joints`      | `openrouter`        | `anthropic/claude-opus-5.6`          | call            | 0.25     |         |           |            | 0.25        |               |          | 2027-01-01 |
+| `puppet-joints`      | `openrouter`        | `anthropic/claude-opus-5.6`          | call            | 0.45     |         |           |            | 0.45        |               |          | 2027-01-01 |
 | `puppet-paint`       | `openrouter`        | `openai/gpt-image-2.6-sunburst`      | 1536x1024 image | 0.3728   |         | 1536x1024 | 1          | 0.41376     |               |          | 2026-12-27 |
 | `identity-cast`      | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |

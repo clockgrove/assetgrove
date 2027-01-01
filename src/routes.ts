@@ -1014,8 +1014,8 @@ export const defaultRoutes: Routes = {
   },
   "puppet-joints": {
     model: "anthropic/claude-opus-5.6",
-    estimatedCostUsd: 0.25,
-    shortReadingUsd: 0.06,
+    estimatedCostUsd: 0.45,
+    shortReadingUsd: 0.1,
     outputGrant: anthropicGrant,
     providerTerms: anthropicTerms.replace(" (as", ", via Vercel AI Gateway (as"),
     providerTermsAsOf: anthropicTermsAsOf,
