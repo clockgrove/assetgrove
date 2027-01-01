@@ -80,14 +80,14 @@ The camera follows Fern. To walk across a scene, remove `-distance` from the cam
 
 Coordinates are pixels from the top left, right and down positive. The body starts at the world origin.
 
-| Field                            | Meaning                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held or tail      |
-| `joints` | Shared frame points neck, shoulder, elbow, hand, hip, knee, foot and farShoulder. Animals add farHip and tail |
-| `pins` | Each limb segment’s two joints in the same frame |
-| `lengths` | Distances between the pins for arm, forearm, thigh and shin |
-| `stride`                         | World pixels travelled in a complete left and right cycle                                              |
-| `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride           |
-| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                   |
-| `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`  |
-| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                     |
+| Field                            | Meaning                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held or tail             |
+| `joints`                         | Shared frame points neck, shoulder, elbow, hand, hip, knee, foot and farShoulder. Animals add farHip and tail |
+| `pins`                           | Each limb segment’s two joints in the same frame                                                              |
+| `lengths`                        | Distances between the pins for arm, forearm, thigh and shin                                                   |
+| `stride`                         | World pixels travelled in a complete left and right cycle                                                     |
+| `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride                  |
+| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                          |
+| `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`         |
+| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                            |
