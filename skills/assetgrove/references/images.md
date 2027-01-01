@@ -163,7 +163,7 @@ Only `perspective` requires `vanish` (zero-height line, possibly negative), `per
 
 Scene filenames are relative. Draw each `shadow.file` at `shadow.x`, `shadow.y` over `background` before all `pieces` at their pixel positions from top left. For a street lit by several coloured lamps set `light` to `several`. Pieces have their own RGB multipliers `shadowColour` unless the shadow covers less than 1/10,000 of the frame, when the scene colour applies. Only one light with visible shadow tips all within 30° of the fit gives `sun`. Multiply its x and y by figure height for the tip offset. Without casts expect black shade and neutral factors. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
 
-A passing scene returns `batch`: after the person's choice, [pick that file as a batch](pick-and-review.md#pick---batch), which takes the background, all four maps, every layer and the scene's JSON together. Compare the depth at a character’s feet with piece depths to place it between layers.
+A placed set returns `batch` even with faults. Show the person `review.png` and the fault names. Compare cutout edges and rebuilt colours with the approved picture, look for residual paint or clipped shadows and check the ground, depth and mirror masks. Only the person may [pick that file as a batch](pick-and-review.md#pick---batch) and accept each flagged kind by name. A higher `--round` pays for fresh edits. Compare the depth at a character’s feet with piece depths to place it between layers.
 
 MCP tool: `layer_scene`, arguments `source`, `things`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 

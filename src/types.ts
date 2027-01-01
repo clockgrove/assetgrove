@@ -619,7 +619,13 @@ export interface EditableSource {
   durationsMs: number[];
 }
 
+export interface SceneFault {
+  name: "piece" | "background" | "rebuilt" | "removal" | "shadow" | "depth" | "ground" | "mirror";
+  detail: string;
+}
+
 export interface Provenance {
+  acceptedFaults?: SceneFault[];
   /** Requested light/weather siblings, including names still awaiting a successful pick. */
   weatherSet?: {
     source: { asset: string; sha256: string };
