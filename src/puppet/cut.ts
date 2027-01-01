@@ -78,21 +78,53 @@ export function liftKey({ data }: Raster) {
   return { colour: keys[index]!, index, limit };
 }
 
-// Opposite casts of 25 in two channels can shift chroma by 50.
-// Reserve that range for solid paint, except for unmistakable key islands.
-function solidSpill(excess: number, limit: number) {
-  return excess > 50 || (excess > 0 && excess >= 0.9 * (255 - limit));
+// Opposite channel casts of 25 can shift solid paint by 50. A cast
+// continues into the surrounding coat. Edge blends and small dots do not.
+function continuousCast(
+  { width, height, data }: Raster,
+  p: number,
+  index: number,
+  minimum: number,
+) {
+  const x = p % width,
+    y = Math.floor(p / width);
+  if (x < 3 || y < 3 || x >= width - 3 || y >= height - 3) return false;
+  let support = 0;
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const i = 4 * (p + dy * width + dx);
+      if (settledAlpha(data[i + 3]!) !== 255) return false;
+      if ((Math.abs(dx) === 3 || Math.abs(dy) === 3) && chroma(data, i, index) >= minimum)
+        support++;
+    }
+  }
+  return support >= 12;
 }
 
 // Matte extraction can leave key islands inside solid paint. Native alpha
 // can also arrive with key already mixed into the edge RGB.
-function despill({ data }: Raster, { index, limit }: ReturnType<typeof liftKey>) {
+function despill(paint: Raster, { index, limit }: ReturnType<typeof liftKey>) {
+  const { data } = paint;
+  // Classify against the unchanged neighbourhood before unmixing any pixels.
+  const cast = new Uint8Array(data.length / 4);
+  for (let i = 0; i < data.length; i += 4) {
+    if (settledAlpha(data[i + 3]!) !== 255) continue;
+    const value = chroma(data, i, index);
+    const excess = value - limit;
+    if (
+      excess > 0 &&
+      excess <= 50 &&
+      excess < 0.9 * (255 - limit) &&
+      continuousCast(paint, i / 4, index, Math.max(limit + 1, value - 5))
+    )
+      cast[i / 4] = 1;
+  }
   for (let i = 0; i < data.length; i += 4) {
     const alpha = settledAlpha(data[i + 3]!);
     data[i + 3] = alpha;
     if (!alpha) continue;
     const excess = chroma(data, i, index) - limit;
-    if (excess <= 0 || (alpha === 255 && !solidSpill(excess, limit))) continue;
+    if (excess <= 0 || cast[i / 4]) continue;
     const spill = excess / (255 - limit);
     if (spill >= 0.9) {
       data[i + 3] = 0;
@@ -123,13 +155,7 @@ function extract(
   const paint = transparent
     ? structuredClone(edit)
     : matteFigure(wholeImageFigure(edit), style, {
-        strands:
-          animal &&
-          ((p) =>
-            solidSpill(
-              chroma(edit.data, 4 * p, background.index) - background.limit,
-              background.limit,
-            )),
+        strands: animal && ((p) => chroma(edit.data, 4 * p, background.index) > background.limit),
       }).image;
   despill(paint, background);
   if (!opaqueBox(paint)) throw new LiftError("shape", key);
