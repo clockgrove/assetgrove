@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
 
+function checkRequiredKeys(schema: unknown) {
+  if (!schema || typeof schema !== "object") return;
+  if ("properties" in schema && schema.properties && typeof schema.properties === "object") {
+    assert.deepEqual("required" in schema && schema.required, Object.keys(schema.properties));
+  }
+  for (const child of Object.values(schema)) checkRequiredKeys(child);
+}
+
 export function drawing() {
   const sheet = createRaster(96, 64);
   for (const [x, y, w, h] of [
@@ -31,28 +39,35 @@ export default {
     assert.equal(json, true);
     const field = images.length === 1 ? "parts" : prompt.includes("labels") ? "labels" : "cycles";
     assert.ok((responseSchema?.["required"] as string[])?.includes(field));
+    checkRequiredKeys(responseSchema);
     const reply = (data: unknown) => ({ text: JSON.stringify(data) });
     if (images.length === 1)
       return reply({
+        warnings: [],
         parts: specs.map((p) => ({
           name: p.name,
           pictures: Object.entries(p.pictures).map(([name, value]) => ({ name, value })),
         })),
       });
     if (prompt.includes("joined-fixture"))
-      return reply({ labels: [{ name: "shut", value: [1, 2, 3] }], faults: ["joined"] });
+      return reply({
+        labels: [{ name: "shut", value: [1, 2, 3] }],
+        faults: ["joined"],
+        warnings: [],
+      });
     if (prompt.includes("labels"))
       return reply({
         labels: [
           { name: "shut", value: [1, 3] },
           { name: "wide", value: [2] },
         ],
+        faults: [],
         warnings: ["look"],
       });
     const rest = images.length === 2 ? 0 : prompt.includes('"rest":15') ? 20 : 15;
     const still = {
       travels: false,
-      moments: [{ angles: [{ name: "bud", value: 30 }], height: 20 }],
+      moments: [{ angles: [{ name: "bud", value: 30 }], contact: null, height: 20 }],
     };
     return reply({
       height: 18,
@@ -63,11 +78,14 @@ export default {
           pin: [0.5, 0.5],
           attach: [0, 0],
           rest,
+          size: null,
+          offsets: null,
           far: false,
           pictures: ["shut", "wide"],
         },
       ],
       cycles: ["walk", "wave"].map((name) => ({ name, value: still })),
+      warnings: [],
       changes: [String(rest)],
     });
   },

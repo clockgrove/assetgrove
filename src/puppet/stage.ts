@@ -178,10 +178,10 @@ function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pend
     throw new InputError(String(e));
   }
 }
-export const planParts = `This figure becomes a jointed cut-out puppet for a game: flat painted parts, pinned together, seen from the side, facing right, that stands, walks and talks. Look at its real build and clothes and decide which parts it needs, as few as give a good walk: what hangs over the legs (a coat, gown or long fur) belongs to the body and hides where the legs turn, and a part that never moves alone is not a part of its own. Limbs that come in pairs are listed once; the game draws the far one behind. If it has a mouth, include the head twice, with the mouth closed and open. Return {"parts":[{"name":"id","pictures":[{"name":"unique_id","value":"one sentence saying what it shows, where it begins and ends and what to leave out"}]}]}. Group alternatives under the same part, default first. Use unique ASCII letters, digits, underscores or hyphens for IDs.`;
+export const planParts = `This figure becomes a jointed cut-out puppet for a game: flat painted parts, pinned together, seen from the side, facing right, that stands, walks and talks. Look at its real build and clothes and decide which parts it needs, as few as give a good walk: what hangs over the legs (a coat, gown or long fur) belongs to the body and hides where the legs turn, and a part that never moves alone is not a part of its own. Limbs that come in pairs are listed once; the game draws the far one behind. If it has a mouth, include the head twice, with the mouth closed and open. Return {"warnings":[],"parts":[{"name":"id","pictures":[{"name":"unique_id","value":"one sentence saying what it shows, where it begins and ends and what to leave out"}]}]}. Group alternatives under the same part, default first. Use unique ASCII letters, digits, underscores or hyphens for IDs.`;
 export const paintPrompt = `The separate parts of ONE jointed cut-out puppet on a fully transparent background: no ground, shadow, words or frame. Wide gaps, nothing touching. The puppet is exactly the figure in the picture: same face, proportions, colours, clothes or coat, and the same way of painting, line and light. Everything in side view facing RIGHT. Every part is drawn once, all to ONE scale, so that laid over each other they give the figure back. Each limb part hangs straight down and ends in a full round end at each joint, longer than what shows, so two parts can overlap there. No pins, holes, strings or discs. Paint what other parts hid. Alternatives of one part have identical joint ends. Left to right in two rows:`;
 export const labelPrompt = `Name every numbered shape on the second image using the requested picture IDs. Several shapes can make one picture. Report missing pictures, shapes joining different pictures and extra shapes as faults. Return {"labels":[{"name":"picture_id","value":[1,2]}],"faults":[],"warnings":[]} with faults and appearance warnings as strings.`;
-export const jointPrompt = `The first image is the approved figure. The second shows its numbered pictures. Use the supplied pixel dimensions, not thumbnail sizes. Return {"height":100,"parts":[{"name":"id","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"far":false,"pictures":["picture_id"]}],"cycles":[{"name":"cycle_id","value":{"travels":true,"moments":[{"angles":[{"name":"id","value":0}],"contact":{"part":"id","pin":[0.5,1]}}]}}],"warnings":[],"changes":[]}. Order parts back to front. If fixedParts are supplied, return only requested cycles with warnings and changes, retaining those names and pins. Otherwise use each listed part and its alternatives in order, add far copies with unique names sharing pictures and set far true for them. One root with null parent, other parents by name. Pin and attach are fractions from top left in the first picture of the part and parent respectively. Align every alternative at the same joint ends: set offsets on the part, e.g. [{"name":"open","value":[-10,0]}], giving each alternative crop's top left in pixels relative to the first (negative for extra paint on the left or above). Leave size at 1 unless a part was painted at the wrong size. This positive multiplier scales its picture and attachment points, never its children. Rest and all moment angles are local clockwise degrees relative to parent. Height is pixels above ground to root pin at rest. Make each requested cycle at evenly spaced moments (one moment for a pose), every angle keyed by part name. For locomotion use a travelling cycle, with alternating contacts if applicable. Ground contact holds until next moment, moving backwards relative to root for net forward travel. When absent omit contact and supply height in that moment. A knee can only bend the lower leg backward, an elbow only forward. Its head's pin is the base of its neck, drawn behind a collar or hood that should cover the neck's end. The walk suits this figure's own build, clothes and character.`;
+export const jointPrompt = `The first image is the approved figure. The second shows its numbered pictures. Use the supplied pixel dimensions, not thumbnail sizes. Return {"height":100,"parts":[{"name":"id","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"offsets":null,"far":false,"pictures":["picture_id"]}],"cycles":[{"name":"cycle_id","value":{"travels":true,"moments":[{"angles":[{"name":"id","value":0}],"height":null,"contact":{"part":"id","pin":[0.5,1]}}]}}],"warnings":[],"changes":[]}. Order parts back to front. If fixedParts are supplied, return only requested cycles with warnings and changes, retaining those names and pins. Otherwise use each listed part and its alternatives in order, add far copies with unique names sharing pictures and set far true for them. One root with null parent, other parents by name. Pin and attach are fractions from top left in the first picture of the part and parent respectively. Align every alternative at the same joint ends: set offsets on the part, e.g. [{"name":"open","value":[-10,0]}], giving each alternative crop's top left in pixels relative to the first (negative for extra paint on the left or above). Leave size at 1 unless a part was painted at the wrong size. This positive multiplier scales its picture and attachment points, never its children. Rest and all moment angles are local clockwise degrees relative to parent. Height is pixels above ground to root pin at rest. Make each requested cycle at evenly spaced moments (one moment for a pose), every angle keyed by part name. For locomotion use a travelling cycle, with alternating contacts if applicable. Ground contact holds until next moment, moving backwards relative to root for net forward travel. Use null for absent offsets. For a moment without contact, set contact to null and supply height. A knee can only bend the lower leg backward, an elbow only forward. Its head's pin is the base of its neck, drawn behind a collar or hood that should cover the neck's end. The walk suits this figure's own build, clothes and character.`;
 export const correctPrompt = `The third image shows your assembly at rest and in each cycle. Look hard for what a viewer would see at once: a limb pinned in the wrong place, a gap or a stump, a part at the wrong size, a limb in front that belongs behind, a knee or elbow bent the wrong way, a stride that does not suit this figure. Correct the numbers, and keep what is right. Return the complete result. Report what you changed in changes and visible concerns in warnings, both arrays of strings.`;
 
 export function image(raster: Raster, path: string) {
@@ -203,10 +203,12 @@ function named<T>(value: z.ZodType<T>) {
     .refine((entries) => new Set(entries.map((e) => e.name)).size === entries.length)
     .transform((entries) => Object.fromEntries(entries.map((e) => [e.name, e.value])));
 }
-const notes = z.array(sentence).default([]);
-const report = { warnings: notes, changes: notes };
+function nullable<T>(value: z.ZodType<T>) {
+  return value.nullable().transform((v) => v ?? undefined);
+}
+const notes = z.array(sentence);
 const planning = z.strictObject({
-  ...report,
+  warnings: notes,
   parts: z.array(z.strictObject({ name: id, pictures: named(sentence) })).transform(checkList),
 });
 const labels = z.strictObject({
@@ -225,22 +227,23 @@ const jointParts = z.array(
     pin: pair,
     attach: pair,
     rest: z.number(),
-    size: z.number().optional(),
-    offsets: named(pair).optional(),
+    size: nullable(z.number()),
+    offsets: nullable(named(pair)),
     far: z.boolean(),
     pictures: z.array(id),
   }),
 );
 const motion = z.strictObject({
-  ...report,
+  warnings: notes,
+  changes: notes,
   cycles: named(
     z.strictObject({
       travels: z.boolean(),
       moments: z.array(
         z.strictObject({
           angles: named(z.number()),
-          contact: z.strictObject({ part: id, pin: pair }).nullish(),
-          height: z.number().optional(),
+          contact: nullable(z.strictObject({ part: id, pin: pair })),
+          height: nullable(z.number()),
         }),
       ),
     }),
