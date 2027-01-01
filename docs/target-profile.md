@@ -31,7 +31,7 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 
 Before generation, an unread top-level spec key is refused with the closest known spelling. For `stage` and `plan`, core fields, fields declared by the kind, project rules and active profile templates such as `{{spec.region}}` count as readers. For `generate-sheet`, `fill-facings` and strip `import`, only core and kind fields qualify at the top level. Put extra values in `"fields": {"region": "north"}` and read them as `{{spec.fields.region}}`.
 
-For a still described in the spec or bible, `stage` shows a `contents` check on review. The vision judge lists missing details, forbidden details and unrequested details copied from the camera sample. Any item fails the check. Full-frame prompts ask for an opaque scene and omit sprite silhouette instructions.
+For a still described in the spec or bible, `stage` shows a `contents` check on review. Missing things, forbidden additions and unrequested things copied from the camera sample fail the check. A requested object can resemble the sample. Smaller differences in pose, size, shape, count or shade appear in the passing reason. Full-frame prompts ask for an opaque scene and omit sprite silhouette instructions.
 
 A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-profile-schemas)) has each spec checked against it before any spend; an invalid spec exits 2 naming the field.
 

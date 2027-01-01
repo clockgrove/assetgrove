@@ -54,13 +54,16 @@ test("stage and plan give the picture precedence alongside the bible and policy 
   const image = calls.find((c) => c.kind === "image")!.request.prompt;
   const vision = calls.filter((c) => c.kind === "vision");
   assert.equal(vision.length, 1);
-  for (const text of [image, vision[0]!.request.prompt, prompts.generation, prompts.qa]) {
+  const review = vision[0]!.request.prompt;
+  const sharedPrompts = [image, prompts.generation, prompts.qa];
+  for (const text of [...sharedPrompts, review]) {
     assert.ok(text.includes(options.bible.subjects!.fern!.description));
     assert.ok(text.includes(request.pictureDirection(description)));
-    assert.ok(text.includes(request.PERSPECTIVE_ONLY));
   }
+  for (const text of sharedPrompts) assert.ok(text.includes(request.PERSPECTIVE_ONLY));
+  assert.ok(!review.includes(request.PERSPECTIVE_ONLY));
   assert.ok(image.includes(note));
-  assert.ok(vision[0]!.request.prompt.includes(note));
+  assert.ok(review.includes(note));
   assert.ok(
     (await promptPartsOf("spec", specPath)).some(
       (p) => p.label === "spec" && p.text === description,
@@ -129,7 +132,20 @@ test("unread keys stop stage and plan before spend while a manifest key is allow
   assert.ok(options.provider.calls.some((c) => c.kind === "image"));
 });
 
-test("each contents list filters with named reasons in the same vision call", async (t) => {
+test("contents differences pass and appear in the review reason", async (t) => {
+  const { options } = await setup(t);
+  const provider = scriptedProvider({ contents: { differences: ["upright head"] } });
+  const { run } = await stage({
+    ...options,
+    provider,
+    spec: { ...spec, description, fullFrame: true },
+  });
+  const reason = run.candidates[0]?.reasons.find((r) => r.check === "contents");
+  assert.equal(reason?.passed, true);
+  assert.equal(reason.reason, "differences: upright head");
+});
+
+test("each contents fault list filters with named reasons in the same vision call", async (t) => {
   const { options } = await setup(t);
   for (const [key, item] of Object.entries({
     missing: "hearth",
