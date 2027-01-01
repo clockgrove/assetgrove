@@ -218,7 +218,7 @@ export const puppetCommand = defineCommand<Args>({
         subject: args.subject,
         version,
         side: side.sha256,
-        sheet: sha256(image.bytes),
+        sheetSha256: sha256(image.bytes),
         answers,
       },
     );

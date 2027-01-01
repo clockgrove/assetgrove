@@ -28,7 +28,7 @@ interface Puppet {
     subject: string;
     version: string;
     side: string;
-    sheet: string;
+    sheetSha256: string;
     answers: unknown[];
   };
   held: boolean;
