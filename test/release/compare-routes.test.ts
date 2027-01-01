@@ -12,18 +12,18 @@ for (const [first, second, model, opus] of [
     const providers = { a: { adapter: first }, b: { adapter: second } };
     const settings = { providers, path: "settings.json", roles: {}, routes: {} };
     const configured = createProviders(settings, { env: {} });
-    const suggested = suggestRoutes(settings, configured, ["a", "b"]);
-    assert.deepEqual(suggested.roles["vision"], { provider: "a", model });
+    const { roles, routes: overrides } = suggestRoutes(settings, configured, ["a", "b"]);
+    assert.deepEqual(roles["vision"], { provider: "a", model });
     const operations = { ...OPERATION_ROLES, "kind:look": "vision" };
     const { routes } = ProviderSet.fromSettings(
-      { ...settings, ...suggested },
+      { ...settings, roles, routes: overrides },
       { operations, env: {} },
     );
     assert.equal(routes["kind:look"]!.model, model);
     assert.equal(routes["compare"]!.model, opus);
     assert.equal(routes["compare"]!.estimatedCostUsd, 0.02);
-    delete suggested.routes["compare"];
-    const old = ProviderSet.fromSettings({ ...settings, ...suggested }, { env: {} });
+    delete overrides["compare"];
+    const old = ProviderSet.fromSettings({ ...settings, roles, routes: overrides }, { env: {} });
     assert.deepEqual(old.routes["compare"], old.routes.vision);
   });
 }
