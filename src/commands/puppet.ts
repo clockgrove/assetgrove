@@ -10,6 +10,7 @@ import { InputError } from "../errors.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
+import { faultLabel } from "../puppet/labels.ts";
 import { measure } from "../puppet/measure.ts";
 import {
   animalPrompt,
@@ -76,18 +77,17 @@ async function prepare(args: Args, ctx: RunContext) {
   const side = await loadReference(ref.path, "approved side", doc.dir);
   const raster = decodeImage(side.bytes);
   const { sheet } = providers.routes;
-  const animalLimits = args.quadruped ? { maxOutputTokens: 4000 } : undefined;
+  const readerLimits = { maxOutputTokens: 4000 };
+  const question = args.quadruped ? animalPrompt : pinPrompt;
   const readers = PUPPET_READERS.map((operation) => {
     const route = providers.routes[operation]!;
     const job = jobOf(operation, route);
-    if (animalLimits) {
-      job.estimatedCostUsd =
-        visionForecastUsd(route, {
-          promptBytes: Buffer.byteLength(animalPrompt),
-          images: 8,
-          ...animalLimits,
-        }) ?? route.estimatedCostUsd;
-    }
+    job.estimatedCostUsd =
+      visionForecastUsd(route, {
+        promptBytes: Buffer.byteLength(question),
+        images: args.quadruped ? 8 : 3,
+        ...readerLimits,
+      }) ?? route.estimatedCostUsd;
     return job;
   });
   if (readers[0]!.model === readers[1]!.model)
@@ -96,7 +96,6 @@ async function prepare(args: Args, ctx: RunContext) {
     );
   if (args.quadruped && args.held) throw new InputError("A quadruped cannot hold an object");
   const prompt = sheetPrompt(args.held, args.quadruped);
-  const question = args.quadruped ? animalPrompt : pinPrompt;
   const jobs = [
     jobOf("sheet", { ...sheet, estimatedCostUsd: imageCallEstimateUsd(sheet, 1) }),
     ...readers,
@@ -124,7 +123,7 @@ async function prepare(args: Args, ctx: RunContext) {
     raster,
     prompt,
     question,
-    animalLimits,
+    readerLimits,
     readers,
     work,
     jobs,
@@ -137,7 +136,7 @@ function summary(staged: Awaited<ReturnType<typeof currentPuppet>>) {
   return [
     `puppet c1, review ${staged.review}, play ${staged.animation}`,
     ...staged.warnings,
-    ...staged.faults.map((f) => `${f.name} ${f.part} ${f.value}`),
+    ...staged.faults.map(faultLabel),
   ].join("\n");
 }
 
@@ -184,7 +183,7 @@ export const puppetCommand = defineCommand<Args>({
       raster,
       prompt,
       question,
-      animalLimits,
+      readerLimits,
       readers,
       work,
       jobs,
@@ -235,7 +234,7 @@ export const puppetCommand = defineCommand<Args>({
             async () =>
               readPins(
                 await caller.vision(operation, question, inputs, {
-                  ...animalLimits,
+                  ...readerLimits,
                   json: true,
                   accept: (text) => validPins(text, !!parts.tail),
                 }),
@@ -245,11 +244,20 @@ export const puppetCommand = defineCommand<Args>({
       ),
     );
     const [a, b] = [answers[0]!, answers[1]!];
+    const approved = a.build &&
+      b.build && {
+        head: (a.build.head + b.build.head) / 2,
+        legs: (a.build.legs + b.build.legs) / 2,
+        bodyWidth: (a.build.bodyWidth + b.build.bodyWidth) / 2,
+        legWidth: (a.build.legWidth + b.build.legWidth) / 2,
+      };
     const { rig, warnings } = measure(
       parts,
       a.joints,
       b.joints,
       a.pins && b.pins ? [a.pins, b.pins] : undefined,
+      approved,
+      a.neckMask?.length ? a.neckMask : b.neckMask,
     );
     const staged = await stagePuppet(
       runDir,

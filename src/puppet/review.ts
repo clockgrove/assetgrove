@@ -26,6 +26,17 @@ function bounds(image: Raster, { x, y, scale, angle }: Layer) {
   };
 }
 
+// Match the player's even-odd clip at the sample centre in image space.
+function inPolygon(points: { x: number; y: number }[], x: number, y: number) {
+  let inside = false;
+  let a = points[points.length - 1]!;
+  for (const b of points) {
+    if (a.y > y !== b.y > y && x < a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
+    a = b;
+  }
+  return inside;
+}
+
 // Sample into the fixed preview cell so even a long custom limb cannot
 // allocate a canvas the size of the puppet in world coordinates.
 function render(out: Raster, image: Raster, layer: Layer) {
@@ -40,6 +51,11 @@ function render(out: Raster, image: Raster, layer: Layer) {
       const u = Math.floor(dx * c + dy * s),
         v = Math.floor(dy * c - dx * s);
       if (u < 0 || u >= image.width || v < 0 || v >= image.height) continue;
+      if (
+        layer.clip &&
+        inPolygon(layer.clip.polygon, dx * c + dy * s, dy * c - dx * s) !== layer.clip.inside
+      )
+        continue;
       const from = (v * image.width + u) * 4,
         to = (row * out.width + col) * 4;
       const alpha = (image.data[from + 3] as number) / 255;

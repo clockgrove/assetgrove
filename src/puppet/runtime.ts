@@ -3,7 +3,16 @@ export type Limb = "arm" | "forearm" | "thigh" | "shin";
 export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T; tail?: T };
 export type Joints = Record<"neck" | "head" | "hip" | "shoulder" | "farShoulder", Point> &
   Partial<Record<"farHip" | "tail" | "tailPin", Point>>;
+export interface Build {
+  head: number;
+  legs: number;
+  bodyWidth: number;
+  legWidth: number;
+}
 export interface Rig {
+  approved?: Build;
+  headScale?: number;
+  neckMask?: Point[];
   quadruped?: boolean;
   joints: Joints;
   pins: Record<Limb, { top: Point; bottom: Point }>;
@@ -25,6 +34,7 @@ declare const document: {
 };
 
 export interface Layer extends Point {
+  clip?: { polygon: Point[]; inside: boolean };
   part: keyof Parts<unknown>;
   far: boolean;
   scale: number;
@@ -113,16 +123,24 @@ function player() {
         (gait === "run" ? 0.065 : 0.02)
       : l.thigh - Math.sqrt(l.thigh * l.thigh - offset * offset);
     const world = (point: Point) => ({ x: point.x + travel, y: point.y + drop });
+    const headScale = rig.headScale ?? 1;
     const stack: Record<string, Layer> = {
       body: { part: "body", far: false, ...world({ x: 0, y: 0 }), scale: 1, angle: 0 },
       head: {
         part: talking ? "open" : "head",
         far: false,
-        ...world({ x: j.neck.x - j.head.x, y: j.neck.y - j.head.y }),
-        scale: 1,
+        ...world({ x: j.neck.x - headScale * j.head.x, y: j.neck.y - headScale * j.head.y }),
+        scale: headScale,
         angle: 0,
       },
     };
+    if (rig.neckMask?.length) {
+      const head = stack.head!;
+      const image = parts[talking ? "open" : "head"];
+      const polygon = rig.neckMask.map((p) => ({ x: p.x * image.width, y: p.y * image.height }));
+      stack.neck = { ...head, clip: { polygon, inside: true } };
+      head.clip = { polygon, inside: false };
+    }
     if (rig.quadruped) {
       const root = world(j.tail!);
       const pin = j.tailPin!;
@@ -266,6 +284,11 @@ function player() {
 
   function draw(
     ctx: {
+      beginPath(): void;
+      rect(x: number, y: number, w: number, h: number): void;
+      moveTo(x: number, y: number): void;
+      lineTo(x: number, y: number): void;
+      clip(rule: "evenodd"): void;
       save(): void;
       restore(): void;
       transform(a: number, b: number, c: number, d: number, x: number, y: number): void;
@@ -285,6 +308,14 @@ function player() {
           b = Math.sin(angle) * scale;
         ctx.save();
         ctx.transform(a, b, -b, a, x, y);
+        if (layer.clip) {
+          const { polygon, inside } = layer.clip;
+          ctx.beginPath();
+          if (!inside) ctx.rect(0, 0, image.width, image.height);
+          ctx.moveTo(polygon[0]!.x, polygon[0]!.y);
+          for (const p of polygon.slice(1)) ctx.lineTo(p.x, p.y);
+          ctx.clip("evenodd");
+        }
         ctx.drawImage(layer.far ? darken(image) : image, 0, 0);
         ctx.restore();
       },

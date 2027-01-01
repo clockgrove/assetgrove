@@ -35,7 +35,16 @@ export default {
         hip: { x: model.startsWith("google") ? 0.25 : 0.75, y: 0.8 },
         shoulder: { x: 0.35, y: 0.2 },
         farShoulder: { x: 0.55, y: 0.2 },
-        sideLegFraction: model.startsWith("reader-") ? 0 : 0.4,
+        sideLegFraction: model.startsWith("reader-") ? 0 : 85 / 221,
+        sideHeadFraction: 36 / 221,
+        bodyWidth: model.startsWith("reader-") ? 40 / 120 : 40 / 221,
+        legWidth: model.startsWith("reader-") ? 0 : 10 / 221,
+        neckMask: [
+          { x: 0.3, y: 0.8 },
+          { x: 0.7, y: 0.8 },
+          { x: 0.7, y: 1 },
+          { x: 0.3, y: 1 },
+        ],
       }),
     };
   },

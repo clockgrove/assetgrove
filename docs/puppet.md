@@ -19,6 +19,8 @@ assetgrove puppet-edit --run "$RUN" --limb forearm --length 64
 assetgrove pick --run "$RUN" --candidate c1 --target fern
 ```
 
+For people, compare the standing head, clothes and exposed legs with the approved picture. A `height` fault means a difference over 5% of total height. A `proportion` fault names a body or leg span whose share of total height differs by over 10% from the approved share.
+
 Inspect the new picture before picking. A fault blocks pick. Correct it or explicitly accept it, for example by adding `--accept-fault hand` to pick. Repeat for each fault. A person must confirm that choice. Keep the original profile file available. Pick checks its current licence against all three grants before confirmation, creates missing parent folders and writes a new folder. Each PNG carries the AI source mark.
 
 ## Walk a dog
@@ -87,6 +89,8 @@ Coordinates are pixels from the top left, right and down positive. The body star
 | `joints`                         | Body points neck, shoulder, farShoulder and hip. Head meets neck. Animals add farHip, tail and tailPin |
 | `pins`                           | Each limb's measured top and bottom points in its own image                                            |
 | `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                            |
+| `approved`                       | For people, approved head and visible leg heights and body and leg widths divided by standing height   |
+| `headScale`, `neckMask`          | Uniform head scale and optional neck polygon in fractional head coordinates behind the collar          |
 | `stride`                         | World pixels travelled in a complete left and right cycle                                              |
 | `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                   |
 | `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`  |
