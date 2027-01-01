@@ -127,7 +127,7 @@ export class OpenAIProvider implements GenerationProvider {
     const result = await this.#guard("vision", () =>
       generateText({
         model,
-        ...(req.json && { output: jsonText(Output) }),
+        ...(req.json && { output: jsonText(Output, req.responseSchema) }),
         messages: userMessage(req.prompt, req.images),
         maxRetries: 0,
         ...(req.providerOptions !== undefined && {

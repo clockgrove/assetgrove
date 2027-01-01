@@ -1438,6 +1438,7 @@ export class Caller {
     images: LoadedReference[],
     options?: {
       json?: true;
+      responseSchema?: Record<string, unknown>;
       accept?: (text: string) => boolean;
       requireComplete?: boolean;
       /** Reproduce a failed round (including truncation) when subsequent calls depend on it. */
@@ -1462,6 +1463,7 @@ export class Caller {
           });
     const maxOutputTokens = forecastUsd === undefined ? undefined : options?.maxOutputTokens;
     const parameters = {
+      ...(options?.responseSchema && { responseSchema: options.responseSchema }),
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       images: images.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
@@ -1479,7 +1481,8 @@ export class Caller {
           prompt,
           images: sent.map(bytesOf),
           providerOptions: r.providerOptions,
-          json: options?.json ? true : undefined,
+          json: options?.json || options?.responseSchema ? true : undefined,
+          ...(options?.responseSchema && { responseSchema: options.responseSchema }),
           maxOutputTokens,
         }),
       (provider, request) => callMedia(provider, "vision", request),

@@ -3,7 +3,8 @@ import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { Routes } from "../../src/routes.ts";
 import script, { specs } from "../fixtures/painted-script.ts";
-import { decodePng, encodePng } from "../../src/image/raster.ts";
+import { shapes, combine } from "../../src/puppet/cut.ts";
+import { createRaster, decodePng, encodePng } from "../../src/image/raster.ts";
 import { drawing } from "../fixtures/painted-script.ts";
 import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
@@ -306,7 +307,7 @@ test("invalid joints use the correction allowance and retain the last valid rig"
         if (++joints === 1) return { ...result, text: "{" };
         if (joints === 3) {
           const data = JSON.parse(result.text);
-          data.cycles.walk.travels = true;
+          data.cycles.find((cycle: { name: string }) => cycle.name === "walk").value.travels = true;
           return { ...result, text: JSON.stringify(data) };
         }
       }
@@ -429,4 +430,25 @@ test("after three truncated joint readings only the final one is bought again", 
   assert.equal(joints, 3);
   await run(...command);
   assert.equal(joints, 4);
+});
+
+test("painted components need one half-opaque pixel and keep their faint edges", () => {
+  const sheet = createRaster(11, 1);
+  const alpha = [128, 0, 127, 0, 6, 0, 127, 255, 7, 0, 100];
+  alpha.forEach((value, i) => {
+    sheet.data[4 * i + 3] = value;
+  });
+  const cuts = shapes(sheet);
+  assert.deepEqual(
+    cuts.map(({ x, image }) => [x, image.width]),
+    [
+      [0, 1],
+      [6, 3],
+    ],
+  );
+  const result = combine(cuts);
+  assert.deepEqual(
+    Array.from(result.data.filter((_, i) => i % 4 === 3)),
+    [128, 0, 0, 0, 0, 0, 127, 255, 7],
+  );
 });

@@ -585,7 +585,7 @@ export class VercelGateway implements GenerationProvider {
         ...(this.#quiet && { onWarning: () => {} }),
         model: gateway.languageModel(req.model),
         maxRetries: 0,
-        ...(req.json && { output: jsonText(ai.Output) }),
+        ...(req.json && { output: jsonText(ai.Output, req.responseSchema) }),
         messages: [
           {
             role: "user",

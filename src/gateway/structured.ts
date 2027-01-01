@@ -27,9 +27,13 @@ export function requestIdOf(...candidates: unknown[]): {
  * `Output.json()` parses the text itself and throws when it does not parse (a Markdown-fenced
  * answer, say); the caller parses and decides, so only the response format is kept.
  */
-export function jsonText(Output: typeof import("ai").Output) {
+export function jsonText(
+  Output: typeof import("ai").Output,
+  schema?: VisionRequest["responseSchema"],
+) {
   return {
     ...Output.json(),
+    ...(schema && { responseFormat: Promise.resolve({ type: "json", schema }) }),
     async parseCompleteOutput({ text }: { text: string }) {
       return text;
     },

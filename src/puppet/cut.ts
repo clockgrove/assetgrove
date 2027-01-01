@@ -23,15 +23,17 @@ export function shapes(sheet: Raster): Shape[] {
   for (let i = 0; i < mask.length; i++) mask[i] = data[4 * i + 3]!;
   // Components arrive in scan order. Copy just their pixels: another shape can
   // sit inside the same bounding box, even entirely inside a hole.
-  return components(mask, { x: 0, y: 0, width, height }, width).map(({ pixels, box }) => {
-    const image = createRaster(box.width, box.height);
-    for (const p of pixels) {
-      const x = (p % width) - box.x;
-      const y = Math.floor(p / width) - box.y;
-      image.data.set(data.subarray(4 * p, 4 * p + 4), 4 * (y * box.width + x));
-    }
-    return { image, x: box.x, y: box.y };
-  });
+  return components(mask, { x: 0, y: 0, width, height }, width)
+    .filter(({ pixels }) => pixels.some((p) => mask[p]! >= 128))
+    .map(({ pixels, box }) => {
+      const image = createRaster(box.width, box.height);
+      for (const p of pixels) {
+        const x = (p % width) - box.x;
+        const y = Math.floor(p / width) - box.y;
+        image.data.set(data.subarray(4 * p, 4 * p + 4), 4 * (y * box.width + x));
+      }
+      return { image, x: box.x, y: box.y };
+    });
 }
 
 export function combine(group: Shape[]): Raster {

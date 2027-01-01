@@ -11,7 +11,7 @@ import type {
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
-import { decideStructured, requestIdOf as requestId, userMessage } from "./structured.ts";
+import { decideStructured, jsonText, requestIdOf as requestId, userMessage } from "./structured.ts";
 
 type Client = ReturnType<typeof createOpenAICompatible>;
 
@@ -90,6 +90,7 @@ export class OpenAICompatibleProvider implements GenerationProvider {
         maxRetries: 0,
         // `req.json` is not sent: a chat server need only take a JSON-schema response format
         // (docs/models.md), and one that refuses `json_object` would fail a call that worked.
+        ...(req.responseSchema && { output: jsonText(ai.Output, req.responseSchema) }),
         messages: userMessage(req.prompt, req.images),
         ...(req.providerOptions !== undefined && {
           providerOptions: req.providerOptions as Record<string, never>,

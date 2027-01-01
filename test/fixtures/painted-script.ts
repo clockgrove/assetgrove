@@ -26,16 +26,34 @@ export default {
     assert.equal(decodePng(references[0]!.bytes).data[4 * (2 * 96 + 93) + 3], 255);
     return { images: [{ mediaType: "image/png", bytes: drawing() }] };
   },
-  vision({ images, prompt, model }: VisionRequest) {
+  vision({ images, prompt, model, responseSchema, json }: VisionRequest) {
     assert.equal(model, "anthropic/claude-opus-5.6");
+    assert.equal(json, true);
+    const field = images.length === 1 ? "parts" : prompt.includes("labels") ? "labels" : "cycles";
+    assert.ok((responseSchema?.["required"] as string[])?.includes(field));
     const reply = (data: unknown) => ({ text: JSON.stringify(data) });
-    if (images.length === 1) return reply({ parts: specs });
+    if (images.length === 1)
+      return reply({
+        parts: specs.map((p) => ({
+          name: p.name,
+          pictures: Object.entries(p.pictures).map(([name, value]) => ({ name, value })),
+        })),
+      });
     if (prompt.includes("joined-fixture"))
-      return reply({ labels: { shut: [1, 2, 3] }, faults: ["joined"] });
+      return reply({ labels: [{ name: "shut", value: [1, 2, 3] }], faults: ["joined"] });
     if (prompt.includes("labels"))
-      return reply({ labels: { shut: [1, 3], wide: [2] }, warnings: ["look"] });
+      return reply({
+        labels: [
+          { name: "shut", value: [1, 3] },
+          { name: "wide", value: [2] },
+        ],
+        warnings: ["look"],
+      });
     const rest = images.length === 2 ? 0 : prompt.includes('"rest":15') ? 20 : 15;
-    const still = { travels: false, moments: [{ angles: { bud: 30 }, height: 20 }] };
+    const still = {
+      travels: false,
+      moments: [{ angles: [{ name: "bud", value: 30 }], height: 20 }],
+    };
     return reply({
       height: 18,
       parts: [
@@ -49,7 +67,7 @@ export default {
           pictures: ["shut", "wide"],
         },
       ],
-      cycles: { walk: still, wave: still },
+      cycles: ["walk", "wave"].map((name) => ({ name, value: still })),
       changes: [String(rest)],
     });
   },

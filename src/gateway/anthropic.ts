@@ -71,7 +71,7 @@ export class AnthropicProvider implements GenerationProvider {
     const result = await this.#guard("vision", () =>
       generateText({
         model,
-        ...(req.json && { output: jsonText(Output) }),
+        ...(req.json && { output: jsonText(Output, req.responseSchema) }),
         messages: userMessage(req.prompt, req.images),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,

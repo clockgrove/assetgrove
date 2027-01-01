@@ -165,6 +165,8 @@ export interface VisionRequest {
    * it; the openai-compatible adapter ignores it. The answer is still returned as text.
    */
   json?: true;
+  /** JSON Schema for providers that support a structured vision response. */
+  responseSchema?: Record<string, unknown>;
   /** The most output tokens, thinking included, the model may return; unset leaves the model's own. */
   maxOutputTokens?: number;
   /** How much the model thinks first; unset leaves the model's own. */
