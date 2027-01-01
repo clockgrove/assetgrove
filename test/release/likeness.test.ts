@@ -85,6 +85,13 @@ test("a plan carries the subject's description only while no picture shows the s
     bible.anchors.positive = bible.anchors.positive.filter((a) => a.subject !== "fern");
   });
   assert.equal(unpictured, true);
+  // A picture kept for another look is not sent, so it shows nothing here.
+  const otherLook = await carried((bible) => {
+    bible.identities = {};
+    bible.looks = { night: { lightingKey: "moonlight" } };
+    for (const a of bible.anchors.positive) if (a.subject === "fern") a.look = "night";
+  });
+  assert.equal(otherLook, true);
 });
 
 test("vision reviews recognisability for cutouts and full frames and records likeness", async (t) => {

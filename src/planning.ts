@@ -626,9 +626,8 @@ async function prepare(
   // The prompt policy (design section 16): every text that feeds a prompt, before any call.
   const lock = doc.data.identities[subject];
   const concept = spec.likeness === "concept";
-  // Without a picture of the subject, its description is all that says what it looks like.
-  const named =
-    concept || !(lock || doc.data.anchors.positive.some((anchor) => anchor.subject === subject));
+  // With no lock and no picture of the subject sent, only its description says what it looks like.
+  const named = concept || !(lock || loaded.pictured);
   const description = named ? doc.data.subjects?.[subject]?.description : undefined;
   const part = (label: PromptPartLabel) => (text: string) => ({ label, text });
   enforcePromptPolicy(
@@ -2311,7 +2310,7 @@ async function referencesFor(
   spec: AssetSpec,
   specDir: string,
   missing?: StillInputs,
-): Promise<{ references: LoadedReference[]; identity?: PlanIdentity }> {
+): Promise<{ references: LoadedReference[]; pictured: boolean; identity?: PlanIdentity }> {
   const subject = subjectOf(spec);
   if (spec.keyPose) requireInsideProject([spec.keyPose], specDir, "the spec's keyPose");
   const lock = doc.data.identities[subject];
@@ -2351,6 +2350,12 @@ async function referencesFor(
   refs.push(paletteSwatch(biblePalette(doc.data)));
   return {
     references: refs,
+    pictured:
+      sent !== undefined ||
+      spec.keyPose !== undefined ||
+      doc.data.anchors.positive.some(
+        (r) => r.subject === subject && forLook(r) && !isLocal(doc, r.path),
+      ),
     ...(sent && { identity: { subject, version: sent.version, sha256: hash(sent) } }),
   };
 }
