@@ -102,6 +102,15 @@ export function imagePreview(
   return preview(extra.candidate, shows, path, "image/png", caption, { clip: extra.clip });
 }
 
+export function puppetPreview(runDir: string) {
+  return imagePreview(
+    join(runDir, "review.png"),
+    "comparison",
+    "Puppet c1 beside the approved side view, poses and stride",
+    { candidate: "c1" },
+  );
+}
+
 /** Check before reading even an image header. The run itself may be under a symlinked temp root. */
 function runFile(runDir: string, path: string): boolean {
   if (!within(runDir, path)) return false;
@@ -300,6 +309,8 @@ export async function runPreviews(
   runDir: string,
 ): Promise<{ previews: PickPreview[]; skipped: SkippedPreview[] } | { previewsError: string }> {
   try {
+    if (runFile(runDir, join(runDir, "puppet.json")) && runFile(runDir, join(runDir, "review.png")))
+      return { previews: [puppetPreview(runDir)], skipped: [] };
     if (isTurnaroundRun(runDir)) return { previews: await turnaroundPreviews(runDir), skipped: [] };
     if (!existsSync(join(runDir, RUN_FILE))) return { previews: [], skipped: [] };
     const run = await readRun(runDir);

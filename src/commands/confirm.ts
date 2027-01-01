@@ -170,6 +170,7 @@ async function shownRequest(
           ...(existingVersion !== undefined && { existingVersion }),
           ...(profile !== undefined && { profile }),
           ...(labels !== undefined && { labels }),
+          ...(Array.isArray(body["acceptFault"]) && { acceptFault: body["acceptFault"] }),
         },
         usage,
         loudness,
