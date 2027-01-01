@@ -40,11 +40,11 @@ export function spills(data: Uint8Array, p: number, key: PaintKey) {
   return chroma(data, 4 * p, key.index) > key.limit;
 }
 
-// A turnaround has no approved cutout. Only sample paint beyond the edge
-// search, so the half-covered hairs themselves cannot set the limit.
+// Include solid outlines and thin parts in the limit. Exclude blends even
+// deep inside a tuft, where they would set the limit to the spill itself.
 export function interiorKey(
   { crop, mask, background }: SlicedFigure,
-  edge: Uint8Array,
+  blends: Int32Array,
 ): PaintKey | undefined {
   let index = 0;
   for (let k = 1; k < keys.length; k++)
@@ -55,7 +55,7 @@ export function interiorKey(
   if (peak <= 50) return undefined;
   let limit = -Infinity;
   for (let p = 0; p < mask.length; p++)
-    if (mask[p] && !edge[p]) limit = Math.max(limit, chroma(crop.data, 4 * p, index));
+    if (mask[p] && blends[p] === -1) limit = Math.max(limit, chroma(crop.data, 4 * p, index));
   if (!Number.isFinite(limit) || peak <= limit) return undefined;
   return { index, limit: Math.max(0, limit), rgb: background };
 }

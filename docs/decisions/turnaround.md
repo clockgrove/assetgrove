@@ -15,7 +15,7 @@ A turnaround asks for a painted sheet even when the route supports transparency.
 
 Check each opaque cell's border median against the request (`ground-colour`). Fail `ground-overlap` when the matte recovers markings inside the slice tolerance. Compare the median inside an opening, excluding its rim, with the ground. Allow the border’s 99th percentile RGB distance or one step for rounding, whichever is larger. Narrow gaps may show only ground or blends with nearby colours. At an edge, prefer an exact solid sample over the local mean so adjacent white strands cannot dilute the coat's alpha.
 
-Carry solid paint from the root along a hair when its tip has no solid neighbours. Count blends in open gaps as ground, keeping the enclosed marking check before spill removal. Use the same chroma key as lifted puppet parts, with the measured ground and the strongest matching colour beyond the edge search in each view. When the ground has too little channel separation to distinguish it from a coat cast, rely on the root alone.
+Carry solid paint from the root along a hair. A tuft can be wider than the edge search, even on a grey ground. Match pixels against lines from the measured ground to common interior colours, preferring the farthest matching paint. For the shared despill step, measure the turnaround’s chroma limit from all remaining paint, including solid outlines and thin parts. Only flat ground grows into open gaps. Allow narrow slits of blends between hairs without letting them hide a broad marking.
 
 ## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
 
