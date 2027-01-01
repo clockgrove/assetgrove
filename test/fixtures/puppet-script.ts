@@ -29,7 +29,7 @@ export function drawing(animal = false, key = "approved", edit = "") {
     box("tail", edit === "short" ? 310 : 61, 360, 370, 424, 30);
     box("body", 350, 282, 1170, 690, 60);
     box("head", 1130, 100, 1475, 412, 90);
-    box("thigh", 390, 500, 540, 924, 80);
+    box("thigh", edit === "rear" ? 61 : 390, 500, 540, 924, 80);
     box("arm", 930, 500, 1080, 924, 80);
   } else {
     box("thigh", 440, 700, 584, 1475, 40);

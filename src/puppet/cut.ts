@@ -179,14 +179,33 @@ export function splitGroup(
   if (bounds) {
     let joined = false;
     const owners = new Map<GroupPart, Piece | null>();
-    for (const piece of main) {
+    const candidates = main.map((piece) => {
       const parts = new Set<GroupPart>();
+      const centre = ((piece.box.x + piece.box.width / 2) * side.width) / width;
+      const rear = centre < bounds.x + bounds.width / 2;
       for (const pixel of piece.pixels) {
         const x = (((pixel % width) * side.width) / width - bounds.x) / bounds.width;
         const y = ((Math.floor(pixel / width) * side.height) / height - bounds.y) / bounds.height;
         if (y > 0.75) parts.add(animal && x >= 0.5 ? "arm" : "thigh");
         if (animal && x < 0.2 && y <= 0.75) parts.add("tail");
         if (animal ? x > 0.8 && y < 0.5 : y < 0.3) parts.add("head");
+      }
+      const hind = parts.has("thigh");
+      const front = parts.has("arm");
+      const headAndFoot = (hind || front) && parts.has("head");
+      let primary: GroupPart;
+      if (hind || front) primary = hind && (!front || rear) ? "thigh" : "arm";
+      else primary = animal && rear ? "tail" : "head";
+      parts.add(primary);
+      return { piece, parts, primary, headAndFoot };
+    });
+    const separate = new Set(candidates.filter((c) => !c.headAndFoot).map((c) => c.primary));
+    for (const { piece, parts, primary, headAndFoot } of candidates) {
+      // A wide leg can reach the tail region or cross the middle of the figure.
+      // A head reaching a foot is joined even if a spare island fills the gap.
+      for (const part of parts) {
+        if (part === primary || (headAndFoot && part === "head")) continue;
+        if (separate.has(part)) parts.delete(part);
       }
       for (const part of parts) {
         if (parts.size > 1) {

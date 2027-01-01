@@ -16,7 +16,7 @@ async function setup(model: string, edit = "paint", workItemUsd?: number) {
   const w = await syntheticWorld();
   await writeFile(
     join(w.bibleDir, "refs/fern-sheet.png"),
-    drawing(animal, "approved", edit === "short" ? edit : ""),
+    drawing(animal, "approved", edit === "short" || edit === "rear" ? edit : ""),
   );
   const bible = await syntheticBibleMd(w, (b) => {
     b.identities.fern = {
@@ -222,4 +222,11 @@ test("ledger leaves room for pin readings before corrections", async () => {
   const { state } = await run("--work-item", "limited");
   assert.deepEqual(state.repaint, ["body"]);
   assert.deepEqual(state.provenance.corrections, []);
+});
+
+test("rear edge hind leg beside a separate tail needs no extra edit", async () => {
+  const run = await setup("clean", "rear");
+  const { state } = await run();
+  const edits = state.provenance.calls.filter((c: { operation: string }) => c.operation === "edit");
+  assert.equal(edits.length, 3);
 });
