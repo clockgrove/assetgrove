@@ -210,6 +210,8 @@ export const layerSceneCommand = defineCommand<Args>({
   tool: "layer_scene",
   summary:
     "Propose objects in an approved scene or lift a reviewed list into one pickable set of layers",
+  details:
+    "Omit --things for one vision proposal. Supply the edited JSON for two exact-size edits. Review the reconstruction before pick --batch.",
   input: {
     type: "object",
     properties: {
