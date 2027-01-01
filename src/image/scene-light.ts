@@ -86,7 +86,11 @@ function clipped(
 
 // A rounded base reaches farther down at its centre than at either side.
 // Its side contacts locate the centre line of the footprint.
-function baseLine(piece: LayerPiece) {
+export function baseLine(
+  piece: Pick<LayerPiece, "width" | "height" | "groundY" | "y"> & {
+    image: { data: ArrayLike<number> };
+  },
+) {
   const { width, height, image, groundY, y } = piece;
   function bottom(x: number) {
     for (let row = height - 1; row >= 0; row--)

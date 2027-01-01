@@ -96,4 +96,4 @@ Serve the picked folder over HTTP and open `square-layers-walk.html`. The figure
 </script>
 ```
 
-Update the foot point `x, y` and call `scene.draw` each frame with all figures. In perspective, `height` is a multiple of adult height. In flat views it is pixels. Draw upwards from the foot origin `(0, 0)` using the supplied pixel height `h`. The player orders figures and pieces, shades figures, reflects them in puddles and projects shadows onto ground. Without a sun it adds only a soft contact patch.
+Update the foot point `x, y` and call `scene.draw` each frame with all figures. In perspective, `height` is a multiple of adult height. In flat views it is pixels. Draw upwards from the foot origin `(0, 0)` using the supplied pixel height `h`. The drawing area extends two figure heights in each direction from the feet. For a wider pose or a high jump, set the figure’s optional `radius` in multiples of `h` to cover its full motion. The player orders figures and pieces, shades figures, reflects them in puddles and projects shadows onto ground. Without a sun it adds only a soft contact patch.

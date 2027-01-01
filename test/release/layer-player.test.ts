@@ -115,7 +115,11 @@ function fixture(options: Record<string, unknown> = {}, opacity = 179) {
     mirror,
     depth,
     background: picture(),
-    lamp: picture(),
+    lamp: {
+      width: 4,
+      height: 12,
+      data: new Uint8ClampedArray(4 * 4 * 12).fill(255, 0, 4 * 4 * 10),
+    },
     arch: picture(),
     shadow: {
       width: 3,
@@ -151,7 +155,7 @@ function fixture(options: Record<string, unknown> = {}, opacity = 179) {
   const out = context();
   let foot: number[] = [];
   const sizes: number[] = [];
-  function frame(x = 6, y = 10, n = 1) {
+  function frame(x = 6, y = 10, n = 1, radius?: number) {
     calls.length = 0;
     scene.draw(
       out,
@@ -159,6 +163,7 @@ function fixture(options: Record<string, unknown> = {}, opacity = 179) {
         x,
         y,
         height: 2,
+        radius,
         draw(_ctx: unknown, h: number) {
           sizes.push(h);
           foot = origins.at(-1)!;
@@ -315,7 +320,7 @@ test("a crop without local factors shades fully outside the binary map", () => {
   assert.deepEqual(Array.from(tint.data.slice(i, i + 4)), [112, 145, 194, 255]);
 });
 test("the light side excludes the lamp from inverse projection", () => {
-  const f = fixture({ pieces: [{ ...lamp, groundY: 11 }] });
+  const f = fixture({ pieces: [{ ...lamp, x: 5, groundY: 11 }] });
   f.frame(6, 10);
   const filtered = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
   const cut = f.calls.find((c) => c.target === filtered && c.mode === "destination-out")!;
@@ -331,4 +336,37 @@ test("casts retain art above and outside the scene", () => {
   const [left, top] = cast.args;
   assert.ok(left! < 0 && left! + cast.image.width > 0 && top! <= -30);
   assert.deepEqual(f.foot, [-left!, -top!]);
+});
+
+test("a jumping figure and a long pose fit in the same art used for the cast", () => {
+  const f = fixture();
+  for (const radius of [undefined, 3]) {
+    const output = f.frame(6, 10, 1, radius);
+    const cast = f.calls.find((c) => c.matrix[2] === -1)!;
+    assert.ok(output.some((c) => c.image === cast.image));
+    assert.ok(f.foot[1]! >= 30 && cast.image.width - f.foot[0]! >= (radius ? 59 : 22));
+  }
+});
+test("oblique shade starts at the centre of a deep lamp base", () => {
+  const f = fixture({ pieces: [{ ...lamp, x: 5, groundY: 12 }], sun: { x: 0.57, y: 0.11 } });
+  for (const x of [7, 10]) {
+    f.frame(x, 11);
+    const shade = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+    assert.equal(shade.data[f.index(12, 12)], 77);
+  }
+});
+test("a joined crop keeps the nearer post's shade when the farther post is excluded", () => {
+  const f = fixture({
+    sun: { x: 1, y: -0.5 },
+    pieces: [
+      { ...lamp, x: 8, y: 2, groundY: 12, shadowColour: undefined },
+      { ...lamp, x: 6, y: 4, groundY: 14, shadow: { file: "shadow", x: 7, y: 14 } },
+    ],
+  });
+  f.frame(8, 14);
+  const shade = f.calls.find((c) => c.mode === "multiply" && c.matrix.length)!.image;
+  const cut = f.calls.find((c) => c.target === shade && c.mode === "destination-out")!;
+  assert.deepEqual([...cut.args, cut.image.width], [10, 12, 1]);
+  const tint = f.calls.find((c) => c.target === shade && c.mode === "copy")!.image;
+  assert.equal(tint.data[f.index(12, 12)], 77);
 });

@@ -54,6 +54,7 @@ async function start() {
     }))
     const hip = rig.joints.hip
     const floor = rig.paws?.ground ?? hip.y+rig.walk.ground
+    actor.radius = Math.max(2, .5+Math.max(hip.x,parts.body.width-hip.x)/floor)
     actor.draw = (c,height)=>{
       const distance = travel*floor
       c.scale(facing*height/floor,height/floor)

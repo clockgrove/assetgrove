@@ -1,3 +1,4 @@
+import { baseLine } from "./image/scene-light.ts";
 import type { stageLayers } from "./layer-output.ts";
 
 type Scene = Awaited<ReturnType<typeof stageLayers>>["scene"];
@@ -21,12 +22,18 @@ type Context = {
   createRadialGradient(...args: number[]): Gradient;
 };
 type Gradient = { addColorStop(at: number, colour: string): void };
-type Figure = { x: number; y: number; height: number; draw(ctx: Context, h: number): void };
+type Figure = {
+  x: number;
+  y: number;
+  height: number;
+  radius?: number;
+  draw(ctx: Context, h: number): void;
+};
 declare const document: { createElement(tag: "canvas"): Canvas; baseURI: string };
 declare const Image: new () => Picture & { src: string; decode(): Promise<void> };
 
 // Self-contained like the picked puppet module. Only loading needs pixel access.
-function player() {
+function player(footprint: typeof baseLine) {
   async function loadScene(path: string) {
     const url = new URL(path, document.baseURI);
     const response = await fetch(url);
@@ -124,47 +131,113 @@ function player() {
     for (let i = 0; i < tint.data.length; i += 4) tint.data.set(rgb, i);
     // shadowOf stores maximum channel loss. Recover the fraction of full
     // shade, leaving the binary map only where no crop supplies a sample.
-    const owner = new Uint8Array(w * h);
-    const casters = pieces.flatMap((piece, index) => {
-      const { shadow, shadowColour: factors = shadowColour } = piece;
-      if (!shadow) return [];
-      const { file, x, y } = shadow;
+    const casters = pieces.flatMap((piece) => {
+      if (!piece.shadow) return [];
+      const { width, height } = images[piece.file]!;
+      const base = sun
+        ? footprint({ ...piece, width, height, image: pixels(piece.file) })
+        : piece.groundY;
+      const factors = piece.shadowColour ?? shadowColour;
+      return [
+        {
+          shadow: piece.shadow,
+          x: piece.x + width / 2,
+          base,
+          half: width / 2,
+          depth: piece.groundY - base,
+          rise: base - piece.y,
+          loss: 1 - Math.min(...factors),
+          colour: factors.map((f) => Math.round(f * 255)),
+        },
+      ];
+    });
+    type Caster = (typeof casters)[number];
+    // Flood filling can put several casts in one crop. Match painted pixels
+    // to the nearest projected axis within a swept footprint, allowing a
+    // pixel for rasterisation. Unmatched shade has no reliable exclusion.
+    function source(x: number, y: number) {
+      if (!sun) return;
+      let best: Caster | undefined;
+      let distance = Infinity;
+      for (const c of casters) {
+        const dx = x - c.x,
+          dy = y - c.base;
+        const sx = sun.x * c.rise,
+          sy = sun.y * c.rise;
+        if (
+          dx < Math.min(0, sx) - c.half - 1 ||
+          dx > Math.max(0, sx) + c.half + 1 ||
+          dy < Math.min(0, sy) - c.depth - 1 ||
+          dy > Math.max(0, sy) + c.depth + 1
+        )
+          continue;
+        const cross = Math.abs(dx * sun.y - dy * sun.x);
+        if (
+          cross <= (c.half + 1) * Math.abs(sun.y) + (c.depth + 1) * Math.abs(sun.x) &&
+          cross < distance
+        ) {
+          best = c;
+          distance = cross;
+        }
+      }
+      return best;
+    }
+    const owner = new Map<Caster, number[]>();
+    const painted = new Uint8Array(w * h);
+    for (const caster of casters) {
+      const { file, x, y } = caster.shadow;
       const crop = pixels(file);
       const { width, height } = images[file]!;
-      const loss = 1 - Math.min(...factors);
-      const colour = factors.map((f) => Math.round(f * 255));
-      const pixel = (j: number) => (y + Math.floor(j / width)) * w + x + (j % width);
       for (let j = 0; j < width * height; j++) {
-        const p = pixel(j);
         const alpha = crop.data[4 * j + 3]!;
-        if (!alpha || loss <= 0) continue;
+        if (!alpha) continue;
+        const u = x + (j % width),
+          v = y + Math.floor(j / width);
+        const p = v * w + u;
+        const match = source(u, v);
+        const { loss, colour } = match ?? caster;
+        if (loss <= 0) continue;
         const coverage = alpha >= Math.round(255 * loss) ? 255 : Math.round(alpha / loss);
-        if (owner[p] && coverage <= tint.data[4 * p + 3]!) continue;
-        owner[p] = index + 1;
+        if (painted[p] && coverage <= tint.data[4 * p + 3]!) continue;
+        if (match && !painted[p]) {
+          if (!owner.has(match)) owner.set(match, []);
+          owner.get(match)!.push(p);
+        }
+        painted[p] = 1;
         tint.data[4 * p + 3] = coverage;
         tint.data.set(colour, 4 * p);
       }
-      return [{ piece, index, crop, pixel, width, height, x, y }];
-    });
-    // Keep a disjoint cutout for each caster so a receiver nearer the light
-    // can omit that caster without erasing a neighbour's shade.
-    const cuts = casters.map(({ piece, index, crop, pixel, width, height, x, y }) => {
-      for (let j = 0; j < width * height; j++)
-        crop.data[4 * j + 3] = owner[pixel(j)] === index + 1 ? 255 : 0;
+    }
+    const cuts = Array.from(owner, ([caster, samples]) => {
+      let x = w,
+        y = h,
+        right = 0,
+        bottom = 0;
+      for (const p of samples) {
+        const u = p % w,
+          v = Math.floor(p / w);
+        x = Math.min(x, u);
+        y = Math.min(y, v);
+        right = Math.max(right, u);
+        bottom = Math.max(bottom, v);
+      }
+      const width = right - x + 1,
+        height = bottom - y + 1;
       const cut = buffer(width, height);
-      cut.putImageData(crop, 0, 0);
-      return { piece, x, y, image: cut.canvas };
+      const mask = cut.getImageData(0, 0, width, height);
+      mask.data.fill(0);
+      for (const p of samples)
+        mask.data[4 * ((Math.floor(p / w) - y) * width + (p % w) - x) + 3] = 255;
+      cut.putImageData(mask, 0, 0);
+      return { caster, x, y, image: cut.canvas };
     });
     const filtered = buffer();
     function receiverShade(x: number, y: number) {
       if (!sun) return shade.canvas;
       let copied = false;
       for (const cut of cuts) {
-        const { piece } = cut;
-        const along =
-          Math.abs(sun.y) >= 0.025
-            ? (y - piece.groundY) * sun.y
-            : (x - piece.x - images[piece.file]!.width / 2) * sun.x;
+        const { caster } = cut;
+        const along = (x - caster.x) * sun.x + (y - caster.base) * sun.y;
         if (along >= 0) continue;
         if (!copied) blend(filtered, "copy", shade.canvas, 0, 0);
         copied = true;
@@ -180,8 +253,7 @@ function player() {
       ctx.drawImage(image, ...args);
       ctx.restore();
     }
-    // Leave space above the head and below the foot line for moving limbs.
-    const foot = (image: Picture) => Math.round(image.height * 0.9);
+    const foot = (image: Picture) => image.height / 2;
     function project(image: Canvas, x: number, y: number, height: number) {
       cast.save();
       cast.translate(x, y);
@@ -216,15 +288,15 @@ function player() {
       cast.clearRect(0, 0, w, h);
       slots.length = figures.length;
       const actors = figures
-        .map(({ x, y, height, draw }, i) => {
+        .map(({ x, y, height, radius = 2, draw }, i) => {
           const scale = size(y, height);
           // Anchor at the foot, independent of the viewport. Grow a slot only
           // when its silhouette no longer fits, including a margin for motion.
-          const radius = Math.max(1, Math.ceil(scale));
-          const art = (slots[i] ??= buffer(2 * radius, Math.ceil(radius * 1.25)));
-          if (art.canvas.width < 2 * radius) {
-            art.canvas.width = 2 * Math.ceil(radius * 1.25);
-            art.canvas.height = Math.ceil(art.canvas.width * 0.625);
+          const side = 2 * Math.max(1, Math.ceil(scale * radius));
+          const art = (slots[i] ??= buffer(side, side));
+          if (art.canvas.width < side) {
+            art.canvas.width = 2 * Math.ceil(side * 0.625);
+            art.canvas.height = art.canvas.width;
           }
           const image = art.canvas;
           art.clearRect(0, 0, image.width, image.height);
@@ -302,5 +374,5 @@ function player() {
 }
 
 export function layerPlayerSource() {
-  return `export const {loadScene,createScene} = (${player.toString()})();\n`;
+  return `export const {loadScene,createScene} = (${player.toString()})(${baseLine.toString()});\n`;
 }
