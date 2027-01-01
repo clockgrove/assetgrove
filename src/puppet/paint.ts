@@ -1,0 +1,242 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { InputError } from "../errors.ts";
+import { decodeImage, encodePng, type Raster } from "../image/raster.ts";
+import { crop } from "../image/region.ts";
+import { flipHorizontal } from "../image/resample.ts";
+import { partReference, sha256 } from "../request.ts";
+import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
+import { hasTransparency } from "../sheet/slice.ts";
+import { combine, numbered, shapes } from "./cut.ts";
+import { reading, labelPrompt } from "./prompts.ts";
+
+export function image(raster: Raster, path: string) {
+  return partReference({ role: path, path: path + ".png", bytes: encodePng(raster) }, {});
+}
+export type Vision = <T>(
+  prompt: string,
+  images: ReturnType<typeof image>[],
+  schema: z.ZodType<T>,
+  kind: "short" | "joints" | "correction",
+  replayRejected?: boolean,
+) => Promise<T>;
+export type Paint = (prompt: string, images: ReturnType<typeof image>[]) => Promise<Uint8Array>;
+
+export const writingEdit =
+  "Restore only the writing and digits on this mirrored picture to their readable form in the original script. Leave every other pixel unchanged.";
+export const paintPrompt = `Paint just the listed parts of one cut-out puppet of the figure in picture 1 on a fully transparent background.
+Leave wide gaps between parts.
+Copy the figure's build, colours, clothes, line, light and way of painting.
+Use one scale so the pieces together give the figure back.
+Hang each limb straight down.
+Give each joint a full round end as wide as the limb there and slightly longer than what shows.
+Thin the top softly where a limb runs into the body without an edge.
+Complete what other parts hide.
+Give alternatives the same joint ends.`;
+export const checkPrompt = reading(
+  "Classify each numbered cut-out of one figure from its picture alone.",
+  `One camera films the figure from its side.
+Read each part as that camera sees it.
+Ignore the board's number above each cut-out.`,
+);
+const classification = z.strictObject({
+  number: z.number().int().positive().describe("Printed cut-out number."),
+  what: z.string().trim().min(1).describe("What it shows in a few words."),
+  points: z.enum(["left", "right", "none"]).describe("Edge its front points to, none if no front."),
+  pair: z
+    .boolean()
+    .describe("A body has two of these, a left and a right. False for single parts and objects."),
+  shows: z.string().describe("For a pair, what in the paint shows which of the two this is."),
+  side: z
+    .enum(["left", "right", "unsure", "none"])
+    .describe(
+      "Body's own left or right, unsure if the paint gives no evidence, none for a non-pair.",
+    ),
+  writing: z
+    .enum(["right", "mirrored", "absent"])
+    .describe("Writing or digits in any script, reading correctly, mirrored or absent."),
+});
+const fraction = z.number().min(0).max(1);
+export const box = z
+  .strictObject({ left: fraction, top: fraction, right: fraction, bottom: fraction })
+  .describe(
+    "Bounding edges on the approved picture as fractions from top left, including visible detail.",
+  )
+  .refine((b) => b.left < b.right && b.top < b.bottom);
+export type Picture = {
+  id: string;
+  part: string;
+  value: string;
+  side: "near" | "far" | "single";
+  box: z.output<typeof box>;
+};
+
+function board(side: Raster, pictures: Picture[]) {
+  return image(
+    numbered(
+      pictures.map(({ box: b }) => {
+        const x = Math.floor(b.left * side.width),
+          y = Math.floor(b.top * side.height);
+        return crop(side, {
+          x,
+          y,
+          width: Math.ceil(b.right * side.width) - x,
+          height: Math.ceil(b.bottom * side.height) - y,
+        });
+      }),
+    ),
+    "details",
+  );
+}
+
+export async function paintParts(
+  pictures: Picture[],
+  side: Raster,
+  approved: ReturnType<typeof image>,
+  dir: string,
+  vision: Vision,
+  paint: Paint,
+  nativeAlpha: boolean,
+  parts: Record<string, Raster>,
+  hashes: Record<string, string>,
+  warnings: string[],
+  reviewNotes: string[],
+  forecastRepairs: (count: number) => void,
+) {
+  const key = nativeAlpha ? undefined : liftKey(side);
+  const background = key
+    ? paintPrompt.replace(
+        "fully transparent background",
+        "solid flat " + key.colour + " background",
+      )
+    : paintPrompt;
+  function painter(list: Picture[], details: Picture[]) {
+    const refs = [approved];
+    const lines = [background];
+    if (details.length) {
+      refs.push(board(side, details));
+      lines.push(
+        "Copy the enlarged details in picture 2 exactly into these pictures in order: " +
+          details.map((p) => p.id).join(", "),
+      );
+    }
+    lines.push(...list.map((p, i) => `${i + 1}. ${p.part} / ${p.id}: ${p.value}`));
+    return async (file: string, faults: string[] = []) => {
+      const bytes = await paint(
+        [...lines, ...faults.map((f) => "Correct this fault: " + f)].join("\n"),
+        refs,
+      );
+      await writeFile(join(dir, file + ".png"), bytes);
+      const sheet = decodeImage(bytes);
+      for (let i = 3; i < sheet.data.length; i += 4) sheet.data[i] = settledAlpha(sheet.data[i]!);
+      if (key && !hasTransparency({ ...sheet })) despill(sheet, key);
+      return sheet;
+    };
+  }
+  const sheetPaint = painter(
+    pictures,
+    pictures.filter((p) => p.side === "far"),
+  );
+  const labels = z.strictObject({
+    labels: z.array(
+      z.strictObject({
+        name: z.string().describe("Requested picture ID"),
+        value: z.array(z.number().int()).describe("Shape numbers making up that picture"),
+      }),
+    ),
+    faults: z.array(z.string()).describe("Sheet layout failures only."),
+    warnings: z.array(z.string()).describe("Appearance concerns for review."),
+  });
+  const ids = pictures.map((p) => p.id);
+  let faults: string[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const sheet = await sheetPaint("sheet-" + attempt, faults);
+    const cuts = shapes(sheet);
+    const answer = await vision(
+      reading(
+        "Match numbered shapes to requested pictures.",
+        labelPrompt,
+        pictures.map(({ id, part, value }) => ({ id, part, value })),
+      ),
+      [approved, image(numbered(cuts.map((c) => c.image)), "shapes")],
+      labels,
+      "short",
+    );
+    warnings.push(...answer.warnings);
+    faults = answer.faults;
+    if (!hasTransparency(sheet)) faults.push("Separate all pictures from the background");
+    const used = new Set<number>();
+    const groups = new Map<string, number[]>();
+    for (const { name, value } of answer.labels) {
+      if (!ids.includes(name) || groups.has(name)) faults.push("Extra picture " + name);
+      groups.set(name, value);
+      for (const i of value) {
+        if (i < 1 || i > cuts.length || used.has(i))
+          faults.push("Joined or invalid shape " + i + " for " + name);
+        used.add(i);
+      }
+    }
+    for (const id of ids) if (!groups.get(id)?.length) faults.push("Missing " + id);
+    cuts.forEach((_, i) => {
+      if (!used.has(i + 1)) faults.push("Extra shape " + (i + 1));
+    });
+    if (faults.length) {
+      if (attempt === 2)
+        throw new InputError("Puppet sheet failed twice in " + dir + ": " + faults.join(", "));
+      warnings.push("Repaint: " + faults.join(", "));
+      continue;
+    }
+    reviewNotes.push(...answer.warnings);
+    for (const id of ids) parts[id] = combine(groups.get(id)!.map((i) => cuts[i - 1]!));
+    break;
+  }
+  async function check(list: Picture[], replacement = false) {
+    const schema = z
+      .strictObject({ readings: z.array(classification).length(list.length) })
+      .refine(
+        ({ readings }) =>
+          readings.every((r) => r.number <= list.length) &&
+          new Set(readings.map((r) => r.number)).size === list.length,
+      );
+    const { readings } = await vision(
+      checkPrompt,
+      [image(numbered(list.map((p) => parts[p.id]!)), "cutouts")],
+      schema,
+      "short",
+    );
+    return readings
+      .sort((a, b) => a.number - b.number)
+      .map((r, i) => {
+        const p = list[i]!;
+        const faults = [];
+        if (r.writing === "mirrored") faults.push("mirrored writing");
+        if ((p.side === "far" && r.side === "right") || (p.side === "near" && r.side === "left"))
+          faults.push("wrong side " + r.side);
+        if (r.points === "left") {
+          if (!replacement && !faults.length && r.writing === "absent")
+            parts[p.id] = flipHorizontal(parts[p.id]!);
+          else faults.push("points left");
+        }
+        return faults;
+      });
+  }
+  const wrong = await check(pictures);
+  forecastRepairs(wrong.filter((faults) => faults.length).length);
+  for (const [i, p] of pictures.entries()) {
+    if (wrong[i]!.length) {
+      warnings.push("Repaint " + p.id + ": " + wrong[i]!.join(", "));
+      const sheet = await painter([p], [p])("repair-" + (i + 1));
+      const cuts = shapes(sheet);
+      if (!cuts.length || !hasTransparency(sheet))
+        throw new InputError("Invalid replacement for " + p.id + ": " + wrong[i]!.join(", "));
+      parts[p.id] = combine(cuts);
+      const [remaining] = await check([p], true);
+      if (remaining!.length)
+        throw new InputError(
+          "Puppet part " + p.part + " / " + p.id + " failed twice: " + remaining!.join(", "),
+        );
+    }
+    hashes[p.id] = sha256(encodePng(parts[p.id]!));
+  }
+}

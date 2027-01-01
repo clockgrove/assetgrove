@@ -1437,6 +1437,7 @@ export class Caller {
     prompt: string,
     images: LoadedReference[],
     options?: {
+      captionImages?: boolean;
       json?: true;
       responseSchema?: Record<string, unknown>;
       reading?: "short" | "correction" | "joints";
@@ -1474,6 +1475,7 @@ export class Caller {
       ...(options?.responseSchema && { responseSchema: options.responseSchema }),
     };
     const parameters = {
+      ...(options?.captionImages && { captionImages: true }),
       ...response,
       ...(providerOptions !== undefined && { providerOptions }),
       ...(maxOutputTokens !== undefined && { maxOutputTokens }),
@@ -1490,7 +1492,11 @@ export class Caller {
         visionRequest({
           model: r.model,
           prompt,
-          images: sent.map(bytesOf),
+          images: sent.map((ref, i) =>
+            options?.captionImages
+              ? { ...bytesOf(ref), caption: `<picture number="${i + 1}">${ref.role}</picture>` }
+              : bytesOf(ref),
+          ),
           providerOptions,
           json: options?.json || options?.responseSchema ? true : undefined,
           ...response,

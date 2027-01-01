@@ -57,7 +57,10 @@ export function userMessage(prompt: string, images: VisionRequest["images"]) {
       role: "user" as const,
       content: [
         { type: "text" as const, text: prompt },
-        ...images.map((i) => ({ type: "file" as const, data: i.bytes, mediaType: i.mediaType })),
+        ...images.flatMap((i) => [
+          ...(i.caption ? [{ type: "text" as const, text: i.caption }] : []),
+          { type: "file" as const, data: i.bytes, mediaType: i.mediaType },
+        ]),
       ],
     },
   ];
