@@ -1,4 +1,6 @@
 import { borderColour } from "./animation/video-cycle.ts";
+import { maskInside } from "./regions.ts";
+import { sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import type { Box, Size } from "./types.ts";
 
@@ -12,11 +14,20 @@ export function touchedSides(
   crop: Box = { x: 0, y: 0, width: image.width, height: image.height },
   frame: Size = image,
   foreground = (offset: number) => (image.data[offset + 3] ?? 0) >= 128,
+  region?: Raster,
 ): string[] {
   const { width, height } = image;
+  const mask = region && sizedTo(region, image);
   const sides = [];
   function touches(start: number, step: number, count: number) {
-    for (let i = 0; i < count; i++) if (foreground((start + i * step) * 4)) return true;
+    for (let i = 0; i < count; i++) {
+      const pixel = start + i * step;
+      if (
+        foreground(pixel * 4) &&
+        (!mask || maskInside(mask, pixel % width, Math.floor(pixel / width)))
+      )
+        return true;
+    }
     return false;
   }
   if (crop.x === 0 && touches(0, width, height)) sides.push("left");
@@ -28,7 +39,7 @@ export function touchedSides(
 }
 
 /** Inspect only the border, using the sheet slicer’s colour distance on opaque pictures. */
-export function opaqueSides(frame: Raster, tolerance = 40) {
+export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster) {
   const [r, g, b] = borderColour(frame);
   const { data } = frame;
   return touchedSides(
@@ -36,5 +47,6 @@ export function opaqueSides(frame: Raster, tolerance = 40) {
     undefined,
     undefined,
     (i) => (data[i]! - r) ** 2 + (data[i + 1]! - g) ** 2 + (data[i + 2]! - b) ** 2 > tolerance ** 2,
+    region,
   );
 }

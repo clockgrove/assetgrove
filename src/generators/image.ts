@@ -352,13 +352,13 @@ export function stillFitNeedsPalette(profile: TargetProfile): boolean {
 }
 
 /** Inspect the returned pixels before a regrid, crop or fit can move the edge. */
-export function figureEdges(spec: AssetSpec, frames: Raster[]): Reason[] {
+export function figureEdges(spec: AssetSpec, frames: Raster[], region?: Raster): Reason[] {
   if (spec.composition !== undefined || fullFrameOf(spec) !== undefined) return [];
   const reasons: Reason[] = [];
   for (const [index, frame] of frames.entries()) {
     const sides = isCutOut(frame)
-      ? touchedSides(frame)
-      : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE);
+      ? touchedSides(frame, undefined, undefined, undefined, region)
+      : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
     if (sides.length)
       reasons.push({
         check: "figure-edge",

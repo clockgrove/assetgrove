@@ -1300,21 +1300,18 @@ version is appended with answers naming the requests. The run that made the asse
                 reason: `the edit came back ${from.width}x${from.height} and was fitted to the ${fit.width}x${fit.height} frame as a still is`,
                 source: "deterministic",
               });
-            } else if (
-              subjectEdit ||
-              (source.spec.kind === stillGenerator.kind && isCutOut(decoded))
-            ) {
-              fitReasons.push(...figureEdges(source.spec, [decoded]));
             }
             let styleStep: TransformStep | undefined;
             // Keep the raw backdrop for matte detection. Restore outside pixels after styling
             // so even an earlier hand edit there survives byte for byte.
-            if (region && (prepared.editStyle || sameShape(original, decoded))) {
-              decoded = compositeMasked(original, decoded, region);
+            const appliedRegion =
+              region && (prepared.editStyle || sameShape(original, decoded)) ? region : undefined;
+            if (appliedRegion) {
+              decoded = compositeMasked(original, decoded, appliedRegion);
               if (!fitted && prepared.editStyle) {
                 const styled = styleEdit(decoded, prepared.editStyle);
                 styleStep = styled.step;
-                decoded = spliceMasked(original, styled.raster, region);
+                decoded = spliceMasked(original, styled.raster, appliedRegion);
               }
               image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
               // The staged bounds are the composite's own visible figure, not the fitted raster's
@@ -1327,6 +1324,14 @@ version is appended with answers naming the requests. The run that made the asse
                     1,
                     alphaThreshold(source.profile.style),
                   ) ?? fitted.bounds;
+            }
+            // Only the masked pixels of an in-place edit come from the model.
+            // The fitted path already checked the whole source before cropping.
+            if (
+              !fitted &&
+              (subjectEdit || (source.spec.kind === stillGenerator.kind && isCutOut(decoded)))
+            ) {
+              fitReasons.push(...figureEdges(source.spec, [decoded], appliedRegion));
             }
             step = "edit QA";
             checkReasons = fitReasons;
