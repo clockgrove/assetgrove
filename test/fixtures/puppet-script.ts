@@ -1,3 +1,4 @@
+import { liftKey } from "../../src/sheet/key.ts";
 import assert from "node:assert/strict";
 import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
 import type { DecisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
@@ -28,11 +29,29 @@ export function drawing(animal = false, key = "approved") {
   }
   return encodePng(image);
 }
-export function reply({ prompt, references }: ImageRequest, animal = false) {
+export function reply({ prompt, references, model }: ImageRequest, animal = false) {
   assert.equal(references.length, 1);
   const side = decodePng(references[0]!.bytes);
   assert.equal(side.width, animal ? 1536 : 1024);
   assert.equal(side.height, animal ? 1024 : 1536);
+  if (side.data[3] === 255) {
+    const ground = liftKey(decodePng(drawing(animal))).rgb;
+    assert.deepEqual([...side.data.slice(0, 4)], [...ground, 255]);
+    const body = animal || side.data[4 * (450 * side.width + 350)] === 120;
+    const paint = decodePng(drawing(animal, body ? "body" : "arm"));
+    const pixel = 4 * (600 * side.width + 500);
+    assert.ok([120, 121].includes(side.data[pixel]!));
+    paint.data[pixel] = side.data[pixel]! + 1;
+    const image =
+      model === "empty"
+        ? createRaster(1024, 1536)
+        : model === "ratio"
+          ? createRaster(40, 40)
+          : model === "moved"
+            ? decodePng(drawing(false, "held"))
+            : paint;
+    return { images: [{ mediaType: "image/png", bytes: encodePng(image) }] };
+  }
   // The nose must now be on the right regardless of the anchor label.
   assert.equal(side.data[4 * (200 * side.width + (animal ? 1400 : 660)) + 3], 255);
   const key = prompt.match(/Lift (body|arm|group|open|held)/)?.[1];
@@ -59,10 +78,20 @@ export default {
       reference.data[4 * (200 * reference.width + (reference.width === 1536 ? 1400 : 660)) + 3],
       255,
     );
+    const part = decodePng(images[0]!.bytes);
+    const red = part.data[4 * (600 * part.width + 500)]!;
+    const fault =
+      model === "dirty"
+        ? /Inspect (arm|mark)\./.test(prompt)
+        : model === "arm"
+          ? prompt.startsWith("Inspect arm.") && red < 122
+          : model === "mark" || model === "stumps"
+            ? prompt.startsWith("Inspect " + model + ".") && red === 120
+            : false;
     return {
       answer: {
         type: "boolean" as const,
-        probability: model === "dirty" && /Inspect (arm|mark)\./.test(prompt) ? 1 : 0,
+        probability: fault ? 0.5 : 0,
       },
     };
   },

@@ -1,4 +1,4 @@
-import { createRaster, opaqueBox, type Raster } from "../image/raster.ts";
+import { createRaster, decodeImage, opaqueBox, type Raster } from "../image/raster.ts";
 import { crop } from "../image/region.ts";
 import { resampleTo, flipHorizontal } from "../image/resample.ts";
 import type { Box } from "../types.ts";
@@ -99,6 +99,42 @@ export function isolated(
 ): Raster {
   return align(extract(edit, side, style, animal, key, background), side);
 }
+export function correctedPaint(
+  bytes: Uint8Array,
+  before: Raster,
+  style: ResolvedStyle,
+  animal: boolean,
+  part: string,
+  background: ReturnType<typeof liftKey>,
+) {
+  let edit: Raster;
+  try {
+    edit = decodeImage(bytes);
+  } catch {
+    return;
+  }
+  let after: Raster;
+  try {
+    after = isolated(edit, before, style, animal, part, background);
+  } catch (error) {
+    if (error instanceof LiftError) return;
+    throw error;
+  }
+  // A removal can lose a second limb but should add little outside the old silhouette.
+  let original = 0,
+    corrected = 0,
+    shared = 0;
+  for (let i = 3; i < before.data.length; i += 4) {
+    const was = before.data[i]! >= 128;
+    if (was) original++;
+    if (after.data[i]! >= 128) {
+      corrected++;
+      if (was) shared++;
+    }
+  }
+  if (shared && shared >= original * 0.4 && shared >= corrected * 0.8) return after;
+}
+
 export function lift(
   side: Raster,
   edits: Partial<Record<PaintKey, Raster>>,

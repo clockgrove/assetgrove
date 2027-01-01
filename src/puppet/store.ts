@@ -15,7 +15,7 @@ import { callsSha256 } from "../library/canonical.ts";
 import { requireLicensable } from "../license.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
-import type { Inspect } from "./stage.ts";
+import type { Finding, Inspect } from "./stage.ts";
 import { names, type Lifted } from "./cut.ts";
 import { faultLabels } from "./labels.ts";
 import { checks, measure, soleProfile } from "./measure.ts";
@@ -28,6 +28,7 @@ interface Puppet {
   rig: Rig;
   warnings: string[];
   repaint: Inspect[];
+  findings?: Finding[];
   round: number;
   family: string;
   paintHashes: Record<string, string>;
@@ -39,6 +40,7 @@ interface Puppet {
     side: string;
     editHashes: Record<string, string>;
     answers: unknown[];
+    corrections?: { round: number; part: Inspect; prompt: string; sha256: string; used: boolean }[];
   };
   held: boolean;
 }
@@ -83,8 +85,8 @@ async function save(dir: string, state: Puppet, parts: Parts<Raster>, side: Rast
 
 const paints = ["head", "arm", "thigh", "tail", "body", "held", "open"] as const;
 
-// Only consider finished earlier rounds of this exact request. Keep the unmodified
-// lifts so another colour pass or a new joint reading never compounds a correction.
+// Only consider finished earlier rounds of this exact request. Keep the latest raw
+// paint so another colour pass or a new joint reading never compounds a correction.
 export async function reusePaint(root: string, family: string, round: number) {
   if (round <= 1 || !existsSync(root)) return;
   let previous: { state: Puppet; dir: string } | undefined;

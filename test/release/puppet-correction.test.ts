@@ -1,0 +1,138 @@
+import "../fixtures/command-directory.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { decodePng, encodePng } from "../../src/image/raster.ts";
+import { sha256 } from "../../src/request.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { approve, writeSettings, ledgerPath } from "../fixtures/env.ts";
+import { drawing } from "../fixtures/puppet-script.ts";
+import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+
+async function setup(model: string, edit = "paint") {
+  const animal = model === "stumps";
+  const w = await syntheticWorld();
+  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(animal));
+  const bible = await syntheticBibleMd(w, (b) => {
+    b.identities.fern = {
+      approved: true,
+      version: "1",
+      turnaround: "refs/fern-turnaround.png",
+      references: ["refs/fern-sheet.png"],
+      signatureFeatures: ["scarf"],
+      proportions: "two heads tall",
+      palette: ["#c86432"],
+    };
+    b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
+  });
+  const profile = join(w.dir, "profile.json");
+  await writeFile(profile, JSON.stringify(w.profile));
+  const script = fileURLToPath(
+    new URL(
+      animal ? "../fixtures/animal-script.ts" : "../fixtures/puppet-script.ts",
+      import.meta.url,
+    ),
+  );
+  approve(script);
+  writeSettings({
+    routes: {
+      "puppet-clean": { provider: "scripted", model, estimatedCostUsd: 0.01 },
+      edit: { provider: "scripted", model: edit, estimatedCostUsd: 0.1 },
+    },
+  });
+  return async (...extra: string[]) => {
+    const result = await cli([
+      "puppet",
+      "--subject",
+      "fern",
+      "--bible",
+      bible,
+      "--profile",
+      profile,
+      "--runs",
+      w.runsDir,
+      "--provider-script",
+      script,
+      ...(animal ? ["--quadruped"] : []),
+      ...extra,
+      "--json",
+    ]);
+    assert.equal(result.code, 0, result.stderr + result.stdout.slice(0, 450));
+    const fields = JSON.parse(result.stdout);
+    if (fields.plan) return fields;
+    return {
+      ...fields,
+      state: JSON.parse(await readFile(join(fields.runDir, "puppet.json"), "utf8")),
+    };
+  };
+}
+
+test("selective round continues a still faulty correction from its latest paint", async () => {
+  const run = await setup("arm");
+  const first = await run();
+  assert.deepEqual(first.state.repaint, ["arm"]);
+  assert.equal(first.state.provenance.corrections.length, 1);
+  const next = await run("--round", "2");
+  assert.deepEqual(next.state.repaint, []);
+  const paint = decodePng(await readFile(join(next.runDir, "lift-arm.png")));
+  assert.equal(paint.data[4 * (600 * 1024 + 500)], 122);
+  assert.equal(next.state.paintHashes.body, first.state.paintHashes.body);
+  assert.deepEqual(
+    next.state.provenance.corrections.map((c: { part: string }) => c.part),
+    ["arm", "arm"],
+  );
+});
+
+test("a corrected body mark clears the warning", async () => {
+  const run = await setup("mark");
+  const { state, warnings } = await run();
+  assert.equal(state.bodyMark, false);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(state.repaint, []);
+  assert.equal(state.provenance.corrections[0].part, "body");
+});
+
+test("stumps trigger one recorded body edit and three rechecks before free replay", async () => {
+  const run = await setup("stumps");
+  const { state, runDir } = await run();
+  assert.deepEqual(state.findings, []);
+  assert.equal(state.provenance.calls.length, 17);
+  const [correction] = state.provenance.corrections;
+  const expected = decodePng(drawing(true, "body"));
+  expected.data[4 * (600 * 1536 + 500)] = 121;
+  assert.equal(correction.sha256, sha256(encodePng(expected)));
+  assert.equal(correction.part, "body");
+  assert.ok(correction.prompt.length > 0 && state.provenance.prompt.includes(correction.prompt));
+  const ledger = await readFile(ledgerPath, "utf8");
+  assert.equal((await run()).runDir, runDir);
+  assert.equal(await readFile(ledgerPath, "utf8"), ledger);
+});
+
+test("unusable replies leave the faulty paint in the puppet", async () => {
+  for (const edit of ["ratio", "empty", "moved"]) {
+    const run = await setup("arm", edit);
+    const { state } = await run();
+    assert.deepEqual(state.repaint, ["arm"]);
+    assert.equal(state.provenance.corrections[0].used, false);
+    assert.equal(state.paintHashes.arm, sha256(drawing(false, "arm")));
+  }
+});
+
+test("optional calls are priced and skipped under a tight cap", async () => {
+  const run = await setup("arm");
+  const { plan, forecastUsd, jobs } = await run("--dry-run");
+  const optional = plan.perCall.filter((c: { optional?: boolean }) => c.optional);
+  assert.equal(optional.length, 9);
+  assert.equal(jobs.filter((j: { optional?: boolean }) => j.optional).length, 9);
+  const mandatory = plan.perCall
+    .filter((c: { optional?: boolean }) => !c.optional)
+    .reduce((sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd, 0);
+  assert.ok(Math.abs(forecastUsd - mandatory - 0.45) < 1e-9);
+  const stage = await run("--cap", String(mandatory));
+  assert.ok(stage.spentUsd <= mandatory + 1e-9);
+  assert.equal(stage.warnings.length, 2);
+  assert.deepEqual(stage.state.repaint, ["arm"]);
+  assert.deepEqual(stage.state.provenance.corrections, []);
+});

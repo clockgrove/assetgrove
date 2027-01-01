@@ -64,7 +64,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   useHeadless();
   const stage = await run(...command);
   const state = JSON.parse(await readFile(join(stage.runDir, "puppet.json"), "utf8"));
-  assert.equal(state.provenance.calls.length, 12);
+  assert.equal(state.provenance.calls.length, 13);
   assert.equal(state.provenance.answers.length, 2);
   assert.equal(stage.rig.joints.tail.x, 360);
   assert.equal(stage.rig.pins.arm.bottom.y, 730);
@@ -90,7 +90,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
     .filter(
       (row) => row.includes('"reserve"') && /:(edit|puppet-clean|puppet-pins-[ab]):/.test(row),
     );
-  assert.equal(reserves.length, 12);
+  assert.equal(reserves.length, 13);
   const estimate = result.plan.perCall.find(
     (c: { operation: string }) => c.operation === "edit",
   ).estimatedCostUsd;

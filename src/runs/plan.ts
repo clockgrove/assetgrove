@@ -36,6 +36,8 @@ import { runDirOf } from "./dir.ts";
 /** One kind of call a request makes: `count` calls on a route, each estimated at `estimatedCostUsd`. */
 export interface PlanJob {
   purpose?: string;
+  /** May be skipped to leave room for mandatory calls under the run cap. */
+  optional?: boolean;
   useLimits?: Route["useLimits"];
   operation: string;
   /** The settings id of the provider that serves the route; empty when the route names none. */
@@ -255,6 +257,7 @@ export function mergeJobs(jobs: readonly PlanJob[]): PlanJob[] {
       (m) =>
         m.operation === job.operation &&
         m.purpose === job.purpose &&
+        m.optional === job.optional &&
         m.provider === job.provider &&
         m.model === job.model &&
         m.estimatedCostUsd === job.estimatedCostUsd &&
@@ -573,7 +576,11 @@ export async function buildWorkPlan(
     await checkAccounts(parts.providers, policyJobs);
     for (const group of parts.accountGroups) await checkAccounts(group.providers, group.jobs);
   } else await checkAccounts(parts.providers, jobs);
-  const forecastUsd = forecastOf(jobs);
+  const total = forecastOf(jobs);
+  const forecastUsd =
+    total > parts.capUsd && jobs.some((j) => j.optional)
+      ? Math.max(parts.capUsd, forecastOf(jobs.filter((j) => !j.optional)))
+      : total;
   const digest = requestDigest({
     command: spec.name,
     round,

@@ -15,12 +15,12 @@ export const MASKED_EDIT_MATTE: readonly [number, number, number] = [255, 255, 2
 const BACKDROP_TOLERANCE = 40;
 
 /** `image` composited over the matte, every pixel opaque: the base a model that needs one is sent. */
-export function flattenOnMatte(image: Raster): Raster {
+export function flattenOnMatte(image: Raster, matte = MASKED_EDIT_MATTE): Raster {
   const out = createRaster(image.width, image.height);
   for (let i = 0; i < image.data.length; i += 4) {
     const a = (image.data[i + 3] ?? 0) / 255;
     for (let c = 0; c < 3; c++)
-      out.data[i + c] = Math.round((image.data[i + c] ?? 0) * a + MASKED_EDIT_MATTE[c]! * (1 - a));
+      out.data[i + c] = Math.round((image.data[i + c] ?? 0) * a + matte[c]! * (1 - a));
     out.data[i + 3] = 255;
   }
   return out;

@@ -189,13 +189,20 @@ test("puppet quotes every edit and decision, stages over MCP and gates browser p
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "edit")
       .map((c: { purpose: string }) => c.purpose),
-    ["body", "arm", "head and near leg", "open mouth", "held object"],
+    [
+      "body",
+      "arm",
+      "head and near leg",
+      "open mouth",
+      "held object",
+      ...["body", "head", "arm", "thigh"].map((part) => "possible correction of " + part),
+    ],
   );
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-clean")
       .map((c: { model: string }) => c.model),
-    Array(6).fill("google/gemini-decision-2"),
+    Array(11).fill("google/gemini-decision-2"),
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -332,7 +339,7 @@ test("a dirty lift requires confirmation and only its edit is paid again", async
     forecast.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-clean")
       .map((c: { purpose: string }) => c.purpose),
-    ["arm"],
+    ["possible recheck of arm"],
   );
   assert.equal((await run(...next)).warnings.length, 2);
 });

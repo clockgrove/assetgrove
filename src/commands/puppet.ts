@@ -7,6 +7,8 @@ import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
+import { flattenOnMatte } from "../image/masked-edit.ts";
+import { collectOutputMismatches } from "../image-output.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -19,13 +21,14 @@ import {
   facing,
   consensus,
   type Inspect,
-  type EditKey,
+  correctionPrompt,
+  type Finding,
   pinImage,
   pinPrompt,
   readPins,
   validPins,
 } from "../puppet/stage.ts";
-import { frame, lift, finish, isolated, liftKey } from "../puppet/cut.ts";
+import { frame, lift, finish, correctedPaint, liftKey, type PaintKey } from "../puppet/cut.ts";
 import { currentPuppet, stagePuppet, reusePaint, readPaint } from "../puppet/store.ts";
 import { loadReference, sha256 } from "../request.ts";
 import { PUPPET_READERS, imageCallEstimateUsd, visionForecastUsd } from "../routes.ts";
@@ -34,6 +37,8 @@ import {
   DRY_RUN_PROPERTY,
   DEFAULT_RUNS,
   jobOf,
+  forecastOf,
+  type PlanJob,
   paidBy,
   ROUND_PROPERTY,
   RUNS_PROPERTY,
@@ -118,8 +123,8 @@ async function prepare(args: Args, ctx: RunContext) {
   const inspect: Inspect[] =
     prior?.state.repaint ??
     (animal ? ["body", "head", "arm", "thigh", "tail"] : ["body", "head", "arm", "thigh"]);
-  const keys: EditKey[] = prior
-    ? inspect
+  const keys: PaintKey[] = prior
+    ? []
     : animal
       ? ["body", "group", "open"]
       : ["body", "arm", "group", "open"];
@@ -128,9 +133,22 @@ async function prepare(args: Args, ctx: RunContext) {
   const background = liftKey(approved);
   const prompts = keys.map((k) => liftPrompt(k, animal, background.colour, args.held));
   const questions = inspect.map((k) => inspection(k, animal));
-  if (inspect.includes("body")) questions.push(inspection("mark", animal));
+  if (inspect.includes("body")) {
+    questions.push(inspection("mark", animal));
+    if (animal) questions.push(inspection("stumps", animal));
+  }
+  const checksFor = (part: Inspect) => questions.filter((q) => q.part === part);
+  const previousFindings: Finding[] = prior?.state.findings ?? [
+    ...(prior?.state.repaint ?? []),
+    ...(prior?.state.bodyMark ? ["mark" as const] : []),
+  ];
+  const correct = (part: Inspect, findings?: Finding[]) =>
+    correctionPrompt(
+      checksFor(part).filter((q) => !findings || findings.includes(q.finding)),
+      background.colour,
+    );
   const editCost = imageCallEstimateUsd(edit, 1);
-  const jobs = [
+  const jobs: PlanJob[] = [
     ...(prior ? [] : [{ ...jobOf("puppet-clean", clean), purpose: "facing" }]),
     ...keys.map((key) => ({
       ...jobOf("edit", edit),
@@ -146,10 +164,25 @@ async function prepare(args: Args, ctx: RunContext) {
               : key,
       estimatedCostUsd: editCost,
     })),
-    ...questions.map(({ part }, i) => ({
-      ...jobOf("puppet-clean", clean),
-      purpose: i === inspect.length ? "body mark warning" : part,
-    })),
+    ...(prior
+      ? []
+      : questions.map(({ finding }) => ({
+          ...jobOf("puppet-clean", clean),
+          purpose: finding,
+        }))),
+    ...inspect.flatMap((part) => [
+      {
+        ...jobOf("edit", edit),
+        estimatedCostUsd: editCost,
+        purpose: `possible correction of ${part}`,
+        optional: true,
+      },
+      ...checksFor(part).map(({ finding }) => ({
+        ...jobOf("puppet-clean", clean),
+        purpose: `possible recheck of ${finding}`,
+        optional: true,
+      })),
+    ]),
     ...readers,
   ];
   const work = await buildWorkPlan(puppetCommand, args, {
@@ -160,6 +193,7 @@ async function prepare(args: Args, ctx: RunContext) {
     promptText: [
       ...(prior ? [] : [facing.instructions]),
       ...prompts,
+      ...inspect.map((part) => correct(part, prior ? previousFindings : undefined)),
       ...questions.flatMap((q) => [q.prompt, q.question.instructions]),
       question,
     ],
@@ -180,6 +214,10 @@ async function prepare(args: Args, ctx: RunContext) {
     approved,
     background,
     editCost,
+    previousFindings,
+    correct,
+    checksFor,
+    checkCost: clean.estimatedCostUsd,
     animal,
     keys,
     inspect,
@@ -211,7 +249,7 @@ export const puppetCommand = defineCommand<Args>({
   tool: "puppet",
   summary: "stage a jointed side-view puppet from a picked turnaround",
   details:
-    "Lift parts from the approved picture, inspect them and ask two vision models for pins. Inspect review.png before pick. Use puppet-edit to adjust the rig locally.",
+    "Lift parts from the approved picture and correct each faulty part once if the cap allows. A further --round corrects only remaining repaint faults from the latest paint. Two vision models read the pins. Inspect review.png before pick. Use puppet-edit to adjust the rig locally.",
   input: {
     type: "object",
     properties: {
@@ -249,6 +287,10 @@ export const puppetCommand = defineCommand<Args>({
       approved,
       background,
       editCost,
+      previousFindings,
+      correct,
+      checksFor,
+      checkCost,
       animal,
       keys,
       inspect,
@@ -268,7 +310,8 @@ export const puppetCommand = defineCommand<Args>({
     const ledger = spendLedger(ctx, args.workItem);
     const perCall = withPolicyCalls(
       work,
-      jobs.map(({ operation, model, estimatedCostUsd, purpose }) => ({
+      jobs.map(({ operation, model, estimatedCostUsd, purpose, optional }) => ({
+        ...(optional && { optional }),
         purpose,
         operation,
         model,
@@ -284,7 +327,7 @@ export const puppetCommand = defineCommand<Args>({
     const runDir = ctx.run?.dir ?? work.runDir;
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile.value));
     budget.check(
-      jobs.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
+      forecastOf(jobs.filter((j) => !j.optional)),
       "puppet edits, checks and joint readings",
     );
     const calls: CallRecord[] = [];
@@ -329,25 +372,63 @@ export const puppetCommand = defineCommand<Args>({
       }),
     );
     const raw = reused ?? lift(raster, edits, style, animal, background);
-    if (prior)
-      for (const part of inspect)
-        raw[part] = isolated(edits[part]!, raster, style, animal, part, background);
-    const decisions = await collectCalls(calls, () =>
-      concurrentCalls(
-        questions.map(({ part, prompt, question }) => async () => {
-          const { result } = await caller.decide(
-            "puppet-clean",
-            prompt,
-            [pinImage(raw[part]!, part), reference],
-            question,
-          );
-          if (result.answer.type !== "boolean")
-            throw new InputError("Expected a Boolean puppet decision");
-          return result.answer.probability >= 0.5;
-        }),
-      ),
+    async function examine(checks: typeof questions) {
+      const decisions = await collectCalls(calls, () =>
+        concurrentCalls(
+          checks.map(({ part, prompt, question }) => async () => {
+            const { result } = await caller.decide(
+              "puppet-clean",
+              prompt,
+              [pinImage(raw[part]!, part), reference],
+              question,
+            );
+            if (result.answer.type !== "boolean")
+              throw new InputError("Expected a Boolean puppet decision");
+            return result.answer.probability >= 0.5;
+          }),
+        ),
+      );
+      return checks.filter((_, i) => decisions[i]).map((q) => q.finding);
+    }
+    let findings = prior ? previousFindings : await examine(questions);
+    const corrections = [...(prior?.state.provenance.corrections ?? [])];
+    const notices: string[] = [];
+    for (const part of inspect) {
+      const checks = checksFor(part);
+      if (!checks.some((q) => findings.includes(q.finding))) continue;
+      // Keep room for all inspections and both pin readings even if this edit fails.
+      const needed = editCost + checks.length * checkCost + forecastOf(readers);
+      if (budget.spentUsd + needed > capUsd + 1e-9) {
+        notices.push(
+          `Skipped correction of ${part} because the run cap leaves too little for the edit, checks and pin readings.`,
+        );
+        continue;
+      }
+      const prompt = correct(part, findings);
+      const source = pinImage(flattenOnMatte(raw[part]!, background.rgb), part);
+      const { value, mismatches } = await collectCalls(calls, () =>
+        collectOutputMismatches(() =>
+          caller.image("edit", prompt, [source], undefined, { reserveAtLeastUsd: editCost }),
+        ),
+      );
+      const paint = mismatches.length
+        ? undefined
+        : correctedPaint(value.bytes, raw[part]!, style, animal, part, background);
+      const hash = sha256(value.bytes);
+      corrections.push({ round, part, prompt, sha256: hash, used: !!paint });
+      editHashes[`correction-${round}-${part}`] = hash;
+      if (!paint) {
+        notices.push(`Unusable correction of ${part}. Kept the previous paint.`);
+        continue;
+      }
+      raw[part] = paint;
+      findings = findings
+        .filter((f) => !checks.some((q) => q.finding === f))
+        .concat(await examine(checks));
+    }
+    const repaint = inspect.filter(
+      (part) => findings.includes(part) || (part === "body" && findings.includes("stumps")),
     );
-    const repaint = inspect.filter((_, i) => decisions[i]);
     const inputs = [reference, pinImage(raw.arm, "arm"), pinImage(raw.thigh, "thigh")];
     const answers = await collectCalls(calls, () =>
       concurrentCalls(
@@ -368,7 +449,8 @@ export const puppetCommand = defineCommand<Args>({
       ),
     );
     const { joints, warnings, mouth } = consensus(answers[0]!, answers[1]!, raster.height);
-    const bodyMark = decisions[inspect.length] ?? prior?.state.bodyMark ?? false;
+    warnings.push(...notices);
+    const bodyMark = findings.includes("mark");
     if (bodyMark) warnings.push("Check the body for a mark where a limb was.");
     const lifted = finish(raster, raw, mouth, animal);
     const { rig, parts } = measure(lifted, joints);
@@ -377,7 +459,13 @@ export const puppetCommand = defineCommand<Args>({
       ...provenanceOf(
         { kind: "puppet" },
         [...(previous?.calls ?? []), ...calls],
-        [previous?.prompt, ...prompts].filter(Boolean).join("\n"),
+        [
+          previous?.prompt,
+          ...prompts,
+          ...corrections.filter((c) => c.round === round).map((c) => c.prompt),
+        ]
+          .filter(Boolean)
+          .join("\n"),
         { subject: args.subject, held: args.held },
         bible,
         profile.value,
@@ -389,6 +477,7 @@ export const puppetCommand = defineCommand<Args>({
       version,
       side: side.sha256,
       editHashes,
+      corrections,
       answers,
     };
     const staged = await stagePuppet(
@@ -399,6 +488,7 @@ export const puppetCommand = defineCommand<Args>({
         bodyMark,
         warnings,
         repaint,
+        findings,
         family,
         round,
         profile: profile.value,
