@@ -136,7 +136,16 @@ for (const scenario of [
           assert.equal(images.length, 1);
           samePixels(images[0]!.bytes, approved);
           assert.ok(!prompt.includes(inscription));
-          return reply({ writing: "right", texts: [badEdit ? "21" : inscription] });
+          return reply({
+            writing: "right",
+            texts:
+              scenario === "wrong part digits"
+                ? [
+                    { text: "2", covered: true },
+                    { text: "27", covered: false },
+                  ]
+                : [{ text: badEdit ? "21" : inscription, covered: false }],
+          });
         }
         if (required.includes("readings")) {
           checks++;
@@ -203,7 +212,7 @@ for (const scenario of [
           return reply({
             warnings: [],
             biped: scenario !== "quadruped",
-            writing: writing ? [inscription] : [],
+            writing: scenario === "wrong part digits" ? ["27", "28"] : writing ? [inscription] : [],
             parts: names.map((name, i) => ({
               name,
               side: i && far ? "far" : both || (flip && !i) ? "near" : "single",

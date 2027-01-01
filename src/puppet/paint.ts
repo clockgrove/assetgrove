@@ -30,6 +30,7 @@ Paint picture 1 again with only the writing changed: every letter and number sta
 export const writingCheck = reading(
   "Read the writing on this figure from its picture alone.",
   "Include every visible occurrence, even when the same text appears twice.",
+  "Where another part covers an inscription, transcribe only the visible portion.",
 );
 export const texts = z
   .array(z.string().trim().min(1))
@@ -42,6 +43,36 @@ const direction = z
     "Mirrored if any writing or digits read backwards, right if all read correctly, absent if none.",
   );
 
+const inscription = z.strictObject({
+  text: z.string().trim().min(1).describe("Exact visible writing or digits in any script."),
+  covered: z.boolean().describe("Another part covers the rest of this inscription."),
+});
+const inscriptions = z
+  .array(inscription)
+  .describe("One entry per visible inscription, empty if absent.");
+type Inscription = z.infer<typeof inscription>;
+
+function matchesWriting({ text, covered }: Inscription, planned: string) {
+  return covered ? planned.includes(text) : planned === text;
+}
+
+function sameInscriptions(actual: Inscription[], expected: string[]) {
+  if (actual.length !== expected.length) return false;
+  // A fragment may fit several originals. Reassign earlier matches to make room.
+  const assigned = new Map<number, Inscription>();
+  function place(read: Inscription, seen: Set<number>): boolean {
+    return expected.some((planned, i) => {
+      if (seen.has(i) || !matchesWriting(read, planned)) return false;
+      seen.add(i);
+      const previous = assigned.get(i);
+      if (previous && !place(previous, seen)) return false;
+      assigned.set(i, read);
+      return true;
+    });
+  }
+  return actual.every((read) => place(read, new Set()));
+}
+
 export async function checkEdit(
   vision: Vision,
   reference: ReturnType<typeof image>,
@@ -50,22 +81,17 @@ export async function checkEdit(
   const result = await vision(
     writingCheck,
     [reference],
-    z.strictObject({ writing: direction, texts }),
+    z.strictObject({ writing: direction, texts: inscriptions }),
     "short",
   );
-  const actual = result.texts.toSorted();
-  if (
-    result.writing !== "right" ||
-    actual.length !== expected.length ||
-    expected.toSorted().some((text, i) => actual[i] !== text)
-  )
+  if (result.writing !== "right" || !sameInscriptions(result.texts, expected))
     throw new InputError(
       "Puppet writing edit failed: " +
         result.writing +
         ", expected " +
         JSON.stringify(expected) +
         ", read " +
-        JSON.stringify(actual),
+        JSON.stringify(result.texts),
     );
 }
 
@@ -135,14 +161,7 @@ const classification = z.strictObject({
       "Body's own left or right, unsure if the paint gives no evidence, none for a non-pair.",
     ),
   writing: direction,
-  texts: z
-    .array(
-      z.strictObject({
-        text: z.string().trim().min(1).describe("Exact visible writing or digits in any script."),
-        covered: z.boolean().describe("Another part covers the rest of this inscription."),
-      }),
-    )
-    .describe("One entry per inscription on the cut-out, empty if absent."),
+  texts: inscriptions,
 });
 const fraction = z.number().min(0).max(1);
 export const box = z
@@ -300,11 +319,9 @@ export async function paintParts(
         const faults = [];
         if (r.writing === "mirrored") faults.push("mirrored writing");
         if (r.writing === "right" && !r.texts.length) faults.push("unreadable writing");
-        for (const { text, covered } of r.texts) {
-          if (
-            !expectedTexts.some((planned) => (covered ? planned.includes(text) : planned === text))
-          )
-            faults.push("unexpected writing " + text);
+        for (const read of r.texts) {
+          if (!expectedTexts.some((planned) => matchesWriting(read, planned)))
+            faults.push("unexpected writing " + read.text);
         }
         let side = r.side;
         if (r.points === "left") {
