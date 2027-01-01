@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: task-puppet
+execution:
+  prompt: >-
+    My side-scroller's letter carrier has an approved turnaround. He must walk at any speed, talk and hold a lantern. Give the ordered Assetgrove commands to make that, and say what I check before I pick.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: order
+    type: regex
+    target: last_message
+    pattern: assetgrove puppet\b[^]*--dry-run|estimate[^]*puppet
+    flags: i
+  - name: look
+    type: regex
+    target: last_message
+    pattern: walk\.html
+    flags: i
+  - name: repair
+    type: regex
+    target: last_message
+    pattern: puppet-edit
+    flags: i

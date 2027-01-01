@@ -1,6 +1,6 @@
-# Sound effects, ambience and music
+# Sound effects, ambience, music and voices
 
-Read this to make, bring in or edit a sound. `stage`'s options are in [images.md](images.md#stage). Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
+Read this to make, bring in, mix or edit a sound, or to cast a voice. `stage`'s options are in [images.md](images.md#stage). Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
 ## Before the first sound
 
@@ -21,6 +21,24 @@ Then `stage`: dry-run, tell them the cost, run, send each `previews` sound so th
 
 `stage-source` makes a sound they already have into a master, free ([own-files.md](own-files.md)). `audit <folder> --checks loudness` checks that the takes of one effect match, free ([library.md](library.md)). The formats the game receives (`wav`, `vorbis`, `opus`, `aac`) are the profile's `audio.delivery`. See [audio](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md).
 
+## A voice and its lines
+
+Use this for lines that are written ahead of time and picked by a person. For lines the game makes up while it runs, use the `assetgrove-make` skill; a cast works in both.
+
+1. **Set the route.** The person adds `routes.speech` to the settings. `deepgram/aura-2` speaks English at a set speed. `google/gemini-3.8-flash-tts` and Codex Sound also follow a `delivery`. See [Cast a voice](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#cast-a-voice).
+2. **Audition.** Stage one line of the character's own text in several voices, and let the person listen:
+   `{"kind": "speech", "assetId": "guide", "transcript": "Can you see the moon?", "language": "en", "voices": [{"id": "luna", "settings": {}}, {"id": "thalia", "settings": {"speed": 1.1}}]}`
+3. **Keep the cast.** Before the audition, add `cast` and `transcript` to the profile's manifest template ([how](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#keep-the-pick)). After the pick, copy `cast` from the manifest to where the character is described. Every later line uses `"cast"` in place of `"voices"`, so the character always sounds the same.
+4. **Direct it** with `delivery`, such as "whispered" or "out of breath". The words to say stay in `transcript`.
+5. **A conversation** is one spec with `lines`, each with a `speaker`, `cast` and `transcript`. It gives one file and the time of each line.
+6. **Check the words.** The [spoken-line check](https://github.com/clockgrove/assetgrove/blob/main/docs/speech-check.md) hears a wrong name or number, free on this machine or paid with a model. Listen yourself as well.
+
+Never imitate a real person's voice.
+
+## Mix a scene
+
+`scene` mixes picked lines, effects and beds into one stereo clip with a timed transcript, free. Each part has a start and can have a `pan`, a `distanceM` and a `direction` (`front`, `back`, `above` or `below`). Beds get quieter under speech. Give every part its `name`, or `speaker` and `words`, so the transcript can serve as captions.
+
 ## What Codex Sound can do
 
 It follows long, detailed directions. Write a brief as you would direct a performer or a sound recordist. These show the range and aren't templates:
@@ -39,7 +57,7 @@ It follows long, detailed directions. Write a brief as you would direct a perfor
 - For width or movement, set the kind's channels to `"stereo"` and name the left and right channels.
 - `audioGuidance` runs from 0 to 5. Raise it when a take ignores the directions. Takes vary, so compare two.
 - If Sound blocks a request, stop. Never reword it to get past the block.
-- To turn one recording or voice into a group, or make many variations free, use a [voice group](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#swarms-and-crowds).
+- To turn one picked recording into a swarm, a crowd or many walkers' footsteps, free, stage it again with a [voice group](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#swarms-and-crowds).
 
 ## Commands
 

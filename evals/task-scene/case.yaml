@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: task-scene
+execution:
+  prompt: >-
+    My village square is one flat approved painting, square.png. My hero should walk behind the lamp posts and in front of the well. Give the ordered Assetgrove commands and say what I check in between.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: command
+    type: regex
+    target: last_message
+    pattern: layer-scene
+    flags: i
+  - name: list
+    type: regex
+    target: last_message
+    pattern: --things
+    flags: i
+  - name: pick
+    type: regex
+    target: last_message
+    pattern: pick[^]*--batch|pick_batch
+    flags: i

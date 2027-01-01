@@ -8,16 +8,21 @@ export type Joints = Record<
   Partial<Record<"farHip" | "tail", Point>>;
 export interface Rig {
   quadruped?: boolean;
+  paws?: { ground: number; shin: Point[]; forearm: Point[] };
   radii?: Record<"forearm" | "shin", number>;
   joints: Joints;
   pins: Record<Limb, { top: Point; bottom: Point }>;
   lengths: Record<Limb, number>;
   stride: number;
+  runStride?: number;
   walk?: { sole: Point[]; advance: number[]; ground: number };
   order: string[];
 }
 
 type Size = { width: number; height: number };
+declare class Path2D {
+  rect(x: number, y: number, w: number, h: number): void;
+}
 declare const document: {
   createElement(tag: "canvas"): Size & {
     getContext(type: "2d"): {
@@ -32,11 +37,17 @@ declare const document: {
 export interface Layer extends Point {
   part: keyof Parts<unknown>;
   far: boolean;
+  clipY?: number;
   scale: number;
   angle: number;
 }
 
-export function makeRig(joints: Joints, pins: Rig["pins"], sole = [pins.shin.bottom]): Rig {
+export function makeRig(
+  joints: Joints,
+  pins: Rig["pins"],
+  sole = [pins.shin.bottom],
+  fore = [pins.forearm.bottom],
+): Rig {
   function length(part: Limb) {
     const { top, bottom } = pins[part];
     return Math.hypot(bottom.y - top.y, bottom.x - top.x);
@@ -47,13 +58,21 @@ export function makeRig(joints: Joints, pins: Rig["pins"], sole = [pins.shin.bot
     thigh: length("thigh"),
     shin: length("shin"),
   };
-  if (joints.tail)
+  if (joints.tail) {
+    const ground =
+      joints.hip.y +
+      pins.thigh.bottom.y -
+      pins.thigh.top.y +
+      Math.max(...sole.map((p) => p.y)) -
+      pins.shin.top.y;
     return {
+      paws: { ground, shin: sole, forearm: fore },
       joints,
       pins,
       lengths,
       quadruped: true,
-      stride: animalStride(lengths),
+      runStride: 1.6 * Math.min(lengths.arm, lengths.thigh),
+      stride: 1.25 * (ground - joints.hip.y),
       order: [
         "tail",
         "farArm",
@@ -68,6 +87,7 @@ export function makeRig(joints: Joints, pins: Rig["pins"], sole = [pins.shin.bot
         "head",
       ],
     };
+  }
   const rig: Rig = {
     joints,
     pins,
@@ -89,10 +109,6 @@ export function makeRig(joints: Joints, pins: Rig["pins"], sole = [pins.shin.bot
   };
   fitWalk(rig, sole);
   return rig;
-}
-
-export function animalStride(lengths: Rig["lengths"]) {
-  return 1.6 * Math.min(lengths.thigh, lengths.arm);
 }
 
 // Integrate the horizontal velocity of the supporting paint. For a rotating
@@ -122,7 +138,12 @@ export function fitWalk(rig: Rig, sole: Point[]) {
 // This function travels with the art. Keep all runtime dependencies inside it.
 function player() {
   const motion = {
-    walk: { stance: 0.6, rise: 0.14, drop: 0.02 },
+    walk: {
+      hind: { stance: 0.6, rise: 0.043 },
+      front: { stance: 0.62, rise: 0.095, beat: 0.14 },
+      drop: 0.12,
+      separation: 0.05,
+    },
     run: { stance: 0.24, rise: 0.28, drop: 0.065 },
   };
   const rad = Math.PI / 180;
@@ -181,6 +202,127 @@ function player() {
     };
   }
 
+  // Rolling without slip moves the knee horizontally by the supporting
+  // radius times the angle turned. Integrate once per painted outline.
+  const rolls = new WeakMap<Point[], { depths: number[]; offsets: number[] }>();
+  function roll(pin: Rig["pins"]["shin"], sole: Point[]) {
+    const cached = rolls.get(sole);
+    if (cached) return cached;
+    const depths: number[] = [],
+      offsets = [0];
+    const rest = Math.atan2(pin.bottom.x - pin.top.x, pin.bottom.y - pin.top.y);
+    for (let i = 0; i <= 360; i++) {
+      const angle = rest - ((i - 180) * rad) / 2;
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
+      let depth = -Infinity;
+      for (const p of sole) depth = Math.max(depth, (p.x - pin.top.x) * s + (p.y - pin.top.y) * c);
+      depths.push(depth);
+      if (i) offsets.push(offsets[i - 1]! + ((depth + depths[i - 1]!) * rad) / 4);
+    }
+    const result = { depths, offsets };
+    rolls.set(sole, result);
+    return result;
+  }
+
+  function walkDrop(rig: Rig, paws: NonNullable<Rig["paws"]>, phase: number) {
+    const { joints, lengths, pins } = rig;
+    const height = paws.ground - joints.hip.y;
+    // Even folded to horizontal, the shin still has the width of the
+    // painted toe below the knee. Leave room for it and a small swing.
+    const clearance = Math.min(
+      height - lengths.thigh - roll(pins.shin, paws.shin).depths[0]!,
+      paws.ground - joints.shoulder.y - lengths.arm - roll(pins.forearm, paws.forearm).depths[360]!,
+    );
+    const drop = Math.max(0, Math.min(height * motion.walk.drop, clearance - 0.003 * height));
+    const bounce = drop < height * motion.walk.drop ? drop / 30 : drop / 10;
+    return drop - bounce * Math.sin(2 * Math.PI * (phase - 0.19)) ** 2;
+  }
+
+  function step(
+    rig: Rig,
+    paws: NonNullable<Rig["paws"]>,
+    front: boolean,
+    rootY: number,
+    t: number,
+  ) {
+    const lower = front ? "forearm" : "shin";
+    const length = front ? rig.lengths.arm : rig.lengths.thigh;
+    const { depths, offsets } = roll(rig.pins[lower], paws[lower]);
+    const { stance, rise } = front ? motion.walk.front : motion.walk.hind;
+    const swing = Math.max(0, (t - stance) / (1 - stance));
+    const advance = swing * swing * (3 - 2 * swing);
+    const lift = rise * rig.stride * Math.sin(Math.PI * swing) ** 2;
+    // Balance toe and heel support at 45 degrees. Limit the hind offset
+    // so a long thigh can still reach the end of stance.
+    const toe = depths[90]! * Math.SQRT2 - depths[180]!;
+    const heel = depths[270]! * Math.SQRT2 - depths[180]!;
+    const bias = front
+      ? (toe - heel) / 2
+      : Math.min(0.075 * rig.stride, 0.045 * rig.stride + toe / 2);
+    const dx = rig.stride * (stance / 2 - t + advance) - bias;
+    const limit = front ? 360 : 0;
+    const height = paws.ground - rootY;
+    const x = dx - offsets[limit]! + offsets[180]!;
+    const folded = depths[limit]! + Math.sqrt(Math.max(0, length ** 2 - x ** 2));
+    const dy = height - Math.min(lift, Math.max(0, height - folded));
+    function joint(angle: number) {
+      const index = 180 + (2 * angle) / rad;
+      const x = dx - interpolate(offsets, index) + offsets[180]!;
+      const y = dy - interpolate(depths, index);
+      return { upper: Math.atan2(x, y), lower: angle, error: Math.hypot(x, y) - length };
+    }
+    let inside = joint(Math.atan2(dx, dy));
+    let outside = joint(((front ? 1 : -1) * Math.PI) / 2);
+    // A short shin can run out of room before the desired swing height.
+    // At the folded limit the joint already lies on the upper-leg circle.
+    if (Math.abs(outside.error) < 1e-8) return outside;
+    if (inside.error > 0 || outside.error < 0) {
+      // The straight-leg estimate ignores the changing support radius.
+      // Search the measured outline for a crossing on the correct branch.
+      // Keep a rigid preview even when a reader misplaced a joint.
+      let closest = outside;
+      let previous = outside;
+      for (let i = 1; i <= 360; i++) {
+        const next = joint(((front ? 1 : -1) * (180 - i) * rad) / 2);
+        const bends = front ? next.upper < next.lower : next.upper > next.lower;
+        if (previous.error >= 0 && next.error <= 0 && bends) {
+          inside = next;
+          outside = previous;
+          break;
+        }
+        if (bends && Math.abs(next.error) < Math.abs(closest.error)) closest = next;
+        previous = next;
+      }
+      if (inside.error > 0 || outside.error < 0) return { ...closest, unreachable: true };
+    }
+    for (let i = 0; i < 20; i++) {
+      const mid = joint((inside.lower + outside.lower) / 2);
+      if (mid.error < 0) inside = mid;
+      else outside = mid;
+    }
+    return inside;
+  }
+
+  function unreachableLegs(rig: Rig) {
+    const { paws, joints } = rig;
+    const faults: Limb[] = [];
+    if (!paws) return faults;
+    // Far legs repeat the near legs half a cycle later at the same height.
+    for (const front of [false, true]) {
+      const socket = front ? joints.shoulder : joints.hip;
+      for (let i = 0; i < 1000; i++) {
+        const t = i / 1000;
+        const y = socket.y + walkDrop(rig, paws, t + (front ? motion.walk.front.beat : 0));
+        if ("unreachable" in step(rig, paws, front, y, t)) {
+          faults.push(front ? "forearm" : "shin");
+          break;
+        }
+      }
+    }
+    return faults;
+  }
+
   function layers(
     rig: Rig,
     parts: Parts<Size>,
@@ -192,19 +334,22 @@ function player() {
     const { joints: j, lengths: l, pins } = rig;
     const travel = distance ?? 0;
     const walking = distance !== undefined;
-    const phase = walking ? (((travel / rig.stride) % 1) + 1) % 1 : 0;
+    const stride = gait === "run" ? (rig.runStride ?? rig.stride) : rig.stride;
+    const phase = walking ? (((travel / stride) % 1) + 1) % 1 : 0;
     const walk = walking && rig.walk;
     const half = phase % 0.5;
     const correction = walk
       ? interpolate(walk.advance, half * 2 * (walk.advance.length - 1)) - half * rig.stride
       : 0;
     const pelvis = walk ? hips(rig, walk, phase) : undefined;
-    const drop = rig.quadruped
-      ? -1 *
-        Math.sin(phase * Math.PI * (gait === "run" ? 1 : 2)) ** 2 *
-        rig.stride *
-        motion[gait].drop
-      : (pelvis?.body ?? 0);
+    const paws = walking && gait === "walk" && rig.paws;
+    // Keep the back lowest around the ends of forepaw support, where
+    // a low shoulder needs nearly the whole leg to reach the ground.
+    const drop = paws
+      ? walkDrop(rig, paws, phase)
+      : rig.quadruped
+        ? -(Math.sin(phase * Math.PI) ** 2) * stride * motion.run.drop
+        : (pelvis?.body ?? 0);
     const world = (point: Point) => ({ x: point.x + travel + correction, y: point.y + drop });
     const stack: Record<string, Layer> = {
       body: { part: "body", far: false, ...world({ x: 0, y: 0 }), scale: 1, angle: 0 },
@@ -258,25 +403,39 @@ function player() {
       if (rig.quadruped) {
         // Lateral walk: near hind, near fore, far hind, far fore.
         // Transverse gallop: far hind, near hind, far fore, near fore, flight.
-        const running = gait === "run";
-        const { stance } = motion[gait];
+        const { stance } = motion.run;
         for (const front of [false, true]) {
-          const beat = running
-            ? (far ? 0 : 0.14) + (front ? 0.42 : 0)
-            : (far ? 0.5 : 0) + (front ? 0.25 : 0);
+          const beat = paws
+            ? (far ? 0.5 : 0) + (front ? motion.walk.front.beat : 0)
+            : (far ? 0 : 0.14) + (front ? 0.42 : 0);
           const t = (phase + 1 - beat) % 1;
-          const swing = walking && t > stance ? (t - stance) / (1 - stance) : 0;
-          const lift = Math.sin(Math.PI * swing);
+
           const upper = front ? "arm" : "thigh";
           const lower = front ? "forearm" : "shin";
           const origin = front ? (far ? j.farShoulder : j.shoulder) : far ? j.farHip! : j.hip;
+          if (paws) {
+            const root = world(front ? j.shoulder : j.hip);
+            const span = Math.abs(j.shoulder.x - j.hip.x) * motion.walk.separation;
+            if (far)
+              root.x += Math.max(-span, Math.min(span, origin.x - (front ? j.shoulder : j.hip).x));
+            const angles = step(rig, paws, front, root.y, t);
+            const joint = segment(upper, root, angles.upper);
+            segment(lower, joint, angles.lower);
+            if (far) {
+              stack[front ? "farArm" : "farThigh"]!.clipY = root.y;
+              stack[front ? "farForearm" : "farShin"]!.clipY = root.y;
+            }
+            continue;
+          }
           // Keep the entire lower painting fixed through stance. Fit the
           // upper cap to the moving root and the planted knee.
+          const swing = walking && t > stance ? (t - stance) / (1 - stance) : 0;
+          const lift = Math.sin(Math.PI * swing);
           const dx = !walking
             ? 0
-            : rig.stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
+            : stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
 
-          const rise = l[upper] * lift * motion[gait].rise;
+          const rise = l[upper] * lift * motion.run.rise;
           const dy = l[upper] - rise - drop;
           const knee = segment(upper, world(origin), Math.atan2(dx, dy), Math.hypot(dx, dy));
           // Even the farthest corner must travel a shorter arc than the knee rises.
@@ -288,7 +447,7 @@ function player() {
             scale *
             (rig.radii?.[lower] ??
               Math.hypot(Math.max(top.x, width - top.x), Math.max(top.y, height - top.y)));
-          const bend = Math.min(lift * (running ? 0.65 : 0.35), (0.9 * rise) / radius);
+          const bend = Math.min(lift * 0.65, (0.9 * rise) / radius);
           segment(lower, knee, front ? -bend : bend, l[lower]);
         }
         continue;
@@ -351,6 +510,7 @@ function player() {
   function draw(
     ctx: {
       save(): void;
+      clip(path: Path2D): void;
       restore(): void;
       transform(a: number, b: number, c: number, d: number, x: number, y: number): void;
       drawImage(image: Size, x: number, y: number): void;
@@ -368,6 +528,12 @@ function player() {
         const a = Math.cos(angle) * scale,
           b = Math.sin(angle) * scale;
         ctx.save();
+        if (layer.clipY !== undefined) {
+          const extent = Math.hypot(image.width, image.height);
+          const clip = new Path2D();
+          clip.rect(x - extent, layer.clipY, 2 * extent, Math.max(0, y + extent - layer.clipY));
+          ctx.clip(clip);
+        }
         ctx.transform(a, b, -b, a, x, y);
         ctx.drawImage(layer.far ? darken(image) : image, 0, 0);
         ctx.restore();
@@ -380,11 +546,11 @@ function player() {
       gait,
     );
   }
-  return { layers, paint, draw, leg, depth, transfer, motion };
+  return { layers, paint, draw, leg, depth, transfer, motion, unreachableLegs };
 }
 
-const { layers, paint, leg, depth, transfer, motion } = player();
-export { layers, paint, motion };
+const { layers, paint, leg, depth, transfer, motion, unreachableLegs } = player();
+export { layers, paint, motion, unreachableLegs };
 export function browserSource(): string {
   return `export const {layers,paint,draw} = (${player.toString()})();\n`;
 }

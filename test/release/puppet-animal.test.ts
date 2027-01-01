@@ -107,6 +107,18 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
     "390",
   ];
   assert.equal((await run(...edit)).rig.joints.tail.x, 355);
+  const knee = (y: number) =>
+    run("puppet-edit", "--run", stage.runDir, "--joint", "knee", "--x", "465", "--y", String(y));
+  const before = await readFile(ledgerPath, "utf8");
+  const misread = await knee(850);
+  assert.ok(
+    misread.faults.some(
+      (f: { name: string; part: string }) => f.name === "reach" && f.part === "shin",
+    ),
+  );
+  assert.ok((await readFile(misread.animation)).length);
+  assert.deepEqual((await knee(730)).faults, []);
+  assert.equal(await readFile(ledgerPath, "utf8"), before);
   const target = join(w.dir, "dog");
   await run("pick", "--candidate", "c1", "--target", target, "--run", stage.runDir);
   assert.equal(
