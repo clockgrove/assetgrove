@@ -58,7 +58,11 @@ for (const animal of [false, true]) {
           for (let x = -5; x <= 5; x++)
             for (let y = -5; y <= 5; y++) {
               const pt = { x: p.x + x, y: p.y + y };
-              assert.ok(sample(parts[a], upper, pt) && sample(parts[b], lower, pt));
+              assert.ok(sample(parts[b], lower, pt));
+              if (y <= 1)
+                assert.ok(
+                  sample(parts[a], upper, transform(upper, middle.x + x + 0.5, middle.y + y + 0.5)),
+                );
             }
         }
     }

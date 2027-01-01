@@ -52,7 +52,7 @@ function covered(parts: Parts<Raster>, rig: Rig) {
   return count;
 }
 
-// Cut across the limb, keeping the inscribed joint disc in both halves.
+// The disc turns with the lower limb. A wide cuff must not pin skin to the sleeve.
 function split(image: Raster, root: Point, joint: Point, end: Point) {
   const upper = createRaster(image.width, image.height);
   const lower = createRaster(image.width, image.height);
@@ -77,9 +77,10 @@ function split(image: Raster, root: Point, joint: Point, end: Point) {
       const u = x + 0.5 - joint.x,
         v = y + 0.5 - joint.y;
       const disc = u * u + v * v <= radius * radius;
-      const above = u * dx + v * dy < 0;
+      const distance = u * dx + v * dy;
+      const above = distance < 0;
       const pixels = image.data.subarray(i, i + 4);
-      if (above || disc) upper.data.set(pixels, i);
+      if (distance < 2) upper.data.set(pixels, i);
       if (!above || (disc && alpha === 255)) lower.data.set(pixels, i);
       if (!above && alpha < 255) upper.data[i + 3] = 0;
     }

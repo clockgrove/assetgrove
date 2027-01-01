@@ -200,11 +200,7 @@ export function lift(
   if (!edits.group) throw new LiftError("shape", "group");
   const { width, height } = edits.group;
   const group = extract(edits.group, side, style, animal, "group", background);
-  const mask = new Uint8Array(width * height);
-  for (let i = 0; i < mask.length; i++) if (group.data[4 * i + 3]) mask[i] = 1;
-  const pieces = components(mask, { x: 0, y: 0, width, height }, width).sort(
-    (a, b) => b.pixels.length - a.pixels.length,
-  );
+  const pieces = paintIslands(group).sort((a, b) => b.pixels.length - a.pixels.length);
   const count = animal ? 4 : 2;
   if (pieces.length < count)
     throw new LiftError("shape", animal ? "head, legs or tail" : "head or leg");
@@ -292,6 +288,50 @@ function overlap(side: Raster, head: Raster, body: Raster) {
   }
 }
 
+function paintIslands({ width, height, data }: Raster) {
+  const mask = new Uint8Array(width * height);
+  for (let p = 0; p < mask.length; p++) if (data[4 * p + 3]) mask[p] = 1;
+  return components(mask, { x: 0, y: 0, width, height }, width);
+}
+
+// A shifted beard can split even where its new tips overlap the old ones.
+// Keep the best continuation of each original island and all paint outside the edit.
+function cleanSpeech(head: Raster, open: Raster, mouth: Box) {
+  const islands = paintIslands(open);
+  if (!islands.length) return;
+  const labels = new Uint32Array(head.width * head.height);
+  const keep = new Set<number>();
+  for (const [id, { pixels, box }] of islands.entries()) {
+    if (
+      box.x < Math.floor(mouth.x) ||
+      box.y < Math.floor(mouth.y) ||
+      box.x + box.width > Math.ceil(mouth.x + mouth.width) ||
+      box.y + box.height > Math.ceil(mouth.y + mouth.height)
+    )
+      keep.add(id + 1);
+    for (const p of pixels) labels[p] = id + 1;
+  }
+  if (keep.size === islands.length) return;
+  for (const { pixels } of paintIslands(head)) {
+    const counts = new Map<number, number>();
+    let best = 0,
+      winner = 0;
+    for (const p of pixels) {
+      const label = labels[p]!;
+      if (!label) continue;
+      const count = (counts.get(label) ?? 0) + 1;
+      counts.set(label, count);
+      if (count > best) {
+        best = count;
+        winner = label;
+      }
+    }
+    if (winner) keep.add(winner);
+  }
+  for (const [id, { pixels }] of islands.entries())
+    if (!keep.has(id + 1)) for (const p of pixels) open.data.fill(0, 4 * p, 4 * p + 4);
+}
+
 export function finish(side: Raster, lifted: Lifted, mouth: Box, animal: boolean): Lifted {
   const result = structuredClone(lifted);
   const { head, arm, body, tail, thigh } = result;
@@ -322,6 +362,7 @@ export function finish(side: Raster, lifted: Lifted, mouth: Box, animal: boolean
       if (!head.data[i + 3] && side.data[i + 3]) continue;
       open.data.set(result.open.data.subarray(i, i + 4), i);
     }
+  cleanSpeech(head, open, mouth);
   result.open = open;
   return result;
 }
