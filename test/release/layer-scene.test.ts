@@ -7,61 +7,26 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fill } from "../../src/contact.ts";
 import { createRaster, encodePng, decodePng, getPixel } from "../../src/image/raster.ts";
-import {
-  appendAnnotation,
-  appendVersion,
-  emptyReview,
-  writeReview,
-} from "../../src/library/review.ts";
+import { approved, version, sceneArgs } from "../fixtures/scene.ts";
+import { writeReview } from "../../src/library/review.ts";
 import { layerPlayerSource } from "../../src/layer-player.ts";
 import { walkPage } from "../../src/layer-walk.ts";
 import { pickedRecord } from "../../src/library/picked.ts";
 import { readRun } from "../../src/loop.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { fixtureLibrary, sha256, GAME } from "../fixtures/library.ts";
+import { fixtureLibrary, sha256 } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { useSigning } from "../fixtures/signing.ts";
 
 function command(dir: string, source: string, script: string, runsDir: string, human = false) {
   return async (...flags: string[]) => {
     const result = await cli([
-      "layer-scene",
-      "--source",
-      source,
-      "--profile",
-      join(dir, ".assetgrove", "profile.json"),
-      "--target",
-      dir,
-      "--provider-script",
-      script,
-      "--runs",
-      runsDir,
+      ...sceneArgs(dir, source, script, runsDir),
       ...(human ? [] : ["--json"]),
       ...flags,
     ]);
     return human ? result.stdout : JSON.parse(result.stdout);
   };
-}
-function version(bytes: Uint8Array) {
-  const hash = sha256(bytes);
-  return appendVersion(emptyReview(`asset://${GAME}/big/review`), {
-    sha256: hash,
-    at: "2026-01-01T00:00:00Z",
-    run: "r-0123456789abcdef",
-    candidate: "c1",
-    confirmation: { method: "headless", operator: "test" },
-  });
-}
-function approved(review: ReturnType<typeof version>, hash: string) {
-  return writeReview(
-    appendAnnotation(review, {
-      type: "Annotation",
-      motivation: "assessing",
-      "ag:action": "approve",
-      created: "2026-01-02T00:00:00Z",
-      target: { source: "big.png", "ag:version": hash },
-    }),
-  );
 }
 function depthMap(width: number, height: number, boxes: [number, number, number, number][]) {
   const map = createRaster(width, height);

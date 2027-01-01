@@ -16,7 +16,7 @@ import { overContrast } from "./postprocess.ts";
 import { sha256 } from "./request.ts";
 import type { WorkPlan } from "./runs/plan.ts";
 import { blit } from "./sheet/import.ts";
-import type { AssetSpec, Provenance, TargetProfile } from "./types.ts";
+import type { AssetSpec, Provenance, SceneFault, TargetProfile } from "./types.ts";
 
 function png(image: Raster, provenance: Provenance) {
   return embedDigitalSourceType(encodePng(image), "image/png", provenance.digitalSourceType!, {
@@ -108,11 +108,13 @@ export async function reviewLayers(
   const path = join(dir, "review.png");
   const columns = 3,
     edge = 448;
-  const sheet = createRaster(
-    columns * edge,
-    Math.ceil(((geometry.perspective ? 8 : 5) + result.pieces.length) / columns) * (edge + 24),
-  );
+  const height =
+    Math.ceil(((geometry.perspective ? 8 : 5) + result.pieces.length) / columns) * (edge + 24);
+  const sheet = createRaster(columns * edge, height + result.faults.length * 24);
   sheet.data.fill(255);
+  result.faults.forEach(({ name, detail }, i) =>
+    drawText(sheet, name + "  " + detail, 8, height + i * 24 + 6, 2, [160, 30, 20, 255]),
+  );
   function tile(i: number, label: string, image: Raster, contrast = false) {
     const x = (i % columns) * edge,
       y = Math.floor(i / columns) * (edge + 24);
@@ -155,6 +157,7 @@ export async function stageLayers(
   geometry: Scene,
   provenance: Provenance,
   spentUsd: number,
+  faults: SceneFault[],
 ) {
   const { runDir } = work;
   const { width, height } = background;
@@ -167,12 +170,15 @@ export async function stageLayers(
     mediaType: "image/png",
     extension: "png",
     sha256: sha256(bytes),
+    ...(faults.length && { sceneFaults: faults }),
     reasons: [
       {
         check: "layer-scene",
         passed: true,
         source: "deterministic",
-        reason: "Scene reconstructed within tolerance",
+        reason: faults.length
+          ? "Layers placed. Review named faults before pick"
+          : "Scene reconstructed within tolerance",
       },
     ],
     fields: { frames: { width, height, count: 1 } },

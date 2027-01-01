@@ -87,7 +87,7 @@ Writes the candidate and its manifest into the target, review pending, then runs
 - **Final.** An MCP form's `final` (default on) also approves the written version: one form per keep. Off: not final, review stays pending, and `approve` approves it later. A turnaround pick and a `--duplicate existing-version` selection are never final.
 - **Validator.** It needs its command hash approved (`commands.approved` or `<configDir>/approvals/<hash>.json`), else pick asks or exits 8 before writing. A rejection exits 6.
 - **Licence.** An output the target's licence or a third-party origin's terms do not allow exits 7 before writing.
-- **Duplicates.** A candidate whose bytes match a tracked version exits 2 with `outcome` `decision-required` and `duplicates`. `--duplicate existing-version` (with `--existing-version`) returns that reference, `keep-separate` admits it separately, `exit` writes nothing. The first two need a person.
+- **Duplicates.** A candidate whose bytes match a tracked version exits 2 with `outcome` `decision-required` and `duplicates`. `--duplicate existing-version` (with `--existing-version`) returns that reference, `keep-separate` admits it separately, `exit` writes nothing. The first two need a person. For a layered scene, inspect review.png and repeat `--accept-fault <name>` for each kind with `--duplicate keep-separate`.
 - **Labels.** `--labels` confirms a generated tile sheet's labels (`c<n>-<kind>/labels.json`, maybe corrected); only a person does.
 - **Profile.** When the target's profile differs from the stage-time one only in hand-off fields, pick uses it; any other difference exits 2 `plan_changed`.
 - **Turnaround.** A turnaround run needs no `--target`; pick writes its views and the subject's identity lock into the bible, confirmed only by a person; never final.
@@ -101,12 +101,14 @@ MCP tool: `pick`, arguments `acceptFault`, `run`, `candidate`, `target`, `profil
 ### `pick --batch`
 
 ```text
-pick --batch <file.json> [--json]
+pick --batch <file.json> [--accept-fault <name> ...] [--json]
 ```
 
 Picks a candidate of each of several runs. Only a person confirms the list, once, unless `pick` is delegated; the file lists `{run, candidate?, target?, profile?}` in JSON, each under pick's rules, with `final` applying per written entry. The form lists each entry's subject, run, candidate and any identity lock it approves; changed bytes or list exit 2 `plan_changed`. Headless settings answer only where they would per pick. `entry` names a failing entry; `entries` lists outcomes in order. See [Several runs at once](#several-runs-at-once).
 
-MCP tool: `pick_batch`, arguments `entries`.
+For a [layered scene](images.md#layer-scene), show the person the reconstruction, cutouts and masks. Pick stops on unaccepted faults. Only the person can accept them, once per kind across the batch, for example `--accept-fault piece --accept-fault mirror`. Headless settings and delegation cannot accept them.
+
+MCP tool: `pick_batch`, arguments `entries`, `acceptFault`.
 
 ### `approve`
 

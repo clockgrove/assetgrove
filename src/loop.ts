@@ -59,6 +59,7 @@ import type {
   Composition,
   LoadedReference,
   Provenance,
+  SceneFault,
   Reason,
   StyleBible,
   TargetProfile,
@@ -222,6 +223,7 @@ export function planStage(options: {
 
 /** A candidate that passed QA, as staged for the author. */
 export interface StagedCandidate {
+  sceneFaults?: SceneFault[];
   /** Complete colour choices for later edits, separate from the used manifest colours. */
   allowedPalette?: string[];
   id: string;

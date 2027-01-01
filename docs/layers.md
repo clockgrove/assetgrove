@@ -48,7 +48,15 @@ assetgrove layer-scene --source assets/square.png --profile .assetgrove/profile.
 
 The command aligns each cutout with one shift and checks the edited background and reconstruction before restoring visible pixels. It reports the object by name if alignment fails. The frontmost object at each pixel gets the approved colour. Soft edges retain their opacity with the underlying colour removed. The background keeps approved pixels wherever there was no object or shadow.
 
-Open the returned `review` picture. Check the approved image, the cleared background and the rebuilt image across the top, then each cutout below. Inspect shade and mirrors. Perspective adds depth, ground and three figures at different distances. Check size, direction, leftover shadows and invented detail in exposed areas. Failed checks report measurements and leave no pick batch. After reviewing a passing scene, run `assetgrove pick --batch <returned-batch-path>` to take all layers together.
+Open the returned `review` picture. Check the approved image, the cleared background and the rebuilt image across the top, then each cutout below. Inspect shade and mirrors. Perspective adds depth, ground and three figures at different distances. Check size, direction, leftover shadows and invented detail in exposed areas.
+A wrong list or a missing, empty or unplaceable layer stops the run. Otherwise the command exits 0 and stages the whole set, even with faults. Read the names below the tiles in `review.png` or in `faults`.
+
+- For `piece`, `background` or `rebuilt`, compare outlines and colours with the approved image. Check for leftover paint under a cutout (`removal`) or clipped shadows (`shadow`).
+- For `depth` or `ground`, check that figures scale correctly and pass on the right side of each object. For `mirror`, check that white follows reflective surfaces.
+
+Run `assetgrove pick --batch <returned-batch-path>` to take all layers together. If faults remain, pick stops and names them. Only a person can accept them, once per kind across the batch. For example, add `--accept-fault piece --accept-fault mirror` if both look right. The picked provenance records each occurrence in `acceptedFaults`. Headless settings cannot accept faults. To try again, increase `--round` on `layer-scene`. This pays for fresh edits.
+
+If the background matches a tracked version, pick that run alone with its candidate and target. Selecting an existing version or exiting leaves the library unchanged. For a separate copy, repeat the same fault flags with `--duplicate keep-separate` after review.
 
 ## Scene JSON
 

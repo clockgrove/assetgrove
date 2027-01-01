@@ -142,7 +142,14 @@ async function shownRequest(
           ...(profile !== undefined && { profile }),
         };
       });
-      rebuilt = (await pickBatchRequest(batchEntries(entries), usage, loudness)).request;
+      rebuilt = (
+        await pickBatchRequest(
+          batchEntries(entries),
+          usage,
+          loudness,
+          Array.isArray(body["acceptFault"]) ? body["acceptFault"] : [],
+        )
+      ).request;
     } else if (request.kind === "pick") {
       const run = text(body["run"]);
       const target = text(body["target"]);

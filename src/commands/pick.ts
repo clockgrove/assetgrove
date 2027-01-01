@@ -16,7 +16,7 @@ import {
 } from "../handoff/current-profile.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
 import type { PickResult, UnderLock } from "../handoff.ts";
-import type { ConfirmationRecord } from "../types.ts";
+import type { ConfirmationRecord, SceneFault } from "../types.ts";
 import { replacementUsage } from "../handoff/usage.ts";
 import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
@@ -154,11 +154,16 @@ export function pickGuard(request: KindRequest, approval?: UnderLock): UnderLock
   };
 }
 
+export function acceptedFaults(pick: KindRequest) {
+  return (pick.body["acceptedFaults"] ?? []) as SceneFault[];
+}
+
 /** A batch must compare its whole sealed digest before checking any entry's staged bytes. */
 export async function planPick(
   args: PickArgs,
   usageInput?: UsageInput,
   loudness?: AudioLoudness,
+  batchFaults?: readonly string[],
 ): Promise<{
   request: KindRequest;
   currentProfile?: CurrentProfile;
@@ -175,7 +180,10 @@ export async function planPick(
       throw new InputError("A puppet pick takes only run, target, candidate and fault names");
     return { request: (await puppetPick(args)).request };
   }
-  if (args.acceptFault) throw new InputError("--accept-fault applies only to puppet runs");
+  if (args.acceptFault && args.duplicate !== "keep-separate")
+    throw new InputError(
+      "--accept-fault requires a puppet run, a scene batch or a separate duplicate scene",
+    );
   if (isTurnaroundRun(runDir)) return { request: await turnaroundPickRequest(args, runDir) };
   if (args.labels !== undefined && args.candidate === undefined)
     throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
@@ -249,6 +257,26 @@ export async function planPick(
       : undefined;
   if (args.duplicate === "existing-version" && selected === undefined)
     throw new InputError("choose a reported match with --existing-version <assetId>@<version>");
+  // A single pick can report matches, exit or return a reference without taking the scene.
+  const writes =
+    selected === undefined &&
+    args.duplicate !== "exit" &&
+    (duplicates.length === 0 || args.duplicate === "keep-separate");
+  const faults =
+    writes || batchFaults !== undefined ? candidates.flatMap((c) => c.sceneFaults ?? []) : [];
+  const kinds = new Set<string>(faults.map((f) => f.name));
+  for (const name of args.acceptFault ?? [])
+    if (!kinds.has(name)) throw new InputError("Unknown scene fault: " + name);
+  const missing = [...kinds].filter(
+    (name) => !(batchFaults ?? args.acceptFault ?? []).includes(name),
+  );
+  if (missing.length)
+    throw new InputError(
+      (args.duplicate === "keep-separate"
+        ? "Review the scene and repeat --duplicate keep-separate with "
+        : "Review the scene and use pick --batch with ") +
+        missing.map((name) => "--accept-fault " + name).join(" "),
+    );
   const limits = useLimitLines(candidates.flatMap((c) => c.provenance?.calls ?? []));
   const terms = run.candidates
     .filter((c) => args.candidate === undefined || c.id === args.candidate)
@@ -274,6 +302,8 @@ export async function planPick(
         : current.working;
   const body = {
     command: "pick",
+    ...(faults.length && { acceptedFaults: faults }),
+    ...(args.acceptFault && { acceptFault: [...kinds] }),
     run: runDir,
     runId: run.runId,
     inputs: { candidates: digestOf(run.candidates.map((c) => ({ id: c.id, sha256: c.sha256 }))) },
@@ -351,6 +381,7 @@ export async function planPick(
     // What tells the choices apart never folds on a form: the choices, what the pick replaces and
     // the labels it confirms.
     facts: [
+      ...(kinds.size ? ["Accept faults: " + [...kinds].join(", ")] : []),
       `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       ...(selected !== undefined
         ? [`Leaves the library unchanged: ${current.assetId} is not replaced`]
@@ -393,6 +424,7 @@ export async function planPick(
       terms.map((t) => `; candidate ${t.candidate}: ${shownTermsText(t)}`).join("") +
       (warning === undefined ? "" : `. Warning: ${warning}`),
     details: {
+      ...(faults.length && { acceptedFaults: faults }),
       run: runDir,
       contactSheet: run.contactSheet ? join(runDir, run.contactSheet) : null,
       candidates: ids,
@@ -428,12 +460,7 @@ export async function planPick(
     choices: ids,
   };
   async function preflight(): Promise<string[]> {
-    if (
-      usageInput &&
-      args.duplicate !== "exit" &&
-      selected === undefined &&
-      (duplicates.length === 0 || args.duplicate === "keep-separate")
-    ) {
+    if (usageInput && writes) {
       if (!candidates.length) throw new InputError(`run ${run.runId} has no QA-passing candidates`);
       return preflightPick(
         profile,
@@ -603,6 +630,7 @@ optional exits 2 invalid_input before any write, naming the template, the field 
 "{{field?}}" form (error.template).
 In an MCP form, final (on by default) approves the written version in the same confirmation, as
 approve would, appending its annotation with the pick's confirmation; off leaves review pending.
+For a duplicate layered scene, --duplicate keep-separate requires --accept-fault for each flagged kind after review.
 A puppet takes a new target directory. Inspect review.png and correct the rig or accept each fault by name.
 A human runs pick; agents never do.`,
   input: {
@@ -611,7 +639,8 @@ A human runs pick; agents never do.`,
       acceptFault: {
         type: "array",
         items: { type: "string" },
-        description: "accept one named puppet fault, repeat for each fault; requires a person",
+        description:
+          "accept one named puppet or duplicate scene fault, repeat for each fault; requires a person",
       },
       duplicate: {
         type: "string",
@@ -730,11 +759,11 @@ A human runs pick; agents never do.`,
         fields: { outcome: "exit", duplicates },
         human: "exited without changing the library",
       };
-    // Labels reach the hand-off only as a person confirmed them: neither headless settings nor
-    // a delegation does.
+    // A separate copy needs the same personal waiver as a scene picked in a batch.
+    const personal = labelled !== undefined || acceptedFaults(request).length > 0;
     const confirmation = await requireConfirmation(request, gateOf(ctx), {
-      person: duplicates !== undefined || labelled !== undefined,
-      undelegated: labelled !== undefined,
+      person: duplicates !== undefined || personal,
+      undelegated: personal,
     });
     return afterPickConfirmation(confirmation, async () => {
       const recheck = await planPick(args, undefined, loudness).catch(() => undefined);
@@ -763,6 +792,7 @@ A human runs pick; agents never do.`,
           : undefined;
       const result = await pick({
         runDir: args.run,
+        acceptedFaults: acceptedFaults(request),
         candidateId: confirmation.choice ?? args.candidate ?? "",
         targetDir: args.target as string,
         currentProfile: recheck.currentProfile,

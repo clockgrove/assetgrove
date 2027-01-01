@@ -16,6 +16,10 @@ Reject pixels more than 24 levels lighter than the shade predicts. Recover darke
 
 Score the edited pixels before restoring the visible approved colours so copying cannot hide repainting. Allow 5% different pixels per visible object and 1.5% on the exposed background to accommodate measured edit drift of 4.2% and 1.2%. Keep the 1.5% reconstruction limit to catch changes across the scene.
 
+Refuse invalid lists, missing or empty cuts and cuts with no placement. A measured difference can still look right under different lighting, so keep every placed set and label its faults on the review sheet. Bind each occurrence to the batch confirmation and record it in picked provenance. A person accepts by kind across the batch because several pieces can fail the same check. Headless settings and delegation cannot make that decision.
+
+Show every occurrence with its entry in the approval details and summarize by kind so repeated faults cannot crowd the decision off the form. Duplicate choices that write nothing need no waiver. A separate copy requires the same human review.
+
 Keep scale as pixel values beside the boxes so the same review can correct perspective before edits. Allow a negative vanishing line for downward views. Preserve back-to-front indices for ownership and filenames because two pieces can have the same measured depth.
 
 Measure median depth only over visible pixels. Trim a tenth from each end for the spread check to tolerate edge drift. Estimate ground rows from columns with three comparable rises above byte noise. Require support across the row and increasing floor depth so edges cannot vote alone and a receding ceiling cannot veto the floor. Allow three grey levels of quantisation. Count mirror levels below 25 as black and check ambiguity before thresholding at 128.
