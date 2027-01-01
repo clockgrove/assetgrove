@@ -20,17 +20,21 @@ test("review and exported dog walk roll the painted paws through the measured st
   const player = await import(
     "data:text/javascript;base64," + Buffer.from(browserSource()).toString("base64")
   );
-  for (const height of [80, 160]) {
+  for (const [height, thigh, heel, toe] of [
+    [80, 40, 6, 12],
+    [160, 80, 6, 12],
+    [80, 65, 5, 10],
+  ] as const) {
     const ground = 200;
     const hip = { x: 40, y: ground - height },
       shoulder = { x: 180, y: ground - (height === 80 ? 60 : 160) };
     const far = { x: 100, y: 0 };
     const leg = (root: Point, bend: number) => {
-      const mid = { x: root.x + bend, y: (ground + root.y) / 2 };
+      const mid = { x: root.x + bend, y: root === hip ? root.y + thigh : (ground + root.y) / 2 };
       const end = { x: root.x, y: ground - 4 };
       const image = createRaster(220, ground);
       for (let y = root.y - 8; y < ground; y++)
-        for (let x = root.x - 6; x < root.x + (y >= ground - 8 ? 12 : 6); x++)
+        for (let x = root.x - heel; x < root.x + (y >= ground - 8 ? toe : 6); x++)
           image.data[4 * (y * image.width + x) + 3] = 255;
       return { mid, end, image };
     };

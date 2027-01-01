@@ -14,6 +14,7 @@ export interface Rig {
   pins: Record<Limb, { top: Point; bottom: Point }>;
   lengths: Record<Limb, number>;
   stride: number;
+  runStride?: number;
   walk?: { sole: Point[]; advance: number[]; ground: number };
   order: string[];
 }
@@ -70,6 +71,7 @@ export function makeRig(
       pins,
       lengths,
       quadruped: true,
+      runStride: 1.6 * Math.min(lengths.arm, lengths.thigh),
       stride: 1.25 * (ground - joints.hip.y),
       order: [
         "tail",
@@ -223,6 +225,20 @@ function player() {
     return result;
   }
 
+  function walkDrop(rig: Rig, paws: NonNullable<Rig["paws"]>, phase: number) {
+    const { joints, lengths, pins } = rig;
+    const height = paws.ground - joints.hip.y;
+    // Even folded to horizontal, the shin still has the width of the
+    // painted toe below the knee. Leave room for it and a small swing.
+    const clearance = Math.min(
+      height - lengths.thigh - roll(pins.shin, paws.shin).depths[0]!,
+      paws.ground - joints.shoulder.y - lengths.arm - roll(pins.forearm, paws.forearm).depths[360]!,
+    );
+    const drop = Math.max(0, Math.min(height * motion.walk.drop, clearance - 0.003 * height));
+    const bounce = drop < height * motion.walk.drop ? drop / 30 : drop / 10;
+    return drop - bounce * Math.sin(2 * Math.PI * (phase - 0.19)) ** 2;
+  }
+
   function step(rig: Rig, paws: NonNullable<Rig["paws"]>, front: boolean, root: Point, t: number) {
     const lower = front ? "forearm" : "shin";
     const length = front ? rig.lengths.arm : rig.lengths.thigh;
@@ -231,27 +247,56 @@ function player() {
     const swing = Math.max(0, (t - stance) / (1 - stance));
     const advance = swing * swing * (3 - 2 * swing);
     const lift = rise * rig.stride * Math.sin(Math.PI * swing) ** 2;
-    // A projecting hind toe adds reach at push-off. Measure its extra
-    // support at 45 degrees and move the landing back by half that amount.
+    // Balance toe and heel support at 45 degrees. Limit the hind offset
+    // so a long thigh can still reach the end of stance.
     const toe = depths[90]! * Math.SQRT2 - depths[180]!;
-    const dx = rig.stride * (stance / 2 - t + advance) - (front ? 0 : 0.045 * rig.stride + toe / 2);
-    const dy = paws.ground - root.y - lift;
-    // At full extension the two segments point along the same ray.
-    // Search outwards on the elbow-back or knee-forward branch until
-    // the rolling paw places the joint one upper length from its socket.
-    let inside = Math.atan2(dx, dy);
-    let outside = ((front ? 1 : -1) * Math.PI) / 2;
-    let upper = inside;
-    for (let i = 0; i < 20; i++) {
-      const angle = (inside + outside) / 2;
+    const heel = depths[270]! * Math.SQRT2 - depths[180]!;
+    const bias = front
+      ? (toe - heel) / 2
+      : Math.min(0.075 * rig.stride, 0.045 * rig.stride + toe / 2);
+    const dx = rig.stride * (stance / 2 - t + advance) - bias;
+    const limit = front ? 360 : 0;
+    const height = paws.ground - root.y;
+    const x = dx - offsets[limit]! + offsets[180]!;
+    const folded = depths[limit]! + Math.sqrt(Math.max(0, length ** 2 - x ** 2));
+    const dy = height - Math.min(lift, Math.max(0, height - folded));
+    function joint(angle: number) {
       const index = 180 + (2 * angle) / rad;
       const x = dx - interpolate(offsets, index) + offsets[180]!;
       const y = dy - interpolate(depths, index);
-      upper = Math.atan2(x, y);
-      if (Math.hypot(x, y) < length) inside = angle;
-      else outside = angle;
+      return { upper: Math.atan2(x, y), lower: angle, error: Math.hypot(x, y) - length };
     }
-    return { upper, lower: inside };
+    let inside = joint(Math.atan2(dx, dy));
+    let outside = joint(((front ? 1 : -1) * Math.PI) / 2);
+    // A short shin can run out of room before the desired swing height.
+    // At the folded limit the joint already lies on the upper-leg circle.
+    if (Math.abs(outside.error) < 1e-8) return outside;
+    if (inside.error > 0 || outside.error < 0) {
+      // The straight-leg estimate ignores the changing support radius.
+      // Search the measured outline for a crossing on the correct branch.
+      let previous = outside;
+      for (let i = 1; i <= 360; i++) {
+        const next = joint(((front ? 1 : -1) * (180 - i) * rad) / 2);
+        if (
+          previous.error >= 0 &&
+          next.error <= 0 &&
+          (front ? next.upper < next.lower : next.upper > next.lower)
+        ) {
+          inside = next;
+          outside = previous;
+          break;
+        }
+        previous = next;
+      }
+      if (inside.error > 0 || outside.error < 0)
+        throw new RangeError(`Cannot plant ${lower} at phase ${t} with these leg proportions`);
+    }
+    for (let i = 0; i < 20; i++) {
+      const mid = joint((inside.lower + outside.lower) / 2);
+      if (mid.error < 0) inside = mid;
+      else outside = mid;
+    }
+    return inside;
   }
 
   function layers(
@@ -265,7 +310,8 @@ function player() {
     const { joints: j, lengths: l, pins } = rig;
     const travel = distance ?? 0;
     const walking = distance !== undefined;
-    const phase = walking ? (((travel / rig.stride) % 1) + 1) % 1 : 0;
+    const stride = gait === "run" ? (rig.runStride ?? rig.stride) : rig.stride;
+    const phase = walking ? (((travel / stride) % 1) + 1) % 1 : 0;
     const walk = walking && rig.walk;
     const half = phase % 0.5;
     const correction = walk
@@ -276,10 +322,9 @@ function player() {
     // Keep the back lowest around the ends of forepaw support, where
     // a low shoulder needs nearly the whole leg to reach the ground.
     const drop = paws
-      ? (paws.ground - j.hip.y) *
-        (motion.walk.drop - 0.012 * Math.sin(2 * Math.PI * (phase - 0.19)) ** 2)
+      ? walkDrop(rig, paws, phase)
       : rig.quadruped
-        ? -(Math.sin(phase * Math.PI) ** 2) * rig.stride * motion.run.drop
+        ? -(Math.sin(phase * Math.PI) ** 2) * stride * motion.run.drop
         : (pelvis?.body ?? 0);
     const world = (point: Point) => ({ x: point.x + travel + correction, y: point.y + drop });
     const stack: Record<string, Layer> = {
@@ -364,7 +409,7 @@ function player() {
           const lift = Math.sin(Math.PI * swing);
           const dx = !walking
             ? 0
-            : rig.stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
+            : stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
 
           const rise = l[upper] * lift * motion.run.rise;
           const dy = l[upper] - rise - drop;

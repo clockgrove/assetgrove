@@ -165,9 +165,9 @@ async function load(dir: string) {
   const parts = Object.fromEntries(
     images.map((key, i) => [key, decodePng(bytes[i]!)]),
   ) as Parts<Raster>;
-  // Older stages lack painted paw profiles. Let the usual review hash
+  // Older stages lack paw profiles or a separate gallop distance. Let the usual review hash
   // check require a fresh preview before exporting the changed poses.
-  if (state.rig.quadruped && !state.rig.paws)
+  if (state.rig.quadruped && (!state.rig.paws || !state.rig.runStride))
     state.rig = {
       radii: state.rig.radii,
       ...makeRig(

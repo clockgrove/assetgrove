@@ -148,8 +148,8 @@ function fade(
   const ranges = [
     {
       roots: [top, far],
-      swing: (rig.stride * run.stance) / (2 * length),
-      high: 1 + (run.drop * rig.stride) / length,
+      swing: (rig.runStride! * run.stance) / (2 * length),
+      high: 1 + (run.drop * rig.runStride!) / length,
       low: 1 - run.rise,
     },
     { roots: [top, { x: farX, y: top.y }], swing: 1, high: 1, low: Math.max(-1, Math.min(1, low)) },

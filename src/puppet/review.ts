@@ -165,7 +165,7 @@ function tick(now){
  const running=run?.checked;
  if(!paused)time+=(now-last)/1000*(running?2:1);
  last=now;
- const distance=time*rig.stride;
+ const distance=time*(running?rig.runStride:rig.stride);
  ctx.clearRect(0,0,1200,620);
  ctx.save();
  ctx.translate(600,310);ctx.scale(${scale},${scale});

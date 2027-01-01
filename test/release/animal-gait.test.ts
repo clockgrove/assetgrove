@@ -37,13 +37,16 @@ test("browser gallop plants four soles in gait order without sliding", async () 
         (_image: unknown, layer: Layer) => layers.push(layer),
         rig,
         parts,
-        (rig.stride * (beat + tick)) / 100,
+        (160 * (beat + tick)) / 100,
         false,
         false,
         "run",
       );
       const body = layers.find((l) => l.part === "body")!;
-      assert.ok(Math.abs(body.x - (rig.stride * (beat + tick)) / 100) < 1e-6);
+      assert.ok(Math.abs(body.x - (160 * (beat + tick)) / 100) < 1e-6);
+      assert.ok(Math.abs(body.y) <= 10.4);
+      for (const l of layers)
+        if (l.part === "arm" || l.part === "thigh") assert.ok(l.scale < 1.118);
       const foot = layers.find((l) => l.part === (i % 2 ? "forearm" : "shin") && l.far === i >= 2)!;
       assert.ok(foot);
       return [0, image.width].map((x) => ({
@@ -91,7 +94,7 @@ test("transparent margins do not limit the exported lower leg bend", async () =>
     const pose: Layer[] = player.layers(
       JSON.parse(JSON.stringify(rig)),
       parts,
-      rig.stride * 0.8,
+      (gait === "run" ? 160 : rig.stride) * 0.8,
       false,
       false,
       gait,
