@@ -694,19 +694,11 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
     strip,
   );
   // On a mask route the fix is in place: the edit's paint outside the box never reaches the frame.
-  const s = await script(p.dir, { outside: 200 });
+  const s = await script(p.dir, { outside: 200, inset: true });
   await inProject(p.dir, async () => {
-    const done = await runCommand(
-      requestChangeCommand,
-      {
-        address: p.card,
-        region: ["0,0,16,16 frame 3 : raise the paw"],
-        candidates: 1,
-        runs: p.runs,
-        providerScript: s.path,
-      },
-      context(),
-    );
+    const region = ["0,0,16,16 frame 3 : raise the paw"];
+    const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: s.path };
+    const done = await runCommand(requestChangeCommand, args, context());
     assert.equal(done.exitCode, 0, done.error?.message);
     // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     const f = done.fields as Record<string, any>;
@@ -791,19 +783,11 @@ test("a frame region of a family no template names makes one motion-template dec
     { kind: "sprite-strip", assetId: "walker", animationFamily: "trot" },
     strip,
   );
-  const s = await script(p.dir, { template: "walk", mask: false });
+  const s = await script(p.dir, { template: "walk", mask: false, inset: true });
   await inProject(p.dir, async () => {
-    const done = await runCommand(
-      requestChangeCommand,
-      {
-        address: p.card,
-        region: ["0,0,16,16 frame 3 : raise the paw"],
-        candidates: 2,
-        runs: p.runs,
-        providerScript: s.path,
-      },
-      context(),
-    );
+    const region = ["0,0,16,16 frame 3 : raise the paw"];
+    const args = { address: p.card, region, candidates: 2, runs: p.runs, providerScript: s.path };
+    const done = await runCommand(requestChangeCommand, args, context());
     assert.equal(done.exitCode, 0, done.error?.message);
     // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     const f = done.fields as Record<string, any>;

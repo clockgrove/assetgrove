@@ -102,7 +102,8 @@ const paint = (r) => {
   appendFileSync(import.meta.filename + ".events", JSON.stringify({ prompt: r.prompt, references: r.references.length, mask }) + "\\n");
   if (data.reply) return { images: [{ mediaType: "image/png", bytes: Buffer.from(data.reply, "base64") }] };
   const image = decodeImage(r.references[0].bytes);
-  for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) setPixel(image, x, y, [250, 10, 10, 255]);
+  const start = data.inset ? 1 : 0;
+  for (let y = start; y < 10; y++) for (let x = start; x < 10; x++) setPixel(image, x, y, [250, 10, 10, 255]);
   for (let i = 0; i < (data.outside ?? 0); i++) setPixel(image, image.width - 1 - (i % 20), image.height - 1 - Math.floor(i / 20), [0, 250, 0, 255]);
   return { images: [{ mediaType: "image/png", bytes: encodePng(image) }] };
 };
@@ -130,6 +131,7 @@ export async function script(
     outside?: number;
     template?: string;
     held?: boolean;
+    inset?: boolean;
     reply?: string;
     outputChecked?: boolean;
   } = {},

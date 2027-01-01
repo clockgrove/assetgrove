@@ -24,7 +24,7 @@ import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { libraryProfile } from "../fixtures/library.ts";
-import { context, inProject, project, script } from "../fixtures/request-change.ts";
+import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
 
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 
@@ -231,4 +231,18 @@ test("an edit cut off before fitting is filtered", async () => {
   assert.equal(outcome.error?.code, "qa_found_nothing");
   const run = await readRun(outcome.fields["runDir"] as string);
   assert.equal(run.rejections?.[0]?.reasons.find((r) => r.check === "figure-edge")?.passed, false);
+});
+
+test("a frame repair touching the edge is rejected before registration", async () => {
+  const spec = { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" };
+  const p = await project(spec, walkStrip());
+  const s = await script(p.dir, { mask: false });
+  await inProject(p.dir, async () => {
+    const region = ["0,0,16,16 frame 3 : lift"];
+    const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: s.path };
+    const done = await runCommand(requestChangeCommand, args, context());
+    assert.equal(done.error?.code, "qa_found_nothing");
+    const run = await readRun(done.fields["runDir"] as string);
+    assert.equal(run.rejections?.[0]?.reasons[0]?.check, "figure-edge");
+  });
 });

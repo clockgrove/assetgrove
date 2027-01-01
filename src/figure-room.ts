@@ -1,8 +1,10 @@
+import { fullFrameOf } from "./full-frame.ts";
+import { isCutOut, STAGE_BACKGROUND_TOLERANCE } from "./postprocess.ts";
 import { borderColour } from "./animation/video-cycle.ts";
 import { maskInside } from "./regions.ts";
 import { sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
-import type { Box, Size } from "./types.ts";
+import type { AssetSpec, Box, Reason, Size } from "./types.ts";
 
 export const CELL_MARGIN = 0.1;
 const percent = Math.round(CELL_MARGIN * 100);
@@ -49,4 +51,23 @@ export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster) {
     (i) => (data[i]! - r) ** 2 + (data[i + 1]! - g) ** 2 + (data[i + 2]! - b) ** 2 > tolerance ** 2,
     region,
   );
+}
+
+/** Check a generated frame in its original coordinates, before registration hides a cutoff. */
+export function frameEdge(frame: Raster, number: number, region?: Raster): Reason | undefined {
+  const sides = isCutOut(frame)
+    ? touchedSides(frame, undefined, undefined, undefined, region)
+    : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
+  if (!sides.length) return undefined;
+  return {
+    check: "figure-edge",
+    passed: false,
+    reason: `Frame ${number} touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
+    source: "deterministic",
+  };
+}
+
+export function figureEdges(spec: AssetSpec, frames: Raster[], region?: Raster): Reason[] {
+  if (spec.composition !== undefined || fullFrameOf(spec) !== undefined) return [];
+  return frames.flatMap((frame, index) => frameEdge(frame, index + 1, region) ?? []);
 }

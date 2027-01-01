@@ -3,6 +3,8 @@
  * approved neighbour or the key pose, registered like every other frame and spliced back in. Only
  * that frame changes, and provenance records the call, the source and the pixels before and after.
  */
+import { frameEdge } from "../figure-room.ts";
+import type { Reason } from "../types.ts";
 import { currentPromptPolicy } from "../runs/journal.ts";
 import { OutputSettingsError } from "../image-output.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -136,6 +138,15 @@ export function buildFixPrompt(input: {
     "Draw one whole figure on a plain flat light background or transparent, with the feet at the bottom, no text.",
     ...(input.note ? [`Author's note: ${input.note}`] : []),
   ].join("\n");
+}
+
+export class FrameEdgeError extends ProviderError {
+  readonly rejection: Reason;
+
+  constructor(rejection: Reason) {
+    super(rejection.reason);
+    this.rejection = rejection;
+  }
 }
 
 export interface FixFrameOptions {
@@ -452,6 +463,8 @@ export async function fixFrame(
 
   const steps: TransformStep[] = [];
   const edited = decodeImage(returned.bytes);
+  const edge = frameEdge(edited, index, maskRef ? options.mask : undefined);
+  if (edge) throw new FrameEdgeError(edge);
   if (options.mask !== undefined && maskRef !== undefined) {
     if (!fitsMaskedFrame(bad, edited, record.output?.requested))
       throw new ProviderError(

@@ -1,5 +1,5 @@
 import { referenceRecord, sourceRecord } from "../image/region.ts";
-import { FIGURE_ROOM, opaqueSides, touchedSides } from "../figure-room.ts";
+import { FIGURE_ROOM, figureEdges } from "../figure-room.ts";
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
@@ -23,7 +23,6 @@ import { thresholdsFor } from "../animation/templates.ts";
 import { checkHoles } from "../animation/holes.ts";
 import {
   fringeFrames,
-  isCutOut,
   overContrast,
   pixelFitReason,
   pixelGridReason,
@@ -349,25 +348,6 @@ export function stillFitNeedsPalette(profile: TargetProfile): boolean {
   return (
     !usesFrameStyle(s) || (s?.color?.rule === "palette" && (s.color.palette ?? []).length === 0)
   );
-}
-
-/** Inspect the returned pixels before a regrid, crop or fit can move the edge. */
-export function figureEdges(spec: AssetSpec, frames: Raster[], region?: Raster): Reason[] {
-  if (spec.composition !== undefined || fullFrameOf(spec) !== undefined) return [];
-  const reasons: Reason[] = [];
-  for (const [index, frame] of frames.entries()) {
-    const sides = isCutOut(frame)
-      ? touchedSides(frame, undefined, undefined, undefined, region)
-      : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
-    if (sides.length)
-      reasons.push({
-        check: "figure-edge",
-        passed: false,
-        reason: `Frame ${index + 1} touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
-        source: "deterministic",
-      });
-  }
-  return reasons;
 }
 
 /** An edited still fitted to its frame ({@link fitEditedStill}). */

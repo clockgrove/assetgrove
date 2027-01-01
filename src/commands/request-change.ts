@@ -28,7 +28,8 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { choiceLoops, defaultAnchor, profileFrame } from "../animation/run.ts";
-import { fixFrame, planFix } from "../animation/fix.ts";
+import { figureEdges } from "../figure-room.ts";
+import { FrameEdgeError, fixFrame, planFix } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, concurrentCalls, RefusingCaller } from "../calls.ts";
@@ -46,12 +47,7 @@ import { ConcurrentStopError, InputError, ProviderError } from "../errors.ts";
 import { extensionOf as kindExtension, unavailableId } from "../extensions/errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { runKindChecks } from "../generators/generator.ts";
-import {
-  figureEdges,
-  fitEditedStill,
-  stillFitNeedsPalette,
-  stillGenerator,
-} from "../generators/image.ts";
+import { fitEditedStill, stillFitNeedsPalette, stillGenerator } from "../generators/image.ts";
 import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/raster.ts";
 import { isCutOut, STAGE_BACKGROUND_TOLERANCE } from "../postprocess.ts";
@@ -1252,6 +1248,14 @@ version is appended with answers naming the requests. The run that made the asse
         if (done === undefined) break;
         let step = job === "fix-frame" ? "frame repair" : "edit decoding";
         try {
+          if ("error" in done && done.error instanceof FrameEdgeError) {
+            rejections.push({
+              candidate: index + 1,
+              reasons: [done.error.rejection],
+              costUsd: caller.records.reduce((sum, record) => sum + (record.costUsd ?? 0), 0),
+            });
+            continue;
+          }
           if ("error" in done) throw done.error;
           let made: Made;
           let checkReasons: Reason[] = [];
