@@ -119,7 +119,7 @@ export async function project(args: {
   };
 }
 
-function checkRig(rig: Rig, parts: Parts<Raster>, pending = false) {
+function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pending = false) {
   try {
     validate(pending ? { ...rig, cycles: {} } : rig, parts);
   } catch (e) {
