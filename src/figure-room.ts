@@ -1,4 +1,3 @@
-import { CELL_MARGIN } from "./figure-margin.ts";
 import { fullFrameOf } from "./full-frame.ts";
 import { isCutOut, STAGE_BACKGROUND_TOLERANCE } from "./postprocess.ts";
 import { borderColour } from "./animation/video-cycle.ts";
@@ -7,9 +6,6 @@ import { sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import type { AssetSpec, Box, Reason, Size } from "./types.ts";
 
-/** Whether a contact on `side`, `at` 0 to 1 along it, does not count. */
-type Excused = (side: string, at: number) => boolean;
-
 /** Inspect only the border of the original frame. The predicate takes an RGBA byte offset. */
 export function touchedSides(
   image: Raster,
@@ -17,34 +13,31 @@ export function touchedSides(
   frame: Size = image,
   foreground = (offset: number) => (image.data[offset + 3] ?? 0) >= 128,
   region?: Raster,
-  excused: Excused = () => false,
 ): string[] {
   const { width, height } = image;
   const mask = region && sizedTo(region, image);
-  const sides: string[] = [];
-  function touches(side: string, start: number, step: number, count: number) {
+  const sides = [];
+  function touches(start: number, step: number, count: number) {
     for (let i = 0; i < count; i++) {
       const pixel = start + i * step;
       if (
         foreground(pixel * 4) &&
-        (!mask || maskInside(mask, pixel % width, Math.floor(pixel / width))) &&
-        !excused(side, (i + 0.5) / count)
+        (!mask || maskInside(mask, pixel % width, Math.floor(pixel / width)))
       )
         return true;
     }
     return false;
   }
-  if (crop.x === 0 && touches("left", 0, width, height)) sides.push("left");
-  if (crop.x + width === frame.width && touches("right", width - 1, width, height))
-    sides.push("right");
-  if (crop.y === 0 && touches("top", 0, 1, width)) sides.push("top");
-  if (crop.y + height === frame.height && touches("bottom", (height - 1) * width, 1, width))
+  if (crop.x === 0 && touches(0, width, height)) sides.push("left");
+  if (crop.x + width === frame.width && touches(width - 1, width, height)) sides.push("right");
+  if (crop.y === 0 && touches(0, 1, width)) sides.push("top");
+  if (crop.y + height === frame.height && touches((height - 1) * width, 1, width))
     sides.push("bottom");
   return sides;
 }
 
 /** Inspect only the border, using the sheet slicer’s colour distance on opaque pictures. */
-export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster, excused?: Excused) {
+export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster) {
   const [r, g, b] = borderColour(frame);
   const { data } = frame;
   return touchedSides(
@@ -53,20 +46,19 @@ export function opaqueSides(frame: Raster, tolerance = 40, region?: Raster, excu
     undefined,
     (i) => (data[i]! - r) ** 2 + (data[i + 1]! - g) ** 2 + (data[i + 2]! - b) ** 2 > tolerance ** 2,
     region,
-    excused,
   );
 }
 
-function contactSides(frame: Raster, region?: Raster, excused?: Excused): string[] {
+function contactSides(frame: Raster, region?: Raster): string[] {
   return isCutOut(frame)
-    ? touchedSides(frame, undefined, undefined, undefined, region, excused)
-    : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region, excused);
+    ? touchedSides(frame, undefined, undefined, undefined, region)
+    : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE, region);
 }
 
 /**
  * Check a generated frame in its original coordinates, before registration hides a cutoff.
- * `before` is the picture an edit started from. Art that already met the edge, as feet on the last
- * row do, is not a new cutoff there or within `CELL_MARGIN` of it, as an edit can shift it a little.
+ * `before` is the picture an edit started from. A side it already met passes with a note, since
+ * feet on the last row and legs cut at the shin meet it alike: whoever picks looks.
  */
 export function frameEdge(
   frame: Raster,
@@ -75,20 +67,16 @@ export function frameEdge(
   before?: Raster,
   keepBottom = false,
 ): Reason | undefined {
-  const met: Array<[side: string, at: number]> = [];
-  if (before) contactSides(before, region, (...contact) => met.push(contact) > 0);
-  const sides = contactSides(
-    frame,
-    region,
-    (side, at) =>
-      (keepBottom && side === "bottom") ||
-      met.some(([was, old]) => was === side && Math.abs(old - at) <= CELL_MARGIN),
-  );
+  const sides = contactSides(frame, region).filter((side) => !keepBottom || side !== "bottom");
   if (!sides.length) return undefined;
+  const met = before ? contactSides(before, region) : [];
+  const fresh = sides.filter((side) => !met.includes(side));
   return {
     check: "figure-edge",
-    passed: false,
-    reason: `Frame ${number} touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
+    passed: !fresh.length,
+    reason: fresh.length
+      ? `Frame ${number} touches the picture edge (${fresh.join(", ")}). The figure may be cut off.`
+      : `Frame ${number} touches the picture edge (${sides.join(", ")}), as the picture it was edited from does. Look there for anything newly cut off.`,
     source: "deterministic",
   };
 }

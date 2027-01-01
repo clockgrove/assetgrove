@@ -468,11 +468,11 @@ export async function fixFrame(
   const keepBottom =
     options.anchor.y === bad.height - 1 &&
     measureFrame(bad, threshold)?.baseline === options.anchor.y;
-  // A masked repair keeps the rest of the frame, so it answers only for where it newly meets the edge.
+  // A masked repair keeps the rest of the frame, so it answers only for a side it newly touches.
   const edge = maskRef
     ? frameEdge(edited, index, options.mask, bad, keepBottom)
     : frameEdge(edited, index, undefined, undefined, keepBottom);
-  if (edge) throw new FrameEdgeError(edge);
+  if (edge && !edge.passed) throw new FrameEdgeError(edge);
   if (options.mask !== undefined && maskRef !== undefined) {
     if (!fitsMaskedFrame(bad, edited, record.output?.requested))
       throw new ProviderError(

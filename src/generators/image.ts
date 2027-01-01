@@ -1,5 +1,6 @@
 import { referenceRecord, sourceRecord } from "../image/region.ts";
 import { FIGURE_ROOM } from "../figure-margin.ts";
+import { sameShape } from "../image/masked-edit.ts";
 import { figureEdges } from "../figure-room.ts";
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
@@ -370,9 +371,15 @@ export interface FittedEdit {
  */
 export function fitEditedStill(
   image: Raster,
-  options: { before: Raster; spec: AssetSpec; profile: TargetProfile; palette: string[] },
+  options: {
+    before: Raster;
+    region?: Raster | undefined;
+    spec: AssetSpec;
+    profile: TargetProfile;
+    palette: string[];
+  },
 ): FittedEdit {
-  const { before, spec, profile, palette } = options;
+  const { before, region, spec, profile, palette } = options;
   const grid = stillGrid(spec, profile);
   if (fullFrameOf(spec) !== undefined) {
     const s = profile.style;
@@ -389,7 +396,9 @@ export function fitEditedStill(
       steps: step === undefined ? [] : [step],
     };
   }
-  const edges = figureEdges(spec, [image], undefined, before);
+  // Only the region's pixels are kept, when it maps onto what came back.
+  const judged = sameShape(before, image) ? region : undefined;
+  const edges = figureEdges(spec, [image], judged, before);
   const fitted = fitFrames([image], grid, anchorOf(spec, grid), profile, palette);
   return {
     image: fitted.strip,

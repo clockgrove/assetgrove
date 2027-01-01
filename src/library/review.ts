@@ -73,7 +73,8 @@ function boxProblem(value: string): string | undefined {
   if (!match) return `"${value}" is not a media-fragment box (xywh=[pixel:|percent:]x,y,w,h)`;
   const [x, y, w, h] = match.slice(2, 6).map(Number) as [number, number, number, number];
   if (w <= 0 || h <= 0) return "a box needs a width and a height above zero";
-  if (match[1] === "percent:" && (x + w > 100 || y + h > 100)) {
+  // Four decimals are written, and their sum can miss 100 by a float's last bit.
+  if (match[1] === "percent:" && Math.max(x + w, y + h) > 100 + 1e-6) {
     return "a percent box must stay within 0 to 100";
   }
   return undefined;

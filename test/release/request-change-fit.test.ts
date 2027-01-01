@@ -242,49 +242,47 @@ async function repair(strip = walkStrip(), mask = false, inset = false) {
   return inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
 }
 
-/** A figure on the last row of its 128x128 frame, drawn `zoom` times as large from the top. */
-function standing(size: number, { zoom = 1, lantern = false } = {}) {
+/** A figure on the last row of its 128x128 frame, with a lantern beside it or its right arm out. */
+function standing(size: number, beside?: "lantern" | "arm") {
   const r = createRaster(size, size);
-  const k = (size / 128) * zoom;
+  const k = size / 128;
   const box = (x0: number, y0: number, x1: number, y1: number) => {
-    const from = (x: number) => Math.max(0, Math.round((x - 64) * k + size / 2));
-    for (let y = Math.round(y0 * k); y < Math.min(size, y1 * k); y++)
-      for (let x = from(x0); x < Math.min(size, from(x1)); x++)
-        setPixel(r, x, y, [120, 70, 40, 255]);
+    for (let y = y0 * k; y < y1 * k; y++)
+      for (let x = x0 * k; x < x1 * k; x++) setPixel(r, x, y, [120, 70, 40, 255]);
   };
   box(36, 20, 92, 90);
   box(56, 90, 70, 128);
-  if (lantern) box(100, 70, 114, 128);
+  if (beside === "lantern") box(100, 70, 114, 128);
+  if (beside === "arm") box(92, 72, 128, 80);
   return r;
 }
 
-test("an edit may leave feet on the edge, and is filtered for a new cutoff beside or above them", async () => {
+test("an edit answers for its region's edge, or for a side the picture did not meet before", async () => {
   for (const size of [128, 1024])
     for (const mask of [true, false])
-      for (const [name, reply, offered] of [
-        ["feet", standing(size), true],
-        ["lantern", standing(size, { lantern: true }), false],
-        ...(mask ? [] : [["zoomed", standing(size, { zoom: 1.4 }), false] as const]),
-      ] as const) {
+      for (const beside of [undefined, "lantern", "arm"] as const) {
         const p = await project(undefined, standing(128), {
           profile: profileOf(true),
           parameters: { frame: { width: 128, height: 128 }, frameCount: 1 },
         });
-        const { path } = await script(p.dir, {
-          mask,
-          reply: Buffer.from(encodePng(reply)).toString("base64"),
-        });
-        const region = ["50%,45%,50%,55% : change this side"];
+        const reply = Buffer.from(encodePng(standing(size, beside))).toString("base64");
+        const { path } = await script(p.dir, { mask, reply });
+        // The feet stand outside the region, which stops at the picture's edge.
+        const region = ["75,55,53,73 : change this side"];
         const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
         const done = await inProject(p.dir, () =>
           runCommand(requestChangeCommand, args, context()),
         );
-        const label = `${name} ${size} mask ${mask}: ${done.error?.message}`;
-        assert.equal(done.exitCode === 0, offered, label);
-        if (offered) continue;
+        const label = `${beside} ${size} mask ${mask}: ${done.error?.message}`;
+        const offered = beside === undefined || (beside === "lantern" && !mask);
+        assert.equal(done.exitCode, offered ? 0 : 5, label);
         const run = await readRun(done.fields["runDir"] as string);
-        const edge = run.rejections?.[0]?.reasons.find((r) => r.check === "figure-edge");
-        assert.match(edge?.reason ?? "", /\(bottom\)/, label);
+        const made = offered ? run.candidates[0] : run.rejections?.[0];
+        const edge = made?.reasons.find((r) => r.check === "figure-edge");
+        if (mask && offered) assert.equal(edge, undefined, label);
+        else if (offered) assert.match(edge?.reason ?? "", /\(bottom\), as the picture/, label);
+        else
+          assert.match(edge?.reason ?? "", beside === "arm" ? /\(right\)/ : /\(bottom\)\. /, label);
       }
 });
 

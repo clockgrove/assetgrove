@@ -662,11 +662,14 @@ function selectorOf(
   if (region.shape.kind !== "box") return undefined;
   const { unit, x, y, width, height } = region.shape;
   const pct = (value: number, of: number) => Number(((value * 100) / of).toFixed(4));
+  // From both ends, so a box that stops at the edge doesn't round past 100.
+  const span = (from: number, length: number, of: number) =>
+    Number((pct(from + length, of) - pct(from, of)).toFixed(4));
   const value =
     unit === "percent"
       ? `xywh=percent:${x},${y},${width},${height}`
       : size !== undefined && size.width > 0 && size.height > 0
-        ? `xywh=percent:${pct(x, size.width)},${pct(y, size.height)},${pct(width, size.width)},${pct(height, size.height)}`
+        ? `xywh=percent:${pct(x, size.width)},${pct(y, size.height)},${span(x, width, size.width)},${span(y, height, size.height)}`
         : `xywh=pixel:${x},${y},${width},${height}`;
   return { type: "FragmentSelector", conformsTo: MEDIA_FRAGMENTS, value };
 }
@@ -1282,6 +1285,7 @@ version is appended with answers naming the requests. The run that made the asse
                 );
               const result = fitEditedStill(decoded, {
                 before: original,
+                region,
                 spec: source.spec,
                 profile: source.profile,
                 palette: prepared.bible?.value.palette ?? [],
