@@ -342,7 +342,7 @@ export const layerSceneCommand = defineCommand<Args>({
   summary:
     "Propose objects in an approved scene or lift a reviewed list into one pickable set of layers",
   details:
-    "Omit --things for one vision proposal. Supply the edited JSON for background, perspective-only depth and mirror edits and one lift per non-overlapping group. Review the reconstruction before pick --batch.",
+    "Omit --things for one vision proposal. Supply the edited JSON for background, perspective-only depth and mirror edits and one lift per non-overlapping group. Compare review.png with the approved picture. Inspect flagged cutouts, shadows and masks. A person can pick --batch <pick.json> with --accept-fault <name> per kind, or use a new --round to redo edits.",
   input: {
     type: "object",
     properties: {
@@ -479,7 +479,7 @@ export const layerSceneCommand = defineCommand<Args>({
     const cuts = new Map<Thing, Cutout>();
     for (const [index, group] of groups.entries()) lift(await edit(index + 1), group, key, cuts);
     const result = buildLayers(frame, plate, cuts, things);
-    const { background, pieces, visible } = result;
+    const { background, pieces, visible, failures, faults } = result;
     const depth = scale && (await edit(groups.length + 1));
     const mirror = await edit(
       prompts.length - 1,
@@ -495,7 +495,7 @@ export const layerSceneCommand = defineCommand<Args>({
     const perspective =
       scale && depth ? { ...scale, ...sceneDepth(depth, mirror, pieces, visible) } : undefined;
     const maps = perspective ?? sceneMirror(mirror);
-    result.faults.push(...maps.faults);
+    faults.push(...maps.faults);
     const lighting = sceneLight(
       frame,
       plate,
@@ -509,11 +509,11 @@ export const layerSceneCommand = defineCommand<Args>({
     const record = provenance();
     const review = await reviewLayers(runDir, frame, background, result, scene, record);
     const fields = { runDir, review, metrics: result.metrics, spentUsd: budget.spentUsd };
-    if (result.faults.length)
+    if (failures.length)
       return refusal(
         "qa_found_nothing",
-        result.faults.join("\n"),
-        { ...fields, faults: result.faults },
+        failures.join("\n"),
+        { ...fields, faults: failures },
         review,
       );
     const staged = await stageLayers(
@@ -526,11 +526,19 @@ export const layerSceneCommand = defineCommand<Args>({
       scene,
       record,
       budget.spentUsd,
+      faults,
     );
+    const flags = [...new Set(faults.map((f) => f.name))]
+      .map((name) => " --accept-fault " + name)
+      .join("");
     return {
       exitCode: 0,
-      fields: { ...fields, ...staged },
-      human: `Review ${review}\nThen pick --batch "${staged.batch}"`,
+      fields: { ...fields, ...staged, faults },
+      human: [
+        `Review ${review}: compare the rebuilt picture, cutouts and masks with the approved scene.`,
+        ...faults.map((f) => f.name + ": " + f.detail),
+        `If satisfied, pick --batch "${staged.batch}"${flags}`,
+      ].join("\n"),
     };
   },
 });

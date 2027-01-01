@@ -1,3 +1,4 @@
+import type { SceneFault } from "../types.ts";
 import type { LayerPiece } from "./layers.ts";
 import { createRaster, type Raster } from "./raster.ts";
 
@@ -34,7 +35,7 @@ function paint({ data }: Raster, p: number, value: number) {
   data[i + 3] = 255;
 }
 
-function groundMask(depth: Raster, visible: Uint8Array, faults: string[]) {
+function groundMask(depth: Raster, visible: Uint8Array, faults: SceneFault[]) {
   const { width, height, data } = depth;
   const ground = createRaster(width, height);
   // Test on either side of the pixel so the first and last floor rows
@@ -83,7 +84,7 @@ function groundMask(depth: Raster, visible: Uint8Array, faults: string[]) {
     }
   }
   if (first === undefined || last <= first || rows < 3 * step)
-    faults.push("depth: ground does not get nearer toward the viewer");
+    faults.push({ name: "ground", detail: "ground does not get nearer toward the viewer" });
   return ground;
 }
 
@@ -101,8 +102,9 @@ export function sceneMirror(mirrorEdit: Raster) {
     paint(mirror, p, mask >= 128 ? 255 : 0);
   }
 
-  const faults: string[] = [];
-  if (4 * greys > nonblack) faults.push("mirror: more than a quarter of nonblack pixels are grey");
+  const faults: SceneFault[] = [];
+  if (4 * greys > nonblack)
+    faults.push({ name: "mirror", detail: "more than a quarter of nonblack pixels are grey" });
   return { mirror, faults };
 }
 
@@ -126,9 +128,13 @@ export function sceneDepth(
   for (const piece of pieces) {
     const values = samples[piece.depth]!;
     const trim = Math.floor(values.count / 10);
-    if (!values.count) faults.push(piece.name + ": no visible depth samples");
+    if (!values.count)
+      faults.push({ name: "depth", detail: piece.name + ": no visible depth samples" });
     else if (values.at(values.count - 1 - trim) - values.at(trim) > 0.15 * 255)
-      faults.push(piece.name + ": depth spread exceeds 0.15 over the middle 80%");
+      faults.push({
+        name: "depth",
+        detail: piece.name + ": depth spread exceeds 0.15 over the middle 80%",
+      });
     depths[piece.depth] = values.median() / 255;
   }
   const ground = groundMask(depth, visible, faults);

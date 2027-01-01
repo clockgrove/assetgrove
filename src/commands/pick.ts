@@ -159,6 +159,7 @@ export async function planPick(
   args: PickArgs,
   usageInput?: UsageInput,
   loudness?: AudioLoudness,
+  batchFaults: readonly string[] = [],
 ): Promise<{
   request: KindRequest;
   currentProfile?: CurrentProfile;
@@ -175,7 +176,10 @@ export async function planPick(
       throw new InputError("A puppet pick takes only run, target, candidate and fault names");
     return { request: (await puppetPick(args)).request };
   }
-  if (args.acceptFault) throw new InputError("--accept-fault applies only to puppet runs");
+  if (args.acceptFault)
+    throw new InputError(
+      "--accept-fault requires a puppet run or pick --batch for a layered scene",
+    );
   if (isTurnaroundRun(runDir)) return { request: await turnaroundPickRequest(args, runDir) };
   if (args.labels !== undefined && args.candidate === undefined)
     throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
@@ -210,6 +214,15 @@ export async function planPick(
   const candidates = run.candidates.filter(
     (c) => args.candidate === undefined || c.id === args.candidate,
   );
+  const faults = candidates.flatMap((c) => c.sceneFaults ?? []);
+  const missing = [...new Set(faults.map((f) => f.name))].filter(
+    (name) => !batchFaults.includes(name),
+  );
+  if (missing.length)
+    throw new InputError(
+      "Review the scene and use pick --batch with " +
+        missing.map((name) => "--accept-fault " + name).join(" "),
+    );
   // On MCP re-entry the sealed digest must be checked before refusing a changed file.
   // Only verified bytes are shown or compared. The write checks the chosen bytes again.
   const verified = await verifiedCandidates(runDir, candidates);
@@ -274,6 +287,7 @@ export async function planPick(
         : current.working;
   const body = {
     command: "pick",
+    ...(faults.length && { acceptedFaults: faults }),
     run: runDir,
     runId: run.runId,
     inputs: { candidates: digestOf(run.candidates.map((c) => ({ id: c.id, sha256: c.sha256 }))) },
@@ -351,6 +365,7 @@ export async function planPick(
     // What tells the choices apart never folds on a form: the choices, what the pick replaces and
     // the labels it confirms.
     facts: [
+      ...faults.map((f) => "Accept fault " + f.name + ": " + f.detail),
       `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       ...(selected !== undefined
         ? [`Leaves the library unchanged: ${current.assetId} is not replaced`]

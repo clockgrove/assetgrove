@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { aacTool } from "./audio/aac.ts";
 import { audioDelivery, RENDITION_EXTENSION } from "./audio/delivery.ts";
 import { AUDIO_KINDS } from "./audio/profile.ts";
@@ -144,6 +145,7 @@ export interface PickOptions {
   registry?: PresetRegistry;
   /** The person's confirmation of this pick (design section 7), copied into its provenance. */
   confirmation?: ConfirmationRecord;
+  acceptedFaults?: Provenance["acceptedFaults"];
   /** The version the confirmed pick replaces (sha256), or null for a first pick (TargetWrite.replaces). */
   replaces?: string | null;
   /** Refuse, before writing, media Git does not send to LFS (TargetWrite.requireLfs). */
@@ -2337,6 +2339,13 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       `"${options.candidateId}" is not a QA-passing candidate of run ${record.runId} (passing: ${ids})`,
     );
   }
+  const faults = candidate.sceneFaults ?? [];
+  if (
+    !isDeepStrictEqual(faults, options.acceptedFaults ?? []) ||
+    (faults.length &&
+      (!options.confirmation || ["headless", "delegated"].includes(options.confirmation.method)))
+  )
+    throw new InputError("Scene faults require human confirmation with pick --batch");
   // The snapshot, or the target's current profile where only its hand-off fields changed.
   const chosen = pickProfile(record.profile, options.currentProfile, record.runId);
   const profile = chosen.profile;
@@ -2381,7 +2390,11 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
         : { bytes, fields, sidecars };
   const now = options.now ?? (() => new Date());
   const provenance = options.confirmation
-    ? { ...candidate.provenance, confirmation: options.confirmation }
+    ? {
+        ...candidate.provenance,
+        confirmation: options.confirmation,
+        ...(faults.length && { acceptedFaults: faults }),
+      }
     : candidate.provenance;
   const prepared = await prepareTargetWrite({
     profile,

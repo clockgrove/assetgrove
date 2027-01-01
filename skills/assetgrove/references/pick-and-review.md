@@ -101,12 +101,14 @@ MCP tool: `pick`, arguments `acceptFault`, `run`, `candidate`, `target`, `profil
 ### `pick --batch`
 
 ```text
-pick --batch <file.json> [--json]
+pick --batch <file.json> [--accept-fault <name> ...] [--json]
 ```
 
 Picks a candidate of each of several runs. Only a person confirms the list, once, unless `pick` is delegated; the file lists `{run, candidate?, target?, profile?}` in JSON, each under pick's rules, with `final` applying per written entry. The form lists each entry's subject, run, candidate and any identity lock it approves; changed bytes or list exit 2 `plan_changed`. Headless settings answer only where they would per pick. `entry` names a failing entry; `entries` lists outcomes in order. See [Several runs at once](#several-runs-at-once).
 
-MCP tool: `pick_batch`, arguments `entries`.
+For a [layered scene](images.md#layer-scene), show the person the reconstruction, cutouts and masks. Pick stops on unaccepted faults. Only the person can accept them, once per kind across the batch, for example `--accept-fault piece --accept-fault mirror`. Headless settings and delegation cannot accept them.
+
+MCP tool: `pick_batch`, arguments `entries`, `acceptFault`.
 
 ### `approve`
 

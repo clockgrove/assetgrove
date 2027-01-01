@@ -100,7 +100,7 @@ test("alignment recovers a single shift beyond the proposal margin", () => {
 test("an edit stretched beyond the reviewed box cannot be aligned", () => {
   const { keyed, run } = scene();
   paint(keyed, 140, 25, 25, 100, [160, 160, 160]);
-  assert.ok(run().faults.some((f) => f.startsWith("well:")));
+  assert.ok(run().faults.some((f) => f.name === "piece" && f.detail.startsWith("well:")));
 });
 
 test("a repainted piece fails independently of the full scene", () => {
@@ -387,7 +387,7 @@ test("repainted wall beside a foot counts against the plate", () => {
   paint(background, 140, 40, 50, 85, [220, 190, 155]);
   const { metrics, faults } = run();
   assert.ok(metrics.background > 0.1);
-  assert.ok(faults.some((f) => f.startsWith("background:")));
+  assert.ok(faults.some((f) => f.name === "background"));
 });
 
 test("ordinary plate drift beside a foot preserves approved ground", () => {
@@ -427,7 +427,7 @@ test("long tinted shadows travel with the post", () => {
 test("missing foot counts against its owner before shadow recovery", () => {
   const { keyed, run } = scene();
   paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
-  assert.ok(run().faults.some((f) => f.startsWith("well:")));
+  assert.ok(run().faults.some((f) => f.name === "piece" && f.detail.startsWith("well:")));
 });
 
 test("soft edges retain their alpha and foreground colour", () => {

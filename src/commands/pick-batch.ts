@@ -29,7 +29,7 @@ import { PlanChangedError } from "../planning.ts";
 import type { PickPreview, SkippedPreview } from "../previews.ts";
 import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turnaround.ts";
 import type { TurnaroundPickResult } from "../turnaround.ts";
-import type { ConfirmationRecord } from "../types.ts";
+import type { ConfirmationRecord, SceneFault } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
 import {
   afterPickConfirmation,
@@ -58,6 +58,7 @@ export interface BatchEntry {
 }
 
 interface PickBatchArgs {
+  acceptFault?: string[];
   /** The CLI's batch file: a JSON array of entries. */
   file?: string;
   /** The tool's entries. */
@@ -232,6 +233,7 @@ export async function pickBatchRequest(
   entries: readonly BatchEntry[],
   usage?: UsageInput,
   loudness?: AudioLoudness,
+  acceptFault: string[] = [],
 ): Promise<{
   request: KindRequest;
   picks: KindRequest[];
@@ -250,7 +252,7 @@ export async function pickBatchRequest(
         request: planned,
         preflight,
         currentProfile,
-      } = await planPick(entry, usage, loudness);
+      } = await planPick(entry, usage, loudness, acceptFault);
       profiles.push(currentProfile);
       checks.push(preflight ?? (async () => []));
       if (planned.details["duplicates"] !== undefined)
@@ -266,10 +268,14 @@ export async function pickBatchRequest(
     });
     picks.push(pick);
   }
+  const names = new Set<string>(picks.flatMap((p) => acceptedFaults(p).map((f) => f.name)));
+  for (const name of acceptFault)
+    if (!names.has(name)) throw new InputError("Unknown scene fault: " + name);
   const staged: string[] = [];
   for (const entry of entries) staged.push(await stagedBytes(entry));
   const body = {
     command: "pick_batch",
+    ...(names.size && { acceptFault: [...names] }),
     entries: picks.map((p, i) => ({ ...p.body, staged: staged[i] })),
   };
   const id = digestOf(body);
@@ -378,8 +384,16 @@ export function entryConfirmation(
   return { ...rest, ...(approved !== undefined && final === "offered" && { approved }), choice };
 }
 
+function acceptedFaults(pick: KindRequest) {
+  return (pick.body["acceptedFaults"] ?? []) as SceneFault[];
+}
+
 /** The whole batch: plan, one confirmation, every entry checked, then every write in order. */
-async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome> {
+async function runBatch(
+  entries: BatchEntry[],
+  ctx: RunContext,
+  acceptFault: string[] = [],
+): Promise<Outcome> {
   const guard = {
     settings: ctx.settings,
     ...(ctx.env && { env: ctx.env }),
@@ -401,7 +415,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     for (const [i, entry] of entries.entries())
       if (entry.target !== undefined)
         await forEntry(i, entry, async () => checkTrackedKeys(entry.target as string, guard));
-    planned = await pickBatchRequest(entries, usage, loudness);
+    planned = await pickBatchRequest(entries, usage, loudness, acceptFault);
   } catch (error) {
     if (error instanceof EntryError) return entryRefusal(error);
     throw error;
@@ -410,7 +424,8 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   // A turnaround pick approves an identity lock, a person's decision: headless settings answer
   // the batch only where they would answer every entry's pick alone.
   const confirmation = await requireConfirmation(request, gate, {
-    person: turnaround.includes(true),
+    person: turnaround.includes(true) || acceptFault.length > 0,
+    undelegated: acceptFault.length > 0,
   });
   return afterPickConfirmation(confirmation, () =>
     finishBatch(entries, ctx, turnaround, request, picks, confirmation),
@@ -427,7 +442,12 @@ async function finishBatch(
 ): Promise<Outcome> {
   const gate = gateOf(ctx);
   const loudness = ctx.settings.audio?.loudness;
-  const recheck = await pickBatchRequest(entries, undefined, loudness).catch(() => undefined);
+  const recheck = await pickBatchRequest(
+    entries,
+    undefined,
+    loudness,
+    request.body["acceptFault"] as string[] | undefined,
+  ).catch(() => undefined);
   if (recheck?.request.id !== request.id)
     return refusal(
       "plan_changed",
@@ -464,6 +484,7 @@ async function finishBatch(
           const pick = await preparePick({
             runDir: entry.run,
             candidateId: own(i).choice!,
+            acceptedFaults: acceptedFaults(picks[i]!),
             targetDir: entry.target as string,
             currentProfile: recheck.profiles[i],
             gate,
@@ -576,7 +597,9 @@ entry on its own line: the subject, the run, the candidate and whether it approv
 Accepting confirms exactly that list: a candidate's bytes or the list changed afterwards exits 2
 plan_changed. An entry that names no candidate is chosen in the same form or prompt. Headless
 settings answer the batch only where they would answer every entry's pick alone: each entry names
-its candidate and none is a turnaround pick. An entry that fails its checks writes nothing for the
+its candidate, with no turnaround or fault acceptance. For layered scenes, compare the rebuilt image,
+cutouts and masks in review.png. Only a person can accept each flagged kind with --accept-fault <name>.
+An entry that fails its checks writes nothing for the
 whole batch and is named in the error (error.message and entry). An entry whose candidate exactly
 matches a tracked version fails: pick it alone to choose an outcome. Then each entry is written
 with the records a single pick writes (card, review record, index, log and hand-off), each naming
@@ -590,6 +613,12 @@ default) also approves each written version that is no turnaround pick, with the
   input: {
     type: "object",
     properties: {
+      acceptFault: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "accept a named scene fault across the batch, repeat per kind; requires a person",
+      },
       file: {
         type: "string",
         description:
@@ -631,6 +660,6 @@ default) also approves each written version that is no turnaround pick, with the
         throw new InputError(`cannot read the batch file ${args.file}`, { cause: error });
       }
     }
-    return runBatch(batchEntries(value), ctx);
+    return runBatch(batchEntries(value), ctx, args.acceptFault);
   },
 });
