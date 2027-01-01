@@ -37,7 +37,7 @@ Film a slow circle round an animal and pass it with `--video` (needs FFmpeg: `au
 
 One image call per candidate on the `turnaround` route, a model that redraws from references ([models.md](models.md)). `routes.turnaround` in the settings overrides it, and `roles.edit` applies when that is unset ([settings.md](settings.md)). The photos are sent as references, in order.
 
-Each call asks for one sheet of the views in reading order: front, three-quarter, side (the subject's own left) and back, of the subject alone on a plain background. The views take the bible's palette, mood, style notes and the subject's description, not the photos' look. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the style notes without the `proportions` axis; `character` is the default ([target-profile.md](target-profile.md#style-bible)).
+Each call asks for one sheet of the views in reading order: front, three-quarter, side (the subject's own left) and back, of the subject alone on a flat background chosen clear of the palette. The views take the bible's palette, mood, style notes and the subject's description, not the photos' look. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the style notes without the `proportions` axis; `character` is the default ([target-profile.md](target-profile.md#style-bible)).
 
 ## Proportions and the sheet's layout
 
@@ -65,6 +65,7 @@ Each sheet is cut on its layout's exact grid and each view is matted. A candidat
 
 - a cell is empty: its largest figure covers under 0.5% of the cell. Each cell is judged alone, so a narrow side view still counts;
 - a figure touches its cell's edge;
+- a view's painted background differs from the requested colour (`ground-colour`) or the matte recovers figure markings close enough to be mistaken for background (`ground-overlap`);
 - a view's matte leaves a background edge (the halo and leftover-background checks, limit `--max-halo`);
 - a view shows something besides the subject (`turnaround:not-subject`).
 

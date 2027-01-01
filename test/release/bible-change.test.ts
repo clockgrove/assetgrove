@@ -1,3 +1,4 @@
+import { painted } from "../fixtures/turnaround-ground.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
@@ -45,7 +46,6 @@ async function arrange(mutate?: Parameters<typeof syntheticBibleMd>[1]) {
   await writeFile(biblePath, text);
   const photoPath = join(dir, "photo.png");
   await writeFile(photoPath, encodePng(drawSubject(64, 3)));
-  const bytes = encodePng(sheetOf());
   const doc = await loadBible(biblePath);
   const runDir = join(dir, "run-1");
   await mkdir(runDir);
@@ -59,7 +59,10 @@ async function arrange(mutate?: Parameters<typeof syntheticBibleMd>[1]) {
     routes: defaultRoutes,
     provider: new ScriptedProvider({
       vision: () => ({ text: "" }),
-      image: () => ({ images: [{ mediaType: "image/png", bytes }], costUsd: 0.04 }),
+      image: ({ prompt }) => ({
+        images: [{ mediaType: "image/png", bytes: painted(prompt, sheetOf()) }],
+        costUsd: 0.04,
+      }),
     }),
     capUsd: 1,
     runDir,

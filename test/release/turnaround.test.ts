@@ -1,3 +1,4 @@
+import { painted } from "../fixtures/turnaround-ground.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -161,7 +162,10 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
     },
     image: (request) => {
       requests.push(request);
-      return { images: [{ mediaType: "image/png", bytes: encodePng(sheet) }], costUsd: 0.04 };
+      return {
+        images: [{ mediaType: "image/png", bytes: painted(request.prompt, sheet) }],
+        costUsd: 0.04,
+      };
     },
     turnaroundSubject: () => ({ answer: { type: "choice", choice: "alone" }, costUsd: 0 }),
   });
@@ -235,20 +239,20 @@ function createFlat(r: Raster): Raster {
   return r;
 }
 
-const sheetBytes = encodePng(sheetOf());
-
 async function arrange() {
   const world = await syntheticWorld();
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-turn-")));
   const biblePath = await syntheticBibleMd(world);
   const photoPath = join(dir, "private-photo-name.png");
   await writeFile(photoPath, encodePng(drawSubject(64, 3)));
-  const sheet = sheetBytes;
   const provider = new ScriptedProvider({
     vision: () => {
       throw new Error("a turnaround makes no vision call");
     },
-    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet }], costUsd: 0.04 }),
+    image: ({ prompt }) => ({
+      images: [{ mediaType: "image/png", bytes: painted(prompt, sheetOf()) }],
+      costUsd: 0.04,
+    }),
   });
   const doc = await loadBible(biblePath);
   const runDir = join(dir, "run-1");
@@ -280,7 +284,6 @@ test("opaque turnaround candidates share a ground chosen from the photos and pal
 
 test("a turnaround sheet whose provider reports or returns other settings than asked fails output-settings on its candidate", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
-  const bytes = sheetBytes;
   const record = await runTurnaround({
     subject: "fern",
     photos: await loadPhotos([photoPath]),
@@ -302,7 +305,10 @@ test("a turnaround sheet whose provider reports or returns other settings than a
     provider: new ScriptedProvider({
       outputChecked: true,
       vision: () => ({ text: "" }),
-      image: () => ({ images: [{ mediaType: "image/png", bytes }], reported: { quality: "low" } }),
+      image: ({ prompt }) => ({
+        images: [{ mediaType: "image/png", bytes: painted(prompt, sheetOf()) }],
+        reported: { quality: "low" },
+      }),
     }),
     capUsd: 1,
     runDir,
@@ -527,12 +533,14 @@ test("pick writes the views, their provenance, the references and the identity l
 
 test("turnaround:not-subject rejects a candidate once its check qualifies", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
-  const sheet = sheetBytes;
   const provider = new ScriptedProvider({
     vision: () => {
       throw new Error("a turnaround makes no vision call");
     },
-    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet }], costUsd: 0.04 }),
+    image: ({ prompt }) => ({
+      images: [{ mediaType: "image/png", bytes: painted(prompt, sheetOf()) }],
+      costUsd: 0.04,
+    }),
     turnaroundSubject: () => ({ answer: { type: "choice", choice: "animal" }, costUsd: 0 }),
   });
   const entry: StabilityEntry = {
@@ -598,7 +606,10 @@ test("a flat subject gets a three-view sheet in three cells, and its lock takes 
     vision: () => {
       throw new Error("a turnaround makes no vision call");
     },
-    image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(sheet) }], costUsd: 0.04 }),
+    image: (request) => ({
+      images: [{ mediaType: "image/png", bytes: painted(request.prompt, sheet) }],
+      costUsd: 0.04,
+    }),
     turnaroundSubject: () => {
       judged++;
       return { answer: { type: "choice", choice: "alone" }, costUsd: 0 };
