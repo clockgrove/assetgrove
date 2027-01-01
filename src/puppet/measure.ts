@@ -7,6 +7,7 @@ import {
   layers,
   makeRig,
   motion,
+  unreachableLegs,
   type Joints,
   type Parts,
   type Point,
@@ -271,6 +272,7 @@ function outline(parts: Parts<Raster>, side: Raster): Fault | undefined {
 
 export function checks(rig: Rig, parts: Parts<Raster>, side: Raster): Fault[] {
   const faults: Fault[] = [];
+  for (const part of unreachableLegs(rig)) faults.push({ name: "reach", part, value: 1 });
   const silhouette = outline(parts, side);
   if (silhouette) faults.push(silhouette);
   const pose = layers(rig, parts);

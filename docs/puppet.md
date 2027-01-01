@@ -33,7 +33,7 @@ assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/t
 assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --cap 1
 ```
 
-Pip needs three edits. One lifts the body, another the head with both near legs and tail, and the last opens the mouth. Check the legs and tail in the review. Toggle **Run** in `walk.html` to see a gallop. Use shoulder, elbow and hand for the front leg and hip, knee and foot for the hind leg. Adjust the far sockets with farShoulder and farHip, and the tail root with tail. During the walk the far sockets follow the near ones in height and stay within 5% of the shoulder-to-hip span horizontally.
+Pip needs three edits. One lifts the body, another the head with both near legs and tail, and the last opens the mouth. Check the legs and tail in the review. Toggle **Run** in `walk.html` to see a gallop. Use shoulder, elbow and hand for the front leg and hip, knee and foot for the hind leg. A `reach` fault means the paw cannot follow the stride with those joints. Playback shows the closest bend it found. Correct the joint with `puppet-edit` and check the walk again. Adjust the far sockets with farShoulder and farHip, and the tail root with tail. During the walk the far sockets follow the near ones in height and stay within 5% of the shoulder-to-hip span horizontally.
 
 ```sh
 assetgrove pick --run "$RUN" --candidate c1 --target pip

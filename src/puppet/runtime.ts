@@ -140,7 +140,7 @@ function player() {
   const motion = {
     walk: {
       hind: { stance: 0.6, rise: 0.043 },
-      front: { stance: 0.62, rise: 0.095 },
+      front: { stance: 0.62, rise: 0.095, beat: 0.14 },
       drop: 0.12,
       separation: 0.05,
     },
@@ -239,7 +239,13 @@ function player() {
     return drop - bounce * Math.sin(2 * Math.PI * (phase - 0.19)) ** 2;
   }
 
-  function step(rig: Rig, paws: NonNullable<Rig["paws"]>, front: boolean, root: Point, t: number) {
+  function step(
+    rig: Rig,
+    paws: NonNullable<Rig["paws"]>,
+    front: boolean,
+    rootY: number,
+    t: number,
+  ) {
     const lower = front ? "forearm" : "shin";
     const length = front ? rig.lengths.arm : rig.lengths.thigh;
     const { depths, offsets } = roll(rig.pins[lower], paws[lower]);
@@ -256,7 +262,7 @@ function player() {
       : Math.min(0.075 * rig.stride, 0.045 * rig.stride + toe / 2);
     const dx = rig.stride * (stance / 2 - t + advance) - bias;
     const limit = front ? 360 : 0;
-    const height = paws.ground - root.y;
+    const height = paws.ground - rootY;
     const x = dx - offsets[limit]! + offsets[180]!;
     const folded = depths[limit]! + Math.sqrt(Math.max(0, length ** 2 - x ** 2));
     const dy = height - Math.min(lift, Math.max(0, height - folded));
@@ -274,22 +280,21 @@ function player() {
     if (inside.error > 0 || outside.error < 0) {
       // The straight-leg estimate ignores the changing support radius.
       // Search the measured outline for a crossing on the correct branch.
+      // Keep a rigid preview even when a reader misplaced a joint.
+      let closest = outside;
       let previous = outside;
       for (let i = 1; i <= 360; i++) {
         const next = joint(((front ? 1 : -1) * (180 - i) * rad) / 2);
-        if (
-          previous.error >= 0 &&
-          next.error <= 0 &&
-          (front ? next.upper < next.lower : next.upper > next.lower)
-        ) {
+        const bends = front ? next.upper < next.lower : next.upper > next.lower;
+        if (previous.error >= 0 && next.error <= 0 && bends) {
           inside = next;
           outside = previous;
           break;
         }
+        if (bends && Math.abs(next.error) < Math.abs(closest.error)) closest = next;
         previous = next;
       }
-      if (inside.error > 0 || outside.error < 0)
-        throw new RangeError(`Cannot plant ${lower} at phase ${t} with these leg proportions`);
+      if (inside.error > 0 || outside.error < 0) return { ...closest, unreachable: true };
     }
     for (let i = 0; i < 20; i++) {
       const mid = joint((inside.lower + outside.lower) / 2);
@@ -297,6 +302,25 @@ function player() {
       else outside = mid;
     }
     return inside;
+  }
+
+  function unreachableLegs(rig: Rig) {
+    const { paws, joints } = rig;
+    const faults: Limb[] = [];
+    if (!paws) return faults;
+    // Far legs repeat the near legs half a cycle later at the same height.
+    for (const front of [false, true]) {
+      const socket = front ? joints.shoulder : joints.hip;
+      for (let i = 0; i < 1000; i++) {
+        const t = i / 1000;
+        const y = socket.y + walkDrop(rig, paws, t + (front ? motion.walk.front.beat : 0));
+        if ("unreachable" in step(rig, paws, front, y, t)) {
+          faults.push(front ? "forearm" : "shin");
+          break;
+        }
+      }
+    }
+    return faults;
   }
 
   function layers(
@@ -382,7 +406,7 @@ function player() {
         const { stance } = motion.run;
         for (const front of [false, true]) {
           const beat = paws
-            ? (far ? 0.5 : 0) + (front ? 0.14 : 0)
+            ? (far ? 0.5 : 0) + (front ? motion.walk.front.beat : 0)
             : (far ? 0 : 0.14) + (front ? 0.42 : 0);
           const t = (phase + 1 - beat) % 1;
 
@@ -394,7 +418,7 @@ function player() {
             const span = Math.abs(j.shoulder.x - j.hip.x) * motion.walk.separation;
             if (far)
               root.x += Math.max(-span, Math.min(span, origin.x - (front ? j.shoulder : j.hip).x));
-            const angles = step(rig, paws, front, root, t);
+            const angles = step(rig, paws, front, root.y, t);
             const joint = segment(upper, root, angles.upper);
             segment(lower, joint, angles.lower);
             if (far) {
@@ -522,11 +546,11 @@ function player() {
       gait,
     );
   }
-  return { layers, paint, draw, leg, depth, transfer, motion };
+  return { layers, paint, draw, leg, depth, transfer, motion, unreachableLegs };
 }
 
-const { layers, paint, leg, depth, transfer, motion } = player();
-export { layers, paint, motion };
+const { layers, paint, leg, depth, transfer, motion, unreachableLegs } = player();
+export { layers, paint, motion, unreachableLegs };
 export function browserSource(): string {
   return `export const {layers,paint,draw} = (${player.toString()})();\n`;
 }
