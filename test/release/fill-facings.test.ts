@@ -134,6 +134,21 @@ async function script(
   return path;
 }
 
+test("fill-facings refuses a top-level family template value before generation", async () => {
+  const { w, args, files } = await world(["east", "west", "south"]);
+  const profile = await json(files.profile);
+  profile.manifest.region = "{{spec.region?}}";
+  await writeFile(files.profile, JSON.stringify(profile));
+  approveProfile(profile, { targetDir: w.targetDir });
+  await writeFile(files.spec, JSON.stringify({ ...(await json(files.spec)), region: "north" }));
+  const log = join(w.dir, "image-calls.jsonl");
+  const path = await script(w.dir, [png], log);
+  const result = await cli([...args, "--provider-script", path]);
+  assert.equal(result.code, 2, result.stderr);
+  assert.ok(result.stderr.includes("region") && result.stderr.includes("fields"), result.stderr);
+  await assert.rejects(readFile(log), { code: "ENOENT" });
+});
+
 test("fill-facings sends a one-shot direction ending in the final pose", async () => {
   const { w, args } = await world(["east", "west", "south"], true, true);
   const log = join(w.dir, "image-calls.jsonl");

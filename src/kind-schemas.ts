@@ -190,7 +190,7 @@ function declaredFields(node: unknown, fields: Set<string>): void {
 }
 
 function knownFields(
-  profile: TargetProfile,
+  profile: TargetProfile | undefined,
   schema: ZodType | undefined,
   reads: Set<string>,
 ): Set<string> {
@@ -213,7 +213,7 @@ function knownFields(
     "template",
   ] satisfies (keyof AssetSpec)[])
     reads.add(key);
-  for (const rule of profile.rules ?? [])
+  for (const rule of profile?.rules ?? [])
     if (rule.kind === "required" && rule.source === "spec") reads.add(rule.field.split(".")[0]!);
   if (schema)
     declaredFields(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }), reads);
@@ -260,9 +260,13 @@ export function checkSpecFields(
   spec: AssetSpec,
   profile: TargetProfile,
   schema: ZodType | undefined,
-  templateReads: Set<string>,
+  templateReads: Set<string> | "family",
 ): void {
-  const reads = knownFields(profile, schema, templateReads);
+  // Family templates and profile rules see a rebuilt spec, never the original extra keys.
+  const reads =
+    templateReads === "family"
+      ? knownFields(undefined, schema, new Set())
+      : knownFields(profile, schema, templateReads);
   for (const field of Object.keys(spec)) {
     if (reads.has(field)) continue;
     let closest = "";
@@ -274,7 +278,11 @@ export function checkSpecFields(
         best = d;
       }
     }
-    throw new InputError(`Unread spec field "${field}". Did you mean "${closest}"?`);
+    const hint =
+      templateReads === "family"
+        ? ` Put extra values in "fields", for example "fields": {"region": "north"} read as {{spec.fields.region}}.`
+        : "";
+    throw new InputError(`Unread spec field "${field}". Did you mean "${closest}"?${hint}`);
   }
 }
 

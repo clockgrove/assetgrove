@@ -1011,23 +1011,15 @@ function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): AssetSpe
   };
 }
 
-/** Carry template inputs through the same fields map that familyHandoff renders.
- * Family geometry and names come from slicing, never from the original sheet. */
-export function familyFields(spec: AssetSpec, profile: TargetProfile, reads = new Set<string>()) {
-  const family = familyHandoffStandIn(spec, profile);
-  checkSpecValues(profile, family, () => {}, reads);
-  const extra = Object.entries(spec).filter(
-    ([key]) => reads.has(key) && !Object.hasOwn(family, key),
-  );
-  return extra.length ? { ...spec.fields, ...Object.fromEntries(extra) } : spec.fields;
-}
-
-/** Before generation, check both the original keys and the values the family will hand off. */
-export function checkFamilySpec(spec: AssetSpec, profile: TargetProfile): void {
-  const reads = new Set<string>();
-  const fields = familyFields(spec, profile, reads);
-  checkSpecValues(profile, { ...familyHandoffStandIn(spec, profile), fields });
-  checkSpecFields(spec, profile, IMAGE_SPEC_SCHEMA, reads);
+/** Check original keys even when no direction needs generating. */
+export function checkFamilySpec(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  directions: AssetSpec[] = [spec],
+): void {
+  checkSpecFields(spec, profile, IMAGE_SPEC_SCHEMA, "family");
+  for (const direction of directions)
+    checkSpecValues(profile, familyHandoffStandIn(direction, profile));
   if (!IMAGE_SPEC_SCHEMA.shape.description.safeParse(spec.description).success)
     throw new InputError("spec.description must be nonempty text");
 }

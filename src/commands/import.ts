@@ -1,7 +1,7 @@
 import { parseOrigin } from "../origin.ts";
 import type { OriginRecord } from "../origin.ts";
 import { InputError } from "../errors.ts";
-import { checkCommandSpec } from "../kind-schemas.ts";
+import { checkCommandSpec, checkSpecFields } from "../kind-schemas.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { importMedia } from "../sheet/media-import.ts";
 import { readJson } from "../json.ts";
@@ -23,7 +23,6 @@ import { readSourceImage } from "../image/region.ts";
 import {
   CONTACT_FILE,
   GROUPING_FILE,
-  familyFields,
   importSheet,
   readImport,
   writeImport,
@@ -253,9 +252,8 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   // A strip kind's spec (sprite-strip) imports a contact sheet; only its target fields are
   // carried. The kind's frames trait says so, not its name.
   const registry = ctx.extensions ?? CORE_REGISTRY;
-  const stripSpec =
-    read !== undefined &&
-    registry.kinds.find((k) => k.kind === read.value.kind)?.frames === "strip";
+  const specKind = read && registry.kinds.find((k) => k.kind === read.value.kind);
+  const stripSpec = specKind?.frames === "strip";
   const spec = stripSpec ? undefined : read;
   let stripFields: Record<string, unknown> | undefined;
   if (read !== undefined && stripSpec) {
@@ -268,6 +266,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     if (fields !== undefined) {
       if (fields === null || typeof fields !== "object" || Array.isArray(fields))
         throw new InputError(`${args.spec}: the spec's fields must be an object`);
+      stripFields = fields as Record<string, unknown>;
     }
   }
   if (spec !== undefined) {
@@ -289,8 +288,8 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const slice = sliceOptions(args.grid, args.components, args.frames);
   const profile = await loadProfile(args.profile);
   if (read) {
-    checkCommandSpec(read.value, profile.value, registry);
-    if (stripSpec) stripFields = familyFields(read.value, profile.value);
+    if (stripSpec) checkSpecFields(read.value, profile.value, specKind.specSchema, "family");
+    else checkCommandSpec(read.value, profile.value, registry);
   }
   const bible = args.bible ? await loadStyleBible(args.bible) : undefined;
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.

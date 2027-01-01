@@ -17,7 +17,7 @@ import { recordLocation, pickedRecord } from "../library/picked.ts";
 import { stripGeometry } from "../library/extent.ts";
 import { readFile } from "node:fs/promises";
 import { sha256 } from "../request.ts";
-import { GROUPING_FILE, familyFields, importSheet } from "../sheet/import.ts";
+import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
 import { RENDER_ROUTE, renderFrames, type modelSource } from "../sprite/render.ts";
@@ -239,7 +239,6 @@ export async function readSourceStrip(
  * frames are registered together.
  */
 export async function mirrorImport(options: {
-  spec?: AssetSpec;
   strip: string;
   /** The source as `readMirrorSource` read it. */
   read: MirrorSourceStrip;
@@ -282,12 +281,7 @@ export async function mirrorImport(options: {
     tool: "assetgrove mirror",
     assetId: subject,
     subject,
-    spec: {
-      animationFamily: family,
-      action,
-      facing,
-      ...(options.spec && { fields: familyFields(options.spec, options.profile) }),
-    },
+    spec: { animationFamily: family, action, facing },
     mirrorSource: { ...options.source, sha256: read.sha256 },
     ...(options.template !== undefined && {
       templates: { [family]: options.template },
@@ -400,12 +394,7 @@ export async function renderedImport(options: {
     },
     assetId: subject,
     subject,
-    spec: {
-      animationFamily: family,
-      action,
-      facing,
-      ...(options.spec && { fields: familyFields(options.spec, options.profile) }),
-    },
+    spec: { animationFamily: family, action, facing },
     ...(options.template !== undefined && { templates: { [family]: options.template } }),
     ...(options.gait !== undefined && { gait: options.gait }),
     profile: options.profile,

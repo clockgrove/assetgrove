@@ -50,7 +50,7 @@ import {
 } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, LoadedReference, StyleBible, TargetProfile } from "../types.ts";
-import { familyFields, importSheet } from "./import.ts";
+import { importSheet } from "./import.ts";
 import { isFacing } from "../animation/facing.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
 import { planGroupingCall } from "./group.ts";
@@ -624,7 +624,6 @@ export async function importGenerated(
   const { call, budget, inputs, grid, choice, recordCheck } = made;
   const template = choice.template;
   const description = bible.subjects?.[subjectOf(spec)]?.description;
-  const fields = familyFields(spec, profile);
   let imported: Awaited<ReturnType<typeof importSheet>>;
   try {
     imported = await importSheet({
@@ -642,10 +641,10 @@ export async function importGenerated(
       ...(choice.source === "judged" && {
         judgedTemplates: { [spec.animationFamily as string]: template?.name ?? NO_TEMPLATE },
       }),
-      ...((fields !== undefined || spec.facing !== undefined) && {
+      ...((spec.fields !== undefined || spec.facing !== undefined) && {
         spec: {
           animationFamily: spec.animationFamily as string,
-          ...(fields !== undefined && { fields }),
+          ...(spec.fields !== undefined && { fields: spec.fields }),
           ...(spec.action !== undefined &&
             isFacing(spec.facing) && { action: spec.action, facing: spec.facing }),
         },

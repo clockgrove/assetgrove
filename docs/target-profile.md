@@ -29,7 +29,7 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 - `fields` holds extra values the manifest template reads as `{{spec.fields.*}}`.
 - `tierClass` (3D) names the class whose limits apply when `model3d` nests tiers or budgets by class. A class-nested tier on a `character-3d` spec needs `tierClass` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
 
-Before generation, an unread top-level spec key is refused with the closest known spelling. Core fields, fields declared by the kind, project rules and active profile templates such as `{{spec.region}}` count as readers.
+Before generation, an unread top-level spec key is refused with the closest known spelling. For `stage` and `plan`, core fields, fields declared by the kind, project rules and active profile templates such as `{{spec.region}}` count as readers. For `generate-sheet`, `fill-facings` and strip `import`, only core and kind fields qualify at the top level. Put extra values in `"fields": {"region": "north"}` and read them as `{{spec.fields.region}}`.
 
 For a still described in the spec or bible, `stage` shows a `contents` check on review. The vision judge lists missing details, forbidden details and unrequested details copied from the camera sample. Any item fails the check. Full-frame prompts ask for an opaque scene and omit sprite silhouette instructions.
 
