@@ -67,6 +67,26 @@ test("prompts preserve both original forms and direct a fresh concept in stage a
   assert.ok(plan.prompts.qa.includes(qa.CONCEPT_IDENTITY));
 });
 
+test("a plan carries the subject's description only while no picture shows the subject", async (t) => {
+  const w = await world(t);
+  const specPath = join(w.dir, "spec.json"),
+    templatePath = join(w.dir, "template.md");
+  await writeFile(specPath, JSON.stringify(spec));
+  await writeFile(templatePath, "{{constitution}}");
+  const { description } = w.bible.subjects!.fern!;
+  const carried = async (edit?: Parameters<typeof syntheticBibleMd>[1]) => {
+    const biblePath = await syntheticBibleMd(w, edit);
+    const { plan } = await createPlan({ specPath, templatePath, biblePath });
+    return plan.prompts.images[0]!.includes(description);
+  };
+  assert.equal(await carried(), false);
+  const unpictured = await carried((bible) => {
+    bible.identities = {};
+    bible.anchors.positive = bible.anchors.positive.filter((a) => a.subject !== "fern");
+  });
+  assert.equal(unpictured, true);
+});
+
 test("vision reviews recognisability for cutouts and full frames and records likeness", async (t) => {
   const w = await world(t);
   approveProfile(w.profile, { targetDir: w.targetDir });
