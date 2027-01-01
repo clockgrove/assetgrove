@@ -49,7 +49,7 @@ import {
 import { ledgerFor } from "../spend.ts";
 
 import type { CallRecord } from "../types.ts";
-import { classify, dryRunOutcome, formatCalls, withPolicyCalls } from "./result.ts";
+import { classify, dryRunOutcome, formatWork, withPolicyCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Failure, RunContext } from "./types.ts";
 
@@ -366,27 +366,26 @@ export const puppetCommand = defineCommand<Args>({
       capUsd,
     } = await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
-    const perCall = withPolicyCalls(
-      work,
-      jobs.flatMap(({ operation, model, estimatedCostUsd, purpose, count }) =>
-        Array.from({ length: count }, () => ({
-          purpose,
-          operation,
-          model,
-          estimatedCostUsd,
-        })),
-      ),
-    );
     if (args.dryRun) {
+      const perCall = withPolicyCalls(
+        work,
+        jobs.flatMap(({ operation, model, estimatedCostUsd, purpose, count }) =>
+          Array.from({ length: count }, () => ({
+            purpose,
+            operation,
+            model,
+            estimatedCostUsd,
+          })),
+        ),
+      );
       const skipped = members.flatMap((m) =>
         m.error ? [{ subject: m.subject, error: m.error }] : [],
       );
       return dryRunOutcome(
         work,
-        [
-          ...skipped.map((m) => m.subject + " " + m.error.message),
-          ...formatCalls(work, perCall),
-        ].join("\n"),
+        [...skipped.map((m) => m.subject + " " + m.error.message), formatWork("puppet", work)].join(
+          "\n",
+        ),
         ledger,
         {
           ...(skipped.length && { skipped }),

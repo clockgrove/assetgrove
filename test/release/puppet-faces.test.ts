@@ -86,5 +86,5 @@ test("a clean sheet needs one painting and the forecast covers both attempts and
 test("a failed picture check and a refused assembly answer warn without a repaint", async (t) => {
   const { paints, state } = await stage(t, [new Error("failed"), 0, Number.NaN]);
   assert.equal(paints.length, 1);
-  assert.equal(state.warnings.filter((line: string) => line.includes("bud")).length, 2);
+  assert.equal(state.warnings.filter((line: string) => line.startsWith("bud")).length, 2);
 });

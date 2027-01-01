@@ -11,3 +11,18 @@ Bind pick to the rig, images, side and both previews. Preserve the existing prof
 A cast uses a confirmed subject bundle as the starting rig. Rebuild its sheet in drawing order from the picked pictures so the original run need not survive. Show it only to the painter as a guide to parts and joint ends, leaving proportions to the new side view. Ask for differences before painting and fit the inherited assembly with sparse corrections so unchanged structure and motion survive. Movement changes require a reason. Only a named residual fault warrants one more reading.
 
 Bind the picks, crops and side views to one plan. Give concurrent members separate journal indices and stages under one budget so failures leave siblings reviewable. Resume completed stages from their current reviews to preserve edits and count only their own calls against the cap. Discover previews by member index and declare grants in each member using the parent run record. Scale copied root heights by the ratio of rest heights because they use each rig’s pixels. Transfer cycles by part name locally and stage fresh reviews because a pick covers only the motion the person saw.
+
+## Part faces
+
+Use `puppet-part-face` for two Boolean questions at a wrong probability of 0.5 or higher. Check every new picture alone after labeling because joint corrections cannot change the painted face. Use the sheet retry for a mismatch. Check every finished layer again because overlap can reveal a fault invisible in isolation. Use the review's diagonal scale and baseline, falling back to the whole side view if there is no outline. Crop both views to the resting part's box plus a quarter on each edge. Send the plan description with images on mid-grey at least 360 pixels on the short side. Report in-place faults for review because adjacent layers can trigger false alarms. Keep failed or refused checks visible without blocking the stage.
+
+Seven finished puppets (people and animals) supplied 55 good parts, 21 deliberate mirror images and one real fault. Each detection column counts hits out of 22 and false alarms out of 55.
+
+| Model | Alone, hits / false alarms | In place, hits / false alarms | Real fault in place |
+| --- | --- | --- | --- |
+| `google/gemini-decision-2` | 16 / 0 | 18 / 4 | 0.84 |
+| `perplexity/pplx-decider-v1.2` | 14 / 2 | 16 / 0 | 0.29 |
+| `perplexity/pplx-decider-v1.3` | 4 / 1 | 16 / 0 | 0.39 |
+| `openai/gpt-6-luna-decisions` | 11 / 2 | 18 / 22 | 0.81 |
+
+Gemini caught the real reversed hand in place after scoring it only 0.11 alone. It also flagged the ball it held. Its most common misses were mirrored hanging hands where only the thumb changed sides. It cost about $0.0002 per question and took 18 seconds for 77 questions at eight at a time. Use that concurrency per subject and the facing route's $0.001 estimate for headroom.

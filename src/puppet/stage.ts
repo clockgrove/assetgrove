@@ -390,19 +390,22 @@ export async function makePuppet(
     // It corrected this painting alone. The next one, here or in a cast, must start at its own width.
     for (const part of rig.parts) delete part.wide;
     if (input.paint || input.joint) {
-      const window = partWindows(rig, parts, side);
+      let crops: ReturnType<typeof partWindows> | undefined;
       const issues = await checkFaces(
         checks,
         "joined",
         rig.parts.map((part, i) => ({
           name: part.name,
           description: descriptions.get(part.pictures[0]!)!.description,
-          images: () => window(i),
+          images: () => {
+            crops ??= partWindows(rig, parts, side);
+            return crops(i).map((crop, index) => image(crop, index ? "joined" : "approved"));
+          },
         })),
         warnings,
       );
       warnings.push(...issues);
-      concerns.unshift(...issues);
+      concerns = [...issues, ...concerns];
     }
     return { rig, warnings, reviewNotes: [...concerns, ...reviewNotes] };
   }
@@ -421,6 +424,7 @@ export async function makePuppet(
         "solid flat " + key.colour + " background",
       )
     : paintPrompt;
+  let approved: ReturnType<typeof image> | undefined;
   let faults: string[] = [];
   for (let attempt = 1; missing.length && attempt <= 2; attempt++) {
     const bytes = await paint(
@@ -460,7 +464,6 @@ export async function makePuppet(
       if (!used.has(i + 1)) faults.push("Extra shape " + (i + 1));
     });
     if (!faults.length) {
-      let approved: Raster | undefined;
       const targets = missing.map((id) => {
         const { name, description } = descriptions.get(id)!;
         const picture = combine(answer.labels[id]!.map((i) => cuts[i - 1]!));
@@ -468,7 +471,10 @@ export async function makePuppet(
         return {
           name: name + " / " + id,
           description,
-          images: () => [(approved ??= isolated(side)), isolated(picture)],
+          images: () => [
+            (approved ??= image(isolated(side), "approved")),
+            image(isolated(picture), "alone"),
+          ],
         };
       });
       faults.push(...(await checkFaces(checks, "alone", targets, warnings)));
