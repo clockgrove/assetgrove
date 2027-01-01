@@ -1,0 +1,179 @@
+export type Point = { x: number; y: number };
+export type Limb = "arm" | "forearm" | "thigh" | "shin";
+export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T };
+export type Joints = Record<"neck" | "head" | "hip" | "shoulder" | "farShoulder", Point>;
+export interface Rig {
+  joints: Joints;
+  pins: Record<Limb, { top: Point; bottom: Point }>;
+  lengths: Record<Limb, number>;
+  stride: number;
+  order: string[];
+}
+
+type Size = { width: number; height: number };
+export interface Layer extends Point {
+  part: keyof Parts<unknown>;
+  far: boolean;
+  scale: number;
+  angle: number;
+}
+
+export function makeRig(joints: Joints, pins: Rig["pins"]): Rig {
+  function length(part: Limb) {
+    const { top, bottom } = pins[part];
+    return Math.hypot(bottom.y - top.y, bottom.x - top.x);
+  }
+  const lengths = {
+    arm: length("arm"),
+    forearm: length("forearm"),
+    thigh: length("thigh"),
+    shin: length("shin"),
+  };
+  return {
+    joints,
+    pins,
+    lengths,
+    stride: lengths.thigh * 1.6,
+    order: [
+      "farArm",
+      "farForearm",
+      "farThigh",
+      "farShin",
+      "thigh",
+      "shin",
+      "body",
+      "head",
+      "arm",
+      "forearm",
+      "held",
+    ],
+  };
+}
+
+// This function travels with the art. Keep all runtime dependencies inside it.
+function player() {
+  function layers(
+    rig: Rig,
+    parts: Parts<Size>,
+    distance?: number,
+    talking = false,
+    holding = false,
+  ): Layer[] {
+    const { joints: j, lengths: l, pins } = rig;
+    const travel = distance ?? 0;
+    const walking = distance !== undefined;
+    const phase = walking ? (((travel / rig.stride) % 1) + 1) % 1 : 0;
+    const step = Math.min(rig.stride / 4, l.thigh * 0.85);
+    // The root passes over a fixed knee during stance. Shortened thighs
+    // limit the stride to a reachable arc.
+    const offset = walking ? step * (1 - 4 * (phase % 0.5)) : 0;
+    const drop = l.thigh - Math.sqrt(l.thigh * l.thigh - offset * offset);
+    const world = (point: Point) => ({ x: point.x + travel, y: point.y + drop });
+    const stack: Record<string, Layer> = {
+      body: { part: "body", far: false, ...world({ x: 0, y: 0 }), scale: 1, angle: 0 },
+      head: {
+        part: talking ? "open" : "head",
+        far: false,
+        ...world({ x: j.neck.x - j.head.x, y: j.neck.y - j.head.y }),
+        scale: 1,
+        angle: 0,
+      },
+    };
+    for (const far of [false, true]) {
+      function segment(part: Limb, start: Point, swing: number): Point {
+        const { top, bottom } = pins[part];
+        const dx = bottom.x - top.x,
+          dy = bottom.y - top.y;
+        const scale = l[part] / Math.hypot(dx, dy);
+        const angle = Math.atan2(dx, dy) - swing;
+        const c = Math.cos(angle) * scale,
+          s = Math.sin(angle) * scale;
+        const key = far ? "far" + part.charAt(0).toUpperCase() + part.slice(1) : part;
+        stack[key] = {
+          part,
+          far,
+          scale,
+          angle,
+          x: start.x - top.x * c + top.y * s,
+          y: start.y - top.x * s - top.y * c,
+        };
+        return { x: start.x + l[part] * Math.sin(swing), y: start.y + l[part] * Math.cos(swing) };
+      }
+      const t = (phase + (far ? 0.5 : 0)) % 1;
+      const swing = walking && t >= 0.5;
+      const bend = swing ? Math.sin((t - 0.5) * Math.PI * 2) : 0;
+      const knee = segment(
+        "thigh",
+        world(j.hip),
+        Math.asin((swing ? -offset : offset) / l.thigh) + 0.48 * bend,
+      );
+      segment("shin", knee, -0.68 * bend);
+      const carrying = holding && !far && parts.held;
+      const arm = carrying ? 0 : walking ? -0.43 * Math.cos(2 * Math.PI * t) : 0;
+      const elbow = segment("arm", world(far ? j.farShoulder : j.shoulder), arm);
+      const hand = segment("forearm", elbow, carrying ? Math.PI / 2 : arm);
+      if (carrying)
+        stack.held = {
+          part: "held",
+          far: false,
+          x: hand.x - carrying.width / 2,
+          y: hand.y - carrying.height / 2,
+          scale: 1,
+          angle: 0,
+        };
+    }
+    return rig.order.flatMap((key) => stack[key] ?? []);
+  }
+
+  function paint<T extends Size>(
+    render: (image: T, layer: Layer) => void,
+    rig: Rig,
+    parts: Parts<T>,
+    distance?: number,
+    talking = false,
+    holding = false,
+  ) {
+    for (const layer of layers(rig, parts, distance, talking, holding)) {
+      const image = parts[layer.part];
+      if (image) render(image, layer);
+    }
+  }
+  function draw(
+    ctx: {
+      save(): void;
+      restore(): void;
+      filter: string;
+      transform(a: number, b: number, c: number, d: number, x: number, y: number): void;
+      drawImage(image: Size, x: number, y: number): void;
+    },
+    rig: Rig,
+    parts: Parts<Size>,
+    distance?: number,
+    talking = false,
+    holding = false,
+  ) {
+    paint(
+      (image, layer) => {
+        const { x, y, scale, angle } = layer;
+        const a = Math.cos(angle) * scale,
+          b = Math.sin(angle) * scale;
+        ctx.save();
+        ctx.transform(a, b, -b, a, x, y);
+        if (layer.far) ctx.filter = "brightness(70%)";
+        ctx.drawImage(image, 0, 0);
+        ctx.restore();
+      },
+      rig,
+      parts,
+      distance,
+      talking,
+      holding,
+    );
+  }
+  return { layers, paint, draw };
+}
+
+export const { layers, paint } = player();
+export function browserSource(): string {
+  return `export const {layers,paint,draw} = (${player.toString()})();\n`;
+}

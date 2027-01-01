@@ -1,0 +1,180 @@
+import { enclosedAreas } from "../animation/holes.ts";
+import { InputError } from "../errors.ts";
+import { opaqueBox, type Raster } from "../image/raster.ts";
+import {
+  layers,
+  makeRig,
+  type Joints,
+  type Limb,
+  type Parts,
+  type Point,
+  type Rig,
+} from "./runtime.ts";
+
+const threshold = 128;
+function bounds(image: Raster) {
+  const box = opaqueBox(image, undefined, threshold);
+  if (!box) throw new InputError("Empty puppet part");
+  return box;
+}
+function painted(image: Raster, x: number, y: number) {
+  return (
+    x >= 0 &&
+    x < image.width &&
+    y >= 0 &&
+    y < image.height &&
+    (image.data[(Math.floor(y) * image.width + Math.floor(x)) * 4 + 3] ?? 0) >= threshold
+  );
+}
+
+// At the centre of a semicircular cap the chord first equals twice its depth.
+// Read from each end independently so a tapered or offset limb keeps both centres.
+function pinsOf(image: Raster) {
+  const box = bounds(image);
+  function end(bottom: boolean) {
+    for (let d = 0; d < box.height / 2; d++) {
+      const y = box.y + (bottom ? box.height - 1 - d : d);
+      let left = box.x,
+        right = box.x + box.width - 1;
+      while (left <= right && !painted(image, left, y)) left++;
+      while (right >= left && !painted(image, right, y)) right--;
+      const width = right - left + 1;
+      if (width > 0 && width <= 2 * (d + 1))
+        return { x: (left + right + 1) / 2, y: bottom ? y : y + 1 };
+    }
+    throw new InputError("Cannot measure round ends on puppet limb");
+  }
+  const top = end(false),
+    bottom = end(true);
+  if (bottom.y <= top.y) throw new InputError("Puppet limb pins overlap");
+  return { top, bottom };
+}
+
+type Layer = ReturnType<typeof layers>[number];
+function transform(l: Layer, x: number, y: number) {
+  const cos = Math.cos(l.angle) * l.scale,
+    sin = Math.sin(l.angle) * l.scale;
+  return { x: l.x + x * cos - y * sin, y: l.y + x * sin + y * cos };
+}
+function sample(image: Raster, l: Layer, p: Point) {
+  const dx = (p.x - l.x) / l.scale,
+    dy = (p.y - l.y) / l.scale;
+  const cos = Math.cos(l.angle),
+    sin = Math.sin(l.angle);
+  return painted(image, dx * cos + dy * sin, dy * cos - dx * sin);
+}
+
+function standing(rig: Rig, parts: Parts<Raster>) {
+  const pose = layers(rig, parts);
+  function bottom(part: Limb) {
+    let low = -Infinity;
+    const image = parts[part];
+    for (const l of pose) {
+      if (l.part !== part) continue;
+      for (let y = 0; y < image.height; y++)
+        for (let x = 0; x < image.width; x++) {
+          if (painted(image, x, y))
+            low = Math.max(low, transform(l, x + 0.5, y + 0.5).y + l.scale / 2);
+        }
+    }
+    return low;
+  }
+  const hand = bottom("forearm"),
+    foot = bottom("shin");
+  return { hand, foot, head: pose.find((l) => l.part === "head")! };
+}
+
+export function measure(parts: Parts<Raster>, a: Joints, b: Joints) {
+  const warnings: string[] = [];
+  function mean(key: keyof Joints) {
+    const p = a[key],
+      q = b[key];
+    const difference = Math.hypot(p.x - q.x, p.y - q.y);
+    if (difference > parts.body.height * 0.08) warnings.push(`${key} ${difference.toFixed(2)} px`);
+    return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  }
+  const joints = {
+    head: mean("head"),
+    neck: mean("neck"),
+    shoulder: mean("shoulder"),
+    farShoulder: mean("farShoulder"),
+    hip: mean("hip"),
+  };
+  const rig = makeRig(joints, {
+    arm: pinsOf(parts.arm),
+    forearm: pinsOf(parts.forearm),
+    thigh: pinsOf(parts.thigh),
+    shin: pinsOf(parts.shin),
+  });
+  const { hand } = standing(rig, parts);
+  const shoulder = Math.max(joints.shoulder.y, joints.farShoulder.y);
+  const reach = joints.hip.y + (rig.lengths.thigh + rig.lengths.shin) / 2 - shoulder;
+  if (reach > 0 && hand - shoulder > reach) {
+    const factor = (reach * (1 - 4 * Number.EPSILON)) / (hand - shoulder);
+    rig.lengths.arm *= factor;
+    rig.lengths.forearm *= factor;
+  }
+  return { rig, warnings };
+}
+
+export interface Fault {
+  name: string;
+  part: string;
+  value: number;
+}
+
+function covered(parts: Parts<Raster>, rig: Rig) {
+  const pose = layers(rig, parts, undefined, false, true);
+  const head = pose.find((l) => l.part === "head")!,
+    held = pose.find((l) => l.part === "held");
+  if (!held || !parts.held) return 0;
+  let count = 0;
+  for (let y = 0; y < parts.head.height; y++)
+    for (let x = 0; x < parts.head.width; x++) {
+      if (painted(parts.head, x, y) && sample(parts.held, held, transform(head, x + 0.5, y + 0.5)))
+        count++;
+    }
+  return count;
+}
+
+export function checks(
+  rig: Rig,
+  parts: Parts<Raster>,
+  side: Raster,
+  sideLegFraction: number,
+): Fault[] {
+  const faults: Fault[] = [];
+  const { neck, shoulder, farShoulder, hip } = rig.joints;
+  const { body } = parts;
+  const { hand, foot, head } = standing(rig, parts);
+  const hem = bounds(body);
+  const height =
+    Math.max(foot, hem.y + hem.height) - Math.min(hem.y, head.y + bounds(parts.head).y);
+  const visible = Math.max(0, foot - hem.y - hem.height);
+  const approvedHeight = bounds(side).height;
+  const leg = (visible * approvedHeight) / height;
+  if (leg < (approvedHeight * sideLegFraction) / 2)
+    faults.push({ name: "leg", part: "shin", value: leg });
+  const drop = hand - hip.y;
+  if (drop > (rig.lengths.thigh + rig.lengths.shin) / 2)
+    faults.push({ name: "hand", part: "forearm", value: drop });
+  const mismatch = Math.abs(shoulder.y - farShoulder.y);
+  if (mismatch > body.height * 0.02)
+    faults.push({ name: "shoulders", part: "farShoulder", value: mismatch });
+  const behind = neck.x - shoulder.x;
+  if (behind < body.width * 0.03)
+    faults.push({ name: "shoulder-back", part: "shoulder", value: behind });
+
+  let collar = 0,
+    chin = parts.head.height;
+  while (collar < body.height && !painted(body, neck.x, collar)) collar++;
+  while (chin > 0 && !painted(parts.head, neck.x - head.x, chin - 1)) chin--;
+  const gap = collar - head.y - chin;
+  if (gap > 0 || !chin || collar === body.height)
+    faults.push({ name: "collar", part: "neck", value: Math.max(1, gap) });
+  const holes = enclosedAreas(body, { threshold, minPx: 1 }).areas.reduce((n, a) => n + a.area, 0);
+  if (holes) faults.push({ name: "body", part: "body", value: holes });
+  const overlap = covered(parts, rig);
+  if (overlap) faults.push({ name: "face", part: "held", value: overlap });
+  return faults;
+}
