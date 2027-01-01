@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { mkdir } from "node:fs/promises";
 import { runConcurrently } from "../concurrent.ts";
-import { differences, secondReference, fitting, copyCycle } from "../puppet/cast.ts";
+import { secondReference, fitting, copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
 import { styleBibleOf } from "../bible-view.ts";
@@ -18,17 +18,14 @@ import {
   picked,
   castSheet,
   facing,
-  planParts,
+  sheetPrompts,
   InvalidReading,
-  paintPrompt,
-  labelPrompt,
   jointPrompt,
   correctPrompt,
   outlineNote,
   gaitNote,
   project,
   makePuppet,
-  image,
 } from "../puppet/stage.ts";
 import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
@@ -54,6 +51,7 @@ import type { Failure, RunContext } from "./types.ts";
 
 interface Args {
   subject: string;
+  mark?: string;
   like?: string;
   cast?: string;
   copyCycle?: string;
@@ -183,6 +181,9 @@ async function prepare(args: Args, ctx: RunContext) {
         m.data ? each.map((j) => ({ ...j, purpose: m.subject + " " + j.purpose })) : [],
       )
     : each;
+  if (args.mark !== undefined && (!args.mark.trim() || !input.paint))
+    throw new InputError("--mark needs a description and pictures to paint");
+  const { planParts, differences, paintPrompt, labelPrompt } = sheetPrompts(args.mark);
   const work = await buildWorkPlan(puppetCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile", "parts", "rig"],
@@ -287,6 +288,11 @@ export const puppetCommand = defineCommand<Args>({
       subject: {
         type: "string",
         description: "approved subject id or comma-separated cast with --like",
+      },
+      mark: {
+        type: "string",
+        description:
+          "writing, number or one-sided mark to preserve when painting, including its location",
       },
       like: { type: "string", description: "picked puppet subject to follow" },
       cast: {
@@ -416,7 +422,8 @@ export const puppetCommand = defineCommand<Args>({
             throw new InputError("Expected left or right for puppet facing");
           left = answer.choice === "left";
         }
-        const raster = frame(decodeImage(side.bytes), left);
+        const original = decodeImage(side.bytes);
+        const raster = frame(original, left);
         const result = await makePuppet(
           input,
           raster,
@@ -458,13 +465,13 @@ export const puppetCommand = defineCommand<Args>({
             answers.push(data);
             return result;
           },
-          async (prompt) => {
+          async (prompt, reference) => {
             prompts.push(prompt);
             return (
               await caller.image(
                 "puppet-paint",
                 prompt,
-                [image(raster, "approved"), ...(sheet ? [sheet] : [])],
+                [reference, ...(sheet ? [sheet] : [])],
                 undefined,
                 {
                   transparent: true,
@@ -475,6 +482,7 @@ export const puppetCommand = defineCommand<Args>({
           },
           !!nativeAlphaRoute(providers.routes["puppet-paint"]!),
           sheet ? template?.rig : undefined,
+          args.mark ? { description: args.mark, original } : undefined,
         );
         return { ...result, raster };
       });
