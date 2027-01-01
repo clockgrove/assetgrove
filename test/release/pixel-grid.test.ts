@@ -328,13 +328,14 @@ test("a still drawn coarser than asked is redrawn finer, at most twice, then ref
   for (const [fineFrom, calls, passed] of [
     [1, 2, true],
     [9, 3, false],
+    [1, 1, false],
   ] as const) {
     let call = 0;
     // Coarse art (about 16 art pixels tall for the asked 24) until call `fineFrom`, then finer.
+    const coarse = pixelSprite(20, 3);
+    if (calls === 1) coarse.data.copyWithin(0, 2 * 20 * 4); // Cut the top off before a possible redraw.
     const drawFrame = () =>
-      call++ < fineFrom
-        ? unevenUpscale(pixelSprite(20, 3), 5, 0.5)
-        : unevenUpscale(pixelSprite(60, 3), 5, 0.5);
+      call++ < fineFrom ? unevenUpscale(coarse, 5, 0.5) : unevenUpscale(pixelSprite(60, 3), 5, 0.5);
     const { run } = await stage({
       spec: {
         kind: "still",
@@ -356,6 +357,7 @@ test("a still drawn coarser than asked is redrawn finer, at most twice, then ref
     });
     assert.equal(call, calls);
     const reasons = run.candidates[0]?.reasons ?? run.rejections?.[0]?.reasons ?? [];
+    if (calls === 1) assert.equal(reasons.find((r) => r.check === "figure-edge")?.passed, false);
     const fit = reasons.find((r) => r.check === "pixel-fit")!;
     assert.equal(fit.passed, passed, fit.reason);
     if (!passed) assert.ok(fit.reason.includes("24 px"), fit.reason);

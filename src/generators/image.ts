@@ -1,5 +1,5 @@
 import { referenceRecord, sourceRecord } from "../image/region.ts";
-import { FIGURE_ROOM, touchedSides } from "../figure-room.ts";
+import { FIGURE_ROOM, opaqueSides, touchedSides } from "../figure-room.ts";
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
@@ -23,6 +23,7 @@ import { thresholdsFor } from "../animation/templates.ts";
 import { checkHoles } from "../animation/holes.ts";
 import {
   fringeFrames,
+  isCutOut,
   overContrast,
   pixelFitReason,
   pixelGridReason,
@@ -116,6 +117,7 @@ const HOLES_CHECK = ANIMATION_VISION_CHECKS.find((c) => c.id === "holes")!;
  * the record of the alpha path.
  */
 const IMAGE_KIND_CHECKS = [
+  { name: "figure-edge", mode: "exact" as const, source: "deterministic" as const, version: "1" },
   ...[...IMAGE_QA_CHECKS, CUTOUT_CHECK, HOLES_CHECK].map(declarationOf),
   {
     name: ALPHA_PATH_CHECK,
@@ -130,7 +132,6 @@ const IMAGE_KIND_CHECKS = [
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
-  { name: "figure-edge", mode: "exact" as const, source: "deterministic" as const, version: "1" },
   { name: WORD_CHECK, mode: "exact" as const, source: "vision" as const, version: "1" },
   ...IMAGE_KIND_CHECKS,
   {
@@ -350,6 +351,25 @@ export function stillFitNeedsPalette(profile: TargetProfile): boolean {
   );
 }
 
+/** Inspect the returned pixels before a regrid, crop or fit can move the edge. */
+export function figureEdges(spec: AssetSpec, frames: Raster[]): Reason[] {
+  if (spec.composition !== undefined || fullFrameOf(spec) !== undefined) return [];
+  const reasons: Reason[] = [];
+  for (const [index, frame] of frames.entries()) {
+    const sides = isCutOut(frame)
+      ? touchedSides(frame)
+      : opaqueSides(frame, STAGE_BACKGROUND_TOLERANCE);
+    if (sides.length)
+      reasons.push({
+        check: "figure-edge",
+        passed: false,
+        reason: `Frame ${index + 1} touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
+        source: "deterministic",
+      });
+  }
+  return reasons;
+}
+
 /** An edited still fitted to its frame ({@link fitEditedStill}). */
 export interface FittedEdit {
   image: Raster;
@@ -357,6 +377,7 @@ export interface FittedEdit {
   steps: TransformStep[];
   /** The matte's background colour, or null when the edit was already cut out; none for a full frame. */
   matteBackgrounds?: Array<string | null>;
+  edges: Reason[];
 }
 
 /**
@@ -382,13 +403,16 @@ export function fitEditedStill(
     });
     return {
       image: strip,
+      edges: [],
       bounds: { x: 0, y: 0, width: strip.width, height: strip.height },
       steps: step === undefined ? [] : [step],
     };
   }
+  const edges = figureEdges(spec, [image]);
   const fitted = fitFrames([image], grid, anchorOf(spec, grid), profile, palette);
   return {
     image: fitted.strip,
+    edges,
     bounds: fitted.bounds,
     steps: fitted.steps,
     matteBackgrounds: fitted.backgrounds,
@@ -455,6 +479,7 @@ async function finish(
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
+  const edges = figureEdges(spec, frames);
   const fitted = fitFrames(frames, grid, anchor, ctx.profile, bible.palette);
   const { strip, bounds, style, steps, backgrounds, fringe } = fitted;
   // Native alpha when every frame kept the model's own transparency; matting when any was matted.
@@ -486,16 +511,7 @@ async function finish(
       palette: bible.palette,
     });
   }
-  if (spec.kind === "still" && spec.composition === undefined) {
-    const sides = touchedSides(fitted.matted[0]!);
-    if (sides.length)
-      deterministic.push({
-        check: "figure-edge",
-        passed: false,
-        reason: `Frame 1 touches the picture edge (${sides.join(", ")}). The figure may be cut off.`,
-        source: "deterministic",
-      });
-  }
+  deterministic.push(...edges);
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
@@ -733,7 +749,7 @@ export const PIXEL_REFINE_ROUNDS = 2;
 /** The art of a pixel still, one art pixel per image pixel, when it is coarser than asked. */
 function coarseArt(ctx: GeneratorContext, grid: FrameGrid, raster: Raster): Raster | undefined {
   const asked = grid.artHeight;
-  if (asked === undefined) return undefined;
+  if (asked === undefined || figureEdges(ctx.spec, [raster]).length) return undefined;
   const styled = styleFrames([raster], {
     frame: grid.frame,
     anchor: anchorOf(ctx.spec, grid),
