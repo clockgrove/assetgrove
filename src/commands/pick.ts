@@ -176,14 +176,12 @@ export async function planPick(
     throw new InputError("--duplicate must be existing-version, keep-separate or exit");
   const runDir = resolve(args.run);
   if (isPuppetRun(runDir)) {
-    if (args.labels || args.profile || args.duplicate || args.existingVersion)
-      throw new InputError("A puppet pick takes only run, target, candidate and fault names");
+    if (args.labels || args.profile || args.duplicate || args.existingVersion || args.acceptFault)
+      throw new InputError("A puppet pick takes only run, target and candidate");
     return { request: (await puppetPick(args)).request };
   }
   if (args.acceptFault && args.duplicate !== "keep-separate")
-    throw new InputError(
-      "--accept-fault requires a puppet run, a scene batch or a separate duplicate scene",
-    );
+    throw new InputError("--accept-fault requires a scene batch or a separate duplicate scene");
   if (isTurnaroundRun(runDir)) return { request: await turnaroundPickRequest(args, runDir) };
   if (args.labels !== undefined && args.candidate === undefined)
     throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
@@ -631,7 +629,7 @@ optional exits 2 invalid_input before any write, naming the template, the field 
 In an MCP form, final (on by default) approves the written version in the same confirmation, as
 approve would, appending its annotation with the pick's confirmation; off leaves review pending.
 For a duplicate layered scene, --duplicate keep-separate requires --accept-fault for each flagged kind after review.
-A puppet takes a new target directory. Inspect review.png and correct the rig or accept each fault by name.
+A puppet takes a new target directory. Inspect review.png and correct the rig with puppet-edit if needed.
 A human runs pick; agents never do.`,
   input: {
     type: "object",
@@ -640,7 +638,7 @@ A human runs pick; agents never do.`,
         type: "array",
         items: { type: "string" },
         description:
-          "accept one named puppet or duplicate scene fault, repeat for each fault; requires a person",
+          "accept one named duplicate scene fault, repeat for each fault; requires a person",
       },
       duplicate: {
         type: "string",
@@ -683,10 +681,7 @@ A human runs pick; agents never do.`,
   async run(args, ctx) {
     if (isPuppetRun(resolve(args.run))) {
       const request = await pickRequest(args);
-      const confirmation = await requireConfirmation(request, gateOf(ctx), {
-        person: !!args.acceptFault?.length,
-        undelegated: !!args.acceptFault?.length,
-      });
+      const confirmation = await requireConfirmation(request, gateOf(ctx));
       return afterPickConfirmation(confirmation, async () => {
         const current = await puppetPick(args);
         if (current.request.id !== request.id)

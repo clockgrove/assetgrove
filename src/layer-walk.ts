@@ -1,3 +1,57 @@
+import type { Rig, Parts, pose, render, stride } from "./puppet/runtime.ts";
+
+export function walkingFigure(
+  player: { pose: typeof pose; stride: typeof stride; render: typeof render },
+  rig: Rig,
+  parts: Parts<{ width: number; height: number }>,
+) {
+  const cycle = Object.hasOwn(rig.cycles, "walk") ? "walk" : null;
+  const stride = player.stride(rig, parts, cycle);
+  const standing = player.pose(rig, parts, null, 0);
+  let size = rig.height;
+  for (const [i, { picture, y, angle }] of standing.entries()) {
+    const image = parts[picture]!;
+    const [px, py] = rig.parts[i]!.pin;
+    const a = (angle * Math.PI) / 180;
+    for (const u of [0, 1])
+      for (const v of [0, 1])
+        size = Math.max(
+          size,
+          -y - (u - px) * image.width * Math.sin(a) - (v - py) * image.height * Math.cos(a),
+        );
+  }
+  return (travel: number) => {
+    const distance = travel * size;
+    const phase = stride ? distance / stride : travel;
+    const offset = stride ? distance : 0;
+    const layers = player.pose(rig, parts, cycle, phase);
+    let radius = 1;
+    for (const { x, y, picture } of layers) {
+      const image = parts[picture]!;
+      radius = Math.max(
+        radius,
+        (Math.max(Math.abs(x - offset), Math.abs(y)) + Math.hypot(image.width, image.height)) /
+          size,
+      );
+    }
+    return {
+      radius,
+      draw(
+        c: Parameters<typeof render>[0] & {
+          scale(x: number, y: number): void;
+          translate(x: number, y: number): void;
+        },
+        height: number,
+        facing: number,
+      ) {
+        c.scale((facing * height) / size, height / size);
+        c.translate(-offset, 0);
+        player.render(c, rig, parts, layers);
+      },
+    };
+  };
+}
+
 export function walkPage(module: string, manifest: string) {
   return `<!doctype html>
 <html lang="en">
@@ -39,11 +93,12 @@ async function start() {
     }
   }
   const actor = {x:.15*w, y:.8*h, height:scene.perspective?1:h*.25, draw:plain}
+  let figure
   const name = new URLSearchParams(location.search).get("puppet")
   if (name) {
     if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw Error("Use a puppet folder name")
     const base = "./"+name+"/"
-    const {draw} = await import(base+"puppet.js")
+    const player = await import(base+"puppet.js")
     const rig = await (await fetch(base+"rig.json")).json()
     const parts = {}
     await Promise.all(Object.entries(rig.images).map(async ([part,file])=>{
@@ -52,15 +107,8 @@ async function start() {
       await image.decode()
       parts[part] = image
     }))
-    const hip = rig.joints.hip
-    const floor = rig.paws?.ground ?? hip.y+rig.walk.ground
-    actor.radius = Math.max(2, .5+Math.max(hip.x,parts.body.width-hip.x)/floor)
-    actor.draw = (c,height)=>{
-      const distance = travel*floor
-      c.scale(facing*height/floor,height/floor)
-      c.translate(-distance-hip.x,-floor)
-      draw(c,rig,parts,distance)
-    }
+    player.validate(rig,parts)
+    figure = (${walkingFigure.toString()})(player,rig,parts)
   }
   let target = {x:.85*w,y:.59*h}, auto = true, last
   canvas.onclick = event=>{
@@ -81,6 +129,11 @@ async function start() {
       if (dx) facing = Math.sign(dx)
     } else if (auto) {
       target = actor.x>w/2 ? {x:.15*w,y:.8*h} : {x:.85*w,y:.59*h}
+    }
+    if (figure) {
+      const current = figure(travel)
+      actor.radius = current.radius
+      actor.draw = (c,height)=>current.draw(c,height,facing)
     }
     scene.draw(ctx,[actor])
     requestAnimationFrame(frame)

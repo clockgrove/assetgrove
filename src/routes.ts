@@ -37,7 +37,6 @@ import type { ImagePricing, OutputOption } from "./image-output.ts";
 import type { Settings } from "./settings.ts";
 import type { OutputGrant } from "./types.ts";
 
-export const PUPPET_READERS = ["puppet-pins-a", "puppet-pins-b"] as const;
 export const IDENTITY_CAST_OPERATION = "identity-cast";
 export const LOOKDEV_OPERATION = "lookdev";
 /** The most references a look-dev restyle call sends beside its flat render. */
@@ -716,6 +715,39 @@ function nanoBanana3Low(size: string): Route {
   return { ...nanoBanana3(size), providerOptions: structuredClone(LOW_THINKING) };
 }
 
+const anthropicGrant: OutputGrant = {
+  license: "LicenseRef-anthropic-api",
+  plan: "api",
+  commercial: true,
+  relabel: true,
+};
+const anthropicTerms = "Anthropic Commercial Terms of Service and Usage Policy (as of 2026-11-14)";
+const anthropicTermsAsOf = "2026-11-14";
+const openaiGrant: OutputGrant = {
+  license: "LicenseRef-openai-api",
+  plan: "api",
+  commercial: true,
+  relabel: true,
+};
+const openaiTerms = "OpenAI Services Agreement and Usage Policies (as of 2026-11-14)";
+const openaiTermsAsOf = "2026-11-14";
+
+function puppetPaint(): Route {
+  const route: Route = {
+    model: "openai/" + DEFAULT_OPENAI_IMAGE,
+    estimatedCostUsd: 0,
+    size: "1536x1024",
+    nativeAlpha: true,
+    imagePricing: OPENAI_IMAGE_PRICES.get(DEFAULT_OPENAI_IMAGE)!,
+    providerOptions: OPENAI_IMAGE_OUTPUT,
+    outputGrant: openaiGrant,
+    providerTerms: openaiTerms.replace(" (as", ", via Vercel AI Gateway (as"),
+    providerTermsAsOf: openaiTermsAsOf,
+  };
+  route.estimatedCostUsd = imageCallEstimateUsd(route, 1);
+  return route;
+}
+
 /**
  * The core default routes, each with the grant its terms give: the gateway survey
  * (docs/models.md) for the 2D operations, Tripo for the 3D ones. Each adapter's `defaultRoutes`
@@ -978,7 +1010,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  "puppet-clean": {
+  "puppet-facing": {
     model: "google/gemini-decision-2",
     estimatedCostUsd: 0.001,
     outputGrant: { license: "LicenseRef-google-api", plan: "api", commercial: true, relabel: true },
@@ -986,30 +1018,14 @@ export const defaultRoutes: Routes = {
       "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  [PUPPET_READERS[0]]: {
-    model: "google/gemini-3.8-flash",
-    tokenPricing: { inputUsdPerMillion: 1.5, outputUsdPerMillion: 7.5, imageTokens: 1120 },
-    // Three images and a short JSON reading. Allow 6k input and 4k output
-    // tokens at the standard rates in docs/speech-check.md ($0.039).
-    estimatedCostUsd: 0.04,
-    outputGrant: { license: "LicenseRef-google-api", plan: "api", commercial: true, relabel: true },
-    providerTerms:
-      "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
+  "puppet-joints": {
+    model: "anthropic/claude-opus-5.6",
+    estimatedCostUsd: 0.2,
+    outputGrant: anthropicGrant,
+    providerTerms: anthropicTerms.replace(" (as", ", via Vercel AI Gateway (as"),
+    providerTermsAsOf: anthropicTermsAsOf,
   },
-  [PUPPET_READERS[1]]: {
-    model: "openai/gpt-6.1-terra",
-    estimatedCostUsd: 0.02,
-    outputGrant: {
-      license: "LicenseRef-openai-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms:
-      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-11)",
-    providerTermsAsOf: "2026-11-11",
-  },
+  "puppet-paint": puppetPaint(),
   // Identity as a choice among the whole cast's references: one vision call per candidate.
   [IDENTITY_CAST_OPERATION]: {
     model: "openai/gpt-6.1-terra",
@@ -1241,6 +1257,8 @@ export const defaultRoutes: Routes = {
  * core adapter's default route has one (`src/prices.ts`).
  */
 export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
+  "anthropic/claude-opus-5.6": "2027-01-01",
+  ["openai/" + DEFAULT_OPENAI_IMAGE]: "2026-12-27",
   "openai/gpt-6-luna": "2026-12-27",
   "typesafe/jev": "2026-12-22",
   "google/nano-banana-3": "2026-12-22",
@@ -1299,9 +1317,9 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [LOOKDEV_LOCATE_OPERATION]: "vision",
   [LOOKDEV_GROOM_OPERATION]: "vision",
   [LOOKDEV_MARKINGS_OPERATION]: "vision",
-  "puppet-clean": "decisions",
-  [PUPPET_READERS[0]]: "vision",
-  [PUPPET_READERS[1]]: "vision",
+  "puppet-facing": "decisions",
+  "puppet-joints": "vision",
+  "puppet-paint": "edit",
   [IDENTITY_CAST_OPERATION]: "vision",
   [IDENTITY_CHECK_OPERATION]: "vision",
   "material-qa": "vision",
@@ -1366,9 +1384,9 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   [LOOKDEV_LOCATE_OPERATION]: ["references", "library", "generated"],
   [LOOKDEV_GROOM_OPERATION]: ["references"],
   [LOOKDEV_MARKINGS_OPERATION]: ["references", "library", "generated"],
-  "puppet-clean": ["references", "generated"],
-  [PUPPET_READERS[0]]: ["references", "sources", "library", "generated"],
-  [PUPPET_READERS[1]]: ["references", "sources", "library", "generated"],
+  "puppet-facing": ["references", "generated"],
+  "puppet-joints": ["references", "sources", "library", "generated"],
+  "puppet-paint": ["references", "sources", "library", "generated"],
   [IDENTITY_CAST_OPERATION]: ["references", "sources", "library", "generated"],
   [IDENTITY_CHECK_OPERATION]: ["references"],
   "material-qa": ["sources", "generated"],
@@ -1921,23 +1939,6 @@ export function resolveRoutes(
     },
   }) as Routes;
 }
-
-const anthropicGrant: OutputGrant = {
-  license: "LicenseRef-anthropic-api",
-  plan: "api",
-  commercial: true,
-  relabel: true,
-};
-const anthropicTerms = "Anthropic Commercial Terms of Service and Usage Policy (as of 2026-11-14)";
-const anthropicTermsAsOf = "2026-11-14";
-const openaiGrant: OutputGrant = {
-  license: "LicenseRef-openai-api",
-  plan: "api",
-  commercial: true,
-  relabel: true,
-};
-const openaiTerms = "OpenAI Services Agreement and Usage Policies (as of 2026-11-14)";
-const openaiTermsAsOf = "2026-11-14";
 
 /** A model route has no operation until selected. Match the gateway's size and style
  * count for that operation, then let the settings override either independently. */
