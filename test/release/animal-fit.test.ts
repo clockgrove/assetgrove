@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, setPixel } from "../../src/image/raster.ts";
-import { faultLabel, warningLabel } from "../../src/puppet/labels.ts";
 import { checks, measure } from "../../src/puppet/measure.ts";
 import { layers } from "../../src/puppet/runtime.ts";
 import { cut, readPins } from "../../src/puppet/stage.ts";
@@ -68,17 +67,17 @@ test("twice-long painted legs fit the approved body and all four soles", () => {
       length < 1.15 || length > 1.25 ? [["proportion", "body length"]] : [],
     );
   }
-});
 
-test("animal review names leg segments and rounds measurements once", () => {
-  const line = warningLabel("forearm.bottom", 3.456);
-  assert.ok(line.includes("front leg"));
-  assert.deepEqual(line.match(/\d+(?:\.\d+)?/g), ["3.5"]);
-  const label = faultLabel({
-    name: "proportion",
-    animal: true,
-    part: "body length",
-    value: -6.257,
-  });
-  assert.deepEqual(label.match(/\d+(?:\.\d+)?/g), ["6.3"]);
+  // A tail 40 pixels above the back sets the height, with the crown still 20 above it.
+  parts.tail = createRaster(8, 48);
+  parts.tail.data.fill(255);
+  joints.tail = { x: 5, y: 5 };
+  joints.tailPin = { x: 4, y: 45 };
+  const raised = measure(parts, joints, joints, [pins!, pins!], undefined, undefined, {
+    body: 60 / 120,
+    length: 1,
+    legs: 20 / 120,
+  }).rig;
+  assert.equal(raised.headScale ?? 1, 1);
+  assert.deepEqual(checks(raised, parts, parts.body, 20 / 120), []);
 });

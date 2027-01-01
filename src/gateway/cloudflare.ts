@@ -367,8 +367,15 @@ export class CloudflareProvider implements GenerationProvider {
       ...(req.json && { response_format: { type: "json_object" } }),
     });
     const choice = chatReply.safeParse(result).data?.choices[0];
-    if (choice?.finish_reason === "length")
-      return { ...metadata, text: choice.message.content ?? "", finishReason: "length" };
+    if (choice?.finish_reason === "length") {
+      const text = choice.message.content;
+      if (!text?.trim())
+        throw new ProviderError("cloudflare: reply was cut off at the output token limit", {
+          ...metadata,
+          providerCode: "length",
+        });
+      return { ...metadata, text, finishReason: "length" };
+    }
     const text =
       choice?.message.content ?? (typeof result === "string" ? result : record(result).response);
     if (typeof text !== "string" || !text.trim())

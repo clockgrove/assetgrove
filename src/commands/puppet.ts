@@ -10,7 +10,7 @@ import { InputError } from "../errors.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { faultLabel } from "../puppet/labels.ts";
+import { faultLabels } from "../puppet/labels.ts";
 import { measure } from "../puppet/measure.ts";
 import {
   animalPrompt,
@@ -136,7 +136,7 @@ function summary(staged: Awaited<ReturnType<typeof currentPuppet>>) {
   return [
     `puppet c1, review ${staged.review}, play ${staged.animation}`,
     ...staged.warnings,
-    ...staged.faults.map(faultLabel),
+    ...faultLabels(staged.rig, staged.faults),
   ].join("\n");
 }
 

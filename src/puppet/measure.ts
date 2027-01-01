@@ -179,7 +179,6 @@ export function measure(
 }
 
 export interface Fault {
-  animal?: boolean;
   name: string;
   part: string;
   value: number;

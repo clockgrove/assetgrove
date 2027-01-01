@@ -1,4 +1,5 @@
 import type { Fault } from "./measure.ts";
+import type { Rig } from "./runtime.ts";
 
 function piece(key: string) {
   const names: Record<string, string> = {
@@ -19,8 +20,12 @@ export function warningLabel(key: string, difference: number) {
   return `Warning - readers place the ${joint} joint ${difference.toFixed(1)} px apart`;
 }
 
-export function faultLabel({ name, part, value, animal }: Fault) {
-  part = piece(part);
+export function faultLabels(rig: Rig, faults: Fault[]) {
+  return faults.map((fault) => faultLabel(fault, rig.quadruped));
+}
+
+function faultLabel({ name, part, value }: Fault, animal = false) {
+  if (animal) part = piece(part);
   const amount = Math.abs(value).toFixed(1);
   const label = (message: string) => `${name} - ${message}`;
   switch (name) {

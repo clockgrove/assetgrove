@@ -18,11 +18,8 @@ export function fitAnimal(rig: Rig, parts: Parts<Raster>, approved: AnimalBuild)
   const body = bounds(parts.body);
   const belly = body.y + body.height;
   const above = j.head.y - bounds(parts.head).y;
-  const crown = Math.min(
-    body.y,
-    j.neck.y - above,
-    j.tail!.y - j.tailPin!.y + bounds(parts.tail!).y,
-  );
+  const fixedTop = Math.min(body.y, j.tail!.y - j.tailPin!.y + bounds(parts.tail!).y);
+  const crown = Math.min(fixedTop, j.neck.y - above);
   let height = approved.body ? body.height / approved.body : (belly - crown) / (1 - approved.legs);
   // If matching depth exactly misses length, share the error between
   // the two ratios when that brings both within five percentage points.
@@ -31,8 +28,15 @@ export function fitAnimal(rig: Rig, parts: Parts<Raster>, approved: AnimalBuild)
     if (Math.abs(body.height / balanced - approved.body) <= 0.05) height = balanced;
   }
   if (!Number.isFinite(height)) return;
-  const rise = j.neck.y - belly + height * (1 - approved.legs);
-  if (approved.body && above > 0 && rise > 0) rig.headScale = rise / above;
+  const targetTop = belly - height * (1 - approved.legs);
+  // A raised tail or the back may already account for the entire rise.
+  if (
+    approved.body &&
+    above > 0 &&
+    targetTop < j.neck.y &&
+    (targetTop < fixedTop - 1e-10 || j.neck.y - above < targetTop)
+  )
+    rig.headScale = (j.neck.y - targetTop) / above;
   const ground = belly + height * approved.legs;
   const pose = layers(rig, parts);
   for (const [upper, lower, near, far] of [
@@ -122,8 +126,7 @@ export function animalChecks(
     ] as const) {
       if (expected === undefined) continue;
       const value = 100 * (actual / height - expected);
-      if (Math.abs(value) > 5 + 1e-10)
-        faults.push({ name: "proportion", part, value, animal: true });
+      if (Math.abs(value) > 5 + 1e-10) faults.push({ name: "proportion", part, value });
     }
     return faults;
   }
