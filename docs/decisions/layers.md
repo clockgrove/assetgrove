@@ -6,9 +6,11 @@ Plan and run one background call plus one lift per group of disjoint boxes. Put 
 
 Align front to back by a single translation per object, scoring improvement over the bare plate so hiding more pixels behind a nearer object loses credit. Always try the returned position because painted feet can extend beyond reviewed boxes.
 
-A short lift can leave a normal margin. Look for paint continuing the cut edge with the same outline before reserving a missing foot. Estimate shade from median channel ratios and ground values at and below the feet so a removed object above ground cannot set the tint. Allow warm and cool shadows. Prefer samples at least 30% darker.
+A missing base can be wider than its shaft and painted another colour. Follow changed rows from the cut inside the reviewed box before estimating shade. Leave short contact bands and projections that continue sideways past the box available for shadow recovery.
 
-On clean plates, start at six levels of darkening and follow connected fades. On drifting plates keep both thresholds at least 16 levels and above twice the median drift so ordinary changes stay out of the mask.
+Sample warm or cool shade beside the feet on both sides of the foot line because shadows can fall away from the viewer. Exclude tall changes rising above the foot so a removed bench cannot set the tint. Use median channel ratios and ground values, preferring samples at least 30% darker.
+
+Estimate ordinary signed drift and its spread by plate brightness because the edit can brighten different patches by different amounts. Start at six levels beyond typical drift on flat ground and follow connected fades down to one. Raise both thresholds with the interquartile range on noisy ground.
 
 Reject pixels more than 24 levels lighter than the shade predicts. Recover darker contact colours against the plate. Extend shade three pixels under silhouettes before softening opacity so the blur leaves no bright seam. Exclude those pixels before counting coherent gaps in reviewed boxes so shade between wheels is not charged as missing paint. Preserve soft alpha by solving for the foreground colour over the layers underneath.
 

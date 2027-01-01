@@ -170,8 +170,8 @@ function recoverColour(
   }
 }
 
-// A box may include ground or another object's shadow. Reserve only a
-// continuation of the cut edge, stopping where its paint changes.
+// A base can flare out and change paint where the shaft ends. Follow
+// changed rows from the cut, excluding projections beyond the box.
 function footGaps(
   pieces: LayerPiece[],
   things: Thing[],
@@ -197,67 +197,98 @@ function footGaps(
     const bottom = piece.y + piece.height;
     const margin = Math.max(2, Math.ceil(Math.max(t.width, t.height) / 12));
     if (!t.grounded || t.y + t.height - bottom <= margin) continue;
-    // A differently painted base can still follow both sides of the
-    // shaft. Require a sustained matching outline, clear of occluders.
-    let rows = 0;
-    for (let y = bottom; y < t.y + t.height; y++) {
-      const left = y * width + piece.x,
-        right = left + piece.width - 1;
+    const limit = t.y + t.height;
+    const start = Math.max(t.y, bottom);
+    let left = piece.x;
+    let right = piece.x + piece.width;
+    let end = start;
+    for (; end < limit; end++) {
+      const row = end * width;
+      let first = width;
+      let last = -1;
+      for (let x = Math.max(left, t.x); x < Math.min(right, t.x + t.width); x++) {
+        if (!changed(row + x)) continue;
+        if (end === bottom && visible[row + x - width] !== piece.depth + 1) continue;
+        first = Math.min(first, x);
+        last = x;
+      }
+      if (last < first) break;
+      while (first > t.x && changed(row + first - 1)) first--;
+      while (last + 1 < t.x + t.width && changed(row + last + 1)) last++;
+      // Compare across the reviewed edge, not against the shaft. A
+      // distinct shadow beside the base need not interrupt its outline.
       if (
-        (piece.x > 0 && changed(left - 1)) ||
-        (piece.x + piece.width < width && changed(right + 1))
+        (first > 0 && changed(row + first - 1) && distance(row + first - 1, row + first) <= 24) ||
+        (last + 1 < width && changed(row + last + 1) && distance(row + last + 1, row + last) <= 24)
       )
         break;
-      let x = left;
-      while (x <= right && changed(x) && distance(x, bottom * width + (x % width)) <= 24) x++;
-      if (x <= right) break;
-      rows++;
+      left = first;
+      right = last + 1;
+      for (let x = left; x < right; x++) if (changed(row + x)) gaps[row + x] = piece.depth + 1;
     }
-    for (let x = piece.x; x < piece.x + piece.width; x++) {
-      const start = bottom * width + x;
-      if (visible[start - width] !== piece.depth + 1) continue;
-      const continuous = distance(start, start - width) <= 24;
-      // A band that runs past the box or spreads sideways is consistent
-      // with a cast shadow, even when it matches the object colour.
-      if (!rows || bottom + rows === t.y + t.height) continue;
-      if (!continuous && rows < 2 * margin) continue;
-      for (
-        let p = start;
-        p < (t.y + t.height) * width && changed(p) && distance(p, start) <= 24;
-        p += width
-      )
-        gaps[p] = piece.depth + 1;
+    // Short contact bands belong to the shadow even inside a loose box.
+    if (end - start <= margin) {
+      for (let y = start; y < end; y++)
+        for (let x = t.x; x < t.x + t.width; x++)
+          if (gaps[y * width + x] === piece.depth + 1) gaps[y * width + x] = 0;
     }
   }
   return gaps;
 }
 
-// Estimate ordinary edit noise away from cutouts. A clean plate can
-// reveal even the last few levels of a fading projection.
-function plateDrift(approved: Raster, background: Raster, visible: Uint8Array) {
-  const counts = new Uint32Array(256);
+// A plate may brighten one patch more than another. Learn the usual
+// signed change at each plate brightness from small edits outside the
+// silhouettes. Large changes are potential shade or missing paint.
+const noiseLimit = 15;
+function brightness(image: Raster, i: number) {
+  return Math.round((image.data[i]! + image.data[i + 1]! + image.data[i + 2]!) / 3);
+}
+
+function quantile(counts: Uint32Array, fraction: number) {
   let total = 0;
-  for (let p = 0; p < visible.length; p++) {
-    if (visible[p]) continue;
-    let difference = 0;
-    for (let i = 4 * p; i < 4 * p + 3; i++)
-      difference += Math.abs(approved.data[i]! - background.data[i]!);
-    counts[Math.round(difference / 3)]!++;
-    total++;
-  }
+  for (const n of counts) total += n;
+  if (!total) return 0;
   let seen = 0;
-  for (const [level, count] of counts.entries()) {
-    seen += count;
-    if (2 * seen >= total) return level;
+  for (const [index, n] of counts.entries()) {
+    seen += n;
+    if (seen >= total * fraction) return index - noiseLimit;
   }
   return 0;
 }
 
-// A clean plate reveals faint tails. With drift, keep both seeds and
-// growth above the typical variation across neighbouring patches.
-function shadowSeed(drift: number) {
-  return drift ? Math.max(16, 2 * drift + 1) : 6;
+function plateDrift(approved: Raster, background: Raster, visible: Uint8Array) {
+  const histogram = () => new Uint32Array(2 * noiseLimit + 1);
+  const all = histogram();
+  const byLevel = Array.from({ length: 256 }, histogram);
+  for (let p = 0; p < visible.length; p++) {
+    if (visible[p]) continue;
+    const level = brightness(background, 4 * p);
+    const loss = level - brightness(approved, 4 * p);
+    if (Math.abs(loss) > noiseLimit) continue;
+    all[noiseLimit + loss]!++;
+    byLevel[level]![noiseLimit + loss]!++;
+  }
+  const typical = quantile(all, 0.5);
+  const spread = quantile(all, 0.75) - quantile(all, 0.25);
+  // On flat ground even one level beyond the usual change can be
+  // the end of a fade. On textured edits allow for local scatter.
+  return byLevel.map((counts) => {
+    let total = 0;
+    for (const n of counts) total += n;
+    const local = total >= 32 ? counts : all;
+    const bias = quantile(local, 0.5);
+    const scatter = quantile(local, 0.75) - quantile(local, 0.25);
+    // A colour confined to a faint projection may have no unshaded
+    // samples. On an otherwise clean plate trust the original levels.
+    if (!typical && !spread) return { seed: 6, growth: 1 };
+    return {
+      seed: Math.max(1, bias + Math.max(6, 2 * scatter)),
+      growth: Math.max(1, bias + scatter + 1),
+    };
+  });
 }
+
+type PlateDrift = ReturnType<typeof plateDrift>;
 
 // Use ground near feet, excluding upright changes that continue well
 // above the foot (a repainted wall must not define its own shade).
@@ -268,7 +299,7 @@ function sceneShade(
   background: Raster,
   visible: Uint8Array,
   gaps: Uint8Array,
-  seed: number,
+  drift: PlateDrift,
 ) {
   const { width, height, data: a } = approved;
   const b = background.data;
@@ -278,6 +309,7 @@ function sceneShade(
     const i = 4 * p;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
+    const { seed } = drift[brightness(background, i)]!;
     if (visible[p] || gaps[p] || loss < 3 * seed) return;
     return loss >= 0.3 * light ? strong : weak;
   }
@@ -292,7 +324,23 @@ function sceneShade(
       x++
     ) {
       if (above >= 0 && dark(above * width + x)) continue;
-      for (let y = piece.groundY; y < Math.min(height, piece.groundY + margin + 1); y++) {
+      // A low upright object may cross the foot line. Reject a tall
+      // continuous band rising beside the foot even if its base lies
+      // in the sampling strip. Short sideways projections can sit
+      // wholly above the foot, and forward shadows can run far below.
+      const top = Math.max(0, piece.groundY - margin);
+      const stop = Math.min(height, piece.groundY + margin + 1);
+      let run = 0;
+      let upright = false;
+      for (let y = Math.max(0, above); y < stop; y++) {
+        run = dark(y * width + x) ? run + 1 : 0;
+        if (run > margin && y - run + 1 < piece.groundY - margin / 2) {
+          upright = true;
+          break;
+        }
+      }
+      if (upright) continue;
+      for (let y = top; y < stop; y++) {
         const p = y * width + x;
         dark(p)?.add(4 * p);
       }
@@ -387,7 +435,7 @@ function shadowOf(
   occupied: Uint8Array,
   visible: Uint8Array,
   gaps: Uint8Array,
-  drift: number,
+  drift: PlateDrift,
   shade: number[],
   grounded: boolean,
   faults: string[],
@@ -406,7 +454,7 @@ function shadowOf(
   );
   const queue = new Uint32Array(mask.width * mask.height);
   let end = 0;
-  let threshold = shadowSeed(drift);
+  let seeding = true;
   const visit = (u: number, v: number) => {
     if (u < 0 || v < 0 || u >= mask.width || v >= mask.height) return;
     const p = (v + y) * width + u + x;
@@ -417,7 +465,8 @@ function shadowOf(
       b = background.data;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
-    if (loss < 3 * threshold) return;
+    const thresholds = drift[brightness(background, i)]!;
+    if (loss < 3 * (seeding ? thresholds.seed : thresholds.growth)) return;
     // The most attenuated channel sets opacity.
     let alpha = 0;
     for (let c = i; c < i + 3; c++) alpha = Math.max(alpha, (b[c]! - a[c]!) / Math.max(1, b[c]!));
@@ -438,7 +487,7 @@ function shadowOf(
   const margin = Math.max(2, Math.ceil(reach / 12));
   for (let v = top - margin; v <= bottom + margin; v++)
     for (let u = piece.x - margin; u < piece.x + piece.width + margin; u++) visit(u - x, v - y);
-  if (!drift) threshold = 1;
+  seeding = false;
   for (let i = 0; i < end; i++) {
     const p = queue[i]!,
       u = p % mask.width,
@@ -656,7 +705,7 @@ export function buildLayers(
   const visible = occupied.slice();
   const gaps = footGaps(pieces, things, approved, background, visible);
   const drift = plateDrift(approved, background, visible);
-  const shade = sceneShade(pieces, things, approved, background, visible, gaps, shadowSeed(drift));
+  const shade = sceneShade(pieces, things, approved, background, visible, gaps, drift);
   const rebuilt = { ...background, data: background.data.slice() };
   for (const grounded of [true, false])
     for (const piece of pieces) {

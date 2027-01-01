@@ -445,12 +445,17 @@ test("soft edges retain their alpha and foreground colour", () => {
 });
 
 test("a dark foot cannot supply its own shade", () => {
-  const { approved, keyed, run } = scene();
-  paint(approved, 40, 105, 100, 20, [45, 45, 48]);
-  paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
   for (const level of [200, 100]) {
+    const { approved, keyed, run } = scene();
+    paint(approved, 40, 105, 100, 20, [45, 45, 48]);
+    paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
     paint(approved, 130, 125, 36, 9, [level, level, level]);
     assert.ok(run().metrics.pieces[1]!.difference > 0.15);
+    for (const x of [40, 100]) {
+      paint(approved, x, 25, 40, 80, [200, 200, 200]);
+      paint(keyed, x, 25, 40, 80, [0, 255, 0]);
+    }
+    assert.ok(run().metrics.pieces[1]!.difference > 0.4);
   }
 });
 
@@ -462,6 +467,8 @@ test("a removed low bench cannot define the shade", () => {
     const { approved, run } = scene();
     paint(approved, 130, 125, 36, 9, [200, 200, 200]);
     paint(approved, 140, 109, 50, 16, colour);
+    assert.ok(run().metrics.background > 0.015);
+    paint(approved, 140, 125, 50, 7, colour);
     assert.ok(run().metrics.background > 0.015);
   }
 });
@@ -528,4 +535,26 @@ test("a bottom margin can contain real shade", () => {
   ]);
   assert.deepEqual(result.faults, []);
   assert.equal(result.metrics.pieces[1]!.difference, 0);
+});
+
+test("sideways shade clears ground above the foot line", () => {
+  const { approved, background, run } = scene();
+  paint(approved, 130, 125, 36, 9, [200, 200, 200]);
+  const blue = [88, 114, 152];
+  for (const colour of [blue, blue.toReversed()]) {
+    paint(approved, 140, 116, 45, 8, colour);
+    assert.deepEqual(run().background.data, background.data);
+  }
+});
+
+test("plate drift leaves faint shadows and their tails on the layer", () => {
+  const { approved, background, run } = scene();
+  for (const drift of [1, 4]) {
+    paint(background, 0, 0, 200, 160, Array(3).fill(200 + drift));
+    for (let x = 0; x < 36; x++)
+      paint(approved, 130 + x, 125, 1, 9, Array(3).fill(200 - Math.min(14, 36 - x)));
+    const result = run();
+    for (let x = 130; x < 166; x++)
+      assert.equal(getPixel(result.background, x, 130)[0], 200 + drift);
+  }
 });
