@@ -42,7 +42,7 @@ test("quadruped forecasts and stages eight parts with two independent pin readin
   ];
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
-  const gemini = ((Buffer.byteLength(animalPrompt) + 8 * 1120) * 1.5 + 4000 * 7.5) / 1e6;
+  const gemini = ((Buffer.byteLength(animalPrompt) + 8 * 1120) * 1.5 + 8000 * 7.5) / 1e6;
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))

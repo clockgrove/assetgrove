@@ -83,6 +83,7 @@ export class AnthropicProvider implements GenerationProvider {
     );
     return {
       text: result.text,
+      ...(result.finishReason === "length" && { finishReason: result.finishReason }),
       ...requestIdOf(result.response.headers?.["request-id"], result.response.id),
     };
   }

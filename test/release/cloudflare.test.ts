@@ -143,6 +143,20 @@ function fixture(t: TestContext) {
   return { ledger, caller, run, scoped };
 }
 
+test("Cloudflare empty length stops cannot be replayed as completed checks", async (t) => {
+  const { caller, run } = fixture(t);
+  let content: string | null = null;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      result: { choices: [{ finish_reason: content ? "stop" : "length", message: { content } }] },
+    }),
+  );
+  for (content of [null, ""])
+    await assert.rejects(run(caller(1), "check"), { providerCode: "length" });
+  content = "yes";
+  assert.equal(await run(caller(1), "check"), content);
+});
+
 test("Cloudflare defaults accept 16 pictures through Caller", async (t) => {
   const { caller, scoped } = fixture(t);
   t.mock.method(globalThis, "fetch", async () => Response.json({ result: { response: "yes" } }));

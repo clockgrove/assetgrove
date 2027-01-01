@@ -10,7 +10,7 @@ import { InputError } from "../errors.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { faultLabel } from "../puppet/labels.ts";
+import { faultLabels } from "../puppet/labels.ts";
 import { measure } from "../puppet/measure.ts";
 import {
   animalPrompt,
@@ -77,7 +77,7 @@ async function prepare(args: Args, ctx: RunContext) {
   const side = await loadReference(ref.path, "approved side", doc.dir);
   const raster = decodeImage(side.bytes);
   const { sheet } = providers.routes;
-  const readerLimits = { maxOutputTokens: 4000 };
+  const readerLimits = { maxOutputTokens: args.quadruped ? 8000 : 4000 };
   const question = args.quadruped ? animalPrompt : pinPrompt;
   const readers = PUPPET_READERS.map((operation) => {
     const route = providers.routes[operation]!;
@@ -136,7 +136,7 @@ function summary(staged: Awaited<ReturnType<typeof currentPuppet>>) {
   return [
     `puppet c1, review ${staged.review}, play ${staged.animation}`,
     ...staged.warnings,
-    ...staged.faults.map(faultLabel),
+    ...faultLabels(staged.rig, staged.faults),
   ].join("\n");
 }
 
@@ -236,6 +236,7 @@ export const puppetCommand = defineCommand<Args>({
                 await caller.vision(operation, question, inputs, {
                   ...readerLimits,
                   json: true,
+                  requireComplete: true,
                   accept: (text) => validPins(text, !!parts.tail),
                 }),
                 parts,
@@ -251,6 +252,10 @@ export const puppetCommand = defineCommand<Args>({
         bodyWidth: (a.build.bodyWidth + b.build.bodyWidth) / 2,
         legWidth: (a.build.legWidth + b.build.legWidth) / 2,
       };
+    const legs = (a.sideLegFraction + b.sideLegFraction) / 2;
+    function average(x?: number, y?: number) {
+      return x !== undefined && y !== undefined ? (x + y) / 2 : (x ?? y);
+    }
     const { rig, warnings } = measure(
       parts,
       a.joints,
@@ -258,13 +263,20 @@ export const puppetCommand = defineCommand<Args>({
       a.pins && b.pins ? [a.pins, b.pins] : undefined,
       approved,
       a.neckMask?.length ? a.neckMask : b.neckMask,
+      parts.tail
+        ? {
+            legs,
+            body: average(a.sideBodyFraction, b.sideBodyFraction),
+            length: average(a.bodyWidth, b.bodyWidth),
+          }
+        : undefined,
     );
     const staged = await stagePuppet(
       runDir,
       rig,
       parts,
       raster,
-      (a.sideLegFraction + b.sideLegFraction) / 2,
+      legs,
       warnings,
       profile.value,
       resolve(args.profile),

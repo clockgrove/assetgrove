@@ -141,7 +141,12 @@ function requireModel(kind: string, model: string, expected: string) {
 }
 
 const chatReply = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
+  choices: z.array(
+    z.object({
+      finish_reason: z.string().nullish(),
+      message: z.object({ content: z.string().nullish() }),
+    }),
+  ),
 });
 const probabilities = z.record(z.string(), z.number()).optional();
 const decisionReply = z.object({
@@ -361,9 +366,18 @@ export class CloudflareProvider implements GenerationProvider {
       }),
       ...(req.json && { response_format: { type: "json_object" } }),
     });
+    const choice = chatReply.safeParse(result).data?.choices[0];
+    if (choice?.finish_reason === "length") {
+      const text = choice.message.content;
+      if (!text?.trim())
+        throw new ProviderError("cloudflare: reply was cut off at the output token limit", {
+          ...metadata,
+          providerCode: "length",
+        });
+      return { ...metadata, text, finishReason: "length" };
+    }
     const text =
-      chatReply.safeParse(result).data?.choices[0]?.message.content ??
-      (typeof result === "string" ? result : record(result).response);
+      choice?.message.content ?? (typeof result === "string" ? result : record(result).response);
     if (typeof text !== "string" || !text.trim())
       throw new ProviderError("cloudflare: empty chat reply", metadata);
     return { ...metadata, text };

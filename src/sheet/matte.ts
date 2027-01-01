@@ -116,6 +116,7 @@ function localForeground(
   y: number,
   radius: number,
   bg: Rgb,
+  root?: number,
 ): number[][] {
   const { width, height } = crop;
   let best: { d: number; px: number[] } | undefined;
@@ -138,6 +139,8 @@ function localForeground(
     }
   }
   if (solid.length > 0) return [sum.map((v) => v / solid.length), ...solid];
+  if (root !== undefined && root >= 0)
+    return [[crop.data[root * 4]!, crop.data[root * 4 + 1]!, crop.data[root * 4 + 2]!]];
   return best ? [best.px] : [];
 }
 
@@ -343,10 +346,54 @@ function settledAlpha(alpha: number): number {
   return alpha >= 250 ? 255 : alpha <= 5 ? 0 : alpha;
 }
 
+// A long hair can fill the entire local search with blends. Carry a solid
+// foreground sample out from its base, visiting each pixel at most once.
+function strandRoots(figure: SlicedFigure, mask: Uint8Array, near: Uint8Array, flat: Uint8Array) {
+  const {
+    crop: { width, data },
+    background,
+    excluded,
+  } = figure;
+  const key = background.indexOf(Math.max(...background));
+  const spill = (p: number) =>
+    data[p * 4 + key]! >
+    NOISE + Math.max(data[p * 4 + ((key + 1) % 3)]!, data[p * 4 + ((key + 2) % 3)]!);
+
+  const roots = new Int32Array(mask.length).fill(-1);
+  const queue = new Int32Array(mask.length);
+  let end = 0;
+  for (let p = 0; p < mask.length; p++) {
+    // Adjacent antialiased hairs can fill the mask all the way across a tuft.
+    if (mask[p] && spill(p)) near[p] = 1;
+    if (mask[p] && !near[p]) {
+      roots[p] = p;
+      queue[end++] = p;
+    }
+  }
+  for (let i = 0; i < end; i++) {
+    const p = queue[i]!;
+    for (let y = p - width; y <= p + width; y += width) {
+      for (let q = y - 1; q <= y + 1; q++) {
+        if (q < 0 || q >= mask.length || roots[q] !== -1 || Math.abs((q % width) - (p % width)) > 1)
+          continue;
+        if (flat[q] || excluded?.[q]) continue;
+        roots[q] = roots[p]!;
+        queue[end++] = q;
+      }
+    }
+  }
+  return { roots, spill };
+}
+
 export function matteFigure(
   figure: SlicedFigure,
   style: ResolvedStyle,
-  options: { band?: number; tolerance?: number; checkBackgroundColour?: boolean } = {},
+  options: {
+    band?: number;
+    tolerance?: number;
+    checkBackgroundColour?: boolean;
+    strands?: boolean;
+  } = {},
 ): MattedFigure {
   const band = options.band ?? 2;
   const tolerance = options.tolerance ?? 24;
@@ -362,11 +409,14 @@ export function matteFigure(
     ? { mask: figure.mask, reclaimed: 0, flat: undefined }
     : reclaimMarkings(figure, { reach: band + 1, flat });
   const near = nearOpposite(mask, width, height, band);
+  const strands =
+    options.strands && reclaim.flat ? strandRoots(figure, mask, near, reclaim.flat) : undefined;
   // A pixel off the figure that is not the flat background colour, within reach of the figure, is a
   // blend (a strand of fur over the background) and is unmixed too, so a fur fringe is not riddled
   // with transparent specks.
   const wide = reclaim.flat ? nearOpposite(mask, width, height, band + 2) : undefined;
-  const blend = (p: number) => reclaim.flat?.[p] === 0 && wide?.[p] === 1;
+  const blend = (p: number) =>
+    reclaim.flat?.[p] === 0 && (wide?.[p] === 1 || (strands?.roots[p] ?? -1) >= 0);
   const out = createRaster(width, height);
   // For source alpha: the mask region is the mask grown by the band.
   const grown = hasAlpha
@@ -407,11 +457,19 @@ export function matteFigure(
         colour = px;
       }
     } else {
-      const fg = pickForeground(
-        px,
+      const candidates = localForeground(
+        crop,
+        mask,
+        near,
+        p % width,
+        Math.floor(p / width),
+        band + 2,
         background,
-        localForeground(crop, mask, near, p % width, Math.floor(p / width), band + 2, background),
+        strands?.roots[p],
       );
+      // A solid whisker can have a different colour from every nearby coat sample.
+      if (strands && m && !strands.spill(p)) candidates.push(px);
+      const fg = pickForeground(px, background, candidates);
       const u = unmix(px, background, fg);
       alpha = Math.round(u.alpha * 255);
       colour = u.colour;

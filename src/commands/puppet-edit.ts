@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
-import { faultLabel } from "../puppet/labels.ts";
+import { faultLabels } from "../puppet/labels.ts";
 import { editPuppet } from "../puppet/store.ts";
 import { animalStride, type Limb, type Rig } from "../puppet/runtime.ts";
 import { defineCommand } from "./types.ts";
@@ -76,7 +76,7 @@ export const puppetEditCommand = defineCommand<Edit>({
       human: [
         fields.review,
         fields.animation,
-        ...fields.faults.map(faultLabel),
+        ...faultLabels(fields.rig, fields.faults),
         ...fields.warnings,
       ].join("\n"),
     };

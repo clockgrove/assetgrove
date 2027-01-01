@@ -16,7 +16,7 @@ import { requireLicensable } from "../license.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { names } from "./stage.ts";
-import { faultLabel, warningLabel } from "./labels.ts";
+import { faultLabels, warningLabel } from "./labels.ts";
 import { checks } from "./measure.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, type Parts, type Rig } from "./runtime.ts";
@@ -48,7 +48,7 @@ function inspect(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster)
     return old ? warningLabel(old[1]!, Number(old[2])) : line;
   });
   const faults = checks(rig, parts, side, sideLegFraction);
-  const labels = faults.map(faultLabel);
+  const labels = faultLabels(rig, faults);
   const picture = review(rig, parts, side, [...labels, ...warnings]);
   return {
     picture,
