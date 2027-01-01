@@ -90,7 +90,7 @@ export default {
 
     const still = {
       travels: false,
-      moments: [{ angles: [{ name: "bud", value: 30 }], contact: null, height: 20 }],
+      moments: [{ angles: [{ name: "bud", value: 30 }], contact: null, height: 20, rise: null }],
     };
     return reply({
       height: 18,

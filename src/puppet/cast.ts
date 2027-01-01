@@ -60,6 +60,7 @@ function transfer(cycle: Cycle, target: Rig, previous?: Cycle, heightScale = 1):
       return {
         ...moment,
         ...(moment.height !== undefined && { height: moment.height * heightScale }),
+        ...(moment.rise !== undefined && { rise: moment.rise * heightScale }),
         angles: Object.fromEntries(
           target.parts.map((p) => [p.name, moment.angles[p.name] ?? old?.angles[p.name] ?? p.rest]),
         ),

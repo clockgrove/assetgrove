@@ -29,6 +29,7 @@ const moment = z
   .strictObject({
     angles: z.record(name, z.number()),
     height: z.number(),
+    rise: z.number(),
     contact: z.strictObject({ part: name, pin }).partial().nullable(),
   })
   .partial();
@@ -87,6 +88,7 @@ export function corrected(
       const at = target.moments[Number(index)];
       if (!at) throw new InputError("Unknown moment " + index + " in " + key);
       if (fields.height !== undefined) at.height = fields.height;
+      if (fields.rise !== undefined) at.rise = fields.rise;
       if (fields.angles) Object.assign(at.angles, fields.angles);
       if (fields.contact === null) at.contact = null;
       else if (fields.contact) {
