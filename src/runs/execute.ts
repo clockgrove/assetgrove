@@ -47,7 +47,13 @@ import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../conf
 import type { ConfirmGate, KindRequest } from "../confirm/index.ts";
 import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
-import { DEFAULT_ROUND, spendProfileOf, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
+import {
+  forecastOf,
+  DEFAULT_ROUND,
+  spendProfileOf,
+  policyPartsOf,
+  promptPolicyCutOf,
+} from "./plan.ts";
 import type { WorkPlan } from "./plan.ts";
 import {
   RUN_RECORD_FILE,
@@ -753,8 +759,11 @@ async function promptPolicyCheck(
     plan.capUsd,
     ledgerFor(spendLedger(ctx, options.workItem), providers, profile),
   );
-  // The whole request's forecast must fit the ledger before its first call, this one.
-  budget.check(plan.forecastUsd, `the ${plan.jobs.length > 1 ? "run" : "prompt-policy check"}`);
+  // Only required jobs must fit before the first call. Optional jobs reserve as they run.
+  budget.check(
+    forecastOf(plan.jobs.filter((job) => !job.optional)),
+    `the ${plan.jobs.length > 1 ? "run" : "prompt-policy check"}`,
+  );
   const caller = new Caller({
     provider: providers,
     budget,

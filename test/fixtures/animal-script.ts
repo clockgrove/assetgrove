@@ -3,6 +3,7 @@ import person, { reply } from "./puppet-script.ts";
 const p = (x: number, y: number) => ({ x: x / 1536, y: y / 1024 });
 export default {
   paid: true,
+  promptPolicy: person.promptPolicy,
   image: (request: ImageRequest) => reply(request, true),
   decide: person.decide,
   vision({ model, maxOutputTokens }: { model: string; maxOutputTokens?: number }) {

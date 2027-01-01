@@ -14,6 +14,8 @@ const neck =
 const leg =
   "Extend the near leg straight up to this body's own hip and end it there in a full round top. What the leg itself wears goes up with it. Trousers stay trousers and a bare leg stays bare. A dress, skirt, robe or coat belongs to the body, never to the leg.";
 const personLifts = {
+  head: `Only the head with its neck stays. ${neck}`,
+  thigh: `Only the near leg with its foot stays. ${leg}`,
   body: "Take away both arms with all their sleeves and hands, the head with its neck and both legs with their feet. Only the body stays with everything it wears or carries, including any collar, scarf, dress, skirt, robe or coat. Where the arms were, continue the body's own clothing or surface unbroken over the shoulder and side with the same folds, pattern, brushwork and light. Leave no sleeve, armhole, opening or stump. The body ends at its own lower edge.",
   arm: "Only the near arm stays, from shoulder to hand, with the entire sleeve if present. Keep bare skin bare. Finish the hidden top in a full round shoulder in the arm's own surface or sleeve.",
   group: `Only the head with its neck and the near leg with its foot stay. ${neck} ${leg} The two parts do not touch.`,
@@ -24,6 +26,10 @@ const front = "Extend the near front leg up to its shoulder blade.";
 const hind = "Extend the near hind leg up over its thigh to the hip.";
 const tail = "Paint in the hidden root of the tail.";
 const animalLifts = {
+  head: `Only the head with its neck stays. ${animalNeck}`,
+  arm: `Only the near front leg with its foot stays. ${front}`,
+  thigh: `Only the near hind leg with its foot stays. ${hind}`,
+  tail: `Only the tail stays. ${tail}`,
   body: "Only the trunk stays, from the base of the neck to the rump. Remove the head, neck, all four legs with their feet and the tail. Close the trunk's own surface over each place where neck, legs and tail joined it, rounded like a body that never had them, without stumps.",
   group: `Only the head with its neck, the near front and hind legs with their feet and the tail stay. ${animalNeck} ${front} ${hind} ${tail} The four parts do not touch.`,
 };
@@ -34,7 +40,7 @@ function liftInstructions(key: PaintKey, animal: boolean, background: string, he
   if (key === "held")
     return `Only this stays or is painted, ready to grip, at the scale of the pictured character: ${held ?? key}.`;
   const lift =
-    animal && key !== "arm"
+    animal || key === "tail"
       ? animalLifts[key] +
         " Continue the same hair, skin or scales, colour, direction and light. Long hair ends in loose tufts, short hair or skin in a smooth soft edge."
       : personLifts[key];

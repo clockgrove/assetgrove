@@ -1,3 +1,4 @@
+import { resampleTo } from "../../src/image/resample.ts";
 import { liftKey } from "../../src/sheet/key.ts";
 import assert from "node:assert/strict";
 import { createRaster, encodePng, decodePng, setPixel } from "../../src/image/raster.ts";
@@ -9,25 +10,39 @@ let malformedSent = false,
 export function drawing(animal = false, key = "approved", edit = "") {
   const image = animal ? createRaster(1536, 1024) : createRaster(1024, 1536);
   function box(part: string, left: number, top: number, right: number, bottom: number, c: number) {
+    if (key === "group" && ["head", "thigh", "tail", ...(animal ? ["arm"] : [])].includes(part))
+      part = "group";
     if (key !== part && key !== "approved" && key !== "open") return;
+    const mirror = key === "approved";
     for (let y = top; y < bottom; y++)
       for (let x = left; x < right; x++)
-        setPixel(image, key === "approved" ? image.width - 1 - x : x, y, [120, c, 20, 255]);
+        setPixel(image, mirror ? image.width - 1 - x : x, y, [
+          120,
+          c,
+          20 + 2 * ((x + y) % 80),
+          255,
+        ]);
   }
   if (key === "held") box("held", 450, 610, 510, 670, 150);
   else if (animal) {
-    box("group", 61, 360, 370, 424, 30);
+    box("tail", 61, 360, 370, 424, 30);
     box("body", 350, 282, 1170, 690, 60);
-    box("group", 1130, 100, 1475, 412, 90);
-    box("group", 390, 500, 540, 924, 80);
-    box("group", 930, 500, 1080, 924, 80);
+    box("head", 1130, 100, 1475, 412, 90);
+    box("thigh", 390, 500, 540, 924, 80);
+    box("arm", 930, 500, 1080, 924, 80);
   } else {
-    box("group", 440, 700, 584, 1475, 40);
-    if (edit === "small") box("body", 382, 450, 642, 778, 60);
-    else box("body", 312, 362, 712, 866, 60);
-    if (edit === "torso") box("arm", 564, 438, 772, 948, 60);
-    box("group", 400, 61, 712, 406, 90);
+    box("thigh", 440, 700, 584, 1475, 40);
+    box("body", 312, 362, 712, 866, 60);
+    if (edit === "torso") box("arm", 351, 410, 700, 970, 60);
+    box("head", 400, 61, 712, 406, 90);
     box("arm", 460, 438, 564, 948, 80);
+  }
+  if (edit === "joined" && key === "group") {
+    if (animal) {
+      box("group", 1000, 390, 1140, 391, 80);
+      box("group", 1000, 390, 1001, 510, 80);
+    } else box("group", 500, 400, 501, 710, 80);
+    box("group", 10, 10, 20, 20, 90);
   }
   return encodePng(image);
 }
@@ -41,14 +56,13 @@ export function reply({ prompt, references, model }: ImageRequest, animal = fals
     const ground = liftKey(decodePng(drawing(animal))).rgb;
     assert.deepEqual([...side.data.slice(0, 4)], [...ground, 255]);
     const body = animal || side.data[4 * (450 * side.width + 350)] === 120;
-    const paint = decodePng(drawing(animal, body ? "body" : "arm", model === "small" ? model : ""));
+    let paint = decodePng(drawing(animal, body ? "body" : "arm"));
     const pixel = 4 * (600 * side.width + 500);
     assert.ok([120, 121].includes(side.data[pixel]!));
     paint.data[pixel] = side.data[pixel]! + 1;
+    if (model === "small") paint = resampleTo(paint, 0.9, { x: 51.2, y: 61.4 }, paint, "crisp");
     if (model === "slide") paint.data.copyWithin(20 * 4, 0);
-    if (model === "moved") {
-      paint.data.copyWithin(0, 300 * 4);
-    }
+    if (model === "moved") paint.data.copyWithin(0, 300 * 4);
     const image =
       model === "empty"
         ? createRaster(1024, 1536)
@@ -59,16 +73,15 @@ export function reply({ prompt, references, model }: ImageRequest, animal = fals
   }
   // The nose must now be on the right regardless of the anchor label.
   assert.equal(side.data[4 * (200 * side.width + (animal ? 1400 : 660)) + 3], 255);
-  const key = prompt.match(/Lift (body|arm|group|open|held)/)?.[1];
+  const key = prompt.match(/Lift (body|arm|group|open|held|head|thigh|tail)/)?.[1];
   assert.ok(key);
   return {
-    images: [
-      { mediaType: "image/png", bytes: drawing(animal, key, model === "torso" ? model : "") },
-    ],
+    images: [{ mediaType: "image/png", bytes: drawing(animal, key, model) }],
   };
 }
 export const point = (x: number, y: number) => ({ x: x / 1024, y: y / 1536 });
 export default {
+  promptPolicy: () => ({ answer: { type: "boolean" as const, probability: 0 }, costUsd: 0.001 }),
   image(request: ImageRequest) {
     if (malformedSent) repaints++;
     return reply(request);

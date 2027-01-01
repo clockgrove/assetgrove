@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRaster, getPixel, setPixel, opaqueBox } from "../../src/image/raster.ts";
-import { frame, finish, lift, isolated, liftKey } from "../../src/puppet/cut.ts";
+import { encodePng, createRaster, getPixel, setPixel, opaqueBox } from "../../src/image/raster.ts";
+import { correctedPaint, frame, finish, lift, isolated, liftKey } from "../../src/puppet/cut.ts";
 import { resolveStyle } from "../../src/style.ts";
 
 function paint() {
@@ -11,6 +11,25 @@ function paint() {
   return image;
 }
 const style = resolveStyle(undefined);
+test("correction accepts 80 percent overlap and mean channel difference through ten", () => {
+  const before = paint();
+  for (const [offset, delta, used] of [
+    [3, 29, true],
+    [4, 30, true],
+    [4, 31, false],
+    [5, 29, false],
+  ] as const) {
+    const edit = createRaster(40, 60);
+    for (let y = 10; y < 50; y++)
+      for (let x = 10 + offset; x < 30 + offset; x++)
+        setPixel(edit, x, y, [80 + delta, 120, 180, 255]);
+    assert.equal(
+      !!correctedPaint(encodePng(edit), before, style, false, "arm", liftKey(before)),
+      used,
+    );
+  }
+});
+
 test("full frame replies scale together and keep the coat hem", () => {
   const side = createRaster(80, 120);
   const group = paint();

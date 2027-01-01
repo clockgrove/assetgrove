@@ -24,7 +24,10 @@ export const names = (held: boolean, quadruped = false): (keyof Parts<Raster>)[]
 ];
 
 export type Lifted = Omit<Parts<Raster>, "forearm" | "shin">;
-export type PaintKey = "body" | "arm" | "group" | "held" | "open";
+export type GroupPart = "head" | "arm" | "thigh" | "tail";
+export const groupParts = (animal: boolean): GroupPart[] =>
+  animal ? ["head", "arm", "thigh", "tail"] : ["head", "thigh"];
+export type PaintKey = "body" | GroupPart | "group" | "held" | "open";
 
 class LiftError extends InputError {
   readonly fault;
@@ -100,35 +103,6 @@ export function isolated(
   return align(extract(edit, side, style, animal, key, background), side);
 }
 
-// Compare each solid run's ends with edges facing the same way on the original
-// scanline. Removed runs don't vote, even when larger than the part that stays.
-function alignedEdges(before: Raster, after: Raster, vertical: boolean) {
-  const length = vertical ? after.height : after.width;
-  const lines = vertical ? after.width : after.height;
-  const step = vertical ? after.width * 4 : 4;
-  let edges = 0,
-    matches = 0;
-  for (let line = 0; line < lines; line++) {
-    const start = 3 + line * (vertical ? 4 : after.width * 4);
-    const solid = (image: Raster, pos: number) =>
-      pos >= 0 && pos < length && image.data[start + pos * step]! >= 128;
-    let inside = false;
-    for (let pos = 0; pos <= length; pos++) {
-      const next = solid(after, pos);
-      if (inside === next) continue;
-      edges++;
-      for (let old = pos - 3; old <= pos + 3; old++) {
-        if (solid(before, old - 1) === inside && solid(before, old) === next) {
-          matches++;
-          break;
-        }
-      }
-      inside = next;
-    }
-  }
-  return edges ? matches / edges : 0;
-}
-
 export function correctedPaint(
   bytes: Uint8Array,
   before: Raster,
@@ -150,21 +124,93 @@ export function correctedPaint(
     if (error instanceof LiftError) return;
     throw error;
   }
-  // A removal can lose a second limb but should add little outside the old silhouette.
   let corrected = 0,
-    shared = 0;
-  for (let i = 3; i < before.data.length; i += 4) {
-    if (after.data[i]! >= 128) {
-      corrected++;
-      if (before.data[i]! >= 128) shared++;
-    }
+    shared = 0,
+    difference = 0;
+  for (let i = 0; i < before.data.length; i += 4) {
+    if (after.data[i + 3]! < 128) continue;
+    corrected++;
+    if (before.data[i + 3]! < 128) continue;
+    shared++;
+    for (let channel = i; channel < i + 3; channel++)
+      difference += Math.abs(after.data[channel]! - before.data[channel]!);
   }
-  if (!shared || shared < corrected * 0.8) return;
-  const horizontal = alignedEdges(before, after, false);
-  const vertical = alignedEdges(before, after, true);
-  // Losing a whole side is fine. A translated or resized copy loses both
-  // edges on one axis, or at least one edge on each.
-  if (Math.min(horizontal, vertical) >= 0.25 && Math.max(horizontal, vertical) > 0.5) return after;
+  if (shared && shared >= corrected * 0.8 && difference <= 10 * 3 * shared) return after;
+}
+
+type Group = Partial<Record<GroupPart, Raster>>;
+
+function painted(image: Raster) {
+  let area = 0;
+  for (let i = 3; i < image.data.length; i += 4) if (image.data[i]) area++;
+  return area;
+}
+
+// Split before interpolation so a one-pixel gap survives enlargement.
+export function splitGroup(
+  side: Raster,
+  edit: Raster | undefined,
+  style: ResolvedStyle,
+  animal: boolean,
+  background = liftKey(side),
+): Group {
+  if (!edit) throw new LiftError("shape", "group");
+  let group: Raster;
+  try {
+    group = extract(edit, side, style, animal, "group", background);
+  } catch (error) {
+    if (error instanceof LiftError && error.fault.name === "shape") return {};
+    throw error;
+  }
+  const { width, height } = group;
+  const minimum = (painted(side) * width * height) / (100 * side.width * side.height);
+  const count = groupParts(animal).length;
+  const main = paintIslands(group)
+    .filter((p) => p.pixels.length >= minimum)
+    .sort((a, b) => b.pixels.length - a.pixels.length)
+    .slice(0, count);
+  type Piece = (typeof main)[number];
+  function island(piece: Piece) {
+    const out = createRaster(width, height);
+    for (const p of piece.pixels) out.data.set(group.data.subarray(p * 4, p * 4 + 4), p * 4);
+    return align(out, side);
+  }
+  if (main.length < count) {
+    // With missing islands the usual ranking would shift every part after the gap.
+    // Keep only unambiguous islands reaching a single extremity of the approved view.
+    const bounds = opaqueBox(side)!;
+    const owners = new Map<GroupPart, Piece | null>();
+    for (const piece of main) {
+      const parts = new Set<GroupPart>();
+      for (const pixel of piece.pixels) {
+        const x = (((pixel % width) * side.width) / width - bounds.x) / bounds.width;
+        const y = ((Math.floor(pixel / width) * side.height) / height - bounds.y) / bounds.height;
+        if (y > 0.75) parts.add(animal && x >= 0.5 ? "arm" : "thigh");
+        if (animal && x < 0.2 && y <= 0.75) parts.add("tail");
+        if (animal ? x > 0.8 && y < 0.5 : y < 0.3) parts.add("head");
+      }
+      for (const part of parts)
+        owners.set(part, parts.size === 1 && !owners.has(part) ? piece : null);
+    }
+    const result: Group = {};
+    for (const [part, piece] of owners) if (piece) result[part] = island(piece);
+    return result;
+  }
+  // Feet reach lowest. Of the remaining two islands, the head leads the tail.
+  main.sort((a, b) => b.box.y + b.box.height - a.box.y - a.box.height);
+  const across = (a: (typeof main)[number], b: (typeof main)[number]) =>
+    a.box.x + a.box.width / 2 - b.box.x - b.box.width / 2;
+  const [hind, front] = main.slice(0, count / 2).sort(across);
+  const [face, tail] = main
+    .slice(count / 2)
+    .sort(across)
+    .reverse();
+  return {
+    head: island(face!),
+    thigh: island(hind!),
+    ...(front && { arm: island(front) }),
+    ...(tail && { tail: island(tail) }),
+  };
 }
 
 export function lift(
@@ -173,44 +219,29 @@ export function lift(
   style: ResolvedStyle,
   animal: boolean,
   background = liftKey(side),
+  group = splitGroup(side, edits.group, style, animal, background),
 ): Lifted {
   function read(key: PaintKey) {
     const edit = edits[key];
     if (!edit) throw new LiftError("shape", key);
     return isolated(edit, side, style, animal, key, background);
   }
-  // Split before interpolation so a one-pixel gap survives enlargement.
-  if (!edits.group) throw new LiftError("shape", "group");
-  const { width, height } = edits.group;
-  const group = extract(edits.group, side, style, animal, "group", background);
-  const pieces = paintIslands(group).sort((a, b) => b.pixels.length - a.pixels.length);
-  const count = animal ? 4 : 2;
-  if (pieces.length < count)
-    throw new LiftError("shape", animal ? "head, legs or tail" : "head or leg");
-  // Feet reach lowest. Of the remaining two islands, the head leads the tail.
-  const main = pieces
-    .slice(0, count)
-    .sort((a, b) => b.box.y + b.box.height - a.box.y - a.box.height);
-  const across = (a: (typeof main)[number], b: (typeof main)[number]) =>
-    a.box.x + a.box.width / 2 - b.box.x - b.box.width / 2;
-  const [hind, front] = main.slice(0, count / 2).sort(across);
-  const [face, tail] = main
-    .slice(count / 2)
-    .sort(across)
-    .reverse();
-  function island(piece: (typeof main)[number]) {
-    const out = createRaster(width, height);
-    for (const p of piece.pixels) out.data.set(group.data.subarray(p * 4, p * 4 + 4), p * 4);
-    return align(out, side);
+  function part(key: GroupPart) {
+    if (group[key]) return group[key];
+    if (!edits[key]) throw new LiftError("shape", animal ? "head, legs or tail" : "head or leg");
+    const single = read(key);
+    if (painted(single) * 100 < painted(side)) throw new LiftError("shape", key);
+    return single;
   }
+  const head = part("head");
   const held = edits.held && read("held");
   return {
-    head: island(face!),
-    thigh: island(hind!),
-    arm: front ? island(front) : read("arm"),
+    head,
+    thigh: part("thigh"),
+    arm: animal ? part("arm") : read("arm"),
     body: read("body"),
     open: read("open"),
-    ...(tail ? { tail: island(tail) } : {}),
+    ...(animal ? { tail: part("tail") } : {}),
     ...(held ? { held: crop(held, opaqueBox(held)!) } : {}),
   };
 }

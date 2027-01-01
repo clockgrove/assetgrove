@@ -28,7 +28,16 @@ import {
   readPins,
   validPins,
 } from "../puppet/stage.ts";
-import { frame, lift, finish, correctedPaint, liftKey, type PaintKey } from "../puppet/cut.ts";
+import {
+  frame,
+  lift,
+  splitGroup,
+  groupParts,
+  finish,
+  correctedPaint,
+  liftKey,
+  type PaintKey,
+} from "../puppet/cut.ts";
 import { currentPuppet, stagePuppet, reusePaint, readPaint } from "../puppet/store.ts";
 import { loadReference, sha256 } from "../request.ts";
 import { PUPPET_READERS, imageCallEstimateUsd, visionForecastUsd } from "../routes.ts";
@@ -132,6 +141,10 @@ async function prepare(args: Args, ctx: RunContext) {
   const approved = decodeImage(side.bytes);
   const background = liftKey(approved);
   const prompts = keys.map((k) => liftPrompt(k, animal, background.colour, args.held));
+  const singles = (prior ? [] : groupParts(animal)).map((key) => ({
+    key,
+    prompt: liftPrompt(key, animal, background.colour),
+  }));
   const questions = inspect.map((k) => inspection(k, animal));
   if (inspect.includes("body")) {
     questions.push(inspection("mark", animal));
@@ -164,6 +177,12 @@ async function prepare(args: Args, ctx: RunContext) {
               : key,
       estimatedCostUsd: editCost,
     })),
+    ...singles.map(({ key }) => ({
+      ...jobOf("edit", edit),
+      estimatedCostUsd: editCost,
+      purpose: `possible separate lift of ${key}`,
+      optional: true,
+    })),
     ...(prior
       ? []
       : questions.map(({ finding }) => ({
@@ -193,6 +212,7 @@ async function prepare(args: Args, ctx: RunContext) {
     promptText: [
       ...(prior ? [] : [facing.instructions]),
       ...prompts,
+      ...singles.map((s) => s.prompt),
       ...inspect.map((part) => correct(part, prior ? previousFindings : undefined)),
       ...questions.flatMap((q) => [q.prompt, q.question.instructions]),
       question,
@@ -225,6 +245,7 @@ async function prepare(args: Args, ctx: RunContext) {
     round,
     family,
     prompts,
+    singles,
     questions,
     question,
     readerLimits,
@@ -298,6 +319,7 @@ export const puppetCommand = defineCommand<Args>({
       round,
       family,
       prompts,
+      singles,
       questions,
       question,
       readerLimits,
@@ -355,23 +377,41 @@ export const puppetCommand = defineCommand<Args>({
     const raster = frame(approved, left);
     const reference = pinImage(raster, "approved");
     const reused = prior && (await readPaint(prior));
-    const images = await collectCalls(calls, () =>
-      concurrentCalls(
-        prompts.map(
-          (prompt) => () =>
-            caller.image("edit", prompt, [reference], undefined, { reserveAtLeastUsd: editCost }),
-        ),
-      ),
-    );
     const editHashes: Record<string, string> = { ...prior?.state.provenance.editHashes };
-    const edits = Object.fromEntries(
-      keys.map((key, i) => {
+    const edits: Partial<Record<PaintKey, ReturnType<typeof decodeImage>>> = {};
+    async function liftFromView(batch: { key: PaintKey; prompt: string }[]) {
+      const images = await collectCalls(calls, () =>
+        concurrentCalls(
+          batch.map(
+            ({ prompt }) =>
+              () =>
+                caller.image("edit", prompt, [reference], undefined, {
+                  reserveAtLeastUsd: editCost,
+                }),
+          ),
+        ),
+      );
+      for (const [i, { key }] of batch.entries()) {
         const bytes = images[i]!.bytes;
         editHashes[key] = sha256(bytes);
-        return [key, decodeImage(bytes)];
-      }),
-    );
-    const raw = reused ?? lift(raster, edits, style, animal, background);
+        edits[key] = decodeImage(bytes);
+      }
+    }
+    async function initialPaint() {
+      await liftFromView(keys.map((key, i) => ({ key, prompt: prompts[i]! })));
+      const group = splitGroup(raster, edits.group, style, animal, background);
+      const missing = singles.filter(({ key }) => !group[key]);
+      if (missing.length) {
+        const needed =
+          missing.length * editCost + questions.length * checkCost + forecastOf(readers);
+        if (budget.spentUsd + needed <= capUsd + 1e-9) {
+          await liftFromView(missing);
+          prompts.push(...missing.map((s) => s.prompt));
+        }
+      }
+      return lift(raster, edits, style, animal, background, group);
+    }
+    const raw = reused ?? (await initialPaint());
     async function examine(checks: typeof questions) {
       const pictures = new Map<Inspect, ReturnType<typeof pinImage>>();
       for (const { part } of checks)

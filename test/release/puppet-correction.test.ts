@@ -12,7 +12,7 @@ import { drawing } from "../fixtures/puppet-script.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 async function setup(model: string, edit = "paint") {
-  const animal = model === "stumps";
+  const animal = model === "stumps" || model === "clean";
   const w = await syntheticWorld();
   await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(animal));
   const bible = await syntheticBibleMd(w, (b) => {
@@ -37,6 +37,7 @@ async function setup(model: string, edit = "paint") {
   );
   approve(script);
   writeSettings({
+    ...(model === "clean" && { caps: { workItemUsd: 0.7 } }),
     routes: {
       "puppet-clean": { provider: "scripted", model, estimatedCostUsd: 0.01 },
       edit: { provider: "scripted", model: edit, estimatedCostUsd: 0.1 },
@@ -155,18 +156,51 @@ test("an arm can shed a larger torso fragment", async () => {
   assert.equal(state.paintHashes.arm, sha256(encodePng(arm)));
 });
 
+for (const animal of [true, false]) {
+  test(`joined ${animal ? "animal" : "person"} parts get individual lifts before corrections`, async () => {
+    const run = await setup(animal ? "stumps" : "arm", "joined");
+    const { plan } = await run("--dry-run");
+    const mandatory = plan.perCall
+      .filter((c: { optional?: boolean }) => !c.optional)
+      .reduce((sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd, 0);
+    const { state } = await run("--cap", String(mandatory + 0.2));
+    const keys = animal ? ["head", "arm"] : ["head", "thigh"];
+    for (const key of keys)
+      assert.equal(state.provenance.editHashes[key], sha256(drawing(animal, key)));
+    const edits = state.provenance.calls.filter(
+      (c: { operation: string }) => c.operation === "edit",
+    );
+    assert.equal(edits.length, animal ? 5 : 6);
+    assert.deepEqual(state.repaint, [animal ? "body" : "arm"]);
+    assert.deepEqual(state.provenance.corrections, []);
+  });
+}
+
+test("first run pays for policy and starts when only mandatory jobs fit the work item", async () => {
+  const run = await setup("clean");
+  const { forecastUsd } = await run("--dry-run");
+
+  assert.ok(forecastUsd > 0.75);
+  const stage = await run("--cap", "0.75", "--work-item", "fresh-puppet");
+  let spent = 0;
+  for (const call of stage.state.provenance.calls) spent += call.costUsd;
+  assert.ok(Math.abs(stage.spentUsd - spent - 0.001) < 1e-9);
+  assert.ok(stage.spentUsd <= 0.7);
+  assert.deepEqual(stage.state.repaint, []);
+});
+
 test("optional calls are priced and skipped under a tight cap", async () => {
   const run = await setup("arm");
   const { plan, forecastUsd, jobs } = await run("--dry-run");
   const optional = plan.perCall.filter((c: { optional?: boolean }) => c.optional);
-  assert.equal(optional.length, 9);
-  assert.equal(jobs.filter((j: { optional?: boolean }) => j.optional).length, 9);
+  assert.equal(optional.length, 11);
+  assert.equal(jobs.filter((j: { optional?: boolean }) => j.optional).length, 11);
   const mandatory = plan.perCall
     .filter((c: { optional?: boolean }) => !c.optional)
     .reduce((sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd, 0);
-  assert.ok(Math.abs(forecastUsd - mandatory - 0.45) < 1e-9);
+  assert.ok(Math.abs(forecastUsd - mandatory - 0.65) < 1e-9);
   const stage = await run("--cap", String(mandatory));
-  assert.ok(stage.spentUsd <= mandatory + 1e-9);
+  assert.ok(Math.abs(stage.spentUsd - mandatory) < 1e-9);
   assert.equal(stage.warnings.length, 2);
   assert.deepEqual(stage.state.repaint, ["arm"]);
   assert.deepEqual(stage.state.provenance.corrections, []);

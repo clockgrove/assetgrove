@@ -195,6 +195,8 @@ test("puppet quotes every edit and decision, stages over MCP and gates browser p
       "head and near leg",
       "open mouth",
       "held object",
+      "possible separate lift of head",
+      "possible separate lift of thigh",
       ...["body", "head", "arm", "thigh"].map((part) => "possible correction of " + part),
     ],
   );
