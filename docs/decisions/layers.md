@@ -6,11 +6,11 @@ Plan and run one background call plus one lift per group of disjoint boxes. Put 
 
 Align front to back by a single translation per object, scoring improvement over the bare plate so hiding more pixels behind a nearer object loses credit. Always try the returned position because painted feet can extend beyond reviewed boxes.
 
-A missing base can be wider than its shaft and painted another colour. Follow changed rows from the cut inside the reviewed box before estimating shade. Leave short contact bands and projections that continue sideways past the box available for shadow recovery.
+A missing base can be wider than its shaft and painted another colour. Follow changed rows from the cut inside the reviewed box before estimating shade. Trim sideways projections at the paint boundary so they cannot hide the base. Leave contact bands and forward projections available for shadow recovery. At the box bottom, check for continuing paint, using the foot line or top padding to estimate the expected margin.
 
-Sample warm or cool shade beside the feet on both sides of the foot line because shadows can fall away from the viewer. Exclude tall changes rising above the foot so a removed bench cannot set the tint. Use median channel ratios and ground values, preferring samples at least 30% darker.
+Sample warm or cool shade beside the feet on both sides of the foot line because shadows can fall away from the viewer. Allow deep sideways projections. Exclude changes reaching half the larger dimension above the foot and strongly saturated changes rising beside it so walls and removed benches cannot set the tint. Use median channel ratios and ground values, preferring samples at least 30% darker.
 
-Estimate ordinary signed drift and its spread by plate brightness because the edit can brighten different patches by different amounts. Start at six levels beyond typical drift on flat ground and follow connected fades down to one. Raise both thresholds with the interquartile range on noisy ground.
+Estimate ordinary signed drift and its spread by plate brightness because the edit can brighten different patches by different amounts. Start at six levels beyond typical drift on flat ground and follow connected fades down to one. On textured ground, account for the upper tail of drift across brightness levels. When the interquartile range is zero, follow consecutive drift levels sustained across neighbouring pixels so a narrow fade cannot set the noise floor.
 
 Reject pixels more than 24 levels lighter than the shade predicts. Recover darker contact colours against the plate. Extend shade three pixels under silhouettes before softening opacity so the blur leaves no bright seam. Exclude those pixels before counting coherent gaps in reviewed boxes so shade between wheels is not charged as missing paint. Preserve soft alpha by solving for the foreground colour over the layers underneath.
 

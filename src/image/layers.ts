@@ -213,21 +213,48 @@ function footGaps(
         last = x;
       }
       if (last < first) break;
-      while (first > t.x && changed(row + first - 1)) first--;
-      while (last + 1 < t.x + t.width && changed(row + last + 1)) last++;
-      // Compare across the reviewed edge, not against the shaft. A
-      // distinct shadow beside the base need not interrupt its outline.
-      if (
-        (first > 0 && changed(row + first - 1) && distance(row + first - 1, row + first) <= 24) ||
-        (last + 1 < width && changed(row + last + 1) && distance(row + last + 1, row + last) <= 24)
-      )
-        break;
+      // Trace the edge of the paint, including a flare on the first row.
+      // If shade joins it from the side, trim that run at the colour
+      // boundary instead of abandoning the rest of the foot.
+      function edge(x: number, step: number) {
+        const inside = (u: number) => u >= t.x && u < t.x + t.width;
+        while (inside(x + step) && changed(row + x + step)) x += step;
+        const outside = x + step;
+        if (outside < 0 || outside >= width || !changed(row + outside)) return x;
+        while (inside(x) && changed(row + x) && distance(row + x, row + x + step) <= 24) x -= step;
+        return x;
+      }
+      first = edge(first, -1);
+      last = edge(last, 1);
+      if (last < first) break;
       left = first;
       right = last + 1;
       for (let x = left; x < right; x++) if (changed(row + x)) gaps[row + x] = piece.depth + 1;
     }
-    // Short contact bands belong to the shadow even inside a loose box.
-    if (end - start <= margin) {
+    // A projection towards the viewer may never cross a side. Check
+    // whether it continues past the bottom in the same paint. When no
+    // foot line was proposed, the top padding estimates the bottom one.
+    const padding = Math.max(0, piece.y - t.y);
+    let continues = false;
+    if (end === limit && end < height) {
+      for (let x = left; x < right; x++) {
+        const p = end * width + x;
+        const first = start * width + x;
+        if (
+          gaps[first] === piece.depth + 1 &&
+          gaps[p - width] === piece.depth + 1 &&
+          changed(p) &&
+          distance(p, p - width) <= 24 &&
+          distance(p, first) <= 24
+        ) {
+          continues = true;
+          break;
+        }
+      }
+    }
+    const atFoot =
+      t.groundY === undefined ? limit - bottom <= padding + margin : bottom >= t.groundY - margin;
+    if (end - start <= margin || (end === limit && (continues || atFoot))) {
       for (let y = start; y < end; y++)
         for (let x = t.x; x < t.x + t.width; x++)
           if (gaps[y * width + x] === piece.depth + 1) gaps[y * width + x] = 0;
@@ -270,6 +297,39 @@ function plateDrift(approved: Raster, background: Raster, visible: Uint8Array) {
   }
   const typical = quantile(all, 0.5);
   const spread = quantile(all, 0.75) - quantile(all, 0.25);
+  const upper = quantile(all, 0.999);
+  // Several regions can share a plate brightness but have different
+  // biases. Keep the upper tail of noisy edits out of shadow growth.
+  let ceiling = Math.max(upper, typical + 3 * spread);
+  if (!spread) {
+    ceiling = Math.max(0, typical);
+    if (upper > ceiling) {
+      const sustained = histogram();
+      const { width, height } = approved;
+      function change(p: number) {
+        return brightness(background, 4 * p) - brightness(approved, 4 * p);
+      }
+      for (let y = 1; y < height - 1; y++) {
+        for (let x = 1; x < width - 1; x++) {
+          const p = y * width + x;
+          if (visible[p]) continue;
+          const loss = change(p);
+          if (loss <= ceiling || loss > upper) continue;
+          if (
+            change(p - 1) === loss &&
+            change(p + 1) === loss &&
+            change(p - width) === loss &&
+            change(p + width) === loss
+          )
+            sustained[noiseLimit + loss]!++;
+        }
+      }
+      // Follow a smooth range of biases. A plateau separated from the
+      // typical bias by a narrow fade is a possible shadow.
+      while (ceiling < upper && sustained[noiseLimit + ceiling + 1]) ceiling++;
+    }
+  }
+  const floor = Math.max(1, ceiling + 1);
   // On flat ground even one level beyond the usual change can be
   // the end of a fade. On textured edits allow for local scatter.
   return byLevel.map((counts) => {
@@ -280,10 +340,10 @@ function plateDrift(approved: Raster, background: Raster, visible: Uint8Array) {
     const scatter = quantile(local, 0.75) - quantile(local, 0.25);
     // A colour confined to a faint projection may have no unshaded
     // samples. On an otherwise clean plate trust the original levels.
-    if (!typical && !spread) return { seed: 6, growth: 1 };
+    if (!typical && !spread && !ceiling) return { seed: 6, growth: 1 };
     return {
-      seed: Math.max(1, bias + Math.max(6, 2 * scatter)),
-      growth: Math.max(1, bias + scatter + 1),
+      seed: Math.max(floor, bias + Math.max(6, 2 * scatter)),
+      growth: Math.max(floor, bias + scatter + 1),
     };
   });
 }
@@ -317,29 +377,30 @@ function sceneShade(
     if (!things[piece.depth]!.grounded) continue;
     const reach = Math.max(piece.width, piece.height);
     const margin = Math.max(2, Math.ceil(reach / 12));
-    const above = piece.groundY - 2 * margin;
+    const above = piece.groundY - Math.ceil(reach / 2);
     for (
       let x = Math.max(0, piece.x - reach);
       x < Math.min(width, piece.x + piece.width + reach);
       x++
     ) {
       if (above >= 0 && dark(above * width + x)) continue;
-      // A low upright object may cross the foot line. Reject a tall
-      // continuous band rising beside the foot even if its base lies
-      // in the sampling strip. Short sideways projections can sit
-      // wholly above the foot, and forward shadows can run far below.
+      // A deep cast can rise well above the sampling strip. Where
+      // there is a continuous change up the side, screen out strongly
+      // coloured paint before it can supply its own illumination.
       const top = Math.max(0, piece.groundY - margin);
       const stop = Math.min(height, piece.groundY + margin + 1);
-      let run = 0;
-      let upright = false;
-      for (let y = Math.max(0, above); y < stop; y++) {
-        run = dark(y * width + x) ? run + 1 : 0;
-        if (run > margin && y - run + 1 < piece.groundY - margin / 2) {
-          upright = true;
-          break;
+      const side = Math.max(0, piece.groundY - Math.ceil(margin / 2)) * width + x;
+      if (dark(side)) {
+        const i = 4 * side;
+        let low = 1,
+          high = 0;
+        for (let c = i; c < i + 3; c++) {
+          const ratio = a[c]! / Math.max(1, b[c]!);
+          low = Math.min(low, ratio);
+          high = Math.max(high, ratio);
         }
+        if (high > 2.5 * low) continue;
       }
-      if (upright) continue;
       for (let y = top; y < stop; y++) {
         const p = y * width + x;
         dark(p)?.add(4 * p);

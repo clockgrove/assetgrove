@@ -445,11 +445,12 @@ test("soft edges retain their alpha and foreground colour", () => {
 });
 
 test("a dark foot cannot supply its own shade", () => {
-  for (const level of [200, 100]) {
+  for (const level of [200, 100, 0]) {
     const { approved, keyed, run } = scene();
     paint(approved, 40, 105, 100, 20, [45, 45, 48]);
     paint(keyed, 40, 105, 100, 20, [0, 255, 0]);
     paint(approved, 130, 125, 36, 9, [level, level, level]);
+    if (!level) paint(approved, 140, 115, 30, 10, [88, 114, 152]);
     assert.ok(run().metrics.pieces[1]!.difference > 0.15);
     for (const x of [40, 100]) {
       paint(approved, x, 25, 40, 80, [200, 200, 200]);
@@ -528,13 +529,16 @@ test("varying plate drift stops at the shadow edge", () => {
 
 test("a bottom margin can contain real shade", () => {
   const { approved, background, keyed } = scene();
-  paint(approved, 40, 125, 126, 20, [100, 100, 100]);
-  const result = buildLayers(approved, background, keyed, "#00ff00", [
-    { name: "flag", x: 0, y: 0, width: 20, height: 30, grounded: false },
-    { name: "well", x: 35, y: 20, width: 110, height: 117, grounded: true },
-  ]);
-  assert.deepEqual(result.faults, []);
-  assert.equal(result.metrics.pieces[1]!.difference, 0);
+  for (const width of [126, 100]) {
+    paint(approved, 40, 125, 126, 20, [200, 200, 200]);
+    paint(approved, 40, 125, width, 20, [100, 100, 100]);
+    const result = buildLayers(approved, background, keyed, "#00ff00", [
+      { name: "flag", x: 0, y: 0, width: 20, height: 30, grounded: false },
+      { name: "well", x: 35, y: 20, width: 110, height: 117, grounded: true },
+    ]);
+    assert.deepEqual(result.faults, []);
+    assert.equal(result.metrics.pieces[1]!.difference, 0);
+  }
 });
 
 test("sideways shade clears ground above the foot line", () => {
@@ -544,6 +548,9 @@ test("sideways shade clears ground above the foot line", () => {
   for (const colour of [blue, blue.toReversed()]) {
     paint(approved, 140, 116, 45, 8, colour);
     assert.deepEqual(run().background.data, background.data);
+    paint(approved, 140, 95, 55, 30, colour);
+    assert.deepEqual(run().background.data, background.data);
+    paint(approved, 140, 95, 55, 30, [200, 200, 200]);
   }
 });
 
@@ -557,4 +564,21 @@ test("plate drift leaves faint shadows and their tails on the layer", () => {
     for (let x = 130; x < 166; x++)
       assert.equal(getPixel(result.background, x, 130)[0], 200 + drift);
   }
+});
+
+test("smooth drift on textured ground stops at shade", () => {
+  const { approved, background, run } = scene();
+  for (let y = 0; y < 160; y++)
+    for (let x = 0; x < 200; x++) {
+      const v = 160 + ((x + y) % 40);
+      const d = Math.round(3 + 5 * Math.exp(-(((x - 155) / 16) ** 2)));
+      if (getPixel(approved, x, y)[0] !== 200) continue;
+      setPixel(approved, x, y, [v, v, v, 255]);
+      setPixel(background, x, y, [v + d, v + d, v + d, 255]);
+    }
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  for (let y = 134; y < 160; y++)
+    for (let x = 0; x < 200; x++)
+      assert.deepEqual(getPixel(result.background, x, y), getPixel(approved, x, y));
 });
