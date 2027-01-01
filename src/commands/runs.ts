@@ -24,6 +24,7 @@ import { licenseFields, LicenseError, requireGrant } from "../license.ts";
 import { WriteJournal } from "../library/undo.ts";
 import { readText } from "../library/write.ts";
 import { readRun, type StagedCandidate } from "../loop.ts";
+import { isPuppetRun, PUPPET_FILE, readPuppet } from "../puppet/store.ts";
 import { recordSha256 } from "../provenance-binding.ts";
 import type { Provenance } from "../types.ts";
 import { routeName, roleOf, routeOverride } from "../routes.ts";
@@ -212,7 +213,7 @@ export const runsDeclareGrantCommand = defineCommand<{ run: string; route: strin
   summary: "record a missing output grant for one route in a staged run",
   details: `Use the route printed by pick and the name of the person declaring the grant.
 Set outputGrant for that provider and model in developer settings first. This fills only
-missing grants in run.json and staged provenance files. It leaves the call journal and staged media unchanged.`,
+missing grants in run.json, staged provenance files or puppet.json. It leaves the call journal and staged media unchanged.`,
   input: {
     type: "object",
     properties: {
@@ -238,18 +239,23 @@ missing grants in run.json and staged provenance files. It leaves the call journ
     const lock = await waitForLock(join(runDir, LOCK_FILE));
     try {
       const run = await readRun(runDir);
-      if (!Array.isArray(run.candidates))
+      const puppet = isPuppetRun(runDir) ? await readPuppet(runDir) : undefined;
+      if (!puppet && !Array.isArray(run.candidates))
         throw new InputError("expected a staged run with candidates");
       const at = new Date().toISOString();
       let updated = 0;
       const writes = new Map<string, unknown>();
-      for (const candidate of run.candidates) {
-        const { provenance } = candidate;
+      const records: { provenance: Provenance; candidate?: StagedCandidate }[] = puppet
+        ? [{ provenance: puppet.provenance }]
+        : run.candidates.map((candidate) => ({ provenance: candidate.provenance, candidate }));
+      for (const { provenance, candidate } of records) {
         const missing = provenance.calls.filter(
           (c) => c.route === args.route && c.outputGrant === undefined,
         );
         if (!missing.length) continue;
-        const copies = await stagedCopies(runDir, candidate);
+        const copies = candidate
+          ? await stagedCopies(runDir, candidate)
+          : new Map<string, Provenance>();
         for (const call of missing) {
           const { operation, model } = call;
           const role = roleOf(operation, ctx.extensions?.operations);
@@ -267,7 +273,7 @@ missing grants in run.json and staged provenance files. It leaves the call journ
           call.outputGrantDeclaration = { afterCall: true, by, at, source };
           updated++;
         }
-        const fields = licenseFields(run.profile, provenance.calls);
+        const fields = licenseFields(puppet?.profile ?? run.profile, provenance.calls);
         for (const record of [provenance, ...copies.values()]) {
           Object.assign(record, fields, { calls: provenance.calls });
           if (record.binding) record.binding.recordSha256 = recordSha256(record);
@@ -277,7 +283,7 @@ missing grants in run.json and staged provenance files. It leaves the call journ
       if (!updated)
         throw new InputError(`no missing output grant for route ${args.route} in run ${run.runId}`);
       // Commit the authoritative record last. Each journal write replaces one file atomically.
-      writes.set(join(runDir, RUN_RECORD_FILE), run);
+      writes.set(join(runDir, puppet ? PUPPET_FILE : RUN_RECORD_FILE), puppet ?? run);
       const journal = new WriteJournal("replace");
       try {
         for (const [path, record] of writes)

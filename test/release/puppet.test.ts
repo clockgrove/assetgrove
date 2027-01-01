@@ -1,0 +1,214 @@
+import { runCommand } from "../../src/commands/runner.ts";
+import { confirmCommand } from "../../src/commands/confirm.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { fileURLToPath } from "node:url";
+import "../fixtures/command-directory.ts";
+import {
+  readDigitalSourceType,
+  DIGITAL_SOURCE_TYPES,
+  readMarkedCallsSha256,
+} from "../../src/metadata.ts";
+import { callsSha256 } from "../../src/library/canonical.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
+import { Client } from "@modelcontextprotocol/client";
+import assert from "node:assert/strict";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
+import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+
+async function setup() {
+  const w = await syntheticWorld();
+  const bible = await syntheticBibleMd(w, (b) => {
+    b.identities.fern = {
+      approved: true,
+      version: "1",
+      turnaround: "refs/fern-turnaround.png",
+      references: ["refs/fern-sheet.png"],
+      signatureFeatures: ["scarf"],
+      proportions: "two heads tall",
+      palette: ["#c86432"],
+    };
+    b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
+  });
+  const profile = join(w.dir, "profile.json");
+  await writeFile(profile, JSON.stringify({ ...w.profile, style: { color: { rule: "palette" } } }));
+  const providerScript = fileURLToPath(new URL("../fixtures/puppet-script.ts", import.meta.url));
+  approve(providerScript);
+  const args = { subject: "fern", profile, bible, held: "cup", runs: w.runsDir };
+  async function run(...argv: string[]) {
+    const r = await cli([...argv, "--json"]);
+    assert.equal(r.code, 0, r.stderr + r.stdout.slice(0, 500));
+    return JSON.parse(r.stdout);
+  }
+  const command = [
+    "puppet",
+    "--provider-script",
+    providerScript,
+    ...Object.entries(args).flatMap(([key, v]) => ["--" + key, v]),
+  ];
+  return { w, args, run, command, providerScript };
+}
+
+test("puppet retries only the malformed reading and accepts zero visible leg", async () => {
+  const { command, run, w } = await setup();
+  writeSettings({
+    routes: {
+      "puppet-pins-a": { provider: "scripted", model: "reader-a", estimatedCostUsd: 0.11 },
+      "puppet-pins-b": { provider: "scripted", model: "reader-b", estimatedCostUsd: 0.12 },
+    },
+  });
+  const custom = await run(...command, "--dry-run");
+  assert.deepEqual(
+    custom.plan.perCall
+      .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
+      .map((c: { model: string; estimatedCostUsd: number }) => [c.model, c.estimatedCostUsd]),
+    [
+      ["reader-a", 0.11],
+      ["reader-b", 0.12],
+    ],
+  );
+
+  assert.equal((await cli(command)).code, 2);
+  const resumed = await run(...command);
+  const saved = JSON.parse(await readFile(join(resumed.runDir, "puppet.json"), "utf8"));
+  assert.equal(saved.sideLegFraction, 0);
+  assert.ok(
+    saved.provenance.requestIds.includes("reader-a-repaints-0-second-1"),
+    JSON.stringify(saved.provenance.requestIds),
+  );
+  assert.ok(saved.provenance.requestIds.includes("reader-b-repaints-0-second-1"));
+  assert.equal(
+    (await cli(["pick", "--run", resumed.runDir, "--target", join(w.dir, "unlicensed")])).code,
+    7,
+  );
+  const outputGrant = {
+    license: "LicenseRef-studio",
+    plan: "studio",
+    commercial: true,
+    relabel: true,
+  };
+  for (const key of ["a", "b"]) {
+    const operation = "puppet-pins-" + key;
+    const model = "reader-" + key;
+    writeSettings({
+      routes: { [operation]: { provider: "scripted", model, estimatedCostUsd: 0.11, outputGrant } },
+    });
+    const declared = await run(
+      "runs",
+      "declare-grant",
+      resumed.runDir,
+      "--route",
+      "scripted:" + operation + ":" + model,
+      "--by",
+      "Example",
+    );
+    assert.equal(declared.updated, 1);
+  }
+  const target = join(w.dir, "licensed");
+  await run(
+    "pick",
+    "--candidate",
+    "c1",
+    "--run",
+    resumed.runDir,
+    "--target",
+    target,
+    ...resumed.faults.flatMap((f: { name: string }) => ["--accept-fault", f.name]),
+  );
+  const { provenance } = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
+  assert.deepEqual(provenance.requestIds, saved.provenance.requestIds);
+  assert.equal(
+    provenance.calls.filter(
+      (c: { outputGrantDeclaration?: { by: string } }) =>
+        c.outputGrantDeclaration?.by === "Example",
+    ).length,
+    2,
+  );
+});
+
+test("puppet quotes three calls, stages over MCP and gates browser pick on the edited review", async () => {
+  const { w, args, run, command, providerScript } = await setup();
+  assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
+  const result = await run(...command, "--dry-run");
+  assert.deepEqual(
+    result.plan.perCall
+      .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
+      .map((c: { model: string }) => c.model),
+    ["google/gemini-3.8-flash", "openai/gpt-6.1-terra"],
+  );
+  const client = new Client({ name: "puppet-test", version: "1" });
+  await connectMcp(client, { providerScript });
+  const response = await client
+    .callTool({ name: "puppet", arguments: args })
+    .finally(() => client.close());
+  const stage = response.structuredContent as Awaited<ReturnType<typeof run>>;
+  assert.ok(stage?.rig, JSON.stringify(response).slice(0, 600));
+  assert.equal(stage.rig.joints.hip.x, 20);
+  assert.equal(stage.warnings.length, 1);
+  assert.deepEqual(stage.faults, []);
+  assert.equal(stage.previews[0].path, stage.review);
+  const before = await readFile(stage.review);
+  const firstWalk = await readFile(stage.animation);
+  const target = join(w.dir, "assets", "characters", "bundle");
+  const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
+  const edit = ["puppet-edit", "--run", stage.runDir];
+  await rm(stage.review);
+  assert.notEqual((await cli(pick)).code, 0);
+  const moved = await run(...edit, "--joint", "shoulder", "--x", "24", "--y", "20");
+  assert.deepEqual(
+    moved.faults.map((f: { name: string }) => f.name),
+    ["shoulder-back"],
+  );
+  assert.notEqual((await cli(pick)).code, 0);
+  const accept = [...pick.slice(0, -1), target + "-accepted", "--accept-fault", "shoulder-back"];
+  const pending = JSON.parse((await cli([...accept, "--json"])).stdout).error;
+  assert.equal(pending.code, "confirmation_required");
+  const person = await runCommand(
+    confirmCommand,
+    { id: pending.confirmation.id },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: { method: "tty", confirm: async () => true },
+    },
+  );
+  assert.equal(person.exitCode, 0, person.error?.message);
+  await run(...accept);
+  await run(...edit, "--joint", "shoulder", "--x", "14", "--y", "20");
+  await run(...edit, "--limb", "thigh", "--length", "55");
+  assert.notDeepEqual(await readFile(stage.review), before);
+  assert.notDeepEqual(await readFile(stage.animation), firstWalk);
+  const reused = await run(...command);
+  assert.equal(reused.reused, true);
+  assert.equal(reused.rig.lengths.thigh, 55);
+  const path = join(stage.runDir, "puppet.json");
+  const original = await readFile(path, "utf8");
+  const state = JSON.parse(original);
+  const sheet = state.provenance.calls.find((c: { operation: string }) => c.operation === "sheet");
+  for (const grant of [undefined, { ...sheet.outputGrant, commercial: false, relabel: false }]) {
+    sheet.outputGrant = grant;
+    await writeFile(path, JSON.stringify(state));
+    assert.equal((await cli(pick)).code, 7);
+  }
+  await writeFile(path, original);
+  await run(...pick);
+  const rig = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
+  assert.equal(rig.lengths.thigh, 55);
+  assert.equal(rig.provenance.calls.length, 3);
+  assert.ok(
+    rig.provenance.referenceLicenses.some((r: { name: string }) => r.name === "fern-sheet.png"),
+  );
+  for (const ref of rig.provenance.referenceLicenses) assert.equal(ref.path, undefined);
+  assert.equal(rig.provenance.license, w.profile.license);
+  assert.equal(rig.provenance.outputGrant.commercial, true);
+  for (const file of Object.values<string>(rig.images)) {
+    const image = await readFile(join(target, file));
+    assert.equal(readDigitalSourceType(image, "image/png"), DIGITAL_SOURCE_TYPES.generated);
+    assert.equal(readMarkedCallsSha256(image, "image/png"), callsSha256(rig.provenance));
+  }
+  assert.equal(rig.images.held, "held.png");
+  assert.ok((await readFile(join(target, "puppet.js"))).length);
+});

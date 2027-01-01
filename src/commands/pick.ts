@@ -33,6 +33,7 @@ import { readRun } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
 import { loadVocabulary, tileKinds } from "../library/labels.ts";
+import { isPuppetRun, puppetPick } from "../puppet/store.ts";
 import { isTurnaroundRun, pickTurnaround, readTurnaround } from "../turnaround.ts";
 import {
   skippedPreviews,
@@ -55,6 +56,7 @@ export interface UsageInput extends Pick<RunContext["settings"], "contentCredent
 }
 
 interface PickArgs {
+  acceptFault?: string[];
   run: string;
   candidate?: string;
   target?: string;
@@ -168,6 +170,12 @@ export async function planPick(
   )
     throw new InputError("--duplicate must be existing-version, keep-separate or exit");
   const runDir = resolve(args.run);
+  if (isPuppetRun(runDir)) {
+    if (args.labels || args.profile || args.duplicate || args.existingVersion)
+      throw new InputError("A puppet pick takes only run, target, candidate and fault names");
+    return { request: (await puppetPick(args)).request };
+  }
+  if (args.acceptFault) throw new InputError("--accept-fault applies only to puppet runs");
   if (isTurnaroundRun(runDir)) return { request: await turnaroundPickRequest(args, runDir) };
   if (args.labels !== undefined && args.candidate === undefined)
     throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
@@ -595,10 +603,16 @@ optional exits 2 invalid_input before any write, naming the template, the field 
 "{{field?}}" form (error.template).
 In an MCP form, final (on by default) approves the written version in the same confirmation, as
 approve would, appending its annotation with the pick's confirmation; off leaves review pending.
+A puppet takes a new target directory. Inspect review.png and correct the rig or accept each fault by name.
 A human runs pick; agents never do.`,
   input: {
     type: "object",
     properties: {
+      acceptFault: {
+        type: "array",
+        items: { type: "string" },
+        description: "accept one named puppet fault, repeat for each fault; requires a person",
+      },
       duplicate: {
         type: "string",
         description: "exact duplicate outcome: existing-version, keep-separate or exit",
@@ -638,6 +652,20 @@ A human runs pick; agents never do.`,
   effect: { readOnly: false, spends: "never", writes: "target" },
   confirm: "pick",
   async run(args, ctx) {
+    if (isPuppetRun(resolve(args.run))) {
+      const request = await pickRequest(args);
+      const confirmation = await requireConfirmation(request, gateOf(ctx), {
+        person: !!args.acceptFault?.length,
+        undelegated: !!args.acceptFault?.length,
+      });
+      return afterPickConfirmation(confirmation, async () => {
+        const current = await puppetPick(args);
+        if (current.request.id !== request.id)
+          return refusal("plan_changed", "the puppet changed; pick again", {}, "");
+        const fields = await current.write(confirmation);
+        return { exitCode: 0, fields, human: "Wrote puppet to " + fields.target };
+      });
+    }
     if (isTurnaroundRun(resolve(args.run))) {
       const request = await pickRequest(args);
       // The pick approves the identity lock, and approval is a person's: headless settings
