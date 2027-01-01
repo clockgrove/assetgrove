@@ -40,15 +40,24 @@ function groundMask(depth: Raster, visible: Uint8Array, faults: string[]) {
   // Test on either side of the pixel so the first and last floor rows
   // still qualify. A step edge cannot supply three comparable rises.
   const step = Math.max(1, Math.round(height / 32));
-  function ramp(p: number, direction: number) {
-    const stride = direction * step * width;
+  function ramp(p: number, direction: number, span = step): boolean {
+    const stride = direction * span * width;
     if (p + 3 * stride < 0 || p + 3 * stride >= visible.length) return false;
+    // Shallow quantised ramps need a longer baseline to clear byte noise.
+    const total = direction * (data[4 * (p + 3 * stride)]! - data[4 * p]!);
+    if (total < 9) return span < 4 * step && ramp(p, direction, span * 2);
     let min = 256,
       max = 0;
     for (let i = 0; i < 3; i++, p += stride) {
       if (visible[p + stride]) return false;
       const rise = direction * (data[4 * (p + stride)]! - data[4 * p]!);
       if (rise <= 2) return false;
+      if (span > 1) {
+        const mid = p + direction * Math.floor(span / 2) * width;
+        const change = direction * (data[4 * mid]! - data[4 * p]!);
+        if (visible[mid] || Math.abs(change - (rise * Math.floor(span / 2)) / span) > 2 + rise / 4)
+          return false;
+      }
       min = Math.min(min, rise);
       max = Math.max(max, rise);
     }
