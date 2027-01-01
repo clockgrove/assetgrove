@@ -312,22 +312,37 @@ const motion = z.strictObject({
 });
 const joints = motion.extend({ height: z.number(), parts: jointParts });
 const writing =
-  /\b(?:writing|lettering|letters?|digits?|numerals?|numbers?|numbered|text|monogram|inscription|wordmark|slogan|jersey No\.?|\d{2,}(?!\s*(?:px|pixels?|degrees?|cm|%)))\b/i;
-const emblem = /\b(?:badge|patch|crest|logo|emblem|tattoo|insignia|one-sided mark)\b/i;
+  /\b(?:writing|lettering|letters?|numerals?|numbers?|numbered|text|monogram|inscription|wordmark|slogan|printed digits?)\b/i;
+const emblem =
+  /\b(?:badge|logo|emblem|tattoo|insignia|one-sided mark|(?:sleeve|embroidered) patch)\b/i;
 const limb = /arm|sleeve|hand|glove|leg|thigh|shin|boot|foot|shoe/i;
+
+function marked(text: string) {
+  return (
+    writing.test(text) ||
+    emblem.test(text) ||
+    /["'“#]\d+|\b\d{2,}\b(?!\s*(?:px|pixels?|degrees?|cm|%|x\b))/i.test(text)
+  );
+}
 
 // The usual far copy shares its paint. Give a marked limb two pictures so the
 // painter can put the badge on just the anatomical side that wears it.
 function separateMarks(specs: ReturnType<typeof checkList>, cast?: Rig) {
   const result = [...specs];
   for (const spec of specs) {
-    if (spec.name.startsWith("far_") || !limb.test(spec.name)) continue;
     const descriptions = Object.entries(spec.pictures);
-    if (!descriptions.some(([, text]) => emblem.test(text) || writing.test(text))) continue;
-    const name = "far_" + spec.name;
-    const far = cast?.parts.find((p) => p.name === name && p.far);
-    if (cast && (!far || !far.pictures.some((id) => Object.hasOwn(spec.pictures, id)))) continue;
+    if (!descriptions.some(([, text]) => marked(text))) continue;
+    // A cast lists one spec per picture under the first part in drawing
+    // order, often the far arm. Find both owners before splitting it.
+    const owners = cast?.parts.filter((p) => p.pictures.includes(descriptions[0]![0]));
+    const near = owners?.find((p) => !p.far);
+    const far = owners?.find((p) => p.far);
+    if (cast && (!near || !far)) continue;
+    const paired = near?.name ?? spec.name;
+    if (paired.startsWith("far_") || !limb.test(paired)) continue;
+    const name = far?.name ?? "far_" + paired;
     if (!cast && specs.some((p) => p.name === name)) continue;
+    spec.name = paired;
     const pictures: Record<string, string> = {};
     for (const [id, text] of descriptions) {
       let key = "far_" + id;
@@ -337,7 +352,8 @@ function separateMarks(specs: ReturnType<typeof checkList>, cast?: Rig) {
         )
       )
         key = "far_" + key;
-      pictures[key] = "Far (left) limb. " + text;
+      spec.pictures[id] = "Near (right) limb. Source description: " + text;
+      pictures[key] = "Far (left) limb. Source description: " + text;
       if (far && cast) {
         far.pictures = far.pictures.map((k) => (k === id ? key : k));
         cast.images[key] = key + ".png";
@@ -413,7 +429,6 @@ export async function makePuppet(
     "Turn the figure to face RIGHT. Read lettering and digits left to right exactly as in the approved image, never mirrored. For one-sided designs the near limb is the figure's right and the far limb its left. A mark visible only on the source-facing side belongs on the " +
     (source === side ? "near" : "far") +
     " limb alone. Omit it from the opposite side and from shared pictures. This takes precedence over repeated descriptions.";
-  const marked = (text: string) => writing.test(text) || emblem.test(text);
   let preserve =
     specs.some((p) => Object.values(p.pictures).some(marked)) || reviewNotes.some(marked);
   const key = nativeAlpha ? undefined : liftKey(side);
@@ -444,7 +459,7 @@ export async function makePuppet(
         (preserve
           ? "\n" +
             detail +
-            " Flag reversed or missing writing and misplaced designs as faults. A hidden or opposite side must not show a one-sided mark."
+            " Flag reversed or missing writing and misplaced designs as faults. Check each separate limb even if hidden in assembly. Expect a plain opposite limb or shared picture."
           : "") +
         "\n" +
         lines,
