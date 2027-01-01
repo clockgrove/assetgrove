@@ -1,3 +1,4 @@
+import { median } from "../audit/bar.ts";
 import { blit } from "../sheet/import.ts";
 import { matteFigure } from "../sheet/matte.ts";
 import { boxBorder, components, medianColour, wholeImageFigure } from "../sheet/slice.ts";
@@ -169,6 +170,57 @@ function recoverColour(
   }
 }
 
+// Use ground near feet, excluding upright changes that continue well
+// above the foot (a repainted wall must not define its own shade).
+function sceneShade(
+  pieces: LayerPiece[],
+  things: Thing[],
+  approved: Raster,
+  background: Raster,
+  visible: Uint8Array,
+) {
+  const { width, height, data: a } = approved;
+  const b = background.data;
+  const samples = new Set<number>();
+  function dark(p: number) {
+    const i = 4 * p;
+    const light = b[i]! + b[i + 1]! + b[i + 2]!;
+    return !visible[p] && light > 0 && a[i]! + a[i + 1]! + a[i + 2]! <= 0.7 * light;
+  }
+  for (const piece of pieces) {
+    if (!things[piece.depth]!.grounded) continue;
+    const reach = Math.max(piece.width, piece.height);
+    const margin = Math.max(2, Math.ceil(reach / 12));
+    const above = piece.groundY - 2 * margin;
+    for (
+      let x = Math.max(0, piece.x - reach);
+      x < Math.min(width, piece.x + piece.width + reach);
+      x++
+    ) {
+      if (above >= 0 && dark(above * width + x)) continue;
+      for (
+        let y = Math.max(0, piece.groundY - margin);
+        y < Math.min(height, piece.groundY + margin + 1);
+        y++
+      ) {
+        const p = y * width + x;
+        if (dark(p)) samples.add(4 * p);
+      }
+    }
+  }
+  if (!samples.size) return [0, 0, 0];
+  const channels = [0, 1, 2];
+  const ratios = channels.map((c) =>
+    median(Array.from(samples, (i) => a[i + c]! / Math.max(1, b[i + c]!))),
+  );
+  const least = Math.min(...ratios);
+  if (least >= 1) return [0, 0, 0];
+  return channels.map((c) => {
+    const ground = median(Array.from(samples, (i) => b[i + c]!));
+    return Math.min(255, Math.round((ground * (ratios[c]! - least)) / (1 - least)));
+  });
+}
+
 // Recover tinted shadows from darkening, then grow only connected patches
 // starting beside the foot or hanging object. Never claim an object pixel or another shadow.
 function shadowOf(
@@ -176,6 +228,7 @@ function shadowOf(
   approved: Raster,
   background: Raster,
   occupied: Uint8Array,
+  shade: number[],
   grounded: boolean,
   faults: string[],
 ) {
@@ -203,17 +256,17 @@ function shadowOf(
       b = background.data;
     const light = b[i]! + b[i + 1]! + b[i + 2]!;
     const loss = light - a[i]! - a[i + 1]! - a[i + 2]!;
-    if (loss < 18) return;
-    // Smallest opacity that can explain every channel without
-    // requiring negative light or a foreground value above 255.
+    // Require both absolute contrast above edit drift and a meaningful
+    // relative drop. The most attenuated channel sets opacity.
+    if (loss < 3 * 16) return;
     let alpha = 0;
-    for (let c = i; c < i + 3; c++) {
-      const delta = a[c]! - b[c]!;
-      if (delta < 0) alpha = Math.max(alpha, -delta / b[c]!);
-      if (delta > 0) alpha = Math.max(alpha, delta / (255 - b[c]!));
+    for (let c = i; c < i + 3; c++) alpha = Math.max(alpha, (b[c]! - a[c]!) / Math.max(1, b[c]!));
+    if (alpha <= 0.2) return;
+    for (let c = 0; c < 3; c++) {
+      const expected = b[i + c]! * (1 - alpha) + shade[c]! * alpha;
+      if (Math.abs(a[i + c]! - expected) > 24) return;
     }
     mask.data[4 * j + 3] = Math.round(255 * alpha);
-    recoverColour(mask, 4 * j, approved, background, i, alpha);
     queue[end++] = j;
   };
   const margin = Math.max(2, Math.ceil(reach / 12));
@@ -248,6 +301,8 @@ function shadowOf(
     occupied[(y + Math.floor(p / mask.width)) * width + x + (p % mask.width)] = 1;
   }
   const soft = blur(mask);
+  // Only opacity softens at the rim. Clear pixels carry the same tint.
+  for (let i = 0; i < soft.data.length; i += 4) soft.data.set(shade, i);
   const box = opaqueBox(soft);
   if (!box)
     return { x: piece.x, y: Math.min(height - 1, piece.groundY), image: createRaster(1, 1) };
@@ -320,13 +375,18 @@ function align(cut: Cutout, approved: Raster, background: Raster, front: Uint8Ar
 }
 
 // A clean plate can expose a missing bracket or foot. Measure coherent
-// changes contained in a reviewed box before shadow growth can absorb
-// them. A cast shadow normally projects outside that box.
-function missingParts(approved: Raster, background: Raster, visible: Uint8Array, things: Thing[]) {
+// changes in reviewed boxes only after excluding connected cast shade.
+function missingParts(
+  approved: Raster,
+  background: Raster,
+  visible: Uint8Array,
+  occupied: Uint8Array,
+  things: Thing[],
+) {
   const { width, height } = approved;
   const mask = new Uint8Array(visible.length);
   for (let p = 0; p < mask.length; p++) {
-    if (visible[p]) continue;
+    if (occupied[p]) continue;
     for (let c = p * 4; c < p * 4 + 3; c++)
       if (Math.abs(approved.data[c]! - background.data[c]!) > 32) mask[p] = 1;
   }
@@ -426,16 +486,17 @@ export function buildLayers(
       }
   }
   const visible = occupied.slice();
-  const missing = missingParts(approved, background, visible, things);
+  const shade = sceneShade(pieces, things, approved, background, visible);
   const rebuilt = { ...background, data: background.data.slice() };
   for (const grounded of [true, false])
     for (const piece of pieces) {
       if (things[piece.depth]!.grounded !== grounded) continue;
-      const shadow = shadowOf(piece, approved, background, occupied, grounded, faults);
+      const shadow = shadowOf(piece, approved, background, occupied, shade, grounded, faults);
       if (!shadow) continue;
       piece.shadow = shadow;
       blit(rebuilt, shadow.image, shadow.x, shadow.y);
     }
+  const missing = missingParts(approved, background, visible, occupied, things);
   for (const piece of pieces) blit(rebuilt, piece.image, piece.x, piece.y);
   const original = blur(approved).data;
   const actual = blur(rebuilt).data;

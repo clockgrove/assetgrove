@@ -6,6 +6,6 @@ Plan and run one background call plus one lift per group of disjoint boxes. Put 
 
 Align front to back by a single translation per object, scoring improvement over the bare plate so hiding more pixels behind a nearer object loses credit. Always try the returned position because painted feet can extend beyond reviewed boxes.
 
-Count coherent gaps in the reviewed boxes before extracting shadows so a missing foot cannot pass as a shadow. Recover tinted shadows from connected darkening near the owner. Preserve soft alpha by solving for the foreground colour over the layers underneath.
+Measure one shade colour from the median channel ratios and ground values near feet where the approved picture is at least 30% darker than the plate. Check connected darkening against that colour and blur opacity alone so stone colours do not travel with a shadow. Exclude those pixels before counting coherent gaps in reviewed boxes so shade between wheels is not charged as missing paint. Preserve soft alpha by solving for the foreground colour over the layers underneath.
 
 Score the edited pixels before restoring the visible approved colours so copying cannot hide repainting. Allow 5% different pixels per visible object and 1.5% on the exposed background to accommodate measured edit drift of 4.2% and 1.2%. Keep the 1.5% reconstruction limit to catch changes across the scene.

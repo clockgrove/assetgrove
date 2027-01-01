@@ -350,10 +350,61 @@ test("post behind a well keeps its hidden foot and approved visible pixels", () 
     assert.deepEqual([back!.x, back!.y, back!.width, back!.height], [50, 10, 10, 90]);
     assert.equal(getPixel(back!.image, 4, 10)[0], 97);
     assert.equal(getPixel(back!.image, 4, 85)[0], 90);
+    assert.equal(getPixel(back!.image, 4, 89)[3], 255);
     assert.equal(front!.y, 80);
     assert.equal(getPixel(front!.image, 19, 15)[0], 80);
     assert.deepEqual(result.rebuilt.data, approved.data);
   }
+});
+
+test("blue shade has one colour across stones and its blurred edge", () => {
+  const { approved, background, run } = scene();
+  for (const [i, stone] of [
+    [150, 170, 150],
+    [200, 200, 175],
+    [225, 230, 200],
+  ].entries()) {
+    paint(background, 130 + i * 12, 125, 12, 9, stone);
+    const dark = stone.map((v, c) => Math.round(v * [0.44, 0.57, 0.76][c]!));
+    paint(approved, 130 + i * 12, 125, 12, 9, dark);
+  }
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  const shade = result.pieces[1]!.shadow!;
+  for (const x of [135, 147, 159]) {
+    for (const y of [124, 130])
+      assert.deepEqual(getPixel(shade.image, x - shade.x, y - shade.y).slice(0, 3), [0, 46, 100]);
+    assert.deepEqual(getPixel(result.background, x, 130), getPixel(background, x, 130));
+    const pixel = getPixel(result.rebuilt, x, 130);
+    assert.ok(getPixel(approved, x, 130).every((v, c) => Math.abs(v - pixel[c]!) <= 10));
+  }
+});
+
+test("repainted wall beside a foot counts against the plate", () => {
+  const { approved, background, run } = scene();
+  paint(approved, 140, 40, 50, 85, [110, 55, 25]);
+  paint(background, 140, 40, 50, 85, [220, 190, 155]);
+  const { metrics, faults } = run();
+  assert.ok(metrics.background > 0.1);
+  assert.ok(faults.some((f) => f.startsWith("background:")));
+});
+
+test("ordinary plate drift beside a foot preserves approved ground", () => {
+  const { background, run } = scene();
+  paint(background, 0, 0, 200, 160, [207, 207, 207]);
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  assert.deepEqual(getPixel(result.background, 160, 140), [200, 200, 200, 255]);
+});
+
+test("shade between wheels inside the box is not a missing part", () => {
+  const { approved, keyed, run } = scene();
+  paint(keyed, 60, 110, 60, 15, [0, 255, 0]);
+  paint(approved, 60, 110, 60, 15, [100, 100, 100]);
+  const result = run();
+  assert.deepEqual(result.faults, []);
+  assert.equal(result.metrics.pieces[1]!.difference, 0);
+  assert.equal(getPixel(result.background, 90, 120)[0], 200);
 });
 
 test("long tinted shadows travel with the post", () => {
