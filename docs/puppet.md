@@ -61,13 +61,13 @@ The camera follows Fern. To walk across a scene, remove `-distance` from the cam
 
 Coordinates are pixels from the top left, right and down positive. The body starts at the world origin.
 
-| Field | Meaning |
-| --- | --- |
-| `images` | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held |
-| `joints` | Body points neck, shoulder, farShoulder and hip. The head point is in the closed head and meets neck |
-| `pins` | Each limb's measured top and bottom points in its own image |
-| `lengths` | Distance between those pins after scaling, for arm, forearm, thigh and shin |
-| `stride` | World pixels travelled in a complete left and right cycle |
-| `order` | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head |
-| `provenance` | Subject, lock version, source hashes, provider calls and both readings |
-| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record |
+| Field                            | Meaning                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held            |
+| `joints`                         | Body points neck, shoulder, farShoulder and hip. The head point is in the closed head and meets neck |
+| `pins`                           | Each limb's measured top and bottom points in its own image                                          |
+| `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                          |
+| `stride`                         | World pixels travelled in a complete left and right cycle                                            |
+| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                 |
+| `provenance`                     | Subject, lock version, source hashes, provider calls and both readings                               |
+| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                   |
