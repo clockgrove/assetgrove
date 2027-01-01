@@ -58,14 +58,22 @@ const reading = z.object({
   farShoulder: point,
   hip: point,
   head: point,
-  sideLegFraction: fraction.positive(),
+  sideLegFraction: fraction,
 });
-export function readPins(text: string, parts: Parts<Raster>) {
+function parsePins(text: string) {
   let raw: unknown;
   try {
     raw = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ""));
   } catch {}
-  const result = reading.safeParse(raw);
+  return reading.safeParse(raw);
+}
+
+export function validPins(text: string) {
+  return parsePins(text).success;
+}
+
+export function readPins(text: string, parts: Parts<Raster>) {
+  const result = parsePins(text);
   if (!result.success) throw new InputError("invalid puppet pin reading");
   const { sideLegFraction, ...joints } = result.data;
   for (const [name, p] of Object.entries(joints)) {

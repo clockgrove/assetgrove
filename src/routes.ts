@@ -35,6 +35,7 @@ import type { ImagePricing, OutputOption } from "./image-output.ts";
 import type { Settings } from "./settings.ts";
 import type { OutputGrant } from "./types.ts";
 
+export const PUPPET_READERS = ["puppet-pins-a", "puppet-pins-b"] as const;
 export const IDENTITY_CAST_OPERATION = "identity-cast";
 export const LOOKDEV_OPERATION = "lookdev";
 /** The most references a look-dev restyle call sends beside its flat render. */
@@ -973,6 +974,29 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
+  [PUPPET_READERS[0]]: {
+    model: "google/gemini-3.8-flash",
+    // Three images and a short JSON reading. Allow 6k input and 4k output
+    // tokens at the standard rates in docs/speech-check.md ($0.039).
+    estimatedCostUsd: 0.04,
+    outputGrant: { license: "LicenseRef-google-api", plan: "api", commercial: true, relabel: true },
+    providerTerms:
+      "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+    providerTermsAsOf: "2026-11-07",
+  },
+  [PUPPET_READERS[1]]: {
+    model: "openai/gpt-6.1-terra",
+    estimatedCostUsd: 0.02,
+    outputGrant: {
+      license: "LicenseRef-openai-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms:
+      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-11)",
+    providerTermsAsOf: "2026-11-11",
+  },
   // Identity as a choice among the whole cast's references: one vision call per candidate.
   [IDENTITY_CAST_OPERATION]: {
     model: "openai/gpt-6.1-terra",
@@ -1213,6 +1237,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "elevenlabs/eleven-text-to-sound-v3": "2026-12-22",
   ...Object.fromEntries(Array.from(OPENAI_IMAGE_PRICES.keys(), (model) => [model, "2026-12-27"])),
   "google/gemini-nano-banana-3": "2026-12-09",
+  "google/gemini-3.8-flash": "2026-12-30",
   "google/gemini-3-flash": "2026-12-04",
   "google/gemini-3-flash-preview": "2026-12-16",
   "perplexity/pplx-decider-v1.2": "2026-11-08",
@@ -1259,6 +1284,8 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [LOOKDEV_LOCATE_OPERATION]: "vision",
   [LOOKDEV_GROOM_OPERATION]: "vision",
   [LOOKDEV_MARKINGS_OPERATION]: "vision",
+  [PUPPET_READERS[0]]: "vision",
+  [PUPPET_READERS[1]]: "vision",
   [IDENTITY_CAST_OPERATION]: "vision",
   [IDENTITY_CHECK_OPERATION]: "vision",
   "material-qa": "vision",
@@ -1323,6 +1350,8 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   [LOOKDEV_LOCATE_OPERATION]: ["references", "library", "generated"],
   [LOOKDEV_GROOM_OPERATION]: ["references"],
   [LOOKDEV_MARKINGS_OPERATION]: ["references", "library", "generated"],
+  [PUPPET_READERS[0]]: ["references", "sources", "library", "generated"],
+  [PUPPET_READERS[1]]: ["references", "sources", "library", "generated"],
   [IDENTITY_CAST_OPERATION]: ["references", "sources", "library", "generated"],
   [IDENTITY_CHECK_OPERATION]: ["references"],
   "material-qa": ["sources", "generated"],

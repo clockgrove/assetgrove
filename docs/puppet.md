@@ -9,7 +9,7 @@ assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profi
 assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --held lantern --cap 1
 ```
 
-Omit `--held lantern` for empty hands. The forecast includes the sheet and two independent pin readings, plus any prompt checks. The readings use the vision provider (Vercel AI Gateway) with Gemini 3.8 Flash and GPT-6.1 Terra. Confirm the spend. The MCP tool is `puppet`.
+Omit `--held lantern` for empty hands. The forecast includes the sheet and two independent pin readings, plus any prompt checks. The vision routes `puppet-pins-a` and `puppet-pins-b` default to Gemini 3.8 Flash and GPT-6.1 Terra on Vercel AI Gateway. If you set `roles.vision`, override at least one reader in `routes` so the models differ. Declare the price, terms and output grant for each custom model. Confirm the spend. The MCP tool is `puppet`.
 
 Open the run's `review.png` beside `walk.html`. The page works offline. Pause the walk and toggle speech and grip. Check the sheet against the approved picture, particularly joints flagged for disagreement. To fix Fern's near shoulder or shorten the forearm, use the run's pixel coordinates in `puppet.json`. Each edit updates both previews for free.
 
@@ -19,7 +19,7 @@ assetgrove puppet-edit --run "$RUN" --limb forearm --length 64
 assetgrove pick --run "$RUN" --candidate c1 --target fern
 ```
 
-Inspect the new picture before picking. A fault blocks pick. Correct it or explicitly accept it, for example by adding `--accept-fault hand` to pick. Repeat for each fault. A person must confirm that choice. Pick writes a new folder.
+Inspect the new picture before picking. A fault blocks pick. Correct it or explicitly accept it, for example by adding `--accept-fault hand` to pick. Repeat for each fault. A person must confirm that choice. Keep the original profile file available. Pick checks its current licence against all three grants before confirmation, creates missing parent folders and writes a new folder. Each PNG carries the AI source mark.
 
 ## Browser page
 
@@ -61,13 +61,13 @@ The camera follows Fern. To walk across a scene, remove `-distance` from the cam
 
 Coordinates are pixels from the top left, right and down positive. The body starts at the world origin.
 
-| Field                            | Meaning                                                                                              |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held            |
-| `joints`                         | Body points neck, shoulder, farShoulder and hip. The head point is in the closed head and meets neck |
-| `pins`                           | Each limb's measured top and bottom points in its own image                                          |
-| `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                          |
-| `stride`                         | World pixels travelled in a complete left and right cycle                                            |
-| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                 |
-| `provenance`                     | Subject, lock version, source hashes, provider calls and both readings                               |
-| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                   |
+| Field                            | Meaning                                                                                               |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held             |
+| `joints`                         | Body points neck, shoulder, farShoulder and hip. The head point is in the closed head and meets neck  |
+| `pins`                           | Each limb's measured top and bottom points in its own image                                           |
+| `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                           |
+| `stride`                         | World pixels travelled in a complete left and right cycle                                             |
+| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                  |
+| `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant` |
+| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                    |

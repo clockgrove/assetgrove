@@ -137,6 +137,33 @@ function covered(parts: Parts<Raster>, rig: Rig) {
   return count;
 }
 
+// Follow the connected run of paint across the base of the neck, excluding
+// the wider face above it. Report the largest opening over the collar.
+function collarGap(
+  body: Raster,
+  image: Raster,
+  neck: { x: number; y: number },
+  head: { x: number; y: number },
+) {
+  const pin = Math.floor(neck.x - head.x);
+  let row = Math.min(image.height - 1, Math.floor(neck.y - head.y));
+  while (row >= 0 && !painted(image, pin, row)) row--;
+  if (row < 0) return 1;
+  let left = pin;
+  while (painted(image, left - 1, row)) left--;
+  let gap = 0;
+  for (let x = left; painted(image, x, row); x++) {
+    const column = Math.floor(head.x + x + 0.5);
+    if ((column < 0 || column >= body.width) && x !== pin) continue;
+    let collar = 0;
+    while (collar < body.height && !painted(body, column, collar)) collar++;
+    let end = row + 1;
+    while (painted(image, x, end)) end++;
+    gap = Math.max(gap, collar - head.y - end, collar === body.height ? 1 : 0);
+  }
+  return gap;
+}
+
 export function checks(
   rig: Rig,
   parts: Parts<Raster>,
@@ -165,13 +192,8 @@ export function checks(
   if (behind < body.width * 0.03)
     faults.push({ name: "shoulder-back", part: "shoulder", value: behind });
 
-  let collar = 0,
-    chin = parts.head.height;
-  while (collar < body.height && !painted(body, neck.x, collar)) collar++;
-  while (chin > 0 && !painted(parts.head, neck.x - head.x, chin - 1)) chin--;
-  const gap = collar - head.y - chin;
-  if (gap > 0 || !chin || collar === body.height)
-    faults.push({ name: "collar", part: "neck", value: Math.max(1, gap) });
+  const gap = collarGap(body, parts.head, neck, head);
+  if (gap > 0) faults.push({ name: "collar", part: "neck", value: gap });
   const holes = enclosedAreas(body, { threshold, minPx: 1 }).areas.reduce((n, a) => n + a.area, 0);
   if (holes) faults.push({ name: "body", part: "body", value: holes });
   const overlap = covered(parts, rig);

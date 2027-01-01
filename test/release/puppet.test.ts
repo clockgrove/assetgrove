@@ -3,7 +3,13 @@ import { confirmCommand } from "../../src/commands/confirm.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
-import { approve } from "../fixtures/env.ts";
+import {
+  readDigitalSourceType,
+  DIGITAL_SOURCE_TYPES,
+  readMarkedCallsSha256,
+} from "../../src/metadata.ts";
+import { callsSha256 } from "../../src/library/canonical.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import { Client } from "@modelcontextprotocol/client";
 import assert from "node:assert/strict";
 import { readFile, writeFile, rm } from "node:fs/promises";
@@ -13,7 +19,7 @@ import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
-test("puppet quotes three calls, stages over MCP and gates browser pick on the edited review", async () => {
+async function setup() {
   const w = await syntheticWorld();
   const bible = await syntheticBibleMd(w, (b) => {
     b.identities.fern = {
@@ -43,11 +49,50 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
     providerScript,
     ...Object.entries(args).flatMap(([key, v]) => ["--" + key, v]),
   ];
+  return { w, args, run, command, providerScript };
+}
+
+test("puppet retries only the malformed reading and accepts zero visible leg", async () => {
+  const { command, run, w } = await setup();
+  writeSettings({
+    routes: {
+      "puppet-pins-a": { provider: "scripted", model: "reader-a", estimatedCostUsd: 0.11 },
+      "puppet-pins-b": { provider: "scripted", model: "reader-b", estimatedCostUsd: 0.12 },
+    },
+  });
+  const custom = await run(...command, "--dry-run");
+  assert.deepEqual(
+    custom.plan.perCall
+      .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
+      .map((c: { model: string; estimatedCostUsd: number }) => [c.model, c.estimatedCostUsd]),
+    [
+      ["reader-a", 0.11],
+      ["reader-b", 0.12],
+    ],
+  );
+
+  assert.equal((await cli(command)).code, 2);
+  const resumed = await run(...command);
+  const saved = JSON.parse(await readFile(join(resumed.runDir, "puppet.json"), "utf8"));
+  assert.equal(saved.sideLegFraction, 0);
+  assert.ok(
+    saved.provenance.requestIds.includes("reader-a-repaints-0-second-1"),
+    JSON.stringify(saved.provenance.requestIds),
+  );
+  assert.ok(saved.provenance.requestIds.includes("reader-b-repaints-0-second-1"));
+  assert.equal(
+    (await cli(["pick", "--run", resumed.runDir, "--target", join(w.dir, "unlicensed")])).code,
+    7,
+  );
+});
+
+test("puppet quotes three calls, stages over MCP and gates browser pick on the edited review", async () => {
+  const { w, args, run, command, providerScript } = await setup();
   assert.notEqual((await cli([...command, "--cap", "0.0001"])).code, 0);
   const result = await run(...command, "--dry-run");
   assert.deepEqual(
     result.plan.perCall
-      .filter((c: { operation: string }) => c.operation === "vision")
+      .filter((c: { operation: string }) => c.operation.startsWith("puppet-pins-"))
       .map((c: { model: string }) => c.model),
     ["google/gemini-3.8-flash", "openai/gpt-6.1-terra"],
   );
@@ -64,7 +109,7 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   assert.equal(stage.previews[0].path, stage.review);
   const before = await readFile(stage.review);
   const firstWalk = await readFile(stage.animation);
-  const target = join(w.dir, "bundle");
+  const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
   const edit = ["puppet-edit", "--run", stage.runDir];
   await rm(stage.review);
@@ -96,10 +141,27 @@ test("puppet quotes three calls, stages over MCP and gates browser pick on the e
   const reused = await run(...command);
   assert.equal(reused.reused, true);
   assert.equal(reused.rig.lengths.thigh, 55);
+  const path = join(stage.runDir, "puppet.json");
+  const original = await readFile(path, "utf8");
+  const state = JSON.parse(original);
+  const sheet = state.provenance.calls.find((c: { operation: string }) => c.operation === "sheet");
+  for (const grant of [undefined, { ...sheet.outputGrant, commercial: false, relabel: false }]) {
+    sheet.outputGrant = grant;
+    await writeFile(path, JSON.stringify(state));
+    assert.equal((await cli(pick)).code, 7);
+  }
+  await writeFile(path, original);
   await run(...pick);
   const rig = JSON.parse(await readFile(join(target, "rig.json"), "utf8"));
   assert.equal(rig.lengths.thigh, 55);
   assert.equal(rig.provenance.calls.length, 3);
+  assert.equal(rig.provenance.license, w.profile.license);
+  assert.equal(rig.provenance.outputGrant.commercial, true);
+  for (const file of Object.values<string>(rig.images)) {
+    const image = await readFile(join(target, file));
+    assert.equal(readDigitalSourceType(image, "image/png"), DIGITAL_SOURCE_TYPES.generated);
+    assert.equal(readMarkedCallsSha256(image, "image/png"), callsSha256(rig.provenance));
+  }
   assert.equal(rig.images.held, "held.png");
   assert.ok((await readFile(join(target, "puppet.js"))).length);
 });

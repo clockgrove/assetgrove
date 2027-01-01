@@ -1,6 +1,10 @@
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+let malformedSent = false,
+  repaints = 0,
+  secondReadings = 0;
 export default {
   image() {
+    if (malformedSent) repaints++;
     const sheet = createRaster(512, 256);
     for (let y = 0; y < 256; y++)
       for (let x = 0; x < 512; x++) {
@@ -18,14 +22,20 @@ export default {
     return { images: [{ mediaType: "image/png", bytes: encodePng(sheet) }] };
   },
   vision({ model }: { model: string }) {
+    if (model === "reader-a" && !malformedSent) {
+      malformedSent = true;
+      return { text: "{" };
+    }
+    if (model === "reader-b") secondReadings++;
     return {
+      requestId: model + "-repaints-" + repaints + "-second-" + secondReadings,
       text: JSON.stringify({
         neck: { x: 0.6, y: 0.04 },
         head: { x: 0.5, y: 1 },
         hip: { x: model.startsWith("google") ? 0.25 : 0.75, y: 0.8 },
         shoulder: { x: 0.35, y: 0.2 },
         farShoulder: { x: 0.55, y: 0.2 },
-        sideLegFraction: 0.4,
+        sideLegFraction: model.startsWith("reader-") ? 0 : 0.4,
       }),
     };
   },

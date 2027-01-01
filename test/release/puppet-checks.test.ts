@@ -94,3 +94,14 @@ for (const [name, alter] of Object.entries(cases)) {
     for (const f of faults) assert.ok(f.part && Number.isFinite(f.value));
   });
 }
+
+test("puppet checks a sloping collar across the neck stump", () => {
+  const { rig, parts } = puppet();
+  for (let x = 0; x < 40; x++) {
+    if (x < 13 || x > 26) for (let y = 30; y < 40; y++) parts.head.data[(40 * y + x) * 4 + 3] = 0;
+    for (let y = 0; y < 4 + x - 24; y++) parts.body.data[(40 * y + x) * 4 + 3] = 0;
+  }
+  assert.deepEqual(checks(rig, parts, solid(80, 220), 0.4), [
+    { name: "collar", part: "neck", value: 6 },
+  ]);
+});

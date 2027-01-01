@@ -11,6 +11,17 @@ export interface Rig {
 }
 
 type Size = { width: number; height: number };
+declare const document: {
+  createElement(tag: "canvas"): Size & {
+    getContext(type: "2d"): {
+      drawImage(image: Size, x: number, y: number): void;
+      globalCompositeOperation: string;
+      fillStyle: string;
+      fillRect(x: number, y: number, width: number, height: number): void;
+    };
+  };
+};
+
 export interface Layer extends Point {
   part: keyof Parts<unknown>;
   far: boolean;
@@ -80,11 +91,11 @@ function player() {
       },
     };
     for (const far of [false, true]) {
-      function segment(part: Limb, start: Point, swing: number): Point {
+      function segment(part: Limb, start: Point, swing: number, length = l[part]): Point {
         const { top, bottom } = pins[part];
         const dx = bottom.x - top.x,
           dy = bottom.y - top.y;
-        const scale = l[part] / Math.hypot(dx, dy);
+        const scale = length / Math.hypot(dx, dy);
         const angle = Math.atan2(dx, dy) - swing;
         const c = Math.cos(angle) * scale,
           s = Math.sin(angle) * scale;
@@ -97,17 +108,34 @@ function player() {
           x: start.x - top.x * c + top.y * s,
           y: start.y - top.x * s - top.y * c,
         };
-        return { x: start.x + l[part] * Math.sin(swing), y: start.y + l[part] * Math.cos(swing) };
+        return { x: start.x + length * Math.sin(swing), y: start.y + length * Math.cos(swing) };
       }
       const t = (phase + (far ? 0.5 : 0)) % 1;
       const swing = walking && t >= 0.5;
       const bend = swing ? Math.sin((t - 0.5) * Math.PI * 2) : 0;
-      const knee = segment(
-        "thigh",
-        world(j.hip),
-        Math.asin((swing ? -offset : offset) / l.thigh) + 0.48 * bend,
-      );
-      segment("shin", knee, -0.68 * bend);
+      const thigh = Math.asin((swing ? -offset : offset) / l.thigh) + 0.48 * bend;
+      let shin = 0;
+      let length = l.thigh;
+      if (swing) {
+        // Foreshorten the thigh just enough to lift both ends of the rotating sole.
+        const { top, bottom } = pins.shin;
+        const dx = bottom.x - top.x,
+          dy = bottom.y - top.y;
+        const scale = l.shin / Math.hypot(dx, dy);
+        const width = parts.shin.width,
+          height = parts.shin.height;
+        // Limit rotation for very long feet so the lift never consumes the whole thigh.
+        const radius = Math.hypot(width, height) * scale;
+        shin = -Math.min(0.68, (0.4 * l.thigh) / radius) * bend;
+        const angle = Math.atan2(dx, dy);
+        const ds = Math.sin(angle - shin) - Math.sin(angle),
+          dc = Math.cos(angle - shin) - Math.cos(angle);
+        const toeDrop = (ds * ((ds > 0 ? width : 0) - top.x) + dc * (height - top.y)) * scale;
+        const kneeDrop = l.thigh - drop - toeDrop - 0.08 * l.thigh * bend;
+        length = Math.min(length, kneeDrop / Math.cos(thigh));
+      }
+      const knee = segment("thigh", world(j.hip), thigh, length);
+      segment("shin", knee, shin);
       const carrying = holding && !far && parts.held;
       const arm = carrying ? 0 : walking ? -0.43 * Math.cos(2 * Math.PI * t) : 0;
       const elbow = segment("arm", world(far ? j.farShoulder : j.shoulder), arm);
@@ -138,11 +166,26 @@ function player() {
       if (image) render(image, layer);
     }
   }
+  const shaded = new WeakMap<Size, Size>();
+  function darken(image: Size) {
+    const cached = shaded.get(image);
+    if (cached) return cached;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    ctx.fillRect(0, 0, image.width, image.height);
+    shaded.set(image, canvas);
+    return canvas;
+  }
+
   function draw(
     ctx: {
       save(): void;
       restore(): void;
-      filter: string;
       transform(a: number, b: number, c: number, d: number, x: number, y: number): void;
       drawImage(image: Size, x: number, y: number): void;
     },
@@ -159,8 +202,7 @@ function player() {
           b = Math.sin(angle) * scale;
         ctx.save();
         ctx.transform(a, b, -b, a, x, y);
-        if (layer.far) ctx.filter = "brightness(70%)";
-        ctx.drawImage(image, 0, 0);
+        ctx.drawImage(layer.far ? darken(image) : image, 0, 0);
         ctx.restore();
       },
       rig,

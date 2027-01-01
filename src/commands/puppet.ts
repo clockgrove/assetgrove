@@ -1,5 +1,8 @@
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { styleBibleOf } from "../bible-view.ts";
+import { provenanceOf } from "../loop.ts";
+import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "../calls.ts";
@@ -8,11 +11,10 @@ import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { measure } from "../puppet/measure.ts";
-import { cut, pinImage, pinPrompt, readPins, sheetPrompt } from "../puppet/stage.ts";
+import { cut, pinImage, pinPrompt, readPins, validPins, sheetPrompt } from "../puppet/stage.ts";
 import { currentPuppet, stagePuppet } from "../puppet/store.ts";
 import { loadReference, sha256 } from "../request.ts";
-import { defaultRoutes, IDENTITY_CAST_OPERATION, imageCallEstimateUsd } from "../routes.ts";
-import type { Route } from "../routes.ts";
+import { PUPPET_READERS, imageCallEstimateUsd } from "../routes.ts";
 import {
   buildWorkPlan,
   DRY_RUN_PROPERTY,
@@ -62,24 +64,16 @@ async function prepare(args: Args, ctx: RunContext) {
     throw new InputError("the approved side view is local only");
   const side = await loadReference(ref.path, "approved side", doc.dir);
   const raster = decodeImage(side.bytes);
-  const { sheet, vision } = providers.routes;
-  const adapter = providers.serve(vision, "vision").provider.billing.adapter;
-  if (!["vercel-ai-gateway", "scripted"].includes(adapter))
-    throw new InputError("puppet pin readings require a gateway vision provider");
-  // Both readings go to the configured vision provider. Each has its own model, terms and reservation.
-  const readers: Route[] = [
-    {
-      ...defaultRoutes.vision,
-      provider: vision.provider,
-      model: "google/gemini-3.8-flash",
-      tokenPricing: undefined,
-    },
-    { ...defaultRoutes[IDENTITY_CAST_OPERATION]!, provider: vision.provider },
-  ];
+  const { sheet } = providers.routes;
+  const readers = PUPPET_READERS.map((operation) => jobOf(operation, providers.routes[operation]!));
+  if (readers[0]!.model === readers[1]!.model)
+    throw new InputError(
+      "Choose distinct vision models for routes.puppet-pins-a and routes.puppet-pins-b",
+    );
   const prompt = sheetPrompt(args.held);
   const jobs = [
     jobOf("sheet", { ...sheet, estimatedCostUsd: imageCallEstimateUsd(sheet, 1) }),
-    ...readers.map((r) => jobOf("vision", r)),
+    ...readers,
   ];
   const work = await buildWorkPlan(puppetCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -95,6 +89,7 @@ async function prepare(args: Args, ctx: RunContext) {
     candidates: 1,
   });
   return {
+    doc,
     profile,
     providers,
     side,
@@ -148,7 +143,7 @@ export const puppetCommand = defineCommand<Args>({
     return { ...stored, fields: { ...stored.fields, ...staged }, human: summary(staged) };
   },
   async run(args, ctx) {
-    const { profile, providers, side, raster, prompt, readers, work, jobs, capUsd, version } =
+    const { doc, profile, providers, side, raster, prompt, readers, work, jobs, capUsd, version } =
       await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
     const perCall = withPolicyCalls(
@@ -172,27 +167,28 @@ export const puppetCommand = defineCommand<Args>({
       "puppet sheet and pin readings",
     );
     const calls: CallRecord[] = [];
-    const caller = (vision: Route) =>
-      new Caller({
-        provider: providers,
-        budget,
-        routes: { ...providers.routes, vision },
-        log: ctx.log,
-      });
-    const image = await collectCalls(calls, () =>
-      caller(readers[0]!).image("sheet", prompt, [side]),
-    );
+    const caller = new Caller({
+      provider: providers,
+      budget,
+      routes: providers.routes,
+      log: ctx.log,
+    });
+    const image = await collectCalls(calls, () => caller.image("sheet", prompt, [side]));
     await writeFile(join(runDir, "sheet.png"), image.bytes);
     const parts = cut(decodeImage(image.bytes), resolveStyle(profile.value.style), !!args.held);
     const inputs = [side, pinImage(parts.body, "body"), pinImage(parts.head, "head")];
     const answers = await collectCalls(calls, () =>
       concurrentCalls(
         readers.map(
-          (route) => async () =>
-            readPins(
-              await caller(route).vision("vision", pinPrompt, inputs, { json: true }),
-              parts,
-            ),
+          ({ operation }) =>
+            async () =>
+              readPins(
+                await caller.vision(operation, pinPrompt, inputs, {
+                  json: true,
+                  accept: validPins,
+                }),
+                parts,
+              ),
         ),
       ),
     );
@@ -205,12 +201,24 @@ export const puppetCommand = defineCommand<Args>({
       raster,
       (a.sideLegFraction + b.sideLegFraction) / 2,
       warnings,
+      profile.value,
+      resolve(args.profile),
       {
+        ...provenanceOf(
+          { kind: "puppet" },
+          calls,
+          prompt,
+          { subject: args.subject, held: args.held },
+          styleBibleOf(doc),
+          profile.value,
+          undefined,
+          doc.dir,
+        ),
+        digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
         subject: args.subject,
         version,
         side: side.sha256,
         sheet: sha256(image.bytes),
-        calls,
         answers,
       },
     );

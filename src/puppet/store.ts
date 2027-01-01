@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { digestOf, type KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { decodePng, encodePng, type Raster } from "../image/raster.ts";
@@ -9,7 +9,11 @@ import { writeAtomic } from "../library/write.ts";
 import { puppetPreview } from "../previews.ts";
 import { sha256 } from "../request.ts";
 import { acquireRunLock } from "../runs/lock.ts";
-import type { ConfirmationRecord } from "../types.ts";
+import { pickProfile, readCurrentProfile } from "../handoff/current-profile.ts";
+import { callsSha256 } from "../library/canonical.ts";
+import { requireLicensable } from "../license.ts";
+import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
+import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { checks } from "./measure.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, type Parts, type Rig } from "./runtime.ts";
@@ -18,7 +22,15 @@ interface Puppet {
   rig: Rig;
   warnings: string[];
   sideLegFraction: number;
-  provenance: unknown;
+  profile: TargetProfile;
+  profilePath: string;
+  provenance: Provenance & {
+    subject: string;
+    version: string;
+    side: string;
+    sheet: string;
+    answers: unknown[];
+  };
   held: boolean;
 }
 
@@ -73,14 +85,21 @@ export async function stagePuppet(
   side: Raster,
   sideLegFraction: number,
   warnings: string[],
-  provenance: unknown,
+  profile: TargetProfile,
+  profilePath: string,
+  provenance: Puppet["provenance"],
 ) {
   const held = !!parts.held;
   await Promise.all([
     writeAtomic(join(dir, "side.png"), encodePng(side)),
     ...names(held).map((key) => writeAtomic(join(dir, key + ".png"), encodePng(parts[key]!))),
   ]);
-  return save(dir, { rig, warnings, sideLegFraction, held, provenance }, parts, side);
+  return save(
+    dir,
+    { rig, warnings, sideLegFraction, held, profile, profilePath, provenance },
+    parts,
+    side,
+  );
 }
 
 async function load(dir: string) {
@@ -135,6 +154,10 @@ export async function puppetPick(args: {
   const target = resolve(args.target);
   if (existsSync(target)) throw new InputError("Use a new directory for the puppet");
   const { state, images, bytes, result, labels } = await checked(run);
+  const current = await readCurrentProfile(state.profilePath, target, undefined);
+  const { profile, record } = pickProfile(state.profile, current, run);
+  const provenance = requireLicensable(profile, state.provenance);
+  if (record) provenance.currentProfile = record;
   const acceptFault = args.acceptFault ?? [];
   const faults = result.faults.map((f) => f.name);
   if (acceptFault.some((name) => !faults.includes(name)))
@@ -151,6 +174,7 @@ export async function puppetPick(args: {
     candidate: args.candidate ?? null,
     acceptFault,
     puppet: digestOf(state),
+    profile: current?.sha256,
     parts: bytes.map((b) => sha256(b)),
     module: digestOf(source),
   };
@@ -181,15 +205,20 @@ export async function puppetPick(args: {
       const bundle = {
         ...state.rig,
         images: Object.fromEntries(images.map((key) => [key, key + ".png"])),
-        provenance: state.provenance,
+        provenance,
         acceptedFaults: result.faults,
         confirmation,
       };
+      const mark = { models: provenance.models, callsSha256: callsSha256(provenance) };
+      const parts = bytes.map((b) =>
+        embedDigitalSourceType(b, "image/png", DIGITAL_SOURCE_TYPES.generated, mark),
+      );
+      await mkdir(dirname(target), { recursive: true });
       await mkdir(target);
       await Promise.all([
         writeFile(join(target, "rig.json"), JSON.stringify(bundle, null, 2)),
         writeFile(join(target, "puppet.js"), source),
-        ...images.map((key, i) => writeFile(join(target, key + ".png"), bytes[i]!)),
+        ...images.map((key, i) => writeFile(join(target, key + ".png"), parts[i]!)),
       ]);
       return { target, candidate: "c1", confirmation };
     },
