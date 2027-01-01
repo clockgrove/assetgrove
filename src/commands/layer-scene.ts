@@ -10,7 +10,7 @@ import { parseHex, type Raster } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
 import { imageForecastUsd, languageImageSettings } from "../image-model.ts";
 import { sourceRecord } from "../image/region.ts";
-import { imagePricingForecastUsd, requestedOutput } from "../image-output.ts";
+import { imagePricingForecastUsd, matchesRatio, requestedOutput } from "../image-output.ts";
 import { loadProfile, readJson } from "../inputs.ts";
 import { stageLayers, reviewLayers } from "../layer-output.ts";
 import { loadAsset, locateAsset } from "../library/actions.ts";
@@ -95,20 +95,20 @@ function checked(input: unknown, { width, height }: Raster): Thing[] {
 // A proposal is a draft. Preserve even an unusable answer for correction
 // without another paid call. Only --things must pass checked().
 function proposalFrom(text: string, { width, height }: Raster) {
-  const fraction = z.number().min(0).max(1);
+  const fraction = z.number();
   const box = z.looseObject({
     x: fraction,
     y: fraction,
     width: fraction,
     height: fraction,
-    groundY: fraction.optional(),
+    groundY: fraction.nullish(),
   });
   function pixels(value: unknown) {
     const parsed = box.safeParse(value);
-    if (!parsed.success) throw new Error("Invalid normalized box");
-    const t = parsed.data;
-    const x = Math.min(width - 1, Math.round(t.x * width)),
-      y = Math.min(height - 1, Math.round(t.y * height));
+    if (!parsed.success) return undefined;
+    const { groundY, ...t } = parsed.data;
+    const x = Math.min(width - 1, Math.max(0, Math.round(t.x * width))),
+      y = Math.min(height - 1, Math.max(0, Math.round(t.y * height)));
     const w = Math.max(1, Math.min(width - x, Math.round(t.width * width)));
     const h = Math.max(1, Math.min(height - y, Math.round(t.height * height)));
     return {
@@ -117,10 +117,14 @@ function proposalFrom(text: string, { width, height }: Raster) {
       y,
       width: w,
       height: h,
-      ...(t.groundY !== undefined && {
-        groundY: Math.max(y, Math.min(y + h, Math.round(t.groundY * height))),
+      ...(groundY != null && {
+        groundY: Math.max(y, Math.min(y + h, Math.round(groundY * height))),
       }),
     };
+  }
+  function draft(entries: unknown[]) {
+    const things = entries.map(pixels).filter((t) => t !== undefined);
+    return things.length === entries.length ? { things } : { things, rawAnswer: text };
   }
   for (const [open, close] of [
     ["{", "}"],
@@ -131,9 +135,9 @@ function proposalFrom(text: string, { width, height }: Raster) {
     if (start < 0 || end <= start) continue;
     try {
       const value: unknown = JSON.parse(text.slice(start, end + 1));
-      if (Array.isArray(value)) return { things: value.map(pixels) };
+      if (Array.isArray(value)) return draft(value);
       if (value && typeof value === "object" && "things" in value && Array.isArray(value.things))
-        return { things: value.things.map(pixels) };
+        return draft(value.things);
     } catch {
       // Try a bare array before falling back to the raw reply.
     }
@@ -388,18 +392,22 @@ export const layerSceneCommand = defineCommand<Args>({
         { opaque: true },
       );
       const result = await decodeAs(image.bytes, image.mediaType, "scene edit");
-      if (result.width * frame.height !== frame.width * result.height)
+      if (!matchesRatio(result.width, result.height, frame.width / frame.height))
         throw new InputError(
           `Scene edit ${index + 1} changed aspect ratio from ${frame.width}x${frame.height} to ${result.width}x${result.height}`,
         );
       if (index === 0)
         for (let i = 3; i < result.data.length; i += 4)
           if (result.data[i] !== 255) throw new InputError("Background edit must be opaque");
-      if (result.width === frame.width) return result;
+      if (result.width === frame.width && result.height === frame.height) return result;
+      const scale = Math.max(frame.width / result.width, frame.height / result.height);
       const scaled = resampleTo(
         result,
-        frame.width / result.width,
-        { x: 0, y: 0 },
+        scale,
+        {
+          x: (frame.width - result.width * scale) / 2,
+          y: (frame.height - result.height * scale) / 2,
+        },
         frame,
         "antialiased",
       );

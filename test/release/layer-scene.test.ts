@@ -263,7 +263,7 @@ test("normalized scene proposals and grouped edits use the default route", async
           grounded: true,
           groundY: 0.6875,
         },
-        { name: "well", x: 0.15, y: 0.5, width: 0.35, height: 0.6, grounded: true },
+        { name: "well", x: 0.15, y: 0.5, width: 0.35, height: 0.6, grounded: true, groundY: null },
       ],
     }),
   );
@@ -286,7 +286,7 @@ test("normalized scene proposals and grouped edits use the default route", async
   const plate = join(dir, "plate");
   await writeFile(plate, encodePng(createRaster(10, 10)));
   assert.equal((await run(...args)).error.code, "invalid_input");
-  const bg = createRaster(768, 512);
+  const bg = createRaster(1264, 848);
   bg.data.fill(255);
   await writeFile(plate, encodePng(bg));
   for (const name of ["post", "well"]) {
