@@ -11,10 +11,13 @@ import { approve, writeSettings, ledgerPath } from "../fixtures/env.ts";
 import { drawing } from "../fixtures/puppet-script.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
-async function setup(model: string, edit = "paint") {
+async function setup(model: string, edit = "paint", workItemUsd?: number) {
   const animal = model === "stumps" || model === "clean";
   const w = await syntheticWorld();
-  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing(animal));
+  await writeFile(
+    join(w.bibleDir, "refs/fern-sheet.png"),
+    drawing(animal, "approved", edit === "short" ? edit : ""),
+  );
   const bible = await syntheticBibleMd(w, (b) => {
     b.identities.fern = {
       approved: true,
@@ -37,7 +40,7 @@ async function setup(model: string, edit = "paint") {
   );
   approve(script);
   writeSettings({
-    ...(model === "clean" && { caps: { workItemUsd: 0.7 } }),
+    ...(workItemUsd && { caps: { workItemUsd } }),
     routes: {
       "puppet-clean": { provider: "scripted", model, estimatedCostUsd: 0.01 },
       edit: { provider: "scripted", model: edit, estimatedCostUsd: 0.1 },
@@ -142,6 +145,8 @@ test("unusable missing image keeps the puppet and replays without spending", asy
   assert.equal(state.paintHashes.body, sha256(drawing(true, "body")));
   assert.equal(state.provenance.corrections[0].used, false);
   assert.equal(state.provenance.corrections[0].sha256, sha256(new Uint8Array()));
+  const { calls, requestIds } = state.provenance;
+  assert.equal(calls[requestIds.indexOf("paid-empty")]?.costUsd, 0.07);
   const ledger = await readFile(ledgerPath, "utf8");
   assert.equal((await run()).runDir, runDir);
   assert.equal(await readFile(ledgerPath, "utf8"), ledger);
@@ -177,7 +182,7 @@ for (const animal of [true, false]) {
 }
 
 test("first run pays for policy and starts when only mandatory jobs fit the work item", async () => {
-  const run = await setup("clean");
+  const run = await setup("clean", "paint", 0.7);
   const { forecastUsd } = await run("--dry-run");
 
   assert.ok(forecastUsd > 0.75);
@@ -204,4 +209,17 @@ test("optional calls are priced and skipped under a tight cap", async () => {
   assert.equal(stage.warnings.length, 2);
   assert.deepEqual(stage.state.repaint, ["arm"]);
   assert.deepEqual(stage.state.provenance.corrections, []);
+});
+
+test("short tail survives a separate lift", async () => {
+  const run = await setup("stumps", "short");
+  const { state } = await run();
+  assert.equal(state.paintHashes.tail, sha256(drawing(true, "tail", "short")));
+});
+
+test("ledger leaves room for pin readings before corrections", async () => {
+  const run = await setup("stumps", "paint", 0.56);
+  const { state } = await run("--work-item", "limited");
+  assert.deepEqual(state.repaint, ["body"]);
+  assert.deepEqual(state.provenance.corrections, []);
 });

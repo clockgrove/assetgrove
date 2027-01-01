@@ -44,6 +44,7 @@ import type {
   DecisionResult,
   GenerationProvider,
   ImageInput,
+  ImageResult,
   ImageOutputParameters,
   ImagePart,
   JobProvider,
@@ -896,6 +897,8 @@ export class Caller {
     seed?: number,
     options: {
       reserveAtLeastUsd?: number;
+      /** Journal a completed empty reply before raising MissingImageError for a recoverable edit. */
+      recordMissingImage?: boolean;
       mask?: LoadedReference;
       parameters?: CallParameters;
       /**
@@ -1070,7 +1073,19 @@ export class Caller {
           languageImage,
           parts,
         }),
-      (provider, request) => callMedia(provider, "image", request),
+      async (provider, request): Promise<ImageResult> => {
+        try {
+          return await callMedia(provider, "image", request);
+        } catch (error) {
+          if (!options.recordMissingImage || !(error instanceof MissingImageError)) throw error;
+          return {
+            images: [],
+            requestId: error.requestId ?? randomUUID(),
+            requestIdSource: error.requestId === undefined ? "local" : "provider",
+            ...(error.costUsd !== undefined && { costUsd: error.costUsd }),
+          };
+        }
+      },
       output?.keyed,
       undefined,
       styleSent,

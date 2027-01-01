@@ -1,3 +1,4 @@
+import { MissingImageError } from "../../src/errors.ts";
 import { resampleTo } from "../../src/image/resample.ts";
 import { liftKey } from "../../src/sheet/key.ts";
 import assert from "node:assert/strict";
@@ -25,7 +26,7 @@ export function drawing(animal = false, key = "approved", edit = "") {
   }
   if (key === "held") box("held", 450, 610, 510, 670, 150);
   else if (animal) {
-    box("tail", 61, 360, 370, 424, 30);
+    box("tail", edit === "short" ? 310 : 61, 360, 370, 424, 30);
     box("body", 350, 282, 1170, 690, 60);
     box("head", 1130, 100, 1475, 412, 90);
     box("thigh", 390, 500, 540, 924, 80);
@@ -39,6 +40,7 @@ export function drawing(animal = false, key = "approved", edit = "") {
   }
   if (edit === "joined" && key === "group") {
     if (animal) {
+      box("group", 620, 500, 720, 900, 80);
       box("group", 1000, 390, 1140, 391, 80);
       box("group", 1000, 390, 1001, 510, 80);
     } else box("group", 500, 400, 501, 710, 80);
@@ -52,7 +54,8 @@ export function reply({ prompt, references, model }: ImageRequest, animal = fals
   assert.equal(side.width, animal ? 1536 : 1024);
   assert.equal(side.height, animal ? 1024 : 1536);
   if (side.data[3] === 255) {
-    if (model === "missing") return { images: [] };
+    if (model === "missing")
+      throw new MissingImageError("empty", { requestId: "paid-empty", costUsd: 0.07 });
     const ground = liftKey(decodePng(drawing(animal))).rgb;
     assert.deepEqual([...side.data.slice(0, 4)], [...ground, 255]);
     const body = animal || side.data[4 * (450 * side.width + 350)] === 120;

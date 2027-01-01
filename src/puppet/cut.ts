@@ -167,18 +167,17 @@ export function splitGroup(
   const count = groupParts(animal).length;
   const main = paintIslands(group)
     .filter((p) => p.pixels.length >= minimum)
-    .sort((a, b) => b.pixels.length - a.pixels.length)
-    .slice(0, count);
+    .sort((a, b) => b.pixels.length - a.pixels.length);
   type Piece = (typeof main)[number];
   function island(piece: Piece) {
     const out = createRaster(width, height);
     for (const p of piece.pixels) out.data.set(group.data.subarray(p * 4, p * 4 + 4), p * 4);
     return align(out, side);
   }
-  if (main.length < count) {
-    // With missing islands the usual ranking would shift every part after the gap.
-    // Keep only unambiguous islands reaching a single extremity of the approved view.
-    const bounds = opaqueBox(side)!;
+  // An extra leg can conceal a join even when the island count looks right.
+  const bounds = opaqueBox(side);
+  if (bounds) {
+    let joined = false;
     const owners = new Map<GroupPart, Piece | null>();
     for (const piece of main) {
       const parts = new Set<GroupPart>();
@@ -189,13 +188,24 @@ export function splitGroup(
         if (animal && x < 0.2 && y <= 0.75) parts.add("tail");
         if (animal ? x > 0.8 && y < 0.5 : y < 0.3) parts.add("head");
       }
-      for (const part of parts)
-        owners.set(part, parts.size === 1 && !owners.has(part) ? piece : null);
+      for (const part of parts) {
+        if (parts.size > 1) {
+          joined = true;
+          owners.set(part, null);
+        } else if (!owners.has(part)) {
+          // Largest first, so a spare leg cannot displace a larger near leg.
+          owners.set(part, piece);
+        } else if (main.length < count) owners.set(part, null);
+      }
     }
-    const result: Group = {};
-    for (const [part, piece] of owners) if (piece) result[part] = island(piece);
-    return result;
+    if (joined || main.length < count) {
+      const result: Group = {};
+      for (const [part, piece] of owners) if (piece) result[part] = island(piece);
+      return result;
+    }
   }
+  if (main.length < count) return {};
+  main.length = count;
   // Feet reach lowest. Of the remaining two islands, the head leads the tail.
   main.sort((a, b) => b.box.y + b.box.height - a.box.y - a.box.height);
   const across = (a: (typeof main)[number], b: (typeof main)[number]) =>
@@ -230,7 +240,8 @@ export function lift(
     if (group[key]) return group[key];
     if (!edits[key]) throw new LiftError("shape", animal ? "head, legs or tail" : "head or leg");
     const single = read(key);
-    if (painted(single) * 100 < painted(side)) throw new LiftError("shape", key);
+    // A separate lift can be a short tail. Reject only specks below 2% in linear scale.
+    if (painted(single) * 2500 < painted(side)) throw new LiftError("shape", key);
     return single;
   }
   const head = part("head");

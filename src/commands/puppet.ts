@@ -52,7 +52,7 @@ import {
   ROUND_PROPERTY,
   RUNS_PROPERTY,
 } from "../runs/plan.ts";
-import { ledgerFor } from "../spend.ts";
+import { ledgerFor, SpendLimitError } from "../spend.ts";
 import { resolveStyle } from "../style.ts";
 import type { CallRecord } from "../types.ts";
 import { dryRunOutcome, formatCalls, withPolicyCalls } from "./result.ts";
@@ -397,6 +397,17 @@ export const puppetCommand = defineCommand<Args>({
         edits[key] = decodeImage(bytes);
       }
     }
+    function shortfall(needed: number) {
+      if (budget.spentUsd + needed > capUsd + 1e-9) return "the run cap";
+      // Budget.check discounts journaled work. These are only the calls still ahead.
+      try {
+        budget.ledger?.check(needed, "puppet edits, checks and joint readings");
+      } catch (error) {
+        if (!(error instanceof SpendLimitError)) throw error;
+        return "the " + error.limit + " spend limit";
+      }
+      return undefined;
+    }
     async function initialPaint() {
       await liftFromView(keys.map((key, i) => ({ key, prompt: prompts[i]! })));
       const group = splitGroup(raster, edits.group, style, animal, background);
@@ -404,7 +415,7 @@ export const puppetCommand = defineCommand<Args>({
       if (missing.length) {
         const needed =
           missing.length * editCost + questions.length * checkCost + forecastOf(readers);
-        if (budget.spentUsd + needed <= capUsd + 1e-9) {
+        if (!shortfall(needed)) {
           await liftFromView(missing);
           prompts.push(...missing.map((s) => s.prompt));
         }
@@ -441,9 +452,10 @@ export const puppetCommand = defineCommand<Args>({
       if (!checks.some((q) => findings.includes(q.finding))) continue;
       // Keep room for all inspections and both pin readings even if this edit fails.
       const needed = editCost + checks.length * checkCost + forecastOf(readers);
-      if (budget.spentUsd + needed > capUsd + 1e-9) {
+      const limit = shortfall(needed);
+      if (limit) {
         notices.push(
-          `Skipped correction of ${part} because the run cap leaves too little for the edit, checks and pin readings.`,
+          `Skipped correction of ${part} because ${limit} leaves too little for the edit, checks and pin readings.`,
         );
         continue;
       }
@@ -451,7 +463,10 @@ export const puppetCommand = defineCommand<Args>({
       const source = pinImage(flattenOnMatte(raw[part]!, background.rgb), part);
       const reply = await collectCalls(calls, () =>
         collectOutputMismatches(() =>
-          caller.image("edit", prompt, [source], undefined, { reserveAtLeastUsd: editCost }),
+          caller.image("edit", prompt, [source], undefined, {
+            reserveAtLeastUsd: editCost,
+            recordMissingImage: true,
+          }),
         ),
       ).catch((error: unknown) => {
         if (error instanceof MissingImageError) return undefined;
