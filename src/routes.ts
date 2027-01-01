@@ -272,12 +272,7 @@ export interface Route {
    * shape; set by `resolveRoute`.
    */
   inputShaped?: boolean;
-  /**
-   * Whether stage's cut-out stills ask the route's model for a transparent background and keep
-   * the alpha it returns. Only a model that draws one (OpenAI or `ImageModel.transparentBackground`)
-   * is asked (`nativeAlphaRoute`); any other route asks as it did, and stage removes the
-   * background itself.
-   */
+  /** Request transparency for cut-out stills, painted sheets, pieces and turnarounds on capable models. */
   nativeAlpha?: boolean;
 }
 
@@ -381,10 +376,7 @@ export const routeOptionsFieldsSchema = z.strictObject({
     .optional(),
   /** 3D rig routes: the provider's rig type for each gait. */
   rigTypes: z.record(z.string().min(1), z.string().min(1)).optional(),
-  /**
-   * Image routes whose model draws a transparent background: stage's cut-out stills ask
-   * for one and keep its alpha, removing the background only from an opaque result.
-   */
+  /** Ask for transparency on cut-out image calls when the model supports it. */
   nativeAlpha: z.boolean().optional(),
 });
 
@@ -507,7 +499,7 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
     quality: "the model takes no quality option: its size tier is its only setting of detail",
     background:
       imageModel.transparentBackground === true
-        ? "asked only by stage's cut-out stills on a route with `nativeAlpha`, which keep the model's own alpha; any other call leaves it unset and the model makes opaque images"
+        ? "asked only for cut-out stills, pieces, image sheets and turnarounds with `nativeAlpha`"
         : "the model takes no background option and makes opaque images",
     ...(!INTERACTIONS_IMAGE_MODELS.has(model) && {
       outputFormat:
@@ -519,7 +511,7 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   providerTermsAsOf: googleTermsAsOf,
 });
 
-/** A route whose stage cut-out stills ask its model for a transparent background. */
+/** Enable transparent backgrounds for cut-out calls by default. */
 const withNativeAlpha = (route: Route): Route => ({ ...route, nativeAlpha: true });
 
 /** Gemini 3-era image models take these ratios; the Flash-class ones also 1:4 to 8:1. */

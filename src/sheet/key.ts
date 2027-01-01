@@ -1,12 +1,14 @@
 import { parseHex, type Raster } from "../image/raster.ts";
 import type { SlicedFigure } from "./types.ts";
 
+export const MIN_VISIBLE_ALPHA = 6;
+
 /**
  * An image model's own transparency is not exact: a solid subject comes back at alpha 250 to 254
  * and an empty background at 1 to 4 (measured on OpenAI's image models). Those are solid and clear.
  */
 export function settledAlpha(alpha: number): number {
-  return alpha >= 250 ? 255 : alpha <= 5 ? 0 : alpha;
+  return alpha >= 250 ? 255 : alpha < MIN_VISIBLE_ALPHA ? 0 : alpha;
 }
 
 // A primary key exceeds both other channels. A secondary key has the

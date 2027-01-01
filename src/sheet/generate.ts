@@ -262,9 +262,7 @@ export function facingLines(spec: AssetSpec): string[] {
 }
 
 function sheetGround(ground?: string): string {
-  const background = ground
-    ? `${groundLine(ground)} Keep it identical`
-    : "Plain flat uniform light background";
+  const background = ground ? `${groundLine(ground)} Keep it identical` : "Transparent background";
   return `${background} across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`;
 }
 
@@ -523,6 +521,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   if (recordCheck !== undefined && !recordCheck.checked)
     throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
   const { image, prompt: sentPrompt } = await call.imageSent("sheet", prompt, refs, seed, {
+    transparent: true,
     layout: sheetLayout(
       spec,
       bible,

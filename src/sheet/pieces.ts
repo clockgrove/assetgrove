@@ -34,6 +34,7 @@ import type {
 import type { PickedPieces } from "./picked-pieces.ts";
 import { reviewPieces } from "./piece-display.ts";
 import { matteFigure } from "./matte.ts";
+import { isCutOut } from "../postprocess.ts";
 import { wholeImageFigure } from "./slice.ts";
 
 export function gridFor(size: string | undefined, frame: Size, count: number) {
@@ -100,9 +101,7 @@ export function sheetPrompt(
         ]
       : []),
   ];
-  const background = ground
-    ? `. ${groundLine(ground)}`
-    : " on a plain, flat, evenly lit pale grey (#e8e8e8) background.";
+  const background = ground ? `. ${groundLine(ground)}` : " on a transparent background.";
   const prompt = [
     style,
     `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. ${FIGURE_ROOM} No text, labels, grid lines, shadows or scenery.`,
@@ -135,9 +134,14 @@ interface Request {
   promptPolicy?: PromptPolicyRecord;
 }
 
-function cutout(raw: Raster, frame: Size, style: ReturnType<typeof resolveStyle>) {
+function cutout(
+  raw: Raster,
+  sourceAlpha: boolean,
+  frame: Size,
+  style: ReturnType<typeof resolveStyle>,
+) {
   if (raw.width < frame.width || raw.height < frame.height) return;
-  const { image } = matteFigure(wholeImageFigure(raw), style);
+  const { image } = matteFigure(wholeImageFigure(raw, undefined, sourceAlpha), style);
   const box = opaqueBox(image, undefined, 128);
   if (!box) return;
   const sides = touchedSides(image);
@@ -298,8 +302,12 @@ export async function drawPieces(request: Request) {
         ...(picked?.palette ? [picked.palette] : []),
         ...(firstSheet ? [firstSheet] : []),
       ];
-      const sent = await caller.imageSent("sheet", prompt, refs, seed, { layout });
+      const sent = await caller.imageSent("sheet", prompt, refs, seed, {
+        layout,
+        transparent: true,
+      });
       const sheet = decodeImage(sent.image.bytes);
+      const sourceAlpha = isCutOut(sheet);
       const sheetId = `pass-${pass}-sheet-${1 + start / capacity}`;
       const reference = {
         ...sent.image,
@@ -325,7 +333,7 @@ export async function drawPieces(request: Request) {
           width,
           height,
         };
-        const cut = cutout(crop(sheet, cell), frame, style);
+        const cut = cutout(crop(sheet, cell), sourceAlpha, frame, style);
         if (!spec || !cut || cut.sides) {
           if (cut?.sides && !retained) {
             await mkdir(work.runDir, { recursive: true });

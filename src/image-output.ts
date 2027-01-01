@@ -80,7 +80,7 @@ function responseFormatBackground(route: Pick<Route, "providerOptions">): string
 }
 
 /**
- * The route as a cut-out still sends it: on a route with `nativeAlpha` whose model draws a
+ * The route as a cut-out request sends it: on a route with `nativeAlpha` whose model draws a
  * transparent background, ask for it in the provider’s own options;
  * undefined on any other route, which asks as it always did.
  */

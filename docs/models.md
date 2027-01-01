@@ -58,17 +58,27 @@ Meta’s [geographic use policy](https://dev.meta.ai/legal/geographic-use-policy
 
 Whoever chooses the model is responsible for following its terms because Assetgrove neither checks anyone’s location nor blocks runs over these limits.
 
+## Transparent backgrounds
+
+On Vercel AI Gateway and direct OpenAI, cut-out stills, `generate-pieces`, the image route of `generate-sheet` and `turnaround` request transparency by default. Full-frame stills, edits and video calls leave this off. OpenRouter and Cloudflare have no image route that paints on transparency. Bria removes a background from an existing picture.
+
+| Provider   | Model                         | Clear background  | References |
+| ---------- | ----------------------------- | ----------------- | ---------: |
+| Cloudflare | `bria/rmbg-3.0`               | No (removal only) |  Exactly 1 |
+| Cloudflare | `google/nano-banana-3`        | No                |         14 |
+| OpenRouter | `google/gemini-nano-banana-3` | No                |         14 |
+
 ## Gemini image models
 
-Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround`; others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
+On Vercel AI Gateway, Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround`; others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
 
-| Model                           | Estimate at 1K / 2K / 4K | Ratios       |
-| ------------------------------- | ------------------------ | ------------ |
-| `google/gemini-nano-banana-3`   | $0.13 / $0.15 / $0.21    | 1:8 to 8:1   |
-| `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
-| `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
+| Model                           | Estimate at 1K / 2K / 4K | Ratios       | Clear background | References |
+| ------------------------------- | ------------------------ | ------------ | ---------------- | ---------: |
+| `google/gemini-nano-banana-3`   | $0.13 / $0.15 / $0.21    | 1:8 to 8:1   | Yes              |         14 |
+| `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   | No               |         14 |
+| `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 | No               |         14 |
 
-None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([why](decisions/image-models.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192)).
+None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([why](decisions/image-models.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192)).
 
 ## OpenAI image models
 
@@ -81,7 +91,7 @@ Use the name below on an `openai` role, or prefix it with `openai/` on Vercel. B
 | `gpt-image-2.6-flare`    |  0.027 |  0.045 | 0.06 | 0.105 | 0.24 | Flexible | Yes              |         16 |
 | `gpt-image-2.6-sunburst` |  0.027 |  0.045 | 0.06 | 0.105 | 0.24 | Flexible | Yes              |         16 |
 
-Flexible sizes have edges divisible by 16 up to 3,840 px, a ratio from 1:3 to 3:1 and 655,360 to 8,294,400 pixels. The default is 1024×1024 (1536×1024 for sheets), high quality and PNG. Cut-out stills request transparency. Set `providerOptions.openai.quality` to change quality. Unknown values and `auto` reserve at max.
+Flexible sizes have edges divisible by 16 up to 3,840 px, a ratio from 1:3 to 3:1 and 655,360 to 8,294,400 pixels. The default is 1024×1024 (1536×1024 for sheets), high quality and PNG. Set `providerOptions.openai.quality` to change quality. Unknown values and `auto` reserve at max.
 
 ## Direct routes (Anthropic and OpenAI)
 

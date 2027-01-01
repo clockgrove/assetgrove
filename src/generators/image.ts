@@ -769,7 +769,7 @@ function refinePrompt(subject: string, art: Raster, times: number, ground?: stri
     `It is ${art.height} pixels tall now; draw it about ${art.height * times} smaller pixels tall, ${times} times as many pixels across and down, with more detail in every part.`,
     ground
       ? `Keep the same subject, design, colours, dark outline and pose, whole and centred. ${groundLine(ground)}`
-      : "Keep the same subject, design, colours, dark outline and pose, whole and centred on a plain white background.",
+      : "Keep the same subject, design, colours, dark outline and pose, whole and centred on a transparent background.",
     "Every pixel is one crisp square block, all the same size; no smoothing, blur or anti-aliasing.",
   ].join("\n");
 }

@@ -19,7 +19,12 @@ import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
 import { decodeAs } from "./image/decode.ts";
 import { countPhotoPixels, turnaroundKeys } from "./sheet/key.ts";
-import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
+import {
+  nativeAlphaRoute,
+  collectOutputMismatches,
+  outputSettingsReason,
+  thinkingLevelOf,
+} from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import { CELL_MARGIN, FIGURE_ROOM, touchedSides } from "./figure-room.ts";
@@ -47,7 +52,8 @@ import type { Route, Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import { matteChecks, matteFigure } from "./sheet/matte.ts";
-import { hasTransparency, sliceSheet } from "./sheet/slice.ts";
+import { isCutOut } from "./postprocess.ts";
+import { sliceSheet } from "./sheet/slice.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { resolveStyle } from "./style.ts";
@@ -315,7 +321,7 @@ export function turnaroundPrompt(
     ...(bible.notes ?? [])
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
-    `${groundLine(options.ground ?? turnaroundKeys(bible.palette)[0]!.colour)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
+    `${options.ground ? groundLine(options.ground) : "Use a transparent background."} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
     `Candidate ${candidate} of ${count}.`,
   ].join("\n");
 }
@@ -577,17 +583,23 @@ export function cutTurnaround(
   } = {},
 ): { views: Partial<Record<TurnaroundView, Raster>>; reasons: Reason[] } {
   const { columns, rows } = options.layout ?? { columns: 2, rows: 2 };
-  const sliced = sliceSheet(sheet, {
-    tolerance: SLICE_TOLERANCE,
-    cellAlone: true,
-    grid: {
-      columns,
-      rows,
-      cellWidth: Math.floor(sheet.width / columns),
-      cellHeight: Math.floor(sheet.height / rows),
-      origin: { x: 0, y: 0 },
+  const sourceAlpha = isCutOut(sheet);
+  const ground = sourceAlpha ? undefined : options.ground;
+  const sliced = sliceSheet(
+    sheet,
+    {
+      tolerance: SLICE_TOLERANCE,
+      cellAlone: true,
+      grid: {
+        columns,
+        rows,
+        cellWidth: Math.floor(sheet.width / columns),
+        cellHeight: Math.floor(sheet.height / rows),
+        origin: { x: 0, y: 0 },
+      },
     },
-  });
+    sourceAlpha,
+  );
   const views: Partial<Record<TurnaroundView, Raster>> = {};
   const reasons: Reason[] = [];
   const fail = (reason: string): Reason => ({
@@ -600,14 +612,14 @@ export function cutTurnaround(
     const figure = sliced.figures.find(
       (f) => f.cell.row === Math.floor(index / columns) && f.cell.column === index % columns,
     );
-    if (options.ground && !hasTransparency(sheet)) {
-      const [r, g, b] = parseHex(options.ground);
+    if (ground) {
+      const [r, g, b] = parseHex(ground);
       const measured = figure?.background ?? sliced.background;
       const [x, y, z] = measured;
       reasons.push({
         check: `${view}:ground-colour`,
         passed: Math.hypot(r - x, g - y, b - z) <= GROUND_DRIFT,
-        reason: `${view}: requested ${options.ground}, measured ${toHex(measured)} (RGB tolerance ${GROUND_DRIFT})`,
+        reason: `${view}: requested ${ground}, measured ${toHex(measured)} (RGB tolerance ${GROUND_DRIFT})`,
         source: "deterministic",
       });
     }
@@ -616,12 +628,12 @@ export function cutTurnaround(
       return;
     }
     const matted = matteFigure(figure, style, {
-      ...(options.ground && {
-        turnaround: { ground: options.ground, palette: options.palette ?? [] },
+      ...(ground && {
+        turnaround: { ground, palette: options.palette ?? [] },
       }),
       preserveSolidEdges: true,
     });
-    if (options.ground && figure.usesBackgroundColour) {
+    if (ground) {
       reasons.push({
         check: `${view}:ground-overlap`,
         passed: matted.markingPixels === 0 && !matted.broadOverlap,
@@ -650,6 +662,7 @@ export function cutTurnaround(
       reason: `the ${view} cell holds a whole figure clear of its edge`,
       source: "deterministic",
     });
+    if (sourceAlpha) return;
     for (const r of matteChecks(matted.quality, options))
       reasons.push({ ...r, check: `${view}:${r.check}`, reason: `${view}: ${r.reason}` });
   });
@@ -741,7 +754,9 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     return record;
   }
   const rows: { number: number; images: Raster[] }[] = [];
-  const ground = await turnaroundGround(bible, photos);
+  const ground = nativeAlphaRoute(call.route(TURNAROUND_OPERATION))
+    ? undefined
+    : await turnaroundGround(bible, photos);
   const ran = await concurrentCalls(
     Array.from({ length: candidates }, (_, n) => async () => {
       const i = n + 1;
@@ -753,7 +768,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
           routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
         layout,
-        ground,
+        ...(ground && { ground }),
         tiered: runRoutes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       });
       const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
@@ -772,14 +787,16 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       try {
         // Other settings than asked fail the candidate's `output-settings` check.
         const { value: image, mismatches } = await collectOutputMismatches(() =>
-          collectCalls(calls, () => call.image(TURNAROUND_OPERATION, prompt, photos, seed)),
+          collectCalls(calls, () =>
+            call.image(TURNAROUND_OPERATION, prompt, photos, seed, { transparent: true }),
+          ),
         );
         const failedOutput = outputSettingsReason(mismatches);
         await writeFile(join(dir, "sheet.png"), image.bytes);
         candidate.sheet.sha256 = sha256(image.bytes);
         const sheet = decodeImage(image.bytes);
         const cut = cutTurnaround(sheet, style, {
-          ground,
+          ...(ground && { ground }),
           palette: bible.palette,
           layout,
           ...(options.maxHaloFraction !== undefined && {

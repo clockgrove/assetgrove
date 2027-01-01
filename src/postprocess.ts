@@ -291,19 +291,6 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
 }
 
 /**
- * Stage's matte input under a style: an image already cut out ({@link isCutOut}) keeps its
- * own alpha; any other has its alpha ignored, so a stray semi-transparent pixel does not turn the
- * sheet matte to source alpha, and is measured against its border's colour at `tolerance`.
- */
-function stageFigure(src: Raster, tolerance: number) {
-  if (isCutOut(src)) return wholeImageFigure(src, tolerance);
-  const out = createRaster(src.width, src.height);
-  out.data.set(src.data);
-  for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
-  return wholeImageFigure(out, tolerance);
-}
-
-/**
  * Fits generated frames into a strip under a resolved style: each is matted, cropped to its
  * subject, scaled by one common factor, run through the `apply-style` operation, and placed with
  * its feet on the anchor. With `backgroundTolerance` (stage), frames are prepared for the matte as
@@ -375,13 +362,17 @@ export function styleFrames(
     );
   } else if (pixel) detections = frames.map((f) => detectPixelGrid(f));
   // Matte before measuring so an opaque plain background does not become the subject.
-  const figures = sources.map((f) =>
-    backgroundTolerance === undefined ? wholeImageFigure(f) : stageFigure(f, backgroundTolerance),
+  const figures = sources.map((f, i) =>
+    backgroundTolerance === undefined
+      ? wholeImageFigure(f)
+      : wholeImageFigure(f, backgroundTolerance, isCutOut(frames[i]!)),
   );
   const cleaned = figures.map((figure) => matteFigure(figure, style).image);
   // The colour the matte removed, per frame; null where the frame kept its own alpha.
   const backgrounds = figures.map((figure) =>
-    figure.crop.data.every((v, i) => i % 4 !== 3 || v === 255) ? toHex(figure.background) : null,
+    (figure.usesBackgroundColour ?? figure.crop.data.every((v, i) => i % 4 !== 3 || v === 255))
+      ? toHex(figure.background)
+      : null,
   );
   const boxes = cleaned.map((f) => opaqueBox(f));
   if (boxes.some((box) => !box)) return undefined;
