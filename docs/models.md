@@ -62,11 +62,11 @@ Whoever chooses the model is responsible for following its terms because Assetgr
 
 On Vercel AI Gateway and direct OpenAI, cut-out stills, `generate-pieces`, the image route of `generate-sheet` and `turnaround` request transparency by default. Full-frame stills, edits and video calls leave this off. OpenRouter and Cloudflare have no image route that paints on transparency. Bria removes a background from an existing picture.
 
-| Provider   | Model                          | Clear background | References |
-| ---------- | ------------------------------ | ---------------- | ---------: |
-| Cloudflare | `bria/rmbg-3.0`                | No (removal only) | Exactly 1 |
-| Cloudflare | `google/nano-banana-3`         | No               |         14 |
-| OpenRouter | `google/gemini-nano-banana-3`  | No               |         14 |
+| Provider   | Model                         | Clear background  | References |
+| ---------- | ----------------------------- | ----------------- | ---------: |
+| Cloudflare | `bria/rmbg-3.0`               | No (removal only) |  Exactly 1 |
+| Cloudflare | `google/nano-banana-3`        | No                |         14 |
+| OpenRouter | `google/gemini-nano-banana-3` | No                |         14 |
 
 ## Gemini image models
 
