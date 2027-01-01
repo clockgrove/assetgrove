@@ -1,6 +1,6 @@
 # Walk a painted character in a browser
 
-Use a biped seen from the side. Start with Fern's approved painting, a style bible and a target profile. If Fern already has a [picked turnaround](turnaround.md) with a side view, skip the first two commands. Otherwise inspect the generated views before choosing a candidate. Substitute the printed run directories and your candidate for the examples.
+For a person, use a side view. For a dog, see [Walk a dog](#walk-a-dog). Start with Fern's approved painting, a style bible and a target profile. If Fern already has a [picked turnaround](turnaround.md) with a side view, skip the first two commands. Otherwise inspect the generated views before choosing a candidate. Substitute the printed run directories and your candidate for the examples.
 
 ```sh
 assetgrove turnaround --photo fern.png --subject fern --bible art/BIBLE.md --profile art/target-profile.json
@@ -20,6 +20,25 @@ assetgrove pick --run "$RUN" --candidate c1 --target fern
 ```
 
 Inspect the new picture before picking. A fault blocks pick. Correct it or explicitly accept it, for example by adding `--accept-fault hand` to pick. Repeat for each fault. A person must confirm that choice. Keep the original profile file available. Pick checks its current licence against all three grants before confirmation, creates missing parent folders and writes a new folder. Each PNG carries the AI source mark.
+
+## Walk a dog
+
+Start with an approved painting of Pip. If Pip already has a picked left or right side view, skip the first two commands. Review the turnaround before picking, and set `VIEWS` and `RUN` to the respective run directories.
+
+```sh
+assetgrove turnaround --photo pip.png --subject pip --bible art/BIBLE.md --profile art/target-profile.json
+assetgrove pick --run "$VIEWS" --candidate c1
+assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --dry-run
+assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --cap 1
+```
+
+Check the forecast before confirming. Compare Pip's coat, leg lengths and flagged joints with the approved view in `review.png`. In `walk.html`, toggle **Run** to see a gallop. Correct faults before picking. For example, `arm` and `forearm` control both front legs, `thigh` and `shin` both hind legs. Adjust a far foot with `farShoulder` or `farHip`. The tail takes the held object's cell. Its `tail` joint is on the body and `tailPin` is on the tail.
+
+```sh
+assetgrove pick --run "$RUN" --candidate c1 --target pip
+```
+
+Save the page below as `pip/index.html`, run `python3 -m http.server --directory pip` and open the printed address. Pip walks by default. For a gallop use `draw(ctx, rig, parts, distance, false, false, "run")` and double the distance per second.
 
 ## Browser page
 
@@ -43,7 +62,8 @@ function frame(ms) {
   ctx.clearRect(0, 0, 1000, 700)
   ctx.save()
   ctx.translate(500, 350)
-  const scale = 260 / Math.max(parts.head.height + rig.joints.hip.y,
+  const scale = 260 / Math.max(rig.quadruped ? parts.body.width + parts.head.width : 0,
+    parts.head.height + rig.joints.hip.y,
     rig.lengths.thigh + parts.shin.height)
   ctx.scale(scale, scale)
   ctx.translate(-distance - rig.joints.hip.x, -rig.joints.hip.y)
@@ -55,19 +75,19 @@ requestAnimationFrame(frame)
 </script>
 ```
 
-The camera follows Fern. To walk across a scene, remove `-distance` from the camera translation. The module already moves the body. Omit distance to stand still. The last two arguments open the mouth and raise the held object.
+The camera follows Fern. To walk across a scene, remove `-distance` from the camera translation. The module already moves the body. Omit distance to stand still. The fifth and sixth arguments open the mouth and raise the held object.
 
 ## rig.json
 
 Coordinates are pixels from the top left, right and down positive. The body starts at the world origin.
 
-| Field                            | Meaning                                                                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held             |
-| `joints`                         | Body points neck, shoulder, farShoulder and hip. The head point is in the closed head and meets neck  |
-| `pins`                           | Each limb's measured top and bottom points in its own image                                           |
-| `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                           |
-| `stride`                         | World pixels travelled in a complete left and right cycle                                             |
-| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                  |
-| `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant` |
-| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                    |
+| Field                            | Meaning                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held or tail      |
+| `joints`                         | Body points neck, shoulder, farShoulder and hip. Head meets neck. Animals add farHip, tail and tailPin |
+| `pins`                           | Each limb's measured top and bottom points in its own image                                            |
+| `lengths`                        | Distance between those pins after scaling, for arm, forearm, thigh and shin                            |
+| `stride`                         | World pixels travelled in a complete left and right cycle                                              |
+| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                   |
+| `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`  |
+| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                     |

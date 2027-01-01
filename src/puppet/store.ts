@@ -15,6 +15,7 @@ import { callsSha256 } from "../library/canonical.ts";
 import { requireLicensable } from "../license.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
+import { names } from "./stage.ts";
 import { checks } from "./measure.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, type Parts, type Rig } from "./runtime.ts";
@@ -34,17 +35,6 @@ interface Puppet {
   };
   held: boolean;
 }
-
-const names = (held: boolean): (keyof Parts<Raster>)[] => [
-  "head",
-  "open",
-  "body",
-  "arm",
-  "forearm",
-  "thigh",
-  "shin",
-  ...(held ? ["held" as const] : []),
-];
 
 export const PUPPET_FILE = "puppet.json";
 export const isPuppetRun = (dir: string) => existsSync(join(dir, PUPPET_FILE));
@@ -94,7 +84,9 @@ export async function stagePuppet(
   const held = !!parts.held;
   await Promise.all([
     writeAtomic(join(dir, "side.png"), encodePng(side)),
-    ...names(held).map((key) => writeAtomic(join(dir, key + ".png"), encodePng(parts[key]!))),
+    ...names(held, rig.quadruped).map((key) =>
+      writeAtomic(join(dir, key + ".png"), encodePng(parts[key]!)),
+    ),
   ]);
   return save(
     dir,
@@ -111,7 +103,7 @@ export async function readPuppet(dir: string) {
 
 async function load(dir: string) {
   const state = await readPuppet(dir);
-  const images = names(state.held);
+  const images = names(state.held, state.rig.quadruped);
   const [side, ...bytes] = await Promise.all(
     ["side", ...images].map((key) => readFile(join(dir, key + ".png"))),
   );

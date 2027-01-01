@@ -978,6 +978,8 @@ export const defaultRoutes: Routes = {
   },
   [PUPPET_READERS[0]]: {
     model: "google/gemini-3.8-flash",
+    // Eight-image animal readings use the capped token forecast.
+    tokenPricing: { inputUsdPerMillion: 1.5, outputUsdPerMillion: 7.5, imageTokens: 1120 },
     // Three images and a short JSON reading. Allow 6k input and 4k output
     // tokens at the standard rates in docs/speech-check.md ($0.039).
     estimatedCostUsd: 0.04,

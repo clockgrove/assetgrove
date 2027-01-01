@@ -138,7 +138,8 @@ export function animation(rig: Rig, parts: Parts<Raster>) {
 <style>body{background:#f1f2f0;text-align:center;font:18px system-ui}canvas{width:min(100%,1100px)}</style>
 <canvas width="1200" height="620"></canvas>
 <p><button>Pause</button> <label><input type="checkbox" checked>Talk</label>
-${parts.held ? '<label><input type="checkbox" checked>Hold</label>' : ""}</p>
+${parts.held ? '<label><input type="checkbox" id="hold" checked>Hold</label>' : ""}
+${rig.quadruped ? '<label><input type="checkbox" id="run">Run</label>' : ""}</p>
 <script type="module">
 ${browserSource()}
 const {rig,images}=${json};
@@ -147,18 +148,21 @@ await Promise.all(Object.entries(images).map(async ([key,src])=>{
  const image=new Image(); image.src=src; await image.decode(); parts[key]=image;
 }));
 const ctx=document.querySelector("canvas").getContext("2d");
-const [talk,hold]=document.querySelectorAll("input");
+const talk=document.querySelector("input");
+const hold=document.querySelector("#hold");
+const run=document.querySelector("#run");
 let paused=false,time=0,last=performance.now();
 document.querySelector("button").onclick=e=>{paused=!paused;e.target.textContent=paused?"Play":"Pause"};
 function tick(now){
- if(!paused)time+=(now-last)/1000;
+ const running=run?.checked;
+ if(!paused)time+=(now-last)/1000*(running?2:1);
  last=now;
  const distance=time*rig.stride;
  ctx.clearRect(0,0,1200,620);
  ctx.save();
  ctx.translate(600,310);ctx.scale(${scale},${scale});
  ctx.translate(-distance-rig.joints.hip.x,-rig.joints.hip.y);
- draw(ctx,rig,parts,distance,talk.checked&&time%1<.35,hold?.checked);
+ draw(ctx,rig,parts,distance,talk.checked&&time%1<.35,hold?.checked,running?"run":"walk");
  ctx.restore();
  requestAnimationFrame(tick);
 }

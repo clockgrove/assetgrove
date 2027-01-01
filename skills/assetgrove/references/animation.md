@@ -42,15 +42,15 @@ See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animatio
 
 ### `puppet`
 
-Choose a painted puppet for a biped seen from the side whose walk, mouth and grip need independent control. Choose a sprite strip for a turn toward the viewer, a four-legged walk or individually painted poses. Use a 3D model for a moving camera and views from any angle.
+Choose a painted puppet for a biped seen from the side whose walk, mouth and grip need independent control. Use `--quadruped` for a side-view animal with a tail that walks or runs. Choose a sprite strip for a turn toward the viewer or individually painted poses. Use a 3D model for a moving camera and views from any angle.
 
 ```text
-puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--held <object>] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
+puppet --subject <id> --bible <BIBLE.md> --profile <profile.json> [--held <object> | --quadruped] [--cap <usd>] [--runs <dir>] [--round <n>] [--work-item <label>] [--provider-script <module>] [--dry-run] [--json]
 ```
 
 Start with a picked [turnaround](images.md#turnaround) with a side view. Forecast before staging. Show the person the review picture and open or share the local walk.html animation. Call out pin disagreements and every fault. Pick this run individually into a fresh folder only after they choose.
 
-MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `cap`, `runs`, `round`, `workItem`.
+MCP tool: `puppet`, arguments `subject`, `bible`, `profile`, `held`, `quadruped`, `cap`, `runs`, `round`, `workItem`.
 
 ### `puppet-edit`
 

@@ -1,8 +1,10 @@
 export type Point = { x: number; y: number };
 export type Limb = "arm" | "forearm" | "thigh" | "shin";
-export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T };
-export type Joints = Record<"neck" | "head" | "hip" | "shoulder" | "farShoulder", Point>;
+export type Parts<T> = Record<Limb | "head" | "open" | "body", T> & { held?: T; tail?: T };
+export type Joints = Record<"neck" | "head" | "hip" | "shoulder" | "farShoulder", Point> &
+  Partial<Record<"farHip" | "tail" | "tailPin", Point>>;
 export interface Rig {
+  quadruped?: boolean;
   joints: Joints;
   pins: Record<Limb, { top: Point; bottom: Point }>;
   lengths: Record<Limb, number>;
@@ -40,6 +42,27 @@ export function makeRig(joints: Joints, pins: Rig["pins"]): Rig {
     thigh: length("thigh"),
     shin: length("shin"),
   };
+  if (joints.tail)
+    return {
+      joints,
+      pins,
+      lengths,
+      quadruped: true,
+      stride: animalStride(lengths),
+      order: [
+        "tail",
+        "farArm",
+        "farForearm",
+        "farThigh",
+        "farShin",
+        "body",
+        "thigh",
+        "shin",
+        "arm",
+        "forearm",
+        "head",
+      ],
+    };
   return {
     joints,
     pins,
@@ -61,6 +84,10 @@ export function makeRig(joints: Joints, pins: Rig["pins"]): Rig {
   };
 }
 
+export function animalStride(lengths: Rig["lengths"]) {
+  return 1.6 * Math.min(lengths.thigh, lengths.arm);
+}
+
 // This function travels with the art. Keep all runtime dependencies inside it.
 function player() {
   function layers(
@@ -69,6 +96,7 @@ function player() {
     distance?: number,
     talking = false,
     holding = false,
+    gait: "walk" | "run" = "walk",
   ): Layer[] {
     const { joints: j, lengths: l, pins } = rig;
     const travel = distance ?? 0;
@@ -78,7 +106,12 @@ function player() {
     // The root passes over a fixed knee during stance. Shortened thighs
     // limit the stride to a reachable arc.
     const offset = walking ? step * (1 - 4 * (phase % 0.5)) : 0;
-    const drop = l.thigh - Math.sqrt(l.thigh * l.thigh - offset * offset);
+    const drop = rig.quadruped
+      ? -1 *
+        Math.sin(phase * Math.PI * (gait === "run" ? 1 : 2)) ** 2 *
+        rig.stride *
+        (gait === "run" ? 0.065 : 0.02)
+      : l.thigh - Math.sqrt(l.thigh * l.thigh - offset * offset);
     const world = (point: Point) => ({ x: point.x + travel, y: point.y + drop });
     const stack: Record<string, Layer> = {
       body: { part: "body", far: false, ...world({ x: 0, y: 0 }), scale: 1, angle: 0 },
@@ -90,6 +123,19 @@ function player() {
         angle: 0,
       },
     };
+    if (rig.quadruped) {
+      const root = world(j.tail!);
+      const pin = j.tailPin!;
+      const angle = Math.sin(phase * 2 * Math.PI) * 0.18;
+      stack.tail = {
+        part: "tail",
+        far: false,
+        scale: 1,
+        angle,
+        x: root.x - pin.x * Math.cos(angle) + pin.y * Math.sin(angle),
+        y: root.y - pin.y * Math.cos(angle) - pin.x * Math.sin(angle),
+      };
+    }
     for (const far of [false, true]) {
       function segment(part: Limb, start: Point, swing: number, length = l[part]): Point {
         const { top, bottom } = pins[part];
@@ -109,6 +155,41 @@ function player() {
           y: start.y - top.x * s - top.y * c,
         };
         return { x: start.x + length * Math.sin(swing), y: start.y + length * Math.cos(swing) };
+      }
+      if (rig.quadruped) {
+        // Lateral walk: near hind, near fore, far hind, far fore.
+        // Transverse gallop: far hind, near hind, far fore, near fore, flight.
+        const running = gait === "run";
+        const stance = running ? 0.24 : 0.6;
+        for (const front of [false, true]) {
+          const beat = running
+            ? (far ? 0 : 0.14) + (front ? 0.42 : 0)
+            : (far ? 0.5 : 0) + (front ? 0.25 : 0);
+          const t = (phase + 1 - beat) % 1;
+          const swing = walking && t > stance ? (t - stance) / (1 - stance) : 0;
+          const lift = Math.sin(Math.PI * swing);
+          const upper = front ? "arm" : "thigh";
+          const lower = front ? "forearm" : "shin";
+          const origin = front ? (far ? j.farShoulder : j.shoulder) : far ? j.farHip! : j.hip;
+          // Keep the entire lower painting fixed through stance. Fit the
+          // upper cap to the moving root and the planted knee.
+          const dx = !walking
+            ? 0
+            : rig.stride * (swing ? (-stance / 2) * Math.cos(Math.PI * swing) : stance / 2 - t);
+          const rise = l[upper] * lift * (running ? 0.28 : 0.14);
+          const dy = l[upper] - rise - drop;
+          const knee = segment(upper, world(origin), Math.atan2(dx, dy), Math.hypot(dx, dy));
+          // Even the farthest corner must travel a shorter arc than the knee rises.
+          // Measure from the actual pivot so this covers long toes and angled pins.
+          const { top, bottom } = pins[lower];
+          const { width, height } = parts[lower];
+          const scale = l[lower] / Math.hypot(bottom.x - top.x, bottom.y - top.y);
+          const radius =
+            scale * Math.hypot(Math.max(top.x, width - top.x), Math.max(top.y, height - top.y));
+          const bend = Math.min(lift * (running ? 0.65 : 0.35), (0.9 * rise) / radius);
+          segment(lower, knee, front ? -bend : bend);
+        }
+        continue;
       }
       const t = (phase + (far ? 0.5 : 0)) % 1;
       const swing = walking && t >= 0.5;
@@ -160,8 +241,9 @@ function player() {
     distance?: number,
     talking = false,
     holding = false,
+    gait: "walk" | "run" = "walk",
   ) {
-    for (const layer of layers(rig, parts, distance, talking, holding)) {
+    for (const layer of layers(rig, parts, distance, talking, holding, gait)) {
       const image = parts[layer.part];
       if (image) render(image, layer);
     }
@@ -194,6 +276,7 @@ function player() {
     distance?: number,
     talking = false,
     holding = false,
+    gait: "walk" | "run" = "walk",
   ) {
     paint(
       (image, layer) => {
@@ -210,6 +293,7 @@ function player() {
       distance,
       talking,
       holding,
+      gait,
     );
   }
   return { layers, paint, draw };
