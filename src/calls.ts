@@ -524,11 +524,12 @@ export class Caller {
     };
     if (kind === "video" && route.model === museVideo.model) {
       const clip = (result as VideoResult).video;
-      try {
-        const { silentVideo } = await import("./silent-video.ts");
-        result = { ...result, video: await silentVideo(clip.bytes, this.videoDecode) };
-      } catch {
-        // A settled answer must retire its job even when no safe video can be stored.
+      const { silentVideo } = await import("./silent-video.ts");
+      // Only a completed remux can rule out video. Local failures leave the job resumable.
+      const video = await silentVideo(clip.bytes, this.videoDecode);
+      if (video) {
+        result = { ...result, video };
+      } else {
         parameters["unreadableVideoSha256"] = createHash("sha256").update(clip.bytes).digest("hex");
         result = { ...result, video: { mediaType: clip.mediaType, bytes: new Uint8Array() } };
       }

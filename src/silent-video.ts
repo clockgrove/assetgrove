@@ -20,9 +20,12 @@ export const COPY_VIDEO_ARGS = [
 ] as const;
 
 /** Matroska accepts both WebM and QuickTime video codecs without re-encoding. */
-export async function silentVideo(bytes: Uint8Array, decode?: VideoDecode): Promise<ImageInput> {
+export async function silentVideo(
+  bytes: Uint8Array,
+  decode?: VideoDecode,
+): Promise<ImageInput | undefined> {
+  const { createFile } = await import("mp4box");
   try {
-    const { createFile } = await import("mp4box");
     return { mediaType: "video/mp4", bytes: silentMp4(bytes, createFile()) };
   } catch (error) {
     if (!decode) throw error;
@@ -33,8 +36,7 @@ export async function silentVideo(bytes: Uint8Array, decode?: VideoDecode): Prom
     decode,
   );
   const output = ran.files.find((file) => file.path === "silent.mkv");
-  if (ran.exitCode !== 0 || !output?.content.length)
-    throw new ProviderError("No video track could be recovered.");
+  if (ran.exitCode !== 0 || !output?.content.length) return undefined;
   return { mediaType: "video/x-matroska", bytes: output.content };
 }
 
