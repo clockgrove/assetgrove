@@ -38,7 +38,13 @@ function sheet(heights: number[], size = 128) {
   return Buffer.from(encodePng(r)).toString("base64");
 }
 
-async function setup(repair = true, split = false, answers?: unknown[], repairSize = 128) {
+async function setup(
+  repair = true,
+  split = false,
+  answers?: unknown[],
+  repairSize = 128,
+  initial = sheet([16, 32, 32, 24]),
+) {
   await useSigning(
     split
       ? {
@@ -82,7 +88,7 @@ async function setup(repair = true, split = false, answers?: unknown[], repairSi
     `export default {paid:true,
  image:({references},i)=>{
  if(references.length!==Math.min(i,1)) throw Error("unexpected reference count");
- return {images:[{mediaType:"image/png",bytes:Buffer.from(${split}?"${sheet([16, 32])}":i?"${sheet(repair ? [24, 24] : [24], repairSize)}":"${sheet([16, 32, 32, 24])}","base64")}]};},
+ return {images:[{mediaType:"image/png",bytes:Buffer.from(${split}?"${sheet([16, 32])}":i?"${sheet(repair ? [24, 24] : [24], repairSize)}":"${initial}","base64")}]};},
  vision:(_,i)=>({text:JSON.stringify(${JSON.stringify(answers)}?.[i]) ?? (${split}?(i?'[3,4]':'[1,2]'):i?'[3,4,null,null]':'[1,2,2,"stone"]')})
  }`,
   );
@@ -178,6 +184,18 @@ test("recognition repairs only gaps and one batch picks registered stills into a
     assert.equal((piece!.frame as { w: number }).w, 32);
   }
   assert.equal(lookupPiece(atlas, "soil", "frozen"), undefined);
+});
+
+test("a piece touching the top needs repair while one a pixel away is kept", async () => {
+  const initial = sheet([51, 50, 32, 24]);
+  const { args } = await setup(true, false, [[1, 2, 3, 4]], 128, initial);
+  const result = await cli(args);
+  const { reports } = JSON.parse(result.stdout);
+  assert.deepEqual(reports[0].missing, ["bean--young"]);
+  const refused = reports[0].unrecognised[0];
+  assert.equal(refused.cell, 1);
+  assert.deepEqual(refused.sides, ["top"]);
+  assert.deepEqual(await readFile(refused.path), Buffer.from(initial, "base64"));
 });
 
 test("a labelled empty cell stays missing after the final attempt", async () => {

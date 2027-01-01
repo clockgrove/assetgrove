@@ -1,4 +1,5 @@
 import { referenceRecord, sourceRecord } from "../image/region.ts";
+import { FIGURE_ROOM, figureEdges } from "../figure-room.ts";
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
@@ -115,6 +116,7 @@ const HOLES_CHECK = ANIMATION_VISION_CHECKS.find((c) => c.id === "holes")!;
  * the record of the alpha path.
  */
 const IMAGE_KIND_CHECKS = [
+  { name: "figure-edge", mode: "exact" as const, source: "deterministic" as const, version: "1" },
   ...[...IMAGE_QA_CHECKS, CUTOUT_CHECK, HOLES_CHECK].map(declarationOf),
   {
     name: ALPHA_PATH_CHECK,
@@ -355,6 +357,7 @@ export interface FittedEdit {
   steps: TransformStep[];
   /** The matte's background colour, or null when the edit was already cut out; none for a full frame. */
   matteBackgrounds?: Array<string | null>;
+  edges: Reason[];
 }
 
 /**
@@ -380,13 +383,16 @@ export function fitEditedStill(
     });
     return {
       image: strip,
+      edges: [],
       bounds: { x: 0, y: 0, width: strip.width, height: strip.height },
       steps: step === undefined ? [] : [step],
     };
   }
+  const edges = figureEdges(spec, [image]);
   const fitted = fitFrames([image], grid, anchorOf(spec, grid), profile, palette);
   return {
     image: fitted.strip,
+    edges,
     bounds: fitted.bounds,
     steps: fitted.steps,
     matteBackgrounds: fitted.backgrounds,
@@ -453,6 +459,7 @@ async function finish(
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
+  const edges = figureEdges(spec, frames);
   const fitted = fitFrames(frames, grid, anchor, ctx.profile, bible.palette);
   const { strip, bounds, style, steps, backgrounds, fringe } = fitted;
   // Native alpha when every frame kept the model's own transparency; matting when any was matted.
@@ -484,6 +491,7 @@ async function finish(
       palette: bible.palette,
     });
   }
+  deterministic.push(...edges);
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
@@ -721,7 +729,7 @@ export const PIXEL_REFINE_ROUNDS = 2;
 /** The art of a pixel still, one art pixel per image pixel, when it is coarser than asked. */
 function coarseArt(ctx: GeneratorContext, grid: FrameGrid, raster: Raster): Raster | undefined {
   const asked = grid.artHeight;
-  if (asked === undefined) return undefined;
+  if (asked === undefined || figureEdges(ctx.spec, [raster]).length) return undefined;
   const styled = styleFrames([raster], {
     frame: grid.frame,
     anchor: anchorOf(ctx.spec, grid),
@@ -855,7 +863,8 @@ export const stillGenerator: Generator = {
         3,
         Math.max(2, Math.ceil(((grid.artHeight ?? 0) * 1.25) / art.height)),
       );
-      const again = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
+      const redraw = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
+      const again = whole || composition ? redraw : [redraw, FIGURE_ROOM].join("\n");
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
         await collectCalls(stills, () =>

@@ -4,6 +4,8 @@
 
 A sheet holds as many profile frames as its route guarantees. For tiered images, the minimum area and ratio tolerances bound each dimension. Price the actual prompts and allow the longest cell descriptions on each repair sheet. Every pass uses the same grid and later sheets take the first as a style reference. All states of a subject use the smallest whole-cell scale across its sheets and a bottom-centre anchor to preserve growth. Vision identifies cells independently because drawing order can drift. The first usable copy wins. One budgeted repair pass recomputes missing names before each sheet so a bad sheet cannot start an open-ended retry loop.
 
+Ask for 10% clear on every side. Each cell is cut independently, so a figure touching its edge goes to repair. Keep the refused sheet and provenance and report the cell and sides.
+
 Locate the figure on the sheet at alpha 128 so faint edges do not shift its placement. Measure the finished frame at the style’s visibility threshold so cropping by the recorded bounds preserves the same pixels as staging the PNG as a still.
 
 A double hyphen between slugs keeps subject and state unambiguous in a single still asset ID. Separate staged runs share sheet provenance and one batch pick so the person can review the whole set before hand-off.

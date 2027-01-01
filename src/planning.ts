@@ -96,6 +96,7 @@ import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
 import { type ContactCandidate, writeContact } from "./contact.ts";
 import { framesOf, isStripKind } from "./frames.ts";
+import { FIGURE_ROOM, figureEdges } from "./figure-room.ts";
 import { fullFrameOf } from "./full-frame.ts";
 import { mediaOf } from "./media.ts";
 import type { KindTraits } from "./frames.ts";
@@ -803,7 +804,11 @@ async function prepare(
     ...(loaded.identity && { identity: loaded.identity }),
     ...(identityCheck && { identityCheck }),
     canonical,
-    generationDirectives: ground ? `${canonical}\n${groundLine(ground)}` : canonical,
+    generationDirectives: [
+      canonical,
+      ...(strip || spec.composition !== undefined ? [] : [FIGURE_ROOM]),
+      ...(ground ? [groundLine(ground)] : []),
+    ].join("\n"),
     negative,
     rendered,
     compilerRequest,
@@ -1751,6 +1756,12 @@ export async function applyPlan(
         continue;
       }
       const { caller, seed, frames } = outcome;
+      const edges = figureEdges(prepared.spec, frames);
+      if (edges.length) {
+        run.filtered++;
+        (run.rejections ??= []).push({ candidate: index + 1, reasons: edges });
+        continue;
+      }
       const style = resolveStyle(
         {
           ...prepared.profile.style,

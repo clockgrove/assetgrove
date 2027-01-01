@@ -1256,13 +1256,14 @@ export class Caller {
     operation: string,
     prompt: string,
     frames: { first: LoadedReference; last?: LoadedReference },
-    options: { durationS?: number; seed?: number } = {},
+    options: { aspectRatio?: `${number}:${number}`; durationS?: number; seed?: number } = {},
   ): Promise<ImageInput> {
     const route = this.route(operation);
     const sendSeed = route.supportsSeed ? options.seed : undefined;
     const { first, last } = frames;
     const frame = (f: LoadedReference) => ({ role: f.role, path: f.path, sha256: f.sha256 });
     const parameters: Record<string, unknown> = {
+      ...(options.aspectRatio && { aspectRatio: options.aspectRatio }),
       ...(options.durationS !== undefined && { durationS: options.durationS }),
       ...(sendSeed !== undefined && { seed: sendSeed }),
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
@@ -1280,6 +1281,7 @@ export class Caller {
         prompt,
         firstFrame: bytesOf(sent[0]!),
         ...(last !== undefined && { lastFrame: bytesOf(sent[1]!) }),
+        ...(options.aspectRatio && { aspectRatio: options.aspectRatio }),
         ...(options.durationS !== undefined && { durationS: options.durationS }),
         ...(sendSeed !== undefined && { seed: sendSeed }),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),

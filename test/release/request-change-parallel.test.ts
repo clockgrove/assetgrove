@@ -17,7 +17,7 @@ async function change(region: string[], strip: boolean) {
     ? { kind: "sprite-strip", assetId: "lamp", animationFamily: "trot" }
     : { kind: "still", assetId: "lamp" };
   const p = await project(spec, ...(strip ? [walkStrip()] : []));
-  const s = await script(p.dir, { held: true, ...(strip && { template: "walk" }) });
+  const s = await script(p.dir, { held: true, ...(strip && { template: "walk", inset: true }) });
   overlap.expect(2);
   return inProject(p.dir, async () => {
     const args = { address: p.card, region, candidates: 2, runs: p.runs, providerScript: s.path };

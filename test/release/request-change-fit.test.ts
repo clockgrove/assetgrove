@@ -24,7 +24,7 @@ import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { libraryProfile } from "../fixtures/library.ts";
-import { context, inProject, project, script } from "../fixtures/request-change.ts";
+import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
 
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 
@@ -46,6 +46,7 @@ export default {
         if (p[3] === 0 && data.opaque) p = [255, 255, 255, 255];
         setPixel(out, x, y, p);
       }
+    if (data.cut) for (let y = 0; y < out.height / 4; y++) setPixel(out, out.width / 2, y, [220,30,30,255]);
     const bytes = encodePng(out);
     writeFileSync(import.meta.filename + ".out.png", bytes);
     return { images: [{ mediaType: "image/png", bytes }] };
@@ -111,14 +112,14 @@ test("pixel alpha change rejects one partial pixel in an unframed picture", asyn
   assert.equal(check?.passed, false);
 });
 
-async function edit(framed: boolean, opaque: boolean, mask = false, size = 1024) {
+async function edit(framed: boolean, opaque: boolean, mask = false, size = 1024, cut = false) {
   const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), {
     profile: profileOf(framed),
     // A staged still records the frame `frame-count` checks its edits against.
     ...(framed && { parameters: { frame: { width: 128, height: 128 }, frameCount: 1 } }),
   });
   const path = join(p.dir, "edit.mjs");
-  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque, mask, size }));
+  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque, mask, size, cut }));
   await writeFile(path, SCRIPT);
   approve(path);
   return inProject(p.dir, async () => {
@@ -223,4 +224,36 @@ test("a profile with no frame size delivers the edit at the size it came back, b
   assert.equal(decodePng(bytes).width, 256);
   assert.equal(candidate.provenance.parameters["fit"], undefined);
   assert.ok(!candidate.reasons.some((r) => r.check === "fit"));
+});
+
+test("an edit cut off before fitting is filtered", async () => {
+  const { outcome } = await edit(true, false, false, 256, true);
+  assert.equal(outcome.error?.code, "qa_found_nothing");
+  const run = await readRun(outcome.fields["runDir"] as string);
+  assert.equal(run.rejections?.[0]?.reasons.find((r) => r.check === "figure-edge")?.passed, false);
+});
+
+async function repair(strip = walkStrip(), mask = false, inset = false) {
+  const spec = { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" };
+  const p = await project(spec, strip);
+  const { path } = await script(p.dir, { mask, inset });
+  const region = [inset ? "0,0,32,32 frame 3 : repair feet" : "0,0,16,16 frame 3 : lift"];
+  const args = { address: p.card, region, candidates: 1, runs: p.runs, providerScript: path };
+  return inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
+}
+
+test("a frame repair touching the edge is rejected before registration", async () => {
+  const done = await repair();
+  assert.equal(done.error?.code, "qa_found_nothing");
+  const run = await readRun(done.fields["runDir"] as string);
+  assert.equal(run.rejections?.[0]?.reasons[0]?.check, "figure-edge");
+});
+
+test("a strip repair may keep feet on the bottom anchor with or without a mask", async () => {
+  const strip = walkStrip();
+  strip.data.copyWithin(2 * strip.width * 4, 0);
+  for (const mask of [true, false]) {
+    const done = await repair(strip, mask, true);
+    assert.equal(done.exitCode, 0, done.error?.message);
+  }
 });

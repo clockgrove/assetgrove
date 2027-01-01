@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
 import type { ArtBible } from "../../src/bible.ts";
-import { createRaster, decodeImage, encodePng } from "../../src/image/raster.ts";
+import { createRaster, decodeImage, encodePng, opaqueBox } from "../../src/image/raster.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -62,7 +62,7 @@ async function files(assetSpec: AssetSpec = shelterSpec, edit?: (bible: ArtBible
 }
 
 /** A figure whose legs swing on an 8-frame period, 24 frames on a flat background, as MP4. */
-async function syntheticClip(dir: string): Promise<Uint8Array> {
+async function syntheticClip(dir: string, cutoff = false): Promise<Uint8Array> {
   await mkdir(join(dir, "clip"), { recursive: true });
   for (let n = 0; n < 24; n++) {
     const frame = createRaster(160, 120);
@@ -73,6 +73,7 @@ async function syntheticClip(dir: string): Promise<Uint8Array> {
     };
     const swing = Math.round(8 * Math.sin((2 * Math.PI * n) / 8));
     box(65, 20, 30, 70);
+    if (cutoff && n === 2) box(65, 0, 30, 20);
     box(70 + swing, 90, 8, 20);
     box(82 - swing, 90, 8, 20);
     await writeFile(join(dir, "clip", `f${String(n).padStart(3, "0")}.png`), encodePng(frame));
@@ -302,6 +303,9 @@ test("a video cycle is decoded, looped to the spec's frame count and imported wi
   ]);
   assert.equal(written.code, 0, written.stdout + written.stderr);
   const family = JSON.parse(written.stdout).families[0];
+  const strip = decodeImage(await readFile(family.result.mediaPath));
+  const bounds = opaqueBox(strip, { x: 0, y: 0, width: 32, height: 32 }, 128)!;
+  assert.equal(bounds.y + bounds.height - 1, shelterSpec.anchor!.y);
   assert.equal(family.animation.frameCount, 6);
   assert.equal(family.animation.template, "shelter");
   assert.deepEqual(
@@ -341,11 +345,11 @@ test("--last-frame bounds the clip: the request ends on the flattened frame and 
   assert.equal(parameters.lastFrame.sha256, hashOf(encodePng(last)));
   assert.equal(parameters.lastFrame.sent.sha256, requests[0]!.last);
   assert.equal(parameters.lastFrame.sent.flattenedOnto, "#e8e8e8");
-  assert.deepEqual(parameters.lastFrame.sent.encoding, { format: "png", width: 40, height: 40 });
+  assert.deepEqual(parameters.lastFrame.sent.encoding, { format: "png", width: 176, height: 99 });
   const flattened = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
   assert.deepEqual([...flattened.data.subarray(0, 4)], [0xe8, 0xe8, 0xe8, 255]);
   assert.deepEqual(
-    [...flattened.data.subarray((20 * 40 + 20) * 4, (20 * 40 + 20) * 4 + 4)],
+    [...flattened.data.subarray((49 * 176 + 88) * 4, (49 * 176 + 88) * 4 + 4)],
     [48, 80, 128, 255],
   );
   // Bounded: the clip's last frame is the loop's seam, so the period is the clip less its last frame.
@@ -403,13 +407,26 @@ test("--first-frame and --last-frame regions send the boxes and record the file'
     assert.deepEqual([f.path, f.sha256, f.region], [file, hashOf(bytes), `xywh=${x},0,40,40`]);
     assert.equal(f.sent.sha256, request);
   }
-  // The last frame sent is the right box, 40 x 40, its centre the right figure's colour.
+  // The last frame sent is the right box on the shared canvas, its centre the right figure's colour.
   const last = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
-  assert.equal(last.width, 40);
+  assert.equal(last.width, 80);
   assert.deepEqual(
-    [...last.data.subarray((20 * 40 + 20) * 4, (20 * 40 + 20) * 4 + 4)],
+    [...last.data.subarray((22 * 80 + 40) * 4, (22 * 80 + 40) * 4 + 4)],
     [128, 48, 80, 255],
   );
+});
+
+test("a cutoff between sampled frames refuses and keeps the paid clip", {
+  skip: !executable,
+}, async () => {
+  const { world, base } = await files();
+  const clip = await syntheticClip(world.dir, true);
+  const { r } = await videoRun(world.dir, base, clip);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
+  const error = JSON.parse(r.stdout);
+  assert.deepEqual(await readFile(error.kept), clip);
+  const record = JSON.parse(await readFile(join(dirname(error.kept), REFUSED_CLIP_RECORD), "utf8"));
+  assert.match(record.refused, /3.*top/);
 });
 
 test("an undecodable paid clip is kept with its record and spend", {

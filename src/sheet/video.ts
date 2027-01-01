@@ -23,7 +23,16 @@ import type { PlannedCall } from "../generators/generator.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import jpeg from "jpeg-js";
-import { decodeImage, encodeReferencePng, encodePng } from "../image/raster.ts";
+import { clearBackdrop } from "../image/segment.ts";
+import { opaqueSides, touchedSides } from "../figure-room.ts";
+import { checkPixelCount } from "../image/size.ts";
+import {
+  createRaster,
+  opaqueBox,
+  decodeImage,
+  encodeReferencePng,
+  encodePng,
+} from "../image/raster.ts";
 import { loadSourceReference, sourcePath, splitImageArg } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
@@ -58,7 +67,7 @@ import type {
 } from "../types.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
 import { planGroupingCall } from "./group.ts";
-import { SliceError } from "./slice.ts";
+import { wholeImageFigure, SliceError } from "./slice.ts";
 import {
   importGenerated,
   motionEnding,
@@ -157,6 +166,83 @@ export interface SentFrame extends LoadedReference {
   encoding: { format: "png" | "jpeg"; width: number; height: number; quality?: number };
 }
 
+const W = 16;
+const H = 9;
+const ASPECT = `${W}:${H}` as const;
+
+// A flat opaque backdrop counts as room too. If there is no distinguishable
+// background (including a solid swatch), protect the entire supplied picture.
+function pose(reference: LoadedReference) {
+  const image = decodeImage(reference.bytes);
+  let box = opaqueBox(image);
+  let cleared = false;
+  if (!image.data.some((a, i) => i % 4 === 3 && a !== 255)) {
+    const { mask } = wholeImageFigure(image);
+    const sides = touchedSides(image, undefined, undefined, (i) => mask[i / 4] === 1);
+    cleared = mask.includes(1) && clearBackdrop(image, mask);
+    // Protect the full extent of ambiguous edge-touching art, even when
+    // its backdrop can be extended cleanly onto the padded canvas.
+    if (cleared && !sides.length) box = opaqueBox(image);
+  }
+  return { image, cleared, box: box ?? { x: 0, y: 0, width: image.width, height: image.height } };
+}
+
+// Align the source canvases by their centres, then translate them together.
+// Never move one pose independently to make its own silhouette fit.
+function canvases(references: LoadedReference[], airborne: boolean) {
+  const poses = references.map(pose);
+  const width = Math.max(...poses.map((p) => p.image.width));
+  const height = Math.max(...poses.map((p) => p.image.height));
+  const placed = poses.map(({ image, box, cleared }) => ({
+    image,
+    cleared,
+    box,
+    x: Math.floor((width - image.width) / 2),
+    y: Math.floor((height - image.height) / 2),
+  }));
+  const left = Math.min(...placed.map((p) => p.x + p.box.x));
+  const right = Math.max(...placed.map((p) => p.x + p.box.x + p.box.width));
+  const top = Math.min(...placed.map((p) => p.y + p.box.y));
+  const bottom = Math.max(...placed.map((p) => p.y + p.box.y + p.box.height));
+  // Integer margins round outwards. Grow only by whole aspect-ratio units.
+  const minimum = Math.max(
+    width / W,
+    height / H,
+    (right - left) / (W * 0.6),
+    (bottom - top) / (H * (airborne ? 0.4 : 0.6)),
+  );
+  for (let units = Math.ceil(minimum); ; units++) {
+    const w = W * units,
+      h = H * units;
+    const mx = Math.ceil(w / 5),
+      my = Math.ceil(h / 5);
+    const minX = Math.max(0, mx - left);
+    const minY = Math.max(0, Math.ceil((h * (airborne ? 2 : 1)) / 5) - top);
+    const maxX = Math.min(w - width, w - mx - right);
+    const maxY = Math.min(h - height, h - my - bottom);
+    if (maxX < minX || maxY < minY) continue;
+    const dx = Math.min(maxX, Math.max(minX, Math.floor((w - width) / 2)));
+    const dy = Math.min(maxY, Math.max(minY, Math.floor((h - height) / 2)));
+    checkPixelCount({ width: w, height: h }, "video canvas");
+    // Restore an existing backdrop only when neither endpoint needs padding.
+    const unchanged = placed.every(({ image }) => image.width === w && image.height === h);
+    return placed.map(({ image, x, y, cleared }) => {
+      if (unchanged) {
+        if (cleared) for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
+        return image;
+      }
+      const canvas = createRaster(w, h);
+      const offset = (dy + y) * w + dx + x;
+      for (let row = 0; row < image.height; row++)
+        canvas.data.set(
+          image.data.subarray(row * image.width * 4, (row + 1) * image.width * 4),
+          (offset + row * w) * 4,
+        );
+      return canvas;
+    });
+  }
+}
+
 /**
  * A frame flattened onto the flat background, since video models take no transparency, then fit
  * into `inlineBytes` of base64: kept as PNG when it fits, else JPEG at SENT_JPEG_QUALITY, shrunk by
@@ -166,8 +252,10 @@ export function sentFrame(
   reference: LoadedReference,
   role: string,
   inlineBytes: number,
+  canvas?: Raster,
+  targetWidth?: number,
 ): SentFrame {
-  let raster = decodeImage(reference.bytes);
+  let raster = canvas ?? decodeImage(reference.bytes);
   const [br, bg, bb] = VIDEO_BACKGROUND;
   for (let i = 0; i < raster.data.length; i += 4) {
     const a = (raster.data[i + 3] as number) / 255;
@@ -181,16 +269,19 @@ export function sentFrame(
     ...partReference({ role, path: reference.path, mediaType, bytes }, reference),
     encoding,
   });
-  const png = encodeReferencePng(raster);
-  if (fits(png))
+  const png = targetWidth ? undefined : encodeReferencePng(raster);
+  if (png && fits(png))
     return frame(png, "image/png", { format: "png", width: raster.width, height: raster.height });
   const original = raster;
-  for (let scale = 1; ; scale *= 0.75) {
+  for (let scale = (targetWidth ?? original.width) / original.width; ; scale *= 0.75) {
     if (scale < 1) {
-      const size = {
-        width: Math.max(1, Math.round(original.width * scale)),
-        height: Math.max(1, Math.round(original.height * scale)),
-      };
+      const units = Math.max(1, Math.round((original.width * scale) / W));
+      const size = canvas
+        ? { width: units * W, height: units * H }
+        : {
+            width: Math.max(1, Math.round(original.width * scale)),
+            height: Math.max(1, Math.round(original.height * scale)),
+          };
       raster = resampleTo(
         original,
         size.width / original.width,
@@ -210,6 +301,8 @@ export function sentFrame(
   }
 }
 
+export const clipEdges = opaqueSides;
+
 function hex(colour: readonly number[]): string {
   return `#${colour.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
@@ -226,7 +319,7 @@ function videoExtension(mediaType: string): string {
 export const REFUSED_CLIP_RECORD = "clip.json";
 
 /**
- * A paid clip that FFmpeg could not decode, or that holds too few frames for the strip. The clip
+ * A paid clip that cannot yield a complete strip of whole figures. The clip
  * and its generation record are kept in the imports directory; `spentUsd` is what the run spent.
  */
 export class ClipError extends InputError {
@@ -336,15 +429,23 @@ export async function generateVideoCycle(
       ? await loadSourceReference(options.lastFrame, "--last-frame", "last frame", options.specDir)
       : undefined;
   const inlineBytes = VIDEO_INLINE_LIMIT / (end !== undefined ? 2 : 1);
-  const frames = {
-    first: sentFrame(start, "first frame", inlineBytes),
-    ...(end !== undefined && { last: sentFrame(end, "last frame", inlineBytes) }),
-  };
   const bounded = end !== undefined;
 
   const choice = await new TemplateChooser(templatesFor(profile), call).choose(
     templateRequest(spec),
   );
+  const [firstCanvas, lastCanvas] = canvases(
+    end ? [start, end] : [start],
+    choice.template !== undefined && choice.template.contact !== "all",
+  );
+  let first = sentFrame(start, "first frame", inlineBytes, firstCanvas);
+  let last = end && sentFrame(end, "last frame", inlineBytes, lastCanvas);
+  while (last && end && first.encoding.width !== last.encoding.width) {
+    if (first.encoding.width > last.encoding.width)
+      first = sentFrame(start, "first frame", inlineBytes, firstCanvas, last.encoding.width);
+    else last = sentFrame(end, "last frame", inlineBytes, lastCanvas, first.encoding.width);
+  }
+  const frames = { first, ...(last && { last }) };
   const loop = promptLoops(choice.template);
   const prompt = withNote(
     buildVideoPrompt(spec, bible, grid, bounded, motionLines(choice.template, options.brief), loop),
@@ -363,6 +464,7 @@ export async function generateVideoCycle(
       throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
   }
   const video = await call.video(VIDEO_OPERATION, prompt, frames, {
+    aspectRatio: ASPECT,
     durationS: VIDEO_DURATION_S,
     seed,
   });
@@ -379,6 +481,11 @@ export async function generateVideoCycle(
   let cycle: ReturnType<typeof chooseCycleFrames>;
   try {
     decoded = await decodeVideo(video.bytes, `the ${VIDEO_OPERATION} call's clip`, options.decode);
+    for (const [index, frame] of decoded.frames.entries()) {
+      const sides = clipEdges(frame, options.slice?.tolerance);
+      if (sides.length)
+        throw new InputError(`clip frame ${index + 1} touches the ${sides.join(", ")} edge`);
+    }
     cycle = chooseCycleFrames(decoded.frames, grid.count, { bounded, loop });
   } catch (error) {
     if (!(error instanceof InputError)) throw error;

@@ -28,7 +28,8 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { choiceLoops, defaultAnchor, profileFrame } from "../animation/run.ts";
-import { fixFrame, planFix } from "../animation/fix.ts";
+import { figureEdges } from "../figure-room.ts";
+import { FrameEdgeError, fixFrame, planFix } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, concurrentCalls, RefusingCaller } from "../calls.ts";
@@ -49,6 +50,8 @@ import { runKindChecks } from "../generators/generator.ts";
 import { fitEditedStill, stillFitNeedsPalette, stillGenerator } from "../generators/image.ts";
 import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/raster.ts";
+import { isCutOut, STAGE_BACKGROUND_TOLERANCE } from "../postprocess.ts";
+import { speckBound, wholeImageFigure } from "../sheet/slice.ts";
 import { fullFrameOf } from "../full-frame.ts";
 import { alphaThreshold, resolveStyle, type ResolvedStyle } from "../style.ts";
 import { compositeMasked, sameShape, spliceMasked } from "../image/masked-edit.ts";
@@ -218,6 +221,17 @@ function jobKind(
       "give every region a frame N, or none: frame regions take fix-frame's path, the others edit the whole image",
     );
   return framed > 0 ? "frame" : "still";
+}
+
+// An unframed, opaque version can be a swatch. Painting a corner of it
+// does not cut off a figure. Use the slicer's single-cell noise floor.
+function hasSubject(original: Raster): boolean {
+  if (isCutOut(original)) return true;
+  const { mask } = wholeImageFigure(original, STAGE_BACKGROUND_TOLERANCE);
+  const minimum = speckBound(mask.length);
+  let area = 0;
+  for (const pixel of mask) if (pixel && ++area >= minimum) return true;
+  return false;
 }
 
 /**
@@ -1019,6 +1033,9 @@ version is appended with answers naming the requests. The run that made the asse
       const rejections: NonNullable<RunRecord["rejections"]> = [];
       const original = decodeImage(prepared.bytes);
       before = original;
+      const subjectEdit =
+        source.spec.kind === stillGenerator.kind &&
+        (prepared.fit !== undefined || hasSubject(original));
       const mediaType = sniffMediaType(prepared.bytes) ?? "image/png";
       const current: LoadedReference = {
         role: "the current version",
@@ -1231,6 +1248,14 @@ version is appended with answers naming the requests. The run that made the asse
         if (done === undefined) break;
         let step = job === "fix-frame" ? "frame repair" : "edit decoding";
         try {
+          if ("error" in done && done.error instanceof FrameEdgeError) {
+            rejections.push({
+              candidate: index + 1,
+              reasons: [done.error.rejection],
+              costUsd: caller.records.reduce((sum, record) => sum + (record.costUsd ?? 0), 0),
+            });
+            continue;
+          }
           if ("error" in done) throw done.error;
           let made: Made;
           let checkReasons: Reason[] = [];
@@ -1260,6 +1285,7 @@ version is appended with answers naming the requests. The run that made the asse
                 profile: source.profile,
                 palette: prepared.bible?.value.palette ?? [],
               });
+              fitReasons.push(...result.edges);
               const fittedBytes = encodePng(result.image);
               image = { ...image, bytes: fittedBytes, mediaType: "image/png" };
               decoded = result.image;
@@ -1282,12 +1308,14 @@ version is appended with answers naming the requests. The run that made the asse
             let styleStep: TransformStep | undefined;
             // Keep the raw backdrop for matte detection. Restore outside pixels after styling
             // so even an earlier hand edit there survives byte for byte.
-            if (region && (prepared.editStyle || sameShape(original, decoded))) {
-              decoded = compositeMasked(original, decoded, region);
+            const appliedRegion =
+              region && (prepared.editStyle || sameShape(original, decoded)) ? region : undefined;
+            if (appliedRegion) {
+              decoded = compositeMasked(original, decoded, appliedRegion);
               if (!fitted && prepared.editStyle) {
                 const styled = styleEdit(decoded, prepared.editStyle);
                 styleStep = styled.step;
-                decoded = spliceMasked(original, styled.raster, region);
+                decoded = spliceMasked(original, styled.raster, appliedRegion);
               }
               image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
               // The staged bounds are the composite's own visible figure, not the fitted raster's
@@ -1300,6 +1328,14 @@ version is appended with answers naming the requests. The run that made the asse
                     1,
                     alphaThreshold(source.profile.style),
                   ) ?? fitted.bounds;
+            }
+            // Only the masked pixels of an in-place edit come from the model.
+            // The fitted path already checked the whole source before cropping.
+            if (
+              !fitted &&
+              (subjectEdit || (source.spec.kind === stillGenerator.kind && isCutOut(decoded)))
+            ) {
+              fitReasons.push(...figureEdges(source.spec, [decoded], appliedRegion));
             }
             step = "edit QA";
             checkReasons = fitReasons;

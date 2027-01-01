@@ -45,10 +45,7 @@ const MERGED_RATIO = 1.75;
 /** A figure at most this fraction of the median figure's area may be part of a figure. */
 const SPLIT_RATIO = 0.5;
 
-/**
- * Slicing could not find the figures the sheet must hold: the count differs from the one asked
- * for. `problems` names each cell or figure that explains the difference, and why.
- */
+/** The sheet has the wrong number of figures or cuts off a generated figure. */
 export class SliceError extends InputError {
   readonly found: number;
   readonly expected: number;
@@ -59,11 +56,13 @@ export class SliceError extends InputError {
   spentUsd?: number;
   constructor(found: number, expected: number, problems: string[]) {
     super(
-      `slicing found ${found} figure${found === 1 ? "" : "s"} on the sheet where ${expected} ` +
-        `${expected === 1 ? "is" : "are"} asked for: ` +
-        (problems.length > 0
-          ? problems.join("; ")
-          : "no single cell or figure explains the difference"),
+      found === expected
+        ? problems.join("; ")
+        : `slicing found ${found} figure${found === 1 ? "" : "s"} on the sheet where ${expected} ` +
+            `${expected === 1 ? "is" : "are"} asked for: ` +
+            (problems.length > 0
+              ? problems.join("; ")
+              : "no single cell or figure explains the difference"),
     );
     this.name = "SliceError";
     this.found = found;

@@ -4,6 +4,7 @@ import { libraryProfile } from "../fixtures/library.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { mirrorImport, readMirrorSource, readSourceStrip } from "../../src/animation/fill.ts";
 import { after, test } from "node:test";
+import { FIGURE_ROOM } from "../../src/figure-room.ts";
 import assert from "node:assert/strict";
 import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -523,6 +524,7 @@ test("opaque planned stills save the same ground for compiled and template promp
     const { plan } = await create(f, {}, { provider, routes });
     const result = await applyPlan(plan, { provider, routes, outDir: join(f.root, "runs") });
     const sent = unlabelled(provider.calls.find((c) => c.kind === "image")!.request.prompt);
+    assert.ok(sent.includes(FIGURE_ROOM));
     assert.equal(sent.split(expected).length, 2);
     assert.ok(!sent.includes("on a plain background"));
     assert.equal(result.run.candidates[0]!.provenance.prompt, sent);
@@ -1815,4 +1817,15 @@ test("compatibility with a still from apply", async () => {
   const parameters = applied.run.candidates[0]!.provenance!.parameters;
   assert.equal(parameters["frame"], undefined);
   assert.deepEqual(frameLayoutOf(parameters), { ...pickedFrame, count: 1 });
+});
+
+test("apply filters a planned still touching the top before fitting", async () => {
+  const f = await fixture();
+  const image = createRaster(4, 4);
+  setPixel(image, 1, 0, [120, 90, 80, 255]);
+  const provider = scripted({ image });
+  const { plan } = await create(f, {}, { provider });
+  const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(run.candidates.length, 0);
+  assert.equal(run.rejections?.[0]?.reasons[0]?.check, "figure-edge");
 });

@@ -32,6 +32,8 @@ Import, generated sheets (including video cycles) and generated facings declare 
 
 The person picks, because approval is human. `stage` stages only QA-passing candidates with their reasons. `pick` writes the chosen one with the review field at the profile's pending value. Assetgrove never writes any other review value.
 
+Generated animation sheets ask for 10% clear on every side of each figure. Reject and keep a paid sheet when a figure touches the outer edge. Internal lines only number figures, so a pose can cross them intact.
+
 ## Animation cycles from an image-to-video route
 
 Image-to-video models hold identity across motion better. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](../sheet-import.md#the-video-route)).
@@ -41,6 +43,7 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 - **Served as a job** (`jobs.video`): a resumed run collects it after a kill or the poll deadline.
 - **The loop is chosen, not drawn** (`src/animation/video-cycle.ts`): the earliest shortest frame pair at least `frames.count` apart where the clip moves alike, with real motion between. Frames are taken evenly over it; nothing is interpolated.
 - **The same path as a sheet:** the frames are imported as a generated grid sheet (`importGenerated`, `src/sheet/generate.ts`).
+- **Room for motion.** Both gateways request 16:9 to match the endpoint canvas. Keep 20% clear on every side and 40% above for templates without continuous ground contact, since raised arms can reach the top during a jump. Measure opaque poses with the slicer’s background tolerance. When either endpoint needs padding, clear border-connected background from both poses so enclosed markings survive. Even for a pose touching all four sides, clear a majority backdrop and give the entire picture room. Translate and shrink endpoints together to avoid introducing motion. Reject and retain clips with foreground on any decoded frame edge before sampling. Registration uses the silhouette, so the extra canvas does not reduce strip size.
 - **Frames go inline.** The gateway refuses async video jobs over 300 KB, so a frame over 120 KB of base64 PNG (`VIDEO_INLINE_LIMIT`) goes as JPEG, shrunk to fit (`sent.encoding`).
 - **The sheet route stays the default.** Measured, 3 of 4 strips were accepted on each route; video cost about eight times more. Choose it when sheets drift or a walk keeps failing `footprint-drift`.
 

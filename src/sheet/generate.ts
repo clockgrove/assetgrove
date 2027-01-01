@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MAX_KEY_FRAMES, keyIndexes, writeContactRows } from "../contact.ts";
 import { InputError, ProviderError } from "../errors.ts";
+import { FIGURE_ROOM } from "../figure-room.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import { resolveStyle } from "../style.ts";
@@ -276,7 +277,7 @@ function sheetInstructions(
   const columns = sheetColumns(grid.count);
   const rows = Math.ceil(grid.count / columns);
   const draw = `Draw one complete "${spec.animationFamily}" ${loop ? "animation cycle" : "action"} of ${grid.count} frames, as ${sheet} of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`;
-  const continuity = `The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. ${motionEnding(loop, "sheet")}`;
+  const continuity = `The same character in every frame: identical design, colours, proportions and scale. ${FIGURE_ROOM} Keep the feet on the same ground line in every cell. ${motionEnding(loop, "sheet")}`;
   return { draw, continuity };
 }
 

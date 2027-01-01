@@ -78,7 +78,7 @@ function flood(
   maxDepth = Infinity,
 ) {
   const queue = new Int32Array(roles.length);
-  const depth = new Uint32Array(roles.length);
+  const depth = Number.isFinite(maxDepth) ? new Uint32Array(roles.length) : undefined;
   let head = 0;
   let tail = 0;
   for (const p of seeds) {
@@ -87,7 +87,7 @@ function flood(
   }
   while (head < tail) {
     const p = queue[head++] as number;
-    const next = (depth[p] as number) + 1;
+    const next = (depth?.[p] ?? 0) + 1;
     if (next > maxDepth) continue;
     const x = p % width;
     const y = (p - x) / width;
@@ -99,7 +99,7 @@ function flood(
     ]) {
       if (q < 0 || roles[q] !== ART || !admit(q)) continue;
       roles[q] = role;
-      depth[q] = next;
+      if (depth) depth[q] = next;
       queue[tail++] = q;
     }
   }
@@ -112,6 +112,20 @@ function borderPixels(width: number, height: number): Int32Array {
     for (let x = 0; x < width; x++)
       if (x === 0 || y === 0 || x === width - 1 || y === height - 1) out.push(y * width + x);
   return Int32Array.from(out);
+}
+
+/** Clear only the backdrop reachable from a predominantly background border.
+ * A marking enclosed by foreground keeps its original colour. */
+export function clearBackdrop(image: Raster, foreground: Uint8Array): boolean {
+  const { width, height } = image;
+  const border = borderPixels(width, height);
+  const near = (p: number) => foreground[p] === 0;
+  const seeds = border.filter(near);
+  if (seeds.length < border.length * BACKGROUND_SHARE) return false;
+  const roles = new Uint8Array(foreground.length);
+  flood(roles, width, height, seeds, near, BACKGROUND);
+  for (let p = 0; p < roles.length; p++) if (roles[p] === BACKGROUND) image.data[p * 4 + 3] = 0;
+  return true;
 }
 
 /** Detects the background and the frame: one role per pixel, art where neither is. */

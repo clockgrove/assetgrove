@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
+import { FIGURE_ROOM, touchedSides } from "../figure-room.ts";
 import {
   decodePng,
   decodeImage,
@@ -104,7 +105,7 @@ export function sheetPrompt(
     : " on a plain, flat, evenly lit pale grey (#e8e8e8) background.";
   const prompt = [
     style,
-    `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. Leave a clear margin on every side. No text, labels, grid lines, shadows or scenery.`,
+    `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. ${FIGURE_ROOM} No text, labels, grid lines, shadows or scenery.`,
     ...instructions,
     `Use exactly ${grid.columns} equal columns and ${grid.rows} equal rows. One piece per cell in reading order, leave all other cells blank.`,
     ...wanted.map((p, i) => `${i + 1}. ${pieceLine(p, bible)}`),
@@ -138,19 +139,14 @@ function cutout(raw: Raster, frame: Size, style: ReturnType<typeof resolveStyle>
   if (raw.width < frame.width || raw.height < frame.height) return;
   const { image } = matteFigure(wholeImageFigure(raw), style);
   const box = opaqueBox(image, undefined, 128);
-  if (
-    !box ||
-    box.x === 0 ||
-    box.y === 0 ||
-    box.x + box.width === raw.width ||
-    box.y + box.height === raw.height
-  )
-    return;
+  if (!box) return;
+  const sides = touchedSides(image);
+  if (sides.length) return { sides };
   const scale = Math.min(frame.width / raw.width, frame.height / raw.height);
   return { png: encodePng(image), box, scale };
 }
 
-type Cutout = NonNullable<ReturnType<typeof cutout>>;
+type Cutout = Extract<ReturnType<typeof cutout>, { scale: number }>;
 interface Found {
   spec: AssetSpec;
   cut: Cutout;
@@ -319,6 +315,7 @@ export async function drawPieces(request: Request) {
       const calls = caller.records.slice(first);
       const width = Math.floor(sheet.width / columns),
         height = Math.floor(sheet.height / rows);
+      let retained: string | undefined;
       for (let i = 0; i < rows * columns; i++) {
         const id = ids[i];
         const spec = typeof id === "number" ? pieces[id - 1] : undefined;
@@ -329,11 +326,35 @@ export async function drawPieces(request: Request) {
           height,
         };
         const cut = cutout(crop(sheet, cell), frame, style);
-        if (!spec || !cut) {
+        if (!spec || !cut || cut.sides) {
+          if (cut?.sides && !retained) {
+            await mkdir(work.runDir, { recursive: true });
+            const extension = /^image\/([a-z0-9]+)/i.exec(sent.image.mediaType)?.[1] ?? "bin";
+            retained = join(work.runDir, `${sheetId}.${extension}`);
+            await writeFile(retained, sent.image.bytes);
+            const provenance = provenanceOf(
+              { kind: "generate-pieces" },
+              calls,
+              sent.prompt,
+              {
+                sheet: sheetId,
+                sha256: reference.sha256,
+                mediaType: sent.image.mediaType,
+                columns,
+                rows,
+              },
+              bible.value,
+              profile.value,
+              calls.some((c) => c.seed !== undefined) ? seed : undefined,
+              bible.dir,
+            );
+            await writeFile(retained + ".json", JSON.stringify(provenance, null, 2) + "\n");
+          }
           if (id !== null || cut)
             unrecognised.push({
               sheet: sheetId,
               cell: i + 1,
+              ...(cut?.sides && { sides: cut.sides, path: retained }),
               expected: wanted[i]?.assetId,
               observed: spec?.assetId ?? id ?? null,
             });
