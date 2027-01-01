@@ -1309,8 +1309,8 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [LOOKDEV_OPERATION]: "edit",
   [TURNAROUND_OPERATION]: "edit",
   fix: "edit",
-  compare: "vision",
   vision: "vision",
+  compare: "vision",
   [LOOKDEV_LOCATE_OPERATION]: "vision",
   [LOOKDEV_GROOM_OPERATION]: "vision",
   [LOOKDEV_MARKINGS_OPERATION]: "vision",
@@ -1637,6 +1637,16 @@ export function resolveRoute(
     fallback = defaultOf(override.provider);
     // A model the adapter knows beyond its default carries its own terms, grant and estimate.
     const p = providers.find((q) => q.id === override.provider);
+    // Existing init settings select the provider's priced vision pair for the whole role.
+    // Keep its own terms and estimate when compare has a different default.
+    const vision = p?.adapter.defaultRoutes?.["vision"];
+    if (
+      operation === "compare" &&
+      field === "roles.vision" &&
+      fallback?.model !== override.model &&
+      vision?.model === override.model
+    )
+      fallback = { ...structuredClone(vision), provider: override.provider };
     const known =
       fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
     if (p !== undefined && known !== undefined) {

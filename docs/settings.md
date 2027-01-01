@@ -194,6 +194,8 @@ The models are in [models.md](models.md#default-routes).
 
 Two or more configured providers with a default for one operation, and neither field set: reading that route exits 2 `settings_invalid`, naming the providers and field. `init --providers` returns the entries (`suggestedRoles`, `suggestedRoutes`): Anthropic before the gateway needs `roles.vision`, `roles.decisions` and `roles.planning`; the gateway beside Tripo, nothing. A route whose provider lacks the role's capability exits 2 `route_unavailable` before any reservation.
 
+When `roles.vision` selects the provider’s default vision model, `compare` uses that model and its vision price unless you set `routes.compare`. Where the comparison default differs, `init` suggests that separate route to keep the comparison on Opus.
+
 **Kind operations.** A kind declares its operations with their roles ([extensions.md](extensions.md#operations-and-roles)). A pack's operation, such as `"pixel:still": "image"`, routes by `routes["pixel:still"]`, else its role. Else it takes the default of its role's core operation: `still` for `image`, `identity` for `decisions`, `compiler` for `planning`. A `routes` entry for an operation a loaded pack does not declare exits 2 `settings_invalid`.
 
 ### A route entry
