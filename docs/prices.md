@@ -33,6 +33,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `ui-asset`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `map-flicker`        | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `clip-map`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
+| `puppet-clean`       | `vercel-ai-gateway` | `google/gemini-decision-2`           | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-12-31 |
 | `puppet-pins-a`      | `vercel-ai-gateway` | `google/gemini-3.8-flash`            | call            | 0.04     |         |           |            | 0.04        |               |          | 2026-12-30 |
 | `puppet-pins-b`      | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-cast`      | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
@@ -70,6 +71,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `ui-asset`           | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `map-flicker`        | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `clip-map`           | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
+| `puppet-clean`       | `openrouter`        | `google/gemini-decision-2`           | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-12-31 |
 | `puppet-pins-a`      | `openrouter`        | `google/gemini-3.8-flash`            | call            | 0.04     |         |           |            | 0.04        |               |          | 2026-12-30 |
 | `puppet-pins-b`      | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-cast`      | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
@@ -97,6 +99,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `lookdev-locate`     | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `lookdev-groom`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `lookdev-markings`   | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `puppet-clean`       | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
 | `puppet-pins-a`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `puppet-pins-b`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `identity-cast`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
@@ -142,6 +145,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `ui-asset`           | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `map-flicker`        | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `clip-map`           | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
+| `puppet-clean`       | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `puppet-pins-a`      | `anthropic`         | `claude-sonnet-5-5`                  | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-11-14 |
 | `puppet-pins-b`      | `anthropic`         | `claude-sonnet-5-5`                  | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-11-14 |
 | `identity-cast`      | `anthropic`         | `claude-sonnet-5-5`                  | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-11-14 |
@@ -176,6 +180,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `ui-asset`           | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `map-flicker`        | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `clip-map`           | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
+| `puppet-clean`       | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `puppet-pins-a`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `puppet-pins-b`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `identity-cast`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |

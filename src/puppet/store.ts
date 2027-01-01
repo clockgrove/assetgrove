@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { digestOf, type KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
@@ -15,23 +15,29 @@ import { callsSha256 } from "../library/canonical.ts";
 import { requireLicensable } from "../license.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
-import { names } from "./stage.ts";
-import { faultLabels, warningLabel } from "./labels.ts";
-import { checks } from "./measure.ts";
+import type { Inspect } from "./stage.ts";
+import { names, type Lifted } from "./cut.ts";
+import { faultLabels } from "./labels.ts";
+import { checks, measure } from "./measure.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, type Parts, type Rig } from "./runtime.ts";
 
 interface Puppet {
+  left: boolean;
+  bodyMark: boolean;
   rig: Rig;
   warnings: string[];
-  sideLegFraction: number;
+  repaint: Inspect[];
+  round: number;
+  family: string;
+  paintHashes: Record<string, string>;
   profile: TargetProfile;
   profilePath: string;
   provenance: Provenance & {
     subject: string;
     version: string;
     side: string;
-    sheetSha256: string;
+    editHashes: Record<string, string>;
     answers: unknown[];
   };
   held: boolean;
@@ -41,13 +47,9 @@ export const PUPPET_FILE = "puppet.json";
 export const isPuppetRun = (dir: string) => existsSync(join(dir, PUPPET_FILE));
 
 function inspect(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster) {
-  const { rig, sideLegFraction } = state;
-  // Older runs stored only the joint key and distance.
-  const warnings = state.warnings.map((line) => {
-    const old = /^(\S+) (\d+\.\d{2}) px$/.exec(line);
-    return old ? warningLabel(old[1]!, Number(old[2])) : line;
-  });
-  const faults = checks(rig, parts, side, sideLegFraction);
+  const { rig, warnings } = state;
+  const faults = checks(rig, parts, side);
+  for (const part of state.repaint) faults.push({ name: "repaint", part, value: 1 });
   const labels = faultLabels(rig, faults);
   const picture = review(rig, parts, side, [...labels, ...warnings]);
   return {
@@ -66,6 +68,9 @@ function inspect(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster)
 async function save(dir: string, state: Puppet, parts: Parts<Raster>, side: Raster) {
   const { picture, result } = inspect(dir, state, parts, side);
   await Promise.all([
+    ...names(state.held, state.rig.quadruped).map((key) =>
+      writeAtomic(join(dir, key + ".png"), encodePng(parts[key]!)),
+    ),
     writeAtomic(result.review, picture),
     writeAtomic(result.animation, animation(state.rig, parts)),
   ]);
@@ -76,30 +81,74 @@ async function save(dir: string, state: Puppet, parts: Parts<Raster>, side: Rast
   return { ...result, previews: [puppetPreview(dir)] };
 }
 
+const paints = ["head", "arm", "thigh", "tail", "body", "held", "open"] as const;
+
+// Only consider finished earlier rounds of this exact request. Keep the unmodified
+// lifts so another colour pass or a new joint reading never compounds a correction.
+export async function reusePaint(root: string, family: string, round: number) {
+  if (round <= 1 || !existsSync(root)) return;
+  let previous: { state: Puppet; dir: string } | undefined;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^r-[0-9a-f]{16}$/.test(entry.name)) continue;
+    const dir = join(root, entry.name);
+    if (!isPuppetRun(dir)) continue;
+    const state = await readPuppet(dir);
+    if (
+      state.family === family &&
+      state.round < round &&
+      (!previous || state.round > previous.state.round)
+    )
+      previous = { state, dir };
+  }
+  if (!previous?.state.repaint.length) return;
+  return previous;
+}
+export async function readPaint({ state, dir }: { state: Puppet; dir: string }) {
+  const raw: Partial<Lifted> = {};
+  await Promise.all(
+    paints.map(async (key) => {
+      if (!state.paintHashes[key]) return;
+      const bytes = await readFile(join(dir, "lift-" + key + ".png"));
+      if (sha256(bytes) !== state.paintHashes[key])
+        throw new InputError("Changed puppet lift: " + key);
+      raw[key] = decodePng(bytes);
+    }),
+  );
+
+  if (
+    !raw.head ||
+    !raw.arm ||
+    !raw.thigh ||
+    !raw.body ||
+    !raw.open ||
+    (state.held && !raw.held) ||
+    (state.rig.quadruped && !raw.tail)
+  )
+    throw new InputError("Incomplete saved puppet paint");
+  return raw as Lifted;
+}
 export async function stagePuppet(
   dir: string,
-  rig: Rig,
+  state: Omit<Puppet, "paintHashes" | "held">,
+  raw: Lifted,
+  lifted: Lifted,
   parts: Parts<Raster>,
   side: Raster,
-  sideLegFraction: number,
-  warnings: string[],
-  profile: TargetProfile,
-  profilePath: string,
-  provenance: Puppet["provenance"],
 ) {
-  const held = !!parts.held;
+  const paintHashes: Record<string, string> = {};
   await Promise.all([
     writeAtomic(join(dir, "side.png"), encodePng(side)),
-    ...names(held, rig.quadruped).map((key) =>
-      writeAtomic(join(dir, key + ".png"), encodePng(parts[key]!)),
+    ...paints.map(async (key) => {
+      if (!raw[key]) return;
+      const bytes = encodePng(raw[key]);
+      paintHashes[key] = sha256(bytes);
+      await writeAtomic(join(dir, "lift-" + key + ".png"), bytes);
+    }),
+    ...(["arm", "thigh"] as const).map((key) =>
+      writeAtomic(join(dir, "whole-" + key + ".png"), encodePng(lifted[key])),
     ),
   ]);
-  return save(
-    dir,
-    { rig, warnings, sideLegFraction, held, profile, profilePath, provenance },
-    parts,
-    side,
-  );
+  return save(dir, { ...state, held: !!parts.held, paintHashes }, parts, side);
 }
 
 export async function readPuppet(dir: string) {
@@ -125,18 +174,14 @@ export async function editPuppet(dir: string, change: (rig: Rig, parts: Parts<Ra
   try {
     const { state, parts, side } = await load(dir);
     const { rig } = state;
-    if (!rig.quadruped && !rig.walk) {
-      // Older runs used the readers' far shoulder. Align before applying the
-      // edit so an explicit correction still wins.
-      rig.joints.farShoulder = { ...rig.joints.shoulder };
-      state.warnings = state.warnings.filter(
-        (line) =>
-          !line.startsWith("farShoulder ") &&
-          !line.startsWith("Warning - readers place the far shoulder joint "),
-      );
-    }
     change(rig, parts);
-    return await save(dir, state, parts, side);
+    const [arm, thigh] = await Promise.all(
+      ["arm", "thigh"].map(async (key) =>
+        decodePng(await readFile(join(dir, "whole-" + key + ".png"))),
+      ),
+    );
+    const next = measure({ ...parts, arm: arm!, thigh: thigh! }, rig.joints);
+    return await save(dir, { ...state, rig: next.rig }, next.parts, side);
   } finally {
     lock.release();
   }

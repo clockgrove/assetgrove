@@ -1,5 +1,5 @@
 import { drawText, textWidth } from "../image/digits.ts";
-import { createRaster, encodePng } from "../image/raster.ts";
+import { createRaster, encodePng, opaqueBox } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { browserSource, paint } from "./runtime.ts";
 import type { Layer, Parts, Rig } from "./runtime.ts";
@@ -15,30 +15,24 @@ interface Pose {
   holding?: boolean;
 }
 
+// Full-frame transparent margins rotate with each limb. Frame the visible
+// paint so those empty corners do not shrink the review or the animation.
+const extents = new WeakMap<Raster, NonNullable<ReturnType<typeof opaqueBox>>>();
 function bounds(image: Raster, { x, y, scale, angle }: Layer) {
   const c = Math.cos(angle) * scale,
     s = Math.sin(angle) * scale;
+  const box = extents.get(image) ?? opaqueBox(image) ?? { x: 0, y: 0, width: 0, height: 0 };
+  extents.set(image, box);
+  const left = x + c * box.x - s * box.y,
+    top = y + s * box.x + c * box.y;
   return {
-    left: x + Math.min(0, c * image.width) + Math.min(0, -s * image.height),
-    right: x + Math.max(0, c * image.width) + Math.max(0, -s * image.height),
-    top: y + Math.min(0, s * image.width) + Math.min(0, c * image.height),
-    bottom: y + Math.max(0, s * image.width) + Math.max(0, c * image.height),
+    left: left + Math.min(0, c * box.width) + Math.min(0, -s * box.height),
+    right: left + Math.max(0, c * box.width) + Math.max(0, -s * box.height),
+    top: top + Math.min(0, s * box.width) + Math.min(0, c * box.height),
+    bottom: top + Math.max(0, s * box.width) + Math.max(0, c * box.height),
   };
 }
 
-// Match the player's even-odd clip at the sample centre in image space.
-function inPolygon(points: { x: number; y: number }[], x: number, y: number) {
-  let inside = false;
-  let a = points[points.length - 1]!;
-  for (const b of points) {
-    if (a.y > y !== b.y > y && x < a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
-    a = b;
-  }
-  return inside;
-}
-
-// Sample into the fixed preview cell so even a long custom limb cannot
-// allocate a canvas the size of the puppet in world coordinates.
 function render(out: Raster, image: Raster, layer: Layer) {
   const { x, y, scale, angle, far } = layer;
   const c = Math.cos(angle) / scale,
@@ -51,11 +45,6 @@ function render(out: Raster, image: Raster, layer: Layer) {
       const u = Math.floor(dx * c + dy * s),
         v = Math.floor(dy * c - dx * s);
       if (u < 0 || u >= image.width || v < 0 || v >= image.height) continue;
-      if (
-        layer.clip &&
-        inPolygon(layer.clip.polygon, dx * c + dy * s, dy * c - dx * s) !== layer.clip.inside
-      )
-        continue;
       const from = (v * image.width + u) * 4,
         to = (row * out.width + col) * 4;
       const alpha = (image.data[from + 3] as number) / 255;
@@ -96,15 +85,12 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
   const boxes = frames.flatMap((frame) =>
     frame.layers.map(({ image, layer }) => bounds(image, layer)),
   );
+  boxes.push(bounds(side, { part: "body", x: 0, y: 0, angle: 0, scale: 1, far: false }));
   const left = Math.min(...boxes.map((b) => b.left)),
     right = Math.max(...boxes.map((b) => b.right));
   const top = Math.min(...boxes.map((b) => b.top)),
     bottom = Math.max(...boxes.map((b) => b.bottom));
   const scale = Math.min((width - pad * 2) / (right - left), (height - pad * 4) / (bottom - top));
-  const sideScale = Math.min(
-    (width - 2 * pad) / side.width,
-    ((bottom - top) * scale) / side.height,
-  );
   const baseline = height - pad;
   function title(name: string, x: number, y: number) {
     drawText(
@@ -120,10 +106,10 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
   render(out, side, {
     part: "body",
     angle: 0,
-    scale: sideScale,
+    scale,
     far: false,
-    x: (width - side.width * sideScale) / 2,
-    y: baseline - side.height * sideScale,
+    x: width / 2 - ((left + right) * scale) / 2,
+    y: baseline - bottom * scale,
   });
   frames.forEach(({ name, layers }, i) => {
     const col = ((i + 1) % 4) * width,

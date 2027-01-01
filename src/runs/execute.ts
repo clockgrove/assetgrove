@@ -245,7 +245,7 @@ export function spendShown(
     `For ${body.command}`,
     ...body.jobs.map(
       (j) =>
-        `${j.count} ${j.operation} call${j.count === 1 ? "" : "s"}, about ${dollars(j.estimatedCostUsd)} each`,
+        `${j.count} ${j.operation}${j.purpose ? " " + j.purpose : ""} call${j.count === 1 ? "" : "s"}, about ${dollars(j.estimatedCostUsd)} each`,
     ),
     `Cap ${dollars(body.capUsd)} for this run`,
     ...(candidates !== undefined ? [`${candidates} candidate${candidates === 1 ? "" : "s"}`] : []),
@@ -278,7 +278,7 @@ export function spendShown(
       ...limits,
       ...body.jobs.map(
         (j) =>
-          `${j.operation}: ${j.count} call${j.count === 1 ? "" : "s"} to ${j.model}${j.provider ? ` (${j.provider})` : ""}, $${j.estimatedCostUsd.toFixed(4)} each`,
+          `${j.operation}${j.purpose ? " " + j.purpose : ""}: ${j.count} call${j.count === 1 ? "" : "s"} to ${j.model}${j.provider ? ` (${j.provider})` : ""}, $${j.estimatedCostUsd.toFixed(4)} each`,
       ),
       ...(candidates !== undefined ? [`candidates: ${candidates}`] : []),
     ],

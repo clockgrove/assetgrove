@@ -2,8 +2,7 @@ import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { faultLabels } from "../puppet/labels.ts";
 import { editPuppet } from "../puppet/store.ts";
-import { soleProfile } from "../puppet/measure.ts";
-import { fitWalk, animalStride, type Limb, type Rig } from "../puppet/runtime.ts";
+import { type Rig } from "../puppet/runtime.ts";
 import { defineCommand } from "./types.ts";
 
 interface Edit {
@@ -11,45 +10,38 @@ interface Edit {
   joint?: keyof Rig["joints"];
   x?: number;
   y?: number;
-  limb?: Limb;
-  length?: number;
 }
 
 export const puppetEditCommand = defineCommand<Edit>({
   name: "puppet-edit",
   tool: "puppet_edit",
-  summary: "move a puppet joint or set a limb length, then check and redraw for free",
+  summary: "move a puppet joint, then check and redraw for free",
   details:
-    "Set --joint with --x and --y in body pixels (head and tailPin in their own images), or --limb with --length in pixels. Replaces the run's review.",
+    "Set --joint with --x and --y in the approved frame, in pixels. Replaces the run's review.",
   input: {
     type: "object",
     properties: {
       run: { type: "string", description: "puppet run directory" },
       joint: {
         type: "string",
-        description: "neck, head, shoulder, farShoulder, hip, farHip, tail or tailPin",
+        description: "neck, shoulder, elbow, hand, hip, knee, foot, farShoulder, farHip or tail",
       },
       x: { type: "number", description: "joint x from left" },
       y: { type: "number", description: "joint y from top" },
-      limb: { type: "string", description: "arm, forearm, thigh or shin" },
-      length: { type: "number", description: "distance between pins" },
     },
-    required: ["run"],
+    required: ["run", "joint", "x", "y"],
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "runs" },
-  async run({ run, joint, x, y, limb, length }) {
+  async run({ run, joint, x, y }) {
     const fields = await editPuppet(resolve(run), (rig, parts) => {
       if (
         joint !== undefined &&
         Object.hasOwn(rig.joints, joint) &&
-        limb === undefined &&
-        length === undefined &&
         x !== undefined &&
         y !== undefined
       ) {
-        const image =
-          joint === "head" ? parts.head : joint === "tailPin" ? parts.tail! : parts.body;
+        const image = parts.body;
         if (!(Math.abs(x) <= 2 * image.width && Math.abs(y) <= 2 * image.height))
           throw new InputError("Place the pin within twice the part dimensions");
         const { shoulder, farShoulder } = rig.joints;
@@ -61,24 +53,7 @@ export const puppetEditCommand = defineCommand<Edit>({
         )
           rig.joints.farShoulder = { x, y };
         rig.joints[joint] = { x, y };
-      } else if (
-        limb !== undefined &&
-        Object.hasOwn(rig.lengths, limb) &&
-        joint === undefined &&
-        x === undefined &&
-        y === undefined &&
-        length !== undefined &&
-        length > 0 &&
-        length <= 2 * parts[limb].height
-      ) {
-        rig.lengths[limb] = length;
-        if (rig.quadruped) rig.stride = animalStride(rig.lengths);
-      } else
-        throw new InputError(
-          "Set a known --joint with --x and --y or a known --limb with positive --length up to twice its height",
-        );
-      if (!rig.quadruped && (!rig.walk || limb === "thigh" || limb === "shin"))
-        fitWalk(rig, rig.walk?.sole ?? soleProfile(parts.shin));
+      } else throw new InputError("Set a known --joint with --x and --y");
     });
     return {
       exitCode: 0,

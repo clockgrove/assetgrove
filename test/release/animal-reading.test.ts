@@ -9,23 +9,12 @@ import { readPins, validPins } from "../../src/puppet/stage.ts";
 import type { Routes } from "../../src/routes.ts";
 import animal from "../fixtures/animal-script.ts";
 
-test("both animal segment layouts replay and scale to the same pivots", () => {
+test("animal readers use a common frame for every pivot", () => {
   const { text } = animal.vision({ model: "reader" });
-  const { pins, ...reading } = JSON.parse(text);
-  const flat = JSON.stringify({ ...reading, ...pins });
-  const image = createRaster(40, 80);
-  const parts = {
-    head: image,
-    open: image,
-    body: image,
-    tail: image,
-    arm: image,
-    forearm: image,
-    thigh: image,
-    shin: image,
-  };
-  assert.ok(validPins(flat, true));
-  assert.deepEqual(readPins(flat, parts), readPins(text, parts));
+  assert.ok(validPins(text, true));
+  const { joints } = readPins(text, createRaster(1536, 1024), true);
+  assert.deepEqual(joints.knee, { x: 465, y: 730 });
+  assert.deepEqual(joints.tail, { x: 500, y: 390 });
 });
 
 test("a length stop is reported before interpreting incomplete JSON", async () => {

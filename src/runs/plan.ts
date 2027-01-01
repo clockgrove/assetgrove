@@ -35,6 +35,7 @@ import { runDirOf } from "./dir.ts";
 
 /** One kind of call a request makes: `count` calls on a route, each estimated at `estimatedCostUsd`. */
 export interface PlanJob {
+  purpose?: string;
   useLimits?: Route["useLimits"];
   operation: string;
   /** The settings id of the provider that serves the route; empty when the route names none. */
@@ -253,6 +254,7 @@ export function mergeJobs(jobs: readonly PlanJob[]): PlanJob[] {
     const same = merged.find(
       (m) =>
         m.operation === job.operation &&
+        m.purpose === job.purpose &&
         m.provider === job.provider &&
         m.model === job.model &&
         m.estimatedCostUsd === job.estimatedCostUsd &&

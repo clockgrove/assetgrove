@@ -86,6 +86,7 @@ export interface GeneratedCandidate {
 
 /** One model call a candidate makes, as forecast from the routes. */
 export interface PlannedCall {
+  purpose?: string;
   operation: string;
   model: string;
   estimatedCostUsd: number;

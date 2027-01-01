@@ -894,6 +894,7 @@ export class Caller {
     references: LoadedReference[],
     seed?: number,
     options: {
+      reserveAtLeastUsd?: number;
       mask?: LoadedReference;
       parameters?: CallParameters;
       /**
@@ -1072,7 +1073,9 @@ export class Caller {
       output?.keyed,
       undefined,
       styleSent,
-      forecastUsd,
+      options.reserveAtLeastUsd === undefined
+        ? forecastUsd
+        : Math.max(options.reserveAtLeastUsd, forecastUsd ?? route.estimatedCostUsd),
       parts !== undefined ? "labelled" : "flat",
       (r) => {
         const made = r.images[0];
