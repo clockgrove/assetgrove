@@ -160,6 +160,8 @@ export function readCallRoute(call: unknown) {
 
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
+  /** Smaller vision responses on the same route (planning, labels and sparse corrections). */
+  shortReadingUsd?: number;
   /** A stock generation route can choose another model for smaller meshes. */
   smallMesh?: { maxTriangles: number; model: string };
   /** The estimate buys one clip, even if a request batches several. */
@@ -1012,7 +1014,8 @@ export const defaultRoutes: Routes = {
   },
   "puppet-joints": {
     model: "anthropic/claude-opus-5.6",
-    estimatedCostUsd: 0.2,
+    estimatedCostUsd: 0.25,
+    shortReadingUsd: 0.06,
     outputGrant: anthropicGrant,
     providerTerms: anthropicTerms.replace(" (as", ", via Vercel AI Gateway (as"),
     providerTermsAsOf: anthropicTermsAsOf,
@@ -1688,6 +1691,7 @@ export function resolveRoute(
         }),
         ...routeOptionsOf(override),
       };
+      if (override.estimatedCostUsd !== undefined) delete route.shortReadingUsd;
     } else {
       missingEstimate = override.estimatedCostUsd === undefined ? field : undefined;
       route = {

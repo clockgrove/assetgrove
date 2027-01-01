@@ -58,20 +58,9 @@ function render(out: Raster, image: Raster, layer: Layer) {
   }
 }
 
-function wrapLabel(label: string) {
-  const lines: string[] = [];
-  let line = "";
-  for (const char of label) {
-    if (textWidth(line + char, 2) > 4 * width - 2 * pad) {
-      const space = line.lastIndexOf(" ");
-      const end = space > 0 && char !== " " ? space : line.length;
-      lines.push(line.slice(0, end));
-      line = line.slice(end).trimStart();
-    }
-    if (line || char !== " ") line += char;
-  }
-  lines.push(line);
-  return lines;
+function shortLabel(label: string) {
+  const text = label.trim().replace(/\s+/g, " ");
+  return text.length > 80 ? text.slice(0, 77).trimEnd() + "..." : text;
 }
 
 function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: number) {
@@ -104,7 +93,9 @@ export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: str
       })),
     ),
   ];
-  const lines = [...(cycles.includes("walk") ? [] : ["No walk"]), ...labels].flatMap(wrapLabel);
+  const lines = [...(cycles.includes("walk") ? [] : ["No walk"]), ...labels]
+    .slice(0, 3)
+    .map(shortLabel);
   const footer = height * (cycles.length + 1);
   const out = createRaster(4 * width, footer + lines.length * 22 + pad);
   for (let i = 0; i < out.data.length; i += 4) out.data.set([241, 242, 240, 255], i);

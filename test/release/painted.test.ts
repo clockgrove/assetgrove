@@ -3,6 +3,7 @@ import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { Routes } from "../../src/routes.ts";
 import script, { specs } from "../fixtures/painted-script.ts";
+import { review } from "../../src/puppet/review.ts";
 import { shapes, combine } from "../../src/puppet/cut.ts";
 import { createRaster, decodePng, encodePng } from "../../src/image/raster.ts";
 import { drawing } from "../fixtures/painted-script.ts";
@@ -79,6 +80,12 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "correction 2",
     ],
   );
+  assert.deepEqual(
+    result.plan.perCall
+      .filter((c: { operation: string }) => c.operation === "puppet-joints")
+      .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
+    [0.06, 0.06, 0.06, 0.25, 0.06, 0.06],
+  );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
   const response = await client
@@ -88,12 +95,18 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   assert.ok(stage?.rig, JSON.stringify(response).slice(0, 800));
   assert.equal(stage.rig.parts[0].rest, 20, JSON.stringify(response).slice(0, 600));
   assert.equal(stage.warnings.length, 3);
+  assert.equal(stage.rig.parts[0].size, 0.9);
+  assert.equal(stage.rig.cycles.wave.moments[0].angles.bud, 10);
+  assert.equal(stage.rig.cycles.walk.moments[0].angles.bud, 30);
   assert.deepEqual(Object.keys(stage.rig.cycles), ["walk", "wave"]);
   const dir = join(stage.runDir, "parts");
   const closed = decodePng(await readFile(join(dir, "shut.png")));
   assert.deepEqual([closed.width, closed.height], [15, 34]);
   assert.equal(stage.previews[0].path, stage.review);
   const before = await readFile(stage.review);
+  const wide = decodePng(await readFile(join(dir, "wide.png")));
+  const side = decodePng(await readFile(join(stage.runDir, "side.png")));
+  assert.deepEqual(before, review(stage.rig, { shut: closed, wide }, side, ["Check tilt", "look"]));
   const firstWalk = await readFile(stage.animation);
   const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
@@ -307,7 +320,7 @@ test("invalid joints use the correction allowance and retain the last valid rig"
         if (++joints === 1) return { ...result, text: "{" };
         if (joints === 3) {
           const data = JSON.parse(result.text);
-          data.cycles.find((cycle: { name: string }) => cycle.name === "walk").value.travels = true;
+          data.change.cycles.walk = { travels: true };
           return { ...result, text: JSON.stringify(data) };
         }
       }
@@ -451,4 +464,24 @@ test("painted components need one half-opaque pixel and keep their faint edges",
     Array.from(result.data.filter((_, i) => i % 4 === 3)),
     [128, 0, 0, 0, 0, 0, 127, 255, 7],
   );
+});
+
+test("a clean assembly stops after one correction reading", async (t) => {
+  const { run, command } = await setup();
+  const read = ScriptedProvider.prototype.analyzeImages;
+  let reviews = 0;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      const result = await read.call(this, request);
+      if (request.images.length !== 3) return result;
+      reviews++;
+      return { ...result, text: JSON.stringify({ faults: [], change: {} }) };
+    },
+  );
+  const stage = await run(...command);
+  assert.equal(reviews, 1);
+  assert.equal(stage.rig.parts[0].rest, 0);
+  assert.deepEqual(stage.warnings, ["look"]);
 });

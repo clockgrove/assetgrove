@@ -37,8 +37,29 @@ export default {
   vision({ images, prompt, model, responseSchema, json }: VisionRequest) {
     assert.equal(model, "anthropic/claude-opus-5.6");
     assert.equal(json, true);
-    const field = images.length === 1 ? "parts" : prompt.includes("labels") ? "labels" : "cycles";
+    const field =
+      images.length === 3
+        ? "change"
+        : images.length === 1
+          ? "parts"
+          : prompt.includes("labels")
+            ? "labels"
+            : "cycles";
     assert.ok((responseSchema?.["required"] as string[])?.includes(field));
+    if (images.length === 3) {
+      assert.deepEqual(responseSchema?.["required"], ["faults", "change"]);
+      assert.ok(responseSchema?.["properties"]);
+      const rest = prompt.includes('"rest":15') ? 20 : 15;
+      return {
+        text: JSON.stringify({
+          faults: ["Check tilt"],
+          change: {
+            parts: { bud: { rest, size: 0.9 } },
+            cycles: { wave: { moments: { "0": { angles: { bud: 10 } } } } },
+          },
+        }),
+      };
+    }
     checkRequiredKeys(responseSchema);
     const reply = (data: unknown) => ({ text: JSON.stringify(data) });
     if (images.length === 1)
@@ -64,7 +85,7 @@ export default {
         faults: [],
         warnings: ["look"],
       });
-    const rest = images.length === 2 ? 0 : prompt.includes('"rest":15') ? 20 : 15;
+
     const still = {
       travels: false,
       moments: [{ angles: [{ name: "bud", value: 30 }], contact: null, height: 20 }],
@@ -77,7 +98,7 @@ export default {
           parent: null,
           pin: [0.5, 0.5],
           attach: [0, 0],
-          rest,
+          rest: 0,
           size: null,
           offsets: null,
           far: false,
@@ -86,7 +107,6 @@ export default {
       ],
       cycles: ["walk", "wave"].map((name) => ({ name, value: still })),
       warnings: [],
-      changes: [String(rest)],
     });
   },
 };

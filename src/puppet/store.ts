@@ -25,6 +25,7 @@ import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
 interface Puppet {
   rig: Rig;
   warnings: string[];
+  reviewNotes?: string[];
   profile: TargetProfile;
   profilePath: string;
   provenance: Provenance & {
@@ -41,7 +42,13 @@ type State = Omit<Puppet, "rig"> & { images: string[]; digest: string };
 export const PUPPET_FILE = "puppet.json";
 export const isPuppetRun = (dir: string) => existsSync(join(dir, PUPPET_FILE));
 
-function inspect(dir: string, rig: Rig, parts: Parts<Raster>, side: Raster, warnings: string[]) {
+function inspect(
+  dir: string,
+  rig: Rig,
+  parts: Parts<Raster>,
+  side: Raster,
+  { warnings, reviewNotes = warnings }: Pick<Puppet, "warnings" | "reviewNotes">,
+) {
   try {
     validate(rig, parts);
   } catch (error) {
@@ -49,7 +56,7 @@ function inspect(dir: string, rig: Rig, parts: Parts<Raster>, side: Raster, warn
   }
   if (Object.keys(parts).some((id) => !Object.hasOwn(rig.images, id)))
     throw new InputError("Expected the staged picture IDs in the rig");
-  const picture = review(rig, parts, side, warnings);
+  const picture = review(rig, parts, side, reviewNotes);
   const page = animation(rig, parts);
   return {
     picture,
@@ -76,7 +83,7 @@ export async function stagePuppet(
   parts: Parts<Raster>,
   side: Raster,
 ) {
-  const { picture, page, digest, result } = inspect(dir, rig, parts, side, state.warnings);
+  const { picture, page, digest, result } = inspect(dir, rig, parts, side, state);
   const images = Object.keys(parts);
   const folder = join(dir, "parts");
   await mkdir(folder, { recursive: true });
@@ -131,7 +138,7 @@ export async function editPuppet(dir: string, change: Rig | ((rig: Rig) => void)
 
 async function checked(run: string) {
   const { state, rig, side, parts, bytes } = await load(run);
-  const { result, digest, picture, page } = inspect(run, rig, parts, side, state.warnings);
+  const { result, digest, picture, page } = inspect(run, rig, parts, side, state);
   const [preview, html] = await Promise.all([
     readFile(result.review).catch(() => undefined),
     readFile(result.animation, "utf8").catch(() => undefined),

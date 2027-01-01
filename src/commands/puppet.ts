@@ -85,10 +85,17 @@ async function prepare(args: Args, ctx: RunContext) {
   const input = await project(args);
   const route = providers.routes["puppet-paint"]!;
   const editCost = imageCallEstimateUsd(route, 1);
-  const read = (purpose: string) => ({
-    ...jobOf("puppet-joints", providers.routes["puppet-joints"]!),
-    purpose,
-  });
+  const read = (purpose: string) => {
+    const joints = providers.routes["puppet-joints"]!;
+    return {
+      ...jobOf("puppet-joints", joints),
+      estimatedCostUsd:
+        purpose === "joints"
+          ? joints.estimatedCostUsd
+          : (joints.shortReadingUsd ?? joints.estimatedCostUsd),
+      purpose,
+    };
+  };
   const jobs = [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -233,7 +240,7 @@ export const puppetCommand = defineCommand<Args>({
     });
     const answers: unknown[] = [];
     const prompts: string[] = [];
-    const { rig, warnings, raster } = await collectCalls(calls, async () => {
+    const { rig, warnings, reviewNotes, raster } = await collectCalls(calls, async () => {
       let left = leftView;
       if (jobs.length) {
         const {
@@ -253,7 +260,7 @@ export const puppetCommand = defineCommand<Args>({
         input,
         raster,
         runDir,
-        async (prompt, images, schema, replayRejected) => {
+        async (prompt, images, schema, kind, replayRejected) => {
           function read(text: string) {
             try {
               const data: unknown = JSON.parse(
@@ -272,6 +279,8 @@ export const puppetCommand = defineCommand<Args>({
             images,
             {
               responseSchema: z.toJSONSchema(schema, { io: "input" }),
+              shortReading: kind !== "joints",
+              sparseResponse: kind === "correction",
               requireComplete: true,
               replayRejected,
               accept(text) {
@@ -344,7 +353,14 @@ export const puppetCommand = defineCommand<Args>({
     };
     const staged = await stagePuppet(
       runDir,
-      { rig, warnings, profile: profile.value, profilePath: resolve(args.profile), provenance },
+      {
+        rig,
+        warnings,
+        reviewNotes,
+        profile: profile.value,
+        profilePath: resolve(args.profile),
+        provenance,
+      },
       input.parts,
       raster,
     );
