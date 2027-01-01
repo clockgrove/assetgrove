@@ -11,7 +11,13 @@ import type {
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
-import { decideStructured, jsonText, requestIdOf as requestId, userMessage } from "./structured.ts";
+import {
+  decideStructured,
+  visionOptions,
+  jsonText,
+  requestIdOf as requestId,
+  userMessage,
+} from "./structured.ts";
 
 type Client = ReturnType<typeof createOpenAICompatible>;
 
@@ -83,6 +89,7 @@ export class OpenAICompatibleProvider implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
+    const options = visionOptions(req, "openaiCompatible");
     const { client, ai } = await this.#sdk();
     const result = await this.#guard("vision", () =>
       ai.generateText({
@@ -92,8 +99,8 @@ export class OpenAICompatibleProvider implements GenerationProvider {
         // (docs/models.md), and one that refuses `json_object` would fail a call that worked.
         ...(req.responseSchema && { output: jsonText(ai.Output, req.responseSchema) }),
         messages: userMessage(req.prompt, req.images),
-        ...(req.providerOptions !== undefined && {
-          providerOptions: req.providerOptions as Record<string, never>,
+        ...(options !== undefined && {
+          providerOptions: options as Record<string, never>,
         }),
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
       }),

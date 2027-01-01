@@ -15,7 +15,13 @@ import type {
 } from "./provider.ts";
 import { decodeImage, createRaster, encodeModelPng, setPixel } from "../image/raster.ts";
 import { maskInside } from "../regions.ts";
-import { decideStructured, jsonText, requestIdOf, userMessage } from "./structured.ts";
+import {
+  decideStructured,
+  visionOptions,
+  jsonText,
+  requestIdOf,
+  userMessage,
+} from "./structured.ts";
 
 /** OpenAI's API, at the SDK's own path; settings may not change it. */
 export const OPENAI_BASE_URL = "https://api.openai.com/v1";
@@ -122,6 +128,7 @@ export class OpenAIProvider implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
+    const options = visionOptions(req, "openai");
     const model = (await this.#clientFor("vision"))(req.model);
     const { generateText, Output } = await import("ai");
     const result = await this.#guard("vision", () =>
@@ -130,8 +137,8 @@ export class OpenAIProvider implements GenerationProvider {
         ...(req.json && { output: jsonText(Output, req.responseSchema) }),
         messages: userMessage(req.prompt, req.images),
         maxRetries: 0,
-        ...(req.providerOptions !== undefined && {
-          providerOptions: req.providerOptions as Record<string, never>,
+        ...(options !== undefined && {
+          providerOptions: options as Record<string, never>,
         }),
         ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
       }),

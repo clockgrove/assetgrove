@@ -85,14 +85,13 @@ async function prepare(args: Args, ctx: RunContext) {
   const input = await project(args);
   const route = providers.routes["puppet-paint"]!;
   const editCost = imageCallEstimateUsd(route, 1);
-  const read = (purpose: string) => {
+  const read = (purpose: string, short = false) => {
     const joints = providers.routes["puppet-joints"]!;
     return {
       ...jobOf("puppet-joints", joints),
-      estimatedCostUsd:
-        purpose === "joints"
-          ? joints.estimatedCostUsd
-          : (joints.shortReadingUsd ?? joints.estimatedCostUsd),
+      estimatedCostUsd: short
+        ? (joints.shortReadingUsd ?? joints.estimatedCostUsd)
+        : joints.estimatedCostUsd,
       purpose,
     };
   };
@@ -100,13 +99,14 @@ async function prepare(args: Args, ctx: RunContext) {
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
       : []),
-    ...(!input.specs ? [read("parts")] : []),
+    ...(!input.specs ? [read("parts", true)] : []),
     ...(input.paint
       ? ["sheet", "repaint"].flatMap((purpose) => [
           { ...jobOf("puppet-paint", route), estimatedCostUsd: editCost, purpose },
-          read("label " + purpose),
+          read("label " + purpose, true),
         ])
       : []),
+    // Either correction slot can require another full placement if no rig survived.
     ...(input.joint ? [read("joints"), read("correction 1"), read("correction 2")] : []),
   ];
   const work = await buildWorkPlan(puppetCommand, args, {

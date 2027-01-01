@@ -8,6 +8,16 @@ import { z } from "zod";
 import { ProviderError } from "../errors.ts";
 import type { DecisionAnswer, DecisionRequest, DecisionResult, VisionRequest } from "./provider.ts";
 
+/** Keep the schema on sparse replies, but allow optional fields and name-keyed maps. */
+export function visionOptions(req: VisionRequest, namespace: "openai" | "openaiCompatible") {
+  const options = req.providerOptions;
+  if (!req.sparseResponse) return options;
+  return {
+    ...options,
+    [namespace]: { ...options?.[namespace], strictJsonSchema: false },
+  };
+}
+
 /** The provider's request ID when it reports one, else a local one marked as such. */
 export function requestIdOf(...candidates: unknown[]): {
   requestId: string;

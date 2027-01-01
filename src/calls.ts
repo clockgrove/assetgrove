@@ -1466,17 +1466,13 @@ export class Caller {
             maxOutputTokens: options.maxOutputTokens,
           });
     const maxOutputTokens = forecastUsd === undefined ? undefined : options?.maxOutputTokens;
-    // OpenAI strict mode requires every key and forbids maps. Still send
-    // the schema for sparse replies and validate them locally.
-    const providerOptions =
-      options?.sparseResponse && /^(openai\/|gpt-)/.test(route.model)
-        ? {
-            ...route.providerOptions,
-            openai: { ...route.providerOptions?.["openai"], strictJsonSchema: false },
-          }
-        : route.providerOptions;
-    const parameters = {
+    const providerOptions = route.providerOptions;
+    const response = {
+      ...(options?.sparseResponse && { sparseResponse: true as const }),
       ...(options?.responseSchema && { responseSchema: options.responseSchema }),
+    };
+    const parameters = {
+      ...response,
       ...(providerOptions !== undefined && { providerOptions }),
       ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       images: images.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
@@ -1495,7 +1491,7 @@ export class Caller {
           images: sent.map(bytesOf),
           providerOptions,
           json: options?.json || options?.responseSchema ? true : undefined,
-          ...(options?.responseSchema && { responseSchema: options.responseSchema }),
+          ...response,
           maxOutputTokens,
         }),
       (provider, request) => callMedia(provider, "vision", request),

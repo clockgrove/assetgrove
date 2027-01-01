@@ -1,3 +1,4 @@
+import { createProvider } from "../../src/providers/adapter.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -84,7 +85,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.06, 0.06, 0.06, 0.25, 0.06, 0.06],
+    [0.06, 0.06, 0.06, 0.25, 0.25, 0.25],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -484,4 +485,60 @@ test("a clean assembly stops after one correction reading", async (t) => {
   assert.equal(reviews, 1);
   assert.equal(stage.rig.parts[0].rest, 0);
   assert.deepEqual(stage.warnings, ["look"]);
+});
+
+test("the forecast cap covers a repaint and two rejected placements", async (t) => {
+  const { run, command } = await setup();
+  const { plan } = await run(...command, "--dry-run");
+  const read = ScriptedProvider.prototype.analyzeImages;
+  let labels = 0;
+  let placements = 0;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      if (request.images.length === 2) {
+        if (request.prompt.includes("labels")) {
+          if (++labels === 1)
+            return read.call(this, { ...request, prompt: "joined-fixture labels" });
+        } else if (++placements <= 2) return { requestId: "bad", text: "{" };
+      }
+      return read.call(this, request);
+    },
+  );
+  await run(...command, "--cap", String(plan.estimateUsd));
+  assert.deepEqual([labels, placements], [2, 3]);
+});
+
+test("compatible vision relaxes strict output only for sparse corrections", async (t) => {
+  const { run, command } = await setup();
+  const { provider } = createProvider(
+    "chat",
+    { adapter: "openai-compatible", baseURL: "http://127.0.0.1:8080/v1", free: true },
+    { env: {} },
+  );
+  const strict: boolean[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    const { response_format } = JSON.parse(String(init.body));
+    assert.equal(response_format.type, "json_schema");
+    strict.push(response_format.json_schema.strict);
+    return Response.json({
+      id: "chatcmpl-1",
+      created: 0,
+      model: "local",
+      choices: [{ index: 0, message: { role: "assistant", content: "{}" }, finish_reason: "stop" }],
+    });
+  });
+  const read = ScriptedProvider.prototype.analyzeImages;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "analyzeImages",
+    async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
+      if (request.images.length > 1 && !request.prompt.includes("labels"))
+        await provider.analyzeImages({ ...request, model: "local" });
+      return read.call(this, request);
+    },
+  );
+  await run(...command);
+  assert.deepEqual(strict, [true, false, false]);
 });
