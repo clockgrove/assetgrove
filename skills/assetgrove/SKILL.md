@@ -85,7 +85,7 @@ Read the one file for the request: it has the steps and the commands' options.
 | Setting up, or their first asset, with no `.assetgrove` folder | [first-run.md](references/first-run.md) |
 | A picture, icon or scene; a character's reference views from photos; a change to one picked | [images.md](references/images.md) |
 | A character that moves: which way to animate it | [animation.md](references/animation.md#which-way-to-animate) |
-| A side-view person who walks, speaks or carries things, or a four-legged animal that walks or runs | [A walking puppet](references/animation.md#a-walking-puppet) |
+| A jointed side-view figure with game-controlled movement and expressions | [A walking puppet](references/animation.md#a-walking-puppet) |
 | A walk cycle, sprite sheet, missing directions, one bad frame | [animation.md](references/animation.md) |
 | A painted scene that characters walk behind and in front of | [`layer-scene`](references/images.md#layer-scene) |
 | A `.glb` they made or bought | `stage-source` with a 3D spec ([own-files.md](references/own-files.md#stage-source)) |

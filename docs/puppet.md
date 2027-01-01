@@ -1,97 +1,76 @@
-# Walk a painted character in a browser
+# A jointed puppet
 
-Use a side view of any person or a four-legged animal with a tail. Clothing, proportions and surface can vary, from a child in shorts to a knight in armour or a scaly lizard. Every person uses the same adult gait, including children. Every animal uses a walk measured on dogs. Check that the movement suits your figure.
+Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Five trial figures cost $0.23–$0.46 each. A sprite sheet suits top-down views and thick fur that would expose seams (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
 
-For an animal, see [Walk a dog](#walk-a-dog). For a person, start with Fern's approved painting, a style bible and a target profile. If Fern already has a [picked turnaround](turnaround.md) with a side view, skip the first two commands. Otherwise inspect the generated views before choosing a candidate. Substitute the printed run directories and your candidate for the examples.
+## Make and review
 
-```sh
-assetgrove turnaround --photo fern.png --subject fern --bible art/BIBLE.md --profile art/target-profile.json
-assetgrove pick --run "$VIEWS" --candidate c1
-assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --held lantern --dry-run
-assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --held lantern --cap 1
-```
-
-A choice on `puppet-clean` reads the nose direction from the picture. The person faces right in the run’s `side.png`, including when the approved view faced left. Four edits lift the body, the near arm, the head with the near leg, and the whole picture with the mouth open. Omit `--held lantern` to skip the separate object edit. The forecast also includes a Boolean check per lifted part, a separate body mark check, two joint readings and any prompt checks.
-
-Confirm the spend after checking the forecast. Open `review.png` beside the offline `walk.html`. Pause the walk and toggle speech and grip. Compare the standing pose with the approved picture. A `repaint` fault names a part with paint left from another part. An armhole, ring or disc on the body gets a warning only. Repeat the command with a higher `--round` in the same runs directory to repaint just the flagged parts. Check the new forecast first.
-
-The readers on `puppet-pins-a` and `puppet-pins-b` must use distinct models. Check disagreements and any reader notes about unusual features in the command result or `review.png`. These warnings do not block a pick. Move a joint using pixels from the top left of `side.png`. Editing recuts the limbs and updates both previews for free.
+Start with an approved side view in the style bible. Run with the same options without `--dry-run` after reviewing the forecast.
 
 ```sh
-assetgrove puppet-edit --run "$RUN" --joint elbow --x 492 --y 720
-assetgrove pick --run "$RUN" --candidate c1 --target fern
+assetgrove puppet --subject fern --bible art/BIBLE.md --profile art/target-profile.json --cycles walk,run,sit,hammer --dry-run
 ```
 
-A `silhouette` fault means a standing edge differs by more than 1% of approved height or the shapes overlap by less than 90%. Look for holes (`body`), detached parts (`gap`) and a held object covering the face (`face`). Inspect the refreshed picture before picking. Correct each fault or explicitly accept it with a separate `--accept-fault`, for example `--accept-fault gap`. A person must confirm. Keep the profile available. Pick checks the licence against every call’s grant and writes marked PNGs to a new folder.
+For a new rig, omitting `--cycles` requests `walk`. A JSON file works too, for example `{"wave":"Lift the lantern twice.","sit":"Rest on the ground."}`. A single moment holds a pose.
 
-## Walk a dog
+The run mirrors a left-facing picture. It paints the parts together and labels connected shapes. A faulty sheet gets one repaint. A second failure leaves both sheets and the call journal in the run. The forecast includes both attempts and up to two corrections of the whole assembly. Settings can change `puppet-paint` and `puppet-joints` independently.
 
-Start with an approved painting of Pip. If Pip already has a picked left or right side view, skip the first two commands. Review the turnaround before picking, and set `VIEWS` and `RUN` to the respective run directories.
+Inspect the approved picture, standing pose and four samples per cycle in `review.png`. Open `walk.html` offline to play cycles and change pictures. Check warnings and corrections before picking. Editing a value (a JSON literal at a dotted path) or replacing the rig redraws both previews locally.
 
 ```sh
-assetgrove turnaround --photo pip.png --subject pip --bible art/BIBLE.md --profile art/target-profile.json
-assetgrove pick --run "$VIEWS" --candidate c1
-assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --dry-run
-assetgrove puppet --quadruped --subject pip --bible art/BIBLE.md --profile art/target-profile.json --cap 1
+assetgrove puppet-edit --run "$RUN" --path parts.0.rest --value 12
+assetgrove puppet-edit --run "$RUN" --rig edited.json
+assetgrove pick --run "$RUN" --target game/fern
 ```
 
-Pip needs three edits. One lifts the body, another the head with both near legs and tail, and the last opens the mouth. Check the legs and tail in the review. Toggle **Run** in `walk.html` to see a gallop. Use shoulder, elbow and hand for the front leg and hip, knee and foot for the hind leg. A `reach` fault means the paw cannot follow the stride with those joints. Playback shows the closest bend it found. Correct the joint with `puppet-edit` and check the walk again. Adjust the far sockets with farShoulder and farHip, and the tail root with tail. During the walk the far sockets follow the near ones in height and stay within 5% of the shoulder-to-hip span horizontally.
+## Supply project work
 
-```sh
-assetgrove pick --run "$RUN" --candidate c1 --target pip
+- `--parts parts.json` supplies the list. For example, `[{"name":"bud","pictures":{"closed":"Full bud with folded petals.","open":"Same bud with petals spread, same base."}}]`. Name each picture once and describe its extent and exclusions. The first is the default.
+- `--pictures dir` supplies finished transparent PNGs named by picture ID. With a list, only missing pictures are painted. Without a list or rig, each PNG defines one part. Keep one scale and align alternative pictures at the joints.
+- `--rig dir/rig.json` uses the project's tree, angles and cycles. Pictures default to that directory. A complete bundle needs no model. An explicit cycle request adds only missing names.
+
+## Rig format
+
+The staged `parts/rig.json` and picked `rig.json` each sit beside the pictures. Pick adds provenance and confirmation. A minimal example is
+
+```json
+{
+  "height": 50,
+  "images": {"closed":"closed.png","open":"open.png"},
+  "parts": [
+    {"name":"bud","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"far":false,"pictures":["closed","open"]}
+  ],
+  "cycles": {
+    "tilt":{"travels":false,"moments":[{"angles":{"bud":20},"height":50}]}
+  }
+}
 ```
 
-Save the page below as `pip/index.html`, run `python3 -m http.server --directory pip` and open the printed address. Pip walks by default. For a gallop use `draw(ctx, rig, parts, distance, false, false, "run")` and set distance to `ms * rig.runStride * 2 / 1000` for two cycles per second.
+Use letters A–Z or a–z, digits, underscores and hyphens for IDs, avoiding Object prototype names. Each image maps to `<id>.png`. List parts back to front. Exactly one root has a null parent. Other parts name a parent anywhere in the list. A carried item is another child. A far copy has its own name and angles, shares the pictures and sets `far` for a darker tint.
+
+`pin` is the pivot in this picture and `attach` its position in the parent. Both use fractions from the top left, right and down positive. `rest` and each moment's complete `angles` map use clockwise degrees relative to the parent. The top-level height is the resting root pivot's distance above ground in pixels.
+
+Moments are evenly spaced around a loop. A mark such as `"contact":{"part":"wheel","pin":[0.5,1]}` grounds that point until the next moment. Otherwise give the root `height` in pixels. With `travels` true the player holds each planted point still and requires positive net travel. False keeps the root at the same horizontal position.
 
 ## Browser page
 
-Save this as `fern/index.html` and serve the folder over HTTP, for example with `python3 -m http.server --directory fern`. Open the server's address in a browser.
+Import the picked module and load the images once. Translate the canvas origin to the starting ground point. Clear the frame before each draw.
 
-```html
-<canvas width="1000" height="700"></canvas>
-<script type="module">
-import { draw } from "./puppet.js"
-const rig = await (await fetch("./rig.json")).json()
+```js
+import { createPlayer } from "./fern/puppet.js"
+const rig = await (await fetch("./fern/rig.json")).json()
 const parts = {}
-await Promise.all(Object.entries(rig.images).map(async ([key, path]) => {
+await Promise.all(Object.entries(rig.images).map(async ([id, file]) => {
   const image = new Image()
-  image.src = path
+  image.src = "./fern/" + file
   await image.decode()
-  parts[key] = image
+  parts[id] = image
 }))
-const ctx = document.querySelector("canvas").getContext("2d")
-function frame(ms) {
-  const distance = ms * rig.stride / 1000
-  ctx.clearRect(0, 0, 1000, 700)
-  ctx.save()
-  ctx.translate(500, 350)
-  const scale = 480 / Math.max(parts.body.width, parts.body.height)
-  ctx.scale(scale, scale)
-  ctx.translate(-distance - rig.joints.hip.x, -rig.joints.hip.y)
-  draw(ctx, rig, parts, distance, ms % 1000 < 300, Boolean(parts.held))
-  ctx.restore()
-  requestAnimationFrame(frame)
+const player = createPlayer(rig, parts)
+player.play("tilt", 0.25)
+function frame(ctx, secondsSinceLastFrame) {
+  player.advance(secondsSinceLastFrame, 1)
+  player.draw(ctx, {bud:"open"})
 }
-requestAnimationFrame(frame)
-</script>
 ```
 
-The camera follows Fern. To walk across a scene, remove `-distance` from the camera translation. The module already moves the body. Omit distance to stand still. The fifth and sixth arguments open the mouth and raise the held object.
-
-## rig.json
-
-Coordinates are pixels from the top left, right and down positive. The body starts at the world origin.
-
-| Field                            | Meaning                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `images`                         | Relative PNG paths keyed by head, open, body, arm, forearm, thigh, shin and optional held or tail             |
-| `joints`                         | Shared frame points neck, shoulder, elbow, hand, hip, knee, foot and farShoulder. Animals add farHip and tail |
-| `pins`                           | Each limb segment’s two joints in the same frame                                                              |
-| `lengths`                        | Distances between the pins for arm, forearm, thigh and shin                                                   |
-| `stride`                         | World pixels travelled in a complete walking cycle                                                            |
-| `runStride`                      | World pixels travelled in a complete gallop cycle for a quadruped                                             |
-| `paws`                           | Animal ground level and painted outlines of the hind and front paws                                           |
-| `walk`                           | Human sole corners, standing hip-to-ground distance and cumulative travel over half a stride                  |
-| `order`                          | Back to front layer keys. Far limbs reuse darker copies. The open head replaces head                          |
-| `provenance`                     | Subject, lock version, source hashes, calls, readings, licence (`license`) and combined `outputGrant`         |
-| `acceptedFaults`, `confirmation` | Measurements the person waived and the pick record                                                            |
+`play(name, seconds)` blends the current pose into the first moment, then `advance` runs at the given cycles per second. Use `play(null)` to stand. Picture choices work even without a walk.
