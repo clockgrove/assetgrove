@@ -71,6 +71,7 @@ export interface Frame {
   name: string;
   pixels: Raster;
   duration?: number;
+  drawHeight?: number;
 }
 /** The mark of the hand-off a sprite came from. */
 interface Source {
@@ -145,7 +146,21 @@ function spriteOf(ctx: PresetContext): Sprite {
   };
   const image = decodeImage(ctx.mediaBytes);
   if (ctx.frames !== "strip") {
-    return { id, strip: false, frames: [{ name: id, pixels: image }], source, names };
+    const drawHeight = output["drawHeight"];
+    return {
+      id,
+      strip: false,
+      frames: [
+        {
+          name: id,
+          pixels: image,
+          ...(output["pieceFoot"] !== undefined &&
+            typeof drawHeight === "number" && { drawHeight }),
+        },
+      ],
+      source,
+      names,
+    };
   }
   const g = output["frames"] as Record<string, unknown> | undefined;
   if (!g || !posInt(g["width"]) || !posInt(g["height"]) || !posInt(g["count"])) {
@@ -198,6 +213,7 @@ const indexDoc = z.object({
           filename: z.string(),
           frame: rect,
           duration: z.number().optional(),
+          drawHeight: z.number().positive().optional(),
           sha256: z.string().optional(),
         }),
       ),
@@ -303,6 +319,7 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
       byName.set(f.filename, {
         name: f.filename,
         pixels,
+        ...(f.drawHeight !== undefined && { drawHeight: f.drawHeight }),
         ...(f.duration !== undefined && { duration: f.duration }),
       });
     }
@@ -529,6 +546,7 @@ export async function readAtlas(
       frames.set(f.filename, {
         name: f.filename,
         pixels,
+        ...(f.drawHeight !== undefined && { drawHeight: f.drawHeight }),
         ...(f.duration !== undefined && { duration: f.duration }),
       });
     }
@@ -639,6 +657,7 @@ export const atlasPackPreset: HandoffPreset<Options> = {
               trimmed: false,
               spriteSourceSize: { x: 0, y: 0, w, h },
               sourceSize: { w, h },
+              ...(r.data.frame.drawHeight !== undefined && { drawHeight: r.data.frame.drawHeight }),
               ...(r.data.frame.duration !== undefined && { duration: r.data.frame.duration }),
               sha256: pixelHash(r.data.frame.pixels),
             };
@@ -706,6 +725,8 @@ export const atlasPackPreset: HandoffPreset<Options> = {
       const got = found.get(want.name);
       if (!got) problems.push(`${file} has no frame ${want.name}`);
       else {
+        if (got.drawHeight !== want.drawHeight)
+          problems.push(`${file} frame ${want.name} has the wrong draw height`);
         if (got.duration !== want.duration)
           problems.push(`${file} frame ${want.name} has the wrong duration`);
         if (

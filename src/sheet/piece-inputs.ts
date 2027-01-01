@@ -31,6 +31,7 @@ const inventory = z.strictObject({
     .array(
       z.strictObject({
         name: slug,
+        height: z.number().positive().optional(),
         shows,
         references,
         states: z.array(z.union([slug, z.strictObject({ name: slug, shows })])).min(1),
@@ -107,7 +108,10 @@ export async function pieceInputs(value: unknown, dir: string) {
       .sort((a, b) => b.instruction.length - a.instruction.length);
     return common.concat(longest.slice(0, count - common.length));
   }
-  return { pieces, setScale: scale === "set", reads, hashes, picturesFor, repairPictures };
+  const heights = new Map(
+    subjects.flatMap(({ name, height }) => (height === undefined ? [] : [[name, height] as const])),
+  );
+  return { pieces, heights, setScale: scale === "set", reads, hashes, picturesFor, repairPictures };
 }
 
 export type PieceInputs = Awaited<ReturnType<typeof pieceInputs>>;

@@ -62,22 +62,39 @@ export async function reviewPieces(
   display: Display,
   edges: "antialiased" | "crisp",
   frame: Size,
+  heights?: ReadonlyMap<string, number>,
 ) {
   const scale = display.minEdge / Math.max(frame.width, frame.height);
   const width = Math.max(1, Math.round(frame.width * scale));
   const height = Math.max(1, Math.round(frame.height * scale));
-  const scaled = pieces.map(({ id, pixels }) => {
-    const offset = {
-      x: (width - pixels.width * scale) / 2,
-      y: (height - frame.height * scale) / 2 + (frame.height - pixels.height) * scale,
-    };
-    return { id, pixels: resampleTo(pixels, scale, offset, { width, height }, edges) };
-  });
+  const scaled = display.grounds.length
+    ? pieces.map(({ id, pixels }) => {
+        const offset = {
+          x: (width - pixels.width * scale) / 2,
+          y: (height - frame.height * scale) / 2 + (frame.height - pixels.height) * scale,
+        };
+        return { id, pixels: resampleTo(pixels, scale, offset, { width, height }, edges) };
+      })
+    : [];
   // Inventory slugs, ground names and colours have restricted alphabets at input.
   const html = [
     '<html><head><meta charset="utf-8"/><title>Scene pieces</title></head><body>',
     `<h1>Scene pieces at ${display.minEdge} px</h1><p>View at 100% zoom. Follow a piece name for provenance.</p>`,
   ];
+  if (heights) {
+    const max = Math.max(...heights.values());
+    html.push(
+      '<h2>Set heights</h2><div style="overflow-x:auto"><div style="display:flex;align-items:flex-end;gap:12px;width:max-content;background:#ddd;border-bottom:2px solid">',
+    );
+    for (const { id, pixels } of pieces) {
+      const height = heights.get(id)!;
+      const png = Buffer.from(encodePng(pixels)).toString("base64");
+      html.push(
+        `<a href="pieces/${id}/run.json" title="${id} (${height})"><img alt="${id}" style="display:block;height:${256 * (height / max)}px" src="data:image/png;base64,${png}"/></a>`,
+      );
+    }
+    html.push("</div></div>");
+  }
   const grounds = display.grounds.map((ground) => {
     const { tiles, report } = checkGround(scaled, ground);
     html.push(`<h2>${ground.name} (${ground.color})</h2><div style="display:flex;flex-wrap:wrap">`);
