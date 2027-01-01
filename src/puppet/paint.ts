@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { OutputSettingsError } from "../image-output.ts";
 import { InputError } from "../errors.ts";
 import { decodeImage, encodePng, type Raster } from "../image/raster.ts";
 import { crop } from "../image/region.ts";
@@ -22,15 +23,20 @@ export type Vision = <T>(
   kind: "short" | "joints" | "correction",
   replayRejected?: boolean,
 ) => Promise<T>;
-export type Paint = (prompt: string, images: ReturnType<typeof image>[]) => Promise<Uint8Array>;
+export type Paint = (
+  prompt: string,
+  images: ReturnType<typeof image>[],
+  purpose?: "writing",
+) => Promise<Uint8Array>;
 
 export const writingEdit = `Picture 1 is a mirror image of a figure, so its writing is backwards. Picture 2 is the same figure before mirroring, where the writing is right.
-Paint picture 1 again with only the writing changed: every letter and number stands in the same place, size and slant, and reads the right way round, as in picture 2. Everything else stays exactly as it is in picture 1: pose, outline, hands, colours and painting.`;
+Paint picture 1 again with only the writing changed: every letter and number stands in the same place, size and slant, and reads the right way round, as in picture 2. Everything else stays exactly as it is in picture 1: pose, outline, hands, colours and painting.
+Return one figure, alone, on a fully transparent background.`;
 
 export const writingCheck = reading(
   "Read the writing on this figure from its picture alone.",
-  "Include every visible occurrence, even when the same text appears twice.",
-  "Where another part covers an inscription, transcribe only the visible portion.",
+  `Include every visible occurrence, even when the same text appears twice.
+Where another part covers an inscription, transcribe only the visible portion.`,
 );
 export const texts = z
   .array(z.string().trim().min(1))
@@ -73,47 +79,98 @@ function sameInscriptions(actual: Inscription[], expected: string[]) {
   return actual.every((read) => place(read, new Set()));
 }
 
-export async function checkEdit(
-  vision: Vision,
-  reference: ReturnType<typeof image>,
+export async function restoreWriting(
+  side: Raster,
+  references: ReturnType<typeof image>[],
   expected: string[],
+  paint: Paint,
+  vision: Vision,
 ) {
-  const result = await vision(
-    writingCheck,
-    [reference],
-    z.strictObject({ writing: direction, texts: inscriptions }),
-    "short",
-  );
-  if (result.writing !== "right" || !sameInscriptions(result.texts, expected))
-    throw new InputError(
-      "Puppet writing edit failed: " +
-        result.writing +
-        ", expected " +
-        JSON.stringify(expected) +
-        ", read " +
-        JSON.stringify(result.texts),
+  const target = silhouette(side);
+  if (!target) throw new InputError("Cannot identify the approved outline for the writing edit");
+  let fault = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const prompt = fault ? writingEdit + "\nCorrect this fault: " + fault : writingEdit;
+    let bytes: Uint8Array;
+    try {
+      bytes = await paint(prompt, references, "writing");
+    } catch (error) {
+      if (!(error instanceof OutputSettingsError)) throw error;
+      fault = "The returned picture did not match the requested canvas settings.";
+      continue;
+    }
+    const raster = restoreFrame(decodeImage(bytes), side, target);
+    if (!raster) {
+      fault = "The figure's outline does not match picture 1.";
+      continue;
+    }
+    const reference = image(raster, "approved");
+    const result = await vision(
+      writingCheck,
+      [reference],
+      z.strictObject({ writing: direction, texts: inscriptions }),
+      "short",
     );
+    if (result.writing === "right" && sameInscriptions(result.texts, expected))
+      return { raster, reference };
+    fault = `Writing ${result.writing}, expected ${JSON.stringify(expected)}, read ${JSON.stringify(result.texts)}`;
+  }
+  throw new InputError("Puppet writing edit failed: " + fault);
 }
 
-// Edits may pad the figure even when the canvas aspect ratio stays the same.
-export function restoreFrame(edited: Raster, side: Raster) {
-  const source = silhouette(edited)?.box;
-  const target = silhouette(side)?.box;
-  const from = source && target ? source : { x: 0, y: 0, ...edited };
-  const to = source && target ? target : { x: 0, y: 0, ...side };
-  const scale = Math.max(to.width / from.width, to.height / from.height);
-  const result = resampleTo(
-    edited,
-    scale,
-    {
-      x: to.x + to.width / 2 - (from.x + from.width / 2) * scale,
-      y: to.y + to.height / 2 - (from.y + from.height / 2) * scale,
-    },
-    side,
-    "antialiased",
+function restoreFrame(
+  edited: Raster,
+  side: Raster,
+  target: NonNullable<ReturnType<typeof silhouette>>,
+) {
+  const outline = silhouette(edited);
+  if (!outline) return;
+  const to = target.box;
+  // A wide canvas can contain several copies. Never centre the gap between them.
+  const distance = (r: Raster) => Math.abs(Math.log((r.width * to.height) / (r.height * to.width)));
+  const figures = shapes(outline.shape).sort(
+    (a, b) =>
+      distance(a.image) - distance(b.image) ||
+      b.image.width * b.image.height - a.image.width * a.image.height,
   );
-  for (let i = 3; i < result.data.length; i += 4) result.data[i] = side.data[i]!;
-  return result;
+  for (const figure of figures) {
+    const from = figure.image;
+    for (let y = 0; y < from.height; y++) {
+      for (let x = 0; x < from.width; x++) {
+        const i = 4 * (y * from.width + x);
+        if (!from.data[i + 3]) continue;
+        const j = 4 * ((figure.y + y) * edited.width + figure.x + x);
+        from.data.set(edited.data.subarray(j, j + 4), i);
+      }
+    }
+    const scale = Math.min(to.width / from.width, to.height / from.height);
+    const result = resampleTo(
+      from,
+      scale,
+      {
+        x: to.x + (to.width - from.width * scale) / 2,
+        y: to.y + (to.height - from.height * scale) / 2,
+      },
+      side,
+      "antialiased",
+    );
+    let intersection = 0,
+      union = 0;
+    for (let i = 3; i < result.data.length; i += 4) {
+      const a = result.data[i]! >= 32;
+      const b = target.shape.data[i]! > 0;
+      if (a || b) union++;
+      if (a && b) intersection++;
+    }
+    if (intersection < 0.85 * union) continue;
+    for (let i = 3; i < result.data.length; i += 4) {
+      // Retain the approved background and any unpainted edge pixels.
+      if (!result.data[i] || !target.shape.data[i])
+        result.data.set(side.data.subarray(i - 3, i), i - 3);
+      result.data[i] = side.data[i]!;
+    }
+    return result;
+  }
 }
 
 function matchScale(replacement: Raster, original: Raster) {

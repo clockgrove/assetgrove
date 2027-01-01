@@ -6,7 +6,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { VisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
-import { decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import { blit } from "../../src/sheet/import.ts";
+import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
 import { flipHorizontal, resampleTo } from "../../src/image/resample.ts";
 import { crop } from "../../src/image/region.ts";
@@ -26,13 +27,24 @@ for (const scenario of [
   "local flip",
   "四文字",
   "wrong edit digits",
+  "outline retry",
+  "digit retry",
   "wrong part digits",
   "quadruped",
 ]) {
   test("camera check – " + scenario, async (t) => {
     const w = await syntheticWorld();
     const path = "refs/fern-sheet.png";
-    await writeFile(join(w.bibleDir, path), drawing());
+    const badEdit = scenario === "wrong edit digits";
+    const outline = scenario === "outline retry";
+    const retry = scenario === "digit retry";
+    const digits = badEdit || retry || outline || scenario === "wrong part digits";
+    const writing = scenario === "四文字" || digits;
+    const original = writing ? createRaster(96, 192) : decodePng(drawing());
+    if (writing)
+      for (let y = 5; y < 185; y++)
+        for (let x = 3; x < (y < 80 ? 30 : 60); x++) setPixel(original, x, y, [255, 0, 0, 255]);
+    await writeFile(join(w.bibleDir, path), encodePng(original));
     const bible = await syntheticBibleMd(w, (b) => {
       b.identities.fern = {
         approved: true,
@@ -64,12 +76,9 @@ for (const scenario of [
     ];
     const both = scenario === "two repairs";
     const far = both || scenario === "far repair" || scenario === "second failure";
-    const badEdit = scenario === "wrong edit digits";
-    const digits = badEdit || scenario === "wrong part digits";
-    const writing = scenario === "四文字" || digits;
     const inscription = digits ? "27" : "四文字";
     const flip = scenario === "local flip";
-    const aligned = flipHorizontal(decodePng(drawing()));
+    const aligned = flipHorizontal(original);
     const approved = decodePng(encodePng(aligned));
     if (writing) setPixel(approved, 90, 9, [0, 0, 0, 255]);
     const sheet = decodePng(drawing());
@@ -83,10 +92,15 @@ for (const scenario of [
     const padded = resampleTo(
       approved,
       digits ? 1 : 2,
-      { x: digits ? 80 : 32, y: digits ? 32 : 0 },
-      { width: 256, height: 128 },
+      { x: digits ? 280 : 150, y: digits ? 32 : 0 },
+      { width: 768, height: 400 },
       "crisp",
     );
+    // A second figure on a wide canvas. The first has the same bounds but the wrong outline.
+    const wrong = createRaster(96, 192);
+    for (let y = 5; y < 185; y++)
+      for (let x = 36; x < 93; x++) setPixel(wrong, x, y, [255, 0, 0, 255]);
+    if (writing) blit(padded, wrong, 0, 0);
     const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
     const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
     const calls: ImageRequest[] = [];
@@ -95,15 +109,21 @@ for (const scenario of [
       joints = 0;
     t.mock.method(ScriptedProvider.prototype, "generateImage", async (req: ImageRequest) => {
       calls.push(req);
-      const edit = writing && calls.length === 1;
-      const repair = calls.length > (writing ? 2 : 1);
+      const edits = badEdit || outline || retry ? 2 : Number(writing);
+      const edit = calls.length <= edits;
+      const repair = calls.length > edits + 1;
+      assert.equal(req.size, edit ? "1024x1536" : "1536x1024");
+      if (edit && calls.length === 2) {
+        assert.notEqual(req.prompt, calls[0]!.prompt);
+        if (!outline) assert.ok(req.prompt.includes("21"));
+      }
       samePixels(req.references[0]!.bytes, edit ? aligned : approved);
       assert.equal(req.references.length, edit || far || repair ? 2 : 1);
-      if (edit) samePixels(req.references[1]!.bytes, decodePng(drawing()));
+      if (edit) samePixels(req.references[1]!.bytes, original);
       else if (req.references.length === 2)
         samePixels(
           req.references[1]!.bytes,
-          numbered([crop(approved, { x: 48, y: 0, width: 48, height: 32 })]),
+          numbered([crop(approved, { x: 48, y: 0, width: 48, height: approved.height / 2 })]),
         );
       if (repair) {
         assert.ok(req.prompt.includes(names[both && calls.length === 2 ? 0 : 1]!));
@@ -115,7 +135,7 @@ for (const scenario of [
           {
             mediaType: "image/png",
             bytes: edit
-              ? encodePng(padded)
+              ? encodePng(outline && calls.length === 1 ? wrong : padded)
               : repair
                 ? both && calls.length === 2
                   ? encodePng(first)
@@ -133,6 +153,7 @@ for (const scenario of [
         const required = responseSchema?.["required"] as string[];
         if (required.includes("texts")) {
           editChecks++;
+          assert.ok(!prompt.includes("<data>"));
           assert.equal(images.length, 1);
           samePixels(images[0]!.bytes, approved);
           assert.ok(!prompt.includes(inscription));
@@ -144,7 +165,12 @@ for (const scenario of [
                     { text: "2", covered: true },
                     { text: "27", covered: false },
                   ]
-                : [{ text: badEdit ? "21" : inscription, covered: false }],
+                : [
+                    {
+                      text: badEdit || (retry && editChecks === 1) ? "21" : inscription,
+                      covered: false,
+                    },
+                  ],
           });
         }
         if (required.includes("readings")) {
@@ -208,7 +234,7 @@ for (const scenario of [
         }
         if (required.includes("writing")) {
           samePixels(images[0]!.bytes, aligned);
-          samePixels(images[1]!.bytes, decodePng(drawing()));
+          samePixels(images[1]!.bytes, original);
           return reply({
             warnings: [],
             biped: scenario !== "quadruped",
@@ -275,11 +301,11 @@ for (const scenario of [
     );
     const result = await cli([...args, "--cap", String(plan.estimateUsd + (both ? extra : 0))]);
     const data = JSON.parse(result.stdout);
-    assert.equal(editChecks, Number(writing), result.stderr.slice(-500));
+    assert.equal(editChecks, badEdit || retry ? 2 : Number(writing), result.stderr.slice(-500));
     if (badEdit) {
       assert.notEqual(result.code, 0);
       assert.ok(data.error.message.includes("21") && data.error.message.includes("27"));
-      assert.deepEqual([calls.length, checks, joints], [1, 0, 0]);
+      assert.deepEqual([calls.length, checks, joints], [2, 0, 0]);
       return;
     }
     if (scenario === "second failure") {
@@ -295,13 +321,13 @@ for (const scenario of [
       samePixels(await readFile(join(data.runDir, "parts", names[1] + ".png")), second);
       assert.deepEqual(decodePng(await readFile(join(data.runDir, "side.png"))), approved);
     }
-    assert.equal(calls.length, writing || both ? 3 : far ? 2 : 1);
+    assert.equal(calls.length, retry || outline ? 4 : writing || both ? 3 : far ? 2 : 1);
     assert.equal(checks, both ? 3 : far || writing ? 2 : 1);
     assert.deepEqual(
       plan.perCall
         .filter((c: { operation: string }) => c.operation === "puppet-paint")
         .map((c: { purpose: string }) => c.purpose),
-      ["restore writing if mirrored", "sheet", "repaint", "repair picture"],
+      ["restore writing if mirrored", "retry writing edit", "sheet", "repaint", "repair picture"],
     );
   });
 }

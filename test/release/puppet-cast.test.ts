@@ -69,12 +69,14 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
     forecast.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15],
   );
   const like = forecast.estimateUsd;
   assert.ok(like < full);
   const batch = command("oak,elm,ash");
   assert.notEqual((await cli([...batch, "--cap", String(like)])).code, 0);
+  writeSettings({ caps: { runUsd: Math.ceil(3 * like) } });
+  batch.push("--cap", String(await estimate(batch)));
   const result = await run(batch, 1);
   const [oak, elm, ash] = result.members;
   assert.ok(elm.error);

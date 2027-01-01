@@ -11,7 +11,8 @@ import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
-import { hasTransparency } from "../image/masked-edit.ts";
+import { languageImageSettings, nearestRatio } from "../image-model.ts";
+import type { Size } from "../types.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -32,7 +33,7 @@ import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
 import { loadReference } from "../request.ts";
-import { imageCallEstimateUsd } from "../routes.ts";
+import { imageCallEstimateUsd, type Route } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import {
   buildWorkPlan,
@@ -67,6 +68,27 @@ interface Args {
   runs?: string;
   round?: number;
   dryRun?: boolean;
+}
+
+// Keep the sheet route's price ceiling. Only the writing edit follows the input shape.
+function writingRoute(route: Route, { width, height }: Size): Route {
+  const model = route.imageModel;
+  if (model) {
+    const sent = languageImageSettings(route.model, model, route.size, route.providerOptions);
+    if ("refused" in sent) return route;
+    const tier = model.sizeTiers.find((t) => t.tier === sent.settings.imageSize);
+    const ratio = nearestRatio(model, width, height);
+    if (!tier || !ratio) return route;
+    const [w, h] = ratio.split(":").map(Number) as [number, number];
+    const scale = Math.floor(tier.edgePx / Math.sqrt(w * h));
+    return { ...route, size: `${w * scale}x${h * scale}` };
+  }
+  if (route.size !== "1536x1024" && route.size !== "1024x1536") return route;
+  const ratio = nearestRatio({ aspectRatios: ["3:2", "1:1", "2:3"] }, width, height);
+  return {
+    ...route,
+    size: ratio === "2:3" ? "1024x1536" : ratio === "1:1" ? "1024x1024" : "1536x1024",
+  };
 }
 
 async function prepare(args: Args, ctx: RunContext) {
@@ -172,7 +194,12 @@ async function prepare(args: Args, ctx: RunContext) {
       : []),
     // Facing can override either anchor direction. Budget the conditional edit before that reading.
     ...(input.joint || input.paint
-      ? [edit("restore writing if mirrored"), read("check restored writing", "short")]
+      ? [
+          edit("restore writing if mirrored"),
+          read("check restored writing", "short"),
+          edit("retry writing edit"),
+          read("check retried writing", "short"),
+        ]
       : []),
     ...(input.paint
       ? [
@@ -422,13 +449,14 @@ export const puppetCommand = defineCommand<Args>({
       const { side, input, leftView, version } = data;
       if (batch) await mkdir(runDir, { recursive: true });
       const calls: CallRecord[] = [];
-      const caller = new Caller({
+      const options = {
         provider: providers,
         ...(batch && { index }),
         budget,
         routes: providers.routes,
         log: ctx.log,
-      });
+      };
+      const caller = new Caller(options);
       const answers: unknown[] = [];
       const prompts: string[] = [];
       const { rig, warnings, reviewNotes, raster } = await collectCalls(calls, async () => {
@@ -485,15 +513,20 @@ export const puppetCommand = defineCommand<Args>({
             answers.push(data);
             return result;
           },
-          async (prompt, references) => {
+          async (prompt, references, purpose) => {
+            const writing = purpose === "writing";
             const estimate = imageCallEstimateUsd(route, references.length);
-            if (prompt === writingEdit) budget.check(estimate, "restore writing");
+            if (writing) budget.check(estimate, "restore writing");
+            const painter = writing
+              ? new Caller({
+                  ...options,
+                  routes: { ...options.routes, "puppet-paint": writingRoute(route, aligned) },
+                })
+              : caller;
             prompts.push(prompt);
             return (
-              await caller.image("puppet-paint", prompt, references, undefined, {
-                ...(prompt === writingEdit && !hasTransparency(aligned)
-                  ? { opaque: true }
-                  : { transparent: true }),
+              await painter.image("puppet-paint", prompt, references, undefined, {
+                transparent: true,
                 reserveAtLeastUsd: estimate,
               })
             ).bytes;
