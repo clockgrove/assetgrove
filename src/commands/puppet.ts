@@ -28,7 +28,6 @@ import {
   gaitNote,
   project,
   makePuppet,
-  image,
 } from "../puppet/stage.ts";
 import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
@@ -459,13 +458,13 @@ export const puppetCommand = defineCommand<Args>({
             answers.push(data);
             return result;
           },
-          async (prompt) => {
+          async (prompt, reference) => {
             prompts.push(prompt);
             return (
               await caller.image(
                 "puppet-paint",
                 prompt,
-                [image(raster, "approved"), ...(sheet ? [sheet] : [])],
+                [reference, ...(sheet ? [sheet] : [])],
                 undefined,
                 {
                   transparent: true,
@@ -478,7 +477,7 @@ export const puppetCommand = defineCommand<Args>({
           sheet ? template?.rig : undefined,
           raster,
         );
-        return { ...result, raster, left };
+        return { ...result, left: result.raster !== aligned };
       });
       const { sources } = input;
       const source = sources[0];

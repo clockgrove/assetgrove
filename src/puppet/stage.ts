@@ -311,18 +311,34 @@ const motion = z.strictObject({
   ),
 });
 const joints = motion.extend({ height: z.number(), parts: jointParts });
-const writing =
-  /\b(?:writing|lettering|letters?|numerals?|numbers?|numbered|text|monogram|inscription|wordmark|slogan|printed digits?)\b/i;
+// Sheet labels also have numbers. Require evidence of a printed mark before
+// changing the reference, splitting a limb or spending the repaint.
+function writing(description: string) {
+  const text = description.replace(
+    /\b(?:shapes?|pictures?|parts?|labels?) (?:numbers? )?#?\d+(?: (?:and |to )?#?\d+)*/gi,
+    "",
+  );
+  return (
+    /\b(?:writing|lettering|numerals?|monogram|inscription|wordmark|slogan|printed digits?)\b/i.test(
+      text,
+    ) ||
+    /\b(?:jersey|shirt|chest|sleeve|uniform|printed|embroidered|painted|stitched) (?:numbers?|letters?|digits?|text)\b/i.test(
+      text,
+    ) ||
+    /\b(?:numbers?|letters?|digits?|text|\d+) (?:printed |embroidered |painted )?(?:on|across) (?:the |its |his |her )?(?:jersey|shirt|chest|sleeve|uniform|back|arm|torso)\b/i.test(
+      text,
+    ) ||
+    /\b(?:numbered (?:jersey|shirt|uniform)|(?:jersey|shirt|chest|sleeve) (?:with |bearing )?(?:a )?(?:large |bold |white |black )*["'“#]?\d+\b(?!\s*(?:°|%|px|cm|degrees?|pixels?|buttons?|stripes?)))/i.test(
+      text,
+    )
+  );
+}
 const emblem =
   /\b(?:badge|logo|emblem|tattoo|insignia|one-sided mark|(?:sleeve|embroidered) patch)\b/i;
 const limb = /arm|sleeve|hand|glove|leg|thigh|shin|boot|foot|shoe/i;
 
 function marked(text: string) {
-  return (
-    writing.test(text) ||
-    emblem.test(text) ||
-    /["'“#]\d+|\b\d{2,}\b(?!\s*(?:px|pixels?|degrees?|cm|%|x\b))/i.test(text)
-  );
+  return writing(text) || emblem.test(text);
 }
 
 // The usual far copy shares its paint. Give a marked limb two pictures so the
@@ -373,12 +389,12 @@ export async function makePuppet(
   side: Raster,
   dir: string,
   vision: Vision,
-  paint: (prompt: string) => Promise<Uint8Array>,
+  paint: (prompt: string, reference: ReturnType<typeof image>) => Promise<Uint8Array>,
   nativeAlpha: boolean,
   template: Rig | undefined,
   source: Raster,
 ) {
-  const reference = image(source, "approved");
+  const aligned = image(side, "approved");
   const outline = silhouette(side) ? [outlineNote] : [];
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
@@ -388,7 +404,7 @@ export async function makePuppet(
   const inherited = template
     ? await vision(
         differences + "\n" + JSON.stringify(template.parts),
-        [reference],
+        [aligned],
         delta.transform((value) => adapt(template, value)),
         "short",
       )
@@ -399,7 +415,7 @@ export async function makePuppet(
       ? undefined
       : await vision(
           planParts + "\n" + JSON.stringify({ requested }),
-          [reference],
+          [aligned],
           planning,
           "short",
         );
@@ -426,11 +442,13 @@ export async function makePuppet(
     .map((line, i) => i + 1 + ". " + line)
     .join("\n");
   const detail =
-    "Turn the figure to face RIGHT. Read lettering and digits left to right exactly as in the approved image, never mirrored. For one-sided designs the near limb is the figure's right and the far limb its left. A mark visible only on the source-facing side belongs on the " +
+    "Turn the figure to face RIGHT. Copy lettering and digits left to right from the approved image, never mirrored. Trust that image over any transcription in the right-facing plan. For one-sided designs the near limb is the figure's right and the far limb its left. A mark visible only on the source-facing side belongs on the " +
     (source === side ? "near" : "far") +
     " limb alone. Omit it from the opposite side and from shared pictures. This takes precedence over repeated descriptions.";
   let preserve =
     specs.some((p) => Object.values(p.pictures).some(marked)) || reviewNotes.some(marked);
+  const original = () => (source === side ? aligned : image(source, "approved"));
+  let reference = preserve ? original() : aligned;
   const key = nativeAlpha ? undefined : liftKey(side);
   const background = key
     ? paintPrompt.replace(
@@ -447,6 +465,7 @@ export async function makePuppet(
         lines,
         ...faults.map((f) => "Correct this fault: " + f),
       ].join("\n"),
+      reference,
     );
     await writeFile(join(dir, "sheet-" + attempt + ".png"), bytes);
     const sheet = decodeImage(bytes);
@@ -471,13 +490,16 @@ export async function makePuppet(
     faults = answer.faults;
     for (const warning of answer.warnings) {
       if (
-        writing.test(warning) &&
+        writing(warning) &&
         !/\b(no|not|never|without)\b/i.test(warning) &&
         /\b(mirrored|backwards?|reversed|missing|omitted|illegible)\b/i.test(warning)
       )
         faults.push(warning);
     }
-    preserve ||= faults.some(marked);
+    if (!preserve && faults.some(marked)) {
+      preserve = true;
+      reference = original();
+    }
     if (!hasTransparency(sheet)) faults.push("Separate all pictures from the background");
     const used = new Set<number>();
     for (const [key, indices] of Object.entries(answer.labels)) {
@@ -505,10 +527,11 @@ export async function makePuppet(
     }
     break;
   }
+  const raster = preserve ? source : side;
   if (!input.joint && input.rig) {
     checkRig(input.rig, parts);
     finish(input.rig);
-    return { rig: input.rig, warnings, reviewNotes };
+    return { raster, rig: input.rig, warnings, reviewNotes };
   }
   const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
   const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
@@ -521,7 +544,7 @@ export async function makePuppet(
         {
           role: "assembly",
           path: "review.png",
-          bytes: review(rig, finished(rig, parts, missing), source, [], side),
+          bytes: review(rig, finished(rig, parts, missing), raster, [], side),
         },
         {},
       );
@@ -550,7 +573,7 @@ export async function makePuppet(
       warnings.push(...faults);
     }
     finish(rig);
-    return { rig, warnings, reviewNotes: [...faults, ...reviewNotes] };
+    return { raster, rig, warnings, reviewNotes: [...faults, ...reviewNotes] };
   }
   const context = JSON.stringify({
     specs,
@@ -619,7 +642,7 @@ export async function makePuppet(
               {
                 role: "assembly",
                 path: "review.png",
-                bytes: review(current, finished(current, parts, missing), source, [], side),
+                bytes: review(current, finished(current, parts, missing), raster, [], side),
               },
               {},
             ),
@@ -650,5 +673,5 @@ export async function makePuppet(
     if (reading.clean) break;
   }
   finish(rig!);
-  return { rig: rig!, warnings, reviewNotes: [...concerns, ...reviewNotes] };
+  return { raster, rig: rig!, warnings, reviewNotes: [...concerns, ...reviewNotes] };
 }

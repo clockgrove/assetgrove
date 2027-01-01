@@ -1,4 +1,3 @@
-import { flipHorizontal } from "../../src/image/resample.ts";
 import { createProvider } from "../../src/providers/adapter.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
@@ -111,10 +110,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   const before = await readFile(stage.review);
   const wide = decodePng(await readFile(join(dir, "wide.png")));
   const side = decodePng(await readFile(join(stage.runDir, "side.png")));
-  assert.deepEqual(
-    before,
-    review(stage.rig, { shut: closed, wide }, side, ["Check tilt", "look"], flipHorizontal(side)),
-  );
+  assert.deepEqual(before, review(stage.rig, { shut: closed, wide }, side, ["Check tilt", "look"]));
   const firstWalk = await readFile(stage.animation);
   const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];
