@@ -17,8 +17,8 @@ Read only the command's section: search its file for the heading, such as "### `
 | File | Commands |
 | --- | --- |
 | [setup.md](setup.md) | `doctor`, `init`, `keys`, `settings`, `settings change`, `extensions`, `extensions add`, `extensions setup`, `mcp` |
-| [images.md](images.md) | `plan`, `apply`, `stage`, `vary`, `request-change`, `lineup`, `compare`, `turnaround`, `materials` |
-| [animation.md](animation.md) | `generate-sheet`, `write-families`, `animation-qa`, `fix-frame`, `fill-facings` |
+| [images.md](images.md) | `plan`, `apply`, `stage`, `generate-pieces`, `layer-scene`, `vary`, `request-change`, `lineup`, `compare`, `turnaround`, `materials` |
+| [animation.md](animation.md) | `puppet`, `puppet-edit`, `generate-sheet`, `write-families`, `animation-qa`, `fix-frame`, `fill-facings` |
 | [own-files.md](own-files.md) | `import`, `stage-source`, `render-sprite`, `intake` |
 | [models-3d.md](models-3d.md) | `rig`, `lod`, `look-dev` |
 | [sound.md](sound.md) | `edit-track`, `scene` |
@@ -27,7 +27,7 @@ Read only the command's section: search its file for the heading, such as "### `
 | [library.md](library.md) | `ls`, `cat`, `library check`, `library rebuild`, `library labels`, `library stats`, `library worklist`, `library relations`, `library diff`, `library drift`, `library judge-stale`, `audit` |
 | [storage.md](storage.md) | `storage set`, `storage push`, `storage fetch`, `storage status`, `storage whoami`, `storage pin`, `storage unpin`, `storage evict`, `storage share`, `storage prune`, `runs push`, `runs fetch`, `runs remove` |
 | [deliver.md](deliver.md) | `ops`, `op`, `recipe`, `rendition`, `deliver`, `atlas check`, `disclosure` |
-| [spend.md](spend.md) | `estimate`, `spend`, `spend batch`, `spend reconcile`, `confirm`, `status`, `runs list`, `runs show`, `runs status`, `runs result` |
+| [spend.md](spend.md) | `estimate`, `spend`, `spend batch`, `spend reconcile`, `confirm`, `status`, `runs list`, `runs show`, `runs declare-grant`, `runs status`, `runs result` |
 
 ## Results
 

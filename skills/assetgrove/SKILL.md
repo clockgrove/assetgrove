@@ -1,6 +1,6 @@
 ---
 name: assetgrove
-description: Makes, imports and checks game assets for a game project with the Assetgrove CLI or MCP server, under a spending cap, for a person to pick. Covers sprites and walk cycles, stills and icons, 3D characters and props, sound effects, ambience and music, from a description, from photos or from files the person already has. Use when someone working on a game asks for art, animation, a model or a sound ("I need a walk cycle for my fox", "make some coin sounds", "turn these photos of my dog into a character"), wants a sprite sheet, sound or model they have or bought brought into the game, wants to compare, pick, change, approve or ship assets already made, or asks what an image cost or why it failed. Also use when the project has an .assetgrove folder. Not for images with no game or project behind them, for art drawn directly in code or SVG, or for editing game code that only loads assets.
+description: Makes, imports and checks game assets for a game project with the Assetgrove CLI or MCP server, under a spending cap, for a person to pick. Covers sprites and walk cycles, jointed puppets, stills and icons, scenes split into layers, 3D characters and props, sound effects, ambience, music and character voices, from a description, from photos or from files the person already has. Use when someone working on a game asks for art, animation, a model or a sound ("I need a walk cycle for my fox", "make some coin sounds", "turn these photos of my dog into a character"), wants a sprite sheet, sound or model they have or bought brought into the game, wants to compare, pick, change, approve or ship assets already made, or asks what an image cost or why it failed. Also use when the project has an .assetgrove folder. Not for images with no game or project behind them, for art drawn directly in code or SVG, or for editing game code that only loads assets.
 license: MIT
 compatibility: Needs Node 26 or later, Git and Git LFS. Paid steps need network access and a provider key.
 metadata:
@@ -84,11 +84,13 @@ Read the one file for the request: it has the steps and the commands' options.
 | --- | --- |
 | Setting up, or their first asset, with no `.assetgrove` folder | [first-run.md](references/first-run.md) |
 | A picture, icon or scene; a character's reference views from photos; a change to one picked | [images.md](references/images.md) |
-| A side-view biped that walks, speaks or carries things, or a four-legged animal that walks or runs | [puppet](references/animation.md#puppet) |
+| A character that moves: which way to animate it | [animation.md](references/animation.md#which-way-to-animate) |
+| A side-view person who walks, speaks or carries things, or a four-legged animal that walks or runs | [A walking puppet](references/animation.md#a-walking-puppet) |
 | A walk cycle, sprite sheet, missing directions, one bad frame | [animation.md](references/animation.md) |
+| A painted scene that characters walk behind and in front of | [`layer-scene`](references/images.md#layer-scene) |
 | A `.glb` they made or bought | `stage-source` with a 3D spec ([own-files.md](references/own-files.md#stage-source)) |
 | A 3D character or prop to make | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
-| A sound effect, ambience or music | [sound.md](references/sound.md) |
+| A sound effect, ambience, music, a voice or spoken lines, or a mix of them | [sound.md](references/sound.md) |
 | Several finished files | Use one `stage_source` list, show the candidates, then one `pick_batch` ([own-files.md](references/own-files.md#stage-it-and-pick-it)) |
 | Bringing in a finished strip or grid (`stage-source`), a generated contact sheet (`import`) or another file they have or bought | [own-files.md](references/own-files.md) |
 | Choosing, approving, commenting on or hand-editing an asset; getting it into Godot, Unity, Tiled or Three.js | [pick-and-review.md](references/pick-and-review.md) |
