@@ -537,7 +537,7 @@ function clipBox(box: Box, within: Box): Box {
 
 /**
  * Grow all solid components together, including rejected ones so their fringes stay
- * rejected. Cross clear space to reach detached wisps, but add only visible paint.
+ * rejected. Follow visible strands before crossing clear space to reach detached wisps.
  * Work in the supplied cell for explicit cuts and across the sheet for inferred ones.
  */
 function includeSoftPaint(sheet: Raster, area: Box, groups: Found[], rejected: Component[]) {
@@ -553,28 +553,47 @@ function includeSoftPaint(sheet: Raster, area: Box, groups: Found[], rejected: C
   groups.forEach(({ parts }, i) => {
     for (const part of parts) seed(part, i + 1);
   });
+  const unclaimed = -2;
   let end = 0;
   const soft: number[] = [];
   for (let p = 0; p < owner.length; p++) {
     if (owner[p]) queue[end++] = p;
     else {
       const index = (y + Math.floor(p / width)) * sheet.width + x + (p % width);
-      if (sheet.data[index * 4 + 3]! >= MIN_VISIBLE_ALPHA) soft.push(p);
+      if (sheet.data[index * 4 + 3]! >= MIN_VISIBLE_ALPHA) {
+        soft.push(p);
+        owner[p] = unclaimed;
+      }
     }
   }
   if (!soft.length) return;
-  const visit = (p: number, from: number) => {
-    if (owner[p]) return;
-    owner[p] = owner[from]!;
-    queue[end++] = p;
+  const grow = (visibleOnly: boolean) => {
+    const visit = (p: number, from: number) => {
+      if (owner[p] !== unclaimed && (visibleOnly || owner[p] !== 0)) return;
+      owner[p] = owner[from]!;
+      queue[end++] = p;
+    };
+    for (let head = 0; head < end; head++) {
+      const p = queue[head]!;
+      const left = p % width > 0;
+      const right = p % width < width - 1;
+      if (left) visit(p - 1, p);
+      if (right) visit(p + 1, p);
+      if (p >= width) {
+        visit(p - width, p);
+        if (visibleOnly && left) visit(p - width - 1, p);
+        if (visibleOnly && right) visit(p - width + 1, p);
+      }
+      if (p + width < owner.length) {
+        visit(p + width, p);
+        if (visibleOnly && left) visit(p + width - 1, p);
+        if (visibleOnly && right) visit(p + width + 1, p);
+      }
+    }
   };
-  for (let head = 0; head < end; head++) {
-    const p = queue[head]!;
-    if (p % width) visit(p - 1, p);
-    if (p % width < width - 1) visit(p + 1, p);
-    if (p >= width) visit(p - width, p);
-    if (p + width < owner.length) visit(p + width, p);
-  }
+  grow(true);
+  // Reuse the queue of all connected paint as seeds for detached pixels.
+  if (soft.some((p) => owner[p] === unclaimed)) grow(false);
   const extras = groups.map(
     (): Component => ({ pixels: [], box: { x: 0, y: 0, width: 0, height: 0 } }),
   );

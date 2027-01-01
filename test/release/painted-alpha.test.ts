@@ -75,3 +75,32 @@ test("transparent sheet crops keep each tail and wisp once and exclude rejected 
     );
   }
 });
+
+test("a connected strand stays with its pose past a closer neighbour and label", () => {
+  const sheet = createRaster(192, 64);
+  for (let y = 16; y < 48; y++) {
+    for (let x = 20; x < 32; x++) setPixel(sheet, x, y, [20, 30, 40, 255]);
+    for (let x = 68; x < 120; x++) setPixel(sheet, x, y, [20, 30, 40, 255]);
+    for (let x = 144; x < 176; x++) setPixel(sheet, x, y, [20, 30, 40, 255]);
+  }
+  for (let x = 32; x < 62; x++) setPixel(sheet, x, 32, [100, 0, 0, 120 - (x - 32) * 3]);
+  for (let x = 50; x < 54; x++)
+    for (let y = 42; y < 47; y++) setPixel(sheet, x, y, [0, 255, 0, 255]);
+  for (const components of [false, true]) {
+    const result = sliceSheet(
+      sheet,
+      { count: 3, components, padding: 0, blobs: [{ id: "50,42,4x5", kind: "label" }] },
+      true,
+    );
+    assert.equal(result.mode, components ? "components" : "grid");
+    const [first, second] = result.figures;
+    assert.equal(first!.box.x + first!.box.width, 62);
+    assert.equal(second!.box.x, 68);
+    const image = matteFigure(first!, resolveStyle({ alpha: { mode: "soft" } })).image;
+    for (let x = 32; x < 62; x++)
+      assert.deepEqual(
+        getPixel(image, x - first!.box.x, 32 - first!.box.y),
+        getPixel(sheet, x, 32),
+      );
+  }
+});

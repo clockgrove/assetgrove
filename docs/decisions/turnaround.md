@@ -11,7 +11,7 @@ Turnarounds from scene photos on the `edit` route keep the photo's look and scen
 
 ## Keep the painter’s edges
 
-Ask for a transparent background on [capable routes](../models.md#transparent-backgrounds). A painted ground can tint hair, fur and glass. As for pieces, image sheets and cut-out stills, decide with `isCutOut` on the entire reply before slicing. Keep even faint paint far from solid pixels. Alpha 5 and below clears and 250 and above becomes solid before profile styling. Skip `halo`, `background`, `ground-colour` and `ground-overlap` because transparent pixels have no meaningful ground colour.
+Ask for a transparent background on [capable routes](../models.md#transparent-backgrounds). A painted ground can tint hair, fur and glass. As for pieces, image sheets and cut-out stills, decide with `isCutOut` on the entire reply before slicing. Keep even faint paint far from solid pixels. When slicing a sheet, follow visible pixels in all eight directions before crossing gaps to reach detached paint. Otherwise a nearby pose or discarded label can take the tip of a strand. Alpha 5 and below clears and 250 and above becomes solid before profile styling. Skip `halo`, `background`, `ground-colour` and `ground-overlap` because transparent pixels have no meaningful ground colour.
 
 For an opaque reply, matte the measured background. Only check a requested colour when the prompt named one.
 
