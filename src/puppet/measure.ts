@@ -235,6 +235,30 @@ function fade(
     }
 }
 
+// Follow the continuous garment over the standing leg. A coat ending
+// above the knee, or a body beside the leg, leaves the gait alone.
+function skirt(body: Raster, leg: Raster, { hip, knee, foot }: Joints) {
+  if (foot.y <= knee.y || knee.y <= hip.y) return;
+  let hem = Math.floor(knee.y);
+  let clearance = Infinity;
+  while (hem < body.height) {
+    const x = Math.floor(knee.x + ((foot.x - knee.x) * (hem - knee.y)) / (foot.y - knee.y));
+    if (!painted(body, x, hem) || !painted(leg, x, hem)) break;
+    let room = Infinity;
+    for (const direction of [-1, 1]) {
+      let edge = x;
+      while (painted(leg, edge, hem)) edge += direction;
+      if (!painted(body, edge - direction, hem)) return;
+      const start = edge;
+      while (painted(body, edge, hem)) edge += direction;
+      room = Math.min(room, Math.abs(start - edge));
+    }
+    clearance = Math.min(clearance, room);
+    hem++;
+  }
+  if (hem > knee.y && hem < foot.y) return { hem, clearance: Math.max(1, clearance) };
+}
+
 export function measure(lifted: Lifted, readings: Joints, centre = true) {
   const { shoulder, hand, hip, foot } = readings;
   const human = !readings.tail;
@@ -262,6 +286,7 @@ export function measure(lifted: Lifted, readings: Joints, centre = true) {
     },
     soleProfile(shin),
     joints.tail ? soleProfile(forearm) : undefined,
+    human ? skirt(lifted.body, lifted.thigh, joints) : undefined,
   );
   if (rig.quadruped) {
     rig.radii = { forearm: radius(forearm, elbow), shin: radius(shin, knee) };

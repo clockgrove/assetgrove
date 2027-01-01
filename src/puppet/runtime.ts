@@ -15,6 +15,7 @@ export interface Rig {
   lengths: Record<Limb, number>;
   stride: number;
   runStride?: number;
+  skirt?: { hem: number; swing: number };
   walk?: { sole: Point[]; advance: number[]; ground: number };
   order: string[];
 }
@@ -47,6 +48,7 @@ export function makeRig(
   pins: Rig["pins"],
   sole = [pins.shin.bottom],
   fore = [pins.forearm.bottom],
+  skirt?: { hem: number; clearance: number },
 ): Rig {
   function length(part: Limb) {
     const { top, bottom } = pins[part];
@@ -107,7 +109,21 @@ export function makeRig(
       "held",
     ],
   };
+  if (skirt) {
+    // The angles interpolate linearly. Bound horizontal travel at the
+    // hem by arc length on each segment, using the extremes at the knots.
+    let sweep = 0;
+    for (let i = 0; i <= 20; i++) {
+      const { thigh, shin } = leg(i / 20);
+      sweep = Math.max(
+        sweep,
+        lengths.thigh * Math.abs(thigh) + Math.max(0, skirt.hem - joints.knee.y) * Math.abs(shin),
+      );
+    }
+    rig.skirt = { hem: skirt.hem, swing: Math.min(1, skirt.clearance / sweep) };
+  }
   fitWalk(rig, sole);
+  if (skirt) rig.runStride = rig.stride;
   return rig;
 }
 
@@ -124,8 +140,8 @@ export function fitWalk(rig: Rig, sole: Point[]) {
     const dt = 1 / (2 * steps);
     const mid = t + dt / 2;
     const support = mid < transfer ? t + 0.5 : t;
-    const a = leg(support);
-    const b = leg(support + dt);
+    const a = leg(support, rig.skirt?.swing);
+    const b = leg(support + dt, rig.skirt?.swing);
     distance +=
       rig.lengths.thigh * (Math.sin(a.thigh) - Math.sin(b.thigh)) +
       depth(rig, sole, (a.shin + b.shin) / 2) * (a.shin - b.shin);
@@ -158,9 +174,9 @@ function player() {
     return values[i]! + (values[i + 1]! - values[i]!) * (index - i);
   }
 
-  function leg(t: number) {
-    const thigh = rad * interpolate(thighs, t * 20);
-    return { thigh, shin: thigh - rad * interpolate(knees, t * 20) };
+  function leg(t: number, swing = 1) {
+    const thigh = swing * rad * interpolate(thighs, t * 20);
+    return { thigh, shin: thigh - swing * rad * interpolate(knees, t * 20) };
   }
 
   function depth(rig: Rig, sole: Point[], shin: number) {
@@ -176,7 +192,7 @@ function player() {
   }
 
   function reach(rig: Rig, sole: Point[], t: number) {
-    const { thigh, shin } = leg(t);
+    const { thigh, shin } = leg(t, rig.skirt?.swing);
     return rig.lengths.thigh * Math.cos(thigh) + depth(rig, sole, shin);
   }
 
@@ -453,11 +469,16 @@ function player() {
         continue;
       }
       const t = (phase + (far ? 0.5 : 0)) % 1;
-      const { thigh, shin } = walking ? leg(t) : { thigh: 0, shin: 0 };
+      const { thigh, shin } = walking ? leg(t, rig.skirt?.swing) : { thigh: 0, shin: 0 };
       const hip = world(j.hip);
       if (pelvis) hip.y = j.hip.y + (far ? pelvis.far : pelvis.near);
       const knee = segment("thigh", hip, thigh);
       segment("shin", knee, shin);
+      if (rig.skirt) {
+        const hem = rig.skirt.hem + drop;
+        stack[far ? "farThigh" : "thigh"]!.clipY = hem;
+        stack[far ? "farShin" : "shin"]!.clipY = hem;
+      }
       const carrying = holding && !far && parts.held;
       const forward = (1 - Math.cos(2 * Math.PI * t)) / 2;
       const arm = walking && !carrying ? rad * (35 * forward - 25) : 0;
