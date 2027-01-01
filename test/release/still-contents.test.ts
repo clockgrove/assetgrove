@@ -90,8 +90,8 @@ test("scene and sheet layouts share the camera restriction and scenes omit sprit
   const frames = { ...grid, count: 4 };
   assert.ok(buildSheetPrompt(strip, bible, frames, refs, false).includes(request.PERSPECTIVE_ONLY));
   assert.ok(
-    sheetLayout(strip, bible, frames, refs, false).labels.some((s) =>
-      s.includes(request.PERSPECTIVE_ONLY),
+    sheetLayout(strip, bible, frames, refs, false).labels.some(
+      (s) => typeof s === "string" && s.includes(request.PERSPECTIVE_ONLY),
     ),
   );
 });
@@ -106,6 +106,7 @@ test("unread keys stop stage and plan before spend while a manifest key is allow
   await assert.rejects(stage({ ...options, spec: typo }), refused);
   await assert.rejects(plan(typo), refused);
   assert.equal(options.provider.calls.length, 0);
+  assert.ok(options.profile.manifest && typeof options.profile.manifest === "object");
   const profile = {
     ...options.profile,
     manifest: { ...options.profile.manifest, region: "{{spec.region}}" },
