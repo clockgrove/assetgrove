@@ -29,9 +29,10 @@ import { PlanChangedError } from "../planning.ts";
 import type { PickPreview, SkippedPreview } from "../previews.ts";
 import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turnaround.ts";
 import type { TurnaroundPickResult } from "../turnaround.ts";
-import type { ConfirmationRecord, SceneFault } from "../types.ts";
+import type { ConfirmationRecord } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
 import {
+  acceptedFaults,
   afterPickConfirmation,
   confirmedHead,
   pickGuard,
@@ -268,7 +269,10 @@ export async function pickBatchRequest(
     });
     picks.push(pick);
   }
-  const names = new Set<string>(picks.flatMap((p) => acceptedFaults(p).map((f) => f.name)));
+  const faults = picks.flatMap((p, i) =>
+    acceptedFaults(p).map((fault) => ({ ...fault, entry: i + 1 })),
+  );
+  const names = new Set<string>(faults.map((f) => f.name));
   for (const name of acceptFault)
     if (!names.has(name)) throw new InputError("Unknown scene fault: " + name);
   const staged: string[] = [];
@@ -296,7 +300,9 @@ export async function pickBatchRequest(
       kind: "pick",
       id,
       ...(offersFinal && { final: "offered" as const }),
-      question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
+      question:
+        `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}` +
+        (names.size ? ` and accept faults ${[...names].join(", ")}?` : "?"),
       // Each entry's question with what it replaces and its labels: all but its choices. They
       // tell the entries apart, so they never fold; the warnings fold first. An entry's "Final: no"
       // line is kept only when the form offers `final`, to say which entries it does not cover;
@@ -334,6 +340,7 @@ export async function pickBatchRequest(
       summary: `pick ${entries.length} entries, each as listed`,
       details: {
         ...lines,
+        ...(faults.length && { acceptedFaults: faults }),
         ...(limits.length && { useLimits: limits }),
         ...(previews.length > 0 && { previews }),
         ...(previewsSkipped.length > 0 && { previewsSkipped }),
@@ -382,10 +389,6 @@ export function entryConfirmation(
 ): ConfirmationRecord {
   const { approved, ...rest } = confirmation;
   return { ...rest, ...(approved !== undefined && final === "offered" && { approved }), choice };
-}
-
-function acceptedFaults(pick: KindRequest) {
-  return (pick.body["acceptedFaults"] ?? []) as SceneFault[];
 }
 
 /** The whole batch: plan, one confirmation, every entry checked, then every write in order. */

@@ -5,45 +5,43 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { formMessage, requestLines } from "../../src/confirm/prompt.ts";
 import { drawText } from "../../src/image/digits.ts";
 import { fill } from "../../src/contact.ts";
 import { createRaster, encodePng, decodePng, getPixel } from "../../src/image/raster.ts";
-import {
-  appendAnnotation,
-  appendVersion,
-  emptyReview,
-  writeReview,
-} from "../../src/library/review.ts";
+import { approved, version, sceneArgs } from "../fixtures/scene.ts";
 import { pickedRecord } from "../../src/library/picked.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { fixtureLibrary, sha256, GAME } from "../fixtures/library.ts";
+import { fixtureLibrary, sha256 } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { useSigning } from "../fixtures/signing.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { loadSettings } from "../../src/settings.ts";
 
-function version(bytes: Uint8Array) {
-  const hash = sha256(bytes);
-  return appendVersion(emptyReview(`asset://${GAME}/big/review`), {
-    sha256: hash,
-    at: "2026-01-01T00:00:00Z",
-    run: "r-0123456789abcdef",
-    candidate: "c1",
-    confirmation: { method: "headless", operator: "test" },
-  });
-}
-function approved(review: ReturnType<typeof version>, hash: string) {
-  return writeReview(
-    appendAnnotation(review, {
-      type: "Annotation",
-      motivation: "assessing",
-      "ag:action": "approve",
-      created: "2026-01-02T00:00:00Z",
-      target: { source: "big.png", "ag:version": hash },
-    }),
+async function confirmScene(id: string, faults: { name: string; detail: string }[]) {
+  const person = await runCommand(
+    confirmCommand,
+    { id },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: {
+        method: "tty",
+        confirm: async (request) => {
+          const form = formMessage(request);
+          assert.ok(form.includes("c1"));
+          for (const fault of faults) assert.ok(form.includes(fault.name));
+          const lines = requestLines(request).join("\n");
+          for (const fault of faults) assert.ok(lines.includes(fault.detail));
+          return true;
+        },
+      },
+    },
   );
+  assert.equal(person.exitCode, 0, person.error?.message);
 }
+
 async function scene(t: TestContext) {
   const { dir, root, runsDir } = fixtureLibrary();
   gitTarget(dir);
@@ -89,22 +87,7 @@ async function scene(t: TestContext) {
     },
   });
   const run = (...flags: string[]) =>
-    cli([
-      "layer-scene",
-      "--source",
-      source,
-      "--profile",
-      join(dir, ".assetgrove", "profile.json"),
-      "--target",
-      dir,
-      "--provider-script",
-      script,
-      "--runs",
-      runsDir,
-      "--things",
-      things,
-      ...flags,
-    ]);
+    cli([...sceneArgs(dir, source, script, runsDir), "--things", things, ...flags]);
   return { dir, root, things, list, cut, plate, run };
 }
 
@@ -170,19 +153,14 @@ test("scene faults stage for review and require a human batch pick", async (t) =
   assert.equal((await cli([...pick, "--accept-fault", "mirror"])).code, 2);
   const accept = [...pick, ...names.flatMap((name: string) => ["--accept-fault", name])];
   assert.equal((await cli([...accept, "--accept-fault", "unknown"])).code, 2);
+  const file = join(staged.runDir, "run.json");
+  const record = JSON.parse(await readFile(file, "utf8"));
+  record.candidates[0].sceneFaults = Array(6).fill(staged.faults).flat();
+  await writeFile(file, JSON.stringify(record));
   const pending = JSON.parse((await cli(accept)).stdout).error;
   assert.equal(pending.code, "confirmation_required");
   assert.ok(!existsSync(join(root, staged.manifest)));
-  const person = await runCommand(
-    confirmCommand,
-    { id: pending.confirmation.id },
-    {
-      settings: loadSettings(),
-      log: () => {},
-      prompt: { method: "tty", confirm: async () => true },
-    },
-  );
-  assert.equal(person.exitCode, 0, person.error?.message);
+  await confirmScene(pending.confirmation.id, staged.faults);
   const result = await cli(accept);
   assert.equal(result.code, 0, result.stdout);
   const picked = JSON.parse(await readFile(join(root, staged.manifest), "utf8"));
@@ -190,6 +168,32 @@ test("scene faults stage for review and require a human batch pick", async (t) =
   assert.ok(existsSync(join(root, picked.pieces[0].file)));
   assert.deepEqual(
     pickedRecord(join(root, picked.background)).record?.acceptedFaults,
-    staged.faults,
+    record.candidates[0].sceneFaults,
   );
+});
+
+test("duplicate scene choices distinguish taking a copy from leaving the library alone", async (t) => {
+  const { dir, root, run } = await scene(t);
+  const staged = JSON.parse((await run("--json")).stdout);
+  const { sha256 } = JSON.parse(await readFile(join(staged.runDir, "run.json"), "utf8"))
+    .candidates[0];
+  await writeFile(
+    join(root, "copy.md"),
+    `---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Copy\nresource: copy.png\nversion: 1\nlock: { sha256: ${sha256} }\n---\n`,
+  );
+  const pick = (...args: string[]) =>
+    cli(["pick", "--run", staged.runDir, "--target", dir, "--candidate", "c1", "--json", ...args]);
+  assert.equal(JSON.parse((await pick()).stdout).outcome, "decision-required");
+  assert.equal((await pick("--duplicate", "exit")).code, 0);
+  const reuse = await pick("--duplicate", "existing-version", "--existing-version", "copy@1");
+  assert.equal(reuse.code, 8);
+  assert.equal((await pick("--duplicate", "keep-separate")).code, 2);
+  const keep = () => pick("--duplicate", "keep-separate", "--accept-fault", "mirror");
+  const pending = await keep();
+  assert.equal(pending.code, 8);
+  await confirmScene(JSON.parse(pending.stdout).error.confirmation.id, staged.faults);
+  const result = await keep();
+  assert.equal(result.code, 0, result.stdout);
+  const { record } = pickedRecord(join(root, staged.scene.background));
+  assert.deepEqual(record?.acceptedFaults, staged.faults);
 });

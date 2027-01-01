@@ -56,6 +56,8 @@ A wrong list or a missing, empty or unplaceable layer stops the run. Otherwise t
 
 Run `assetgrove pick --batch <returned-batch-path>` to take all layers together. If faults remain, pick stops and names them. Only a person can accept them, once per kind across the batch. For example, add `--accept-fault piece --accept-fault mirror` if both look right. The picked provenance records each occurrence in `acceptedFaults`. Headless settings cannot accept faults. To try again, increase `--round` on `layer-scene`. This pays for fresh edits.
 
+If the background matches a tracked version, pick that run alone with its candidate and target. Selecting an existing version or exiting leaves the library unchanged. For a separate copy, repeat the same fault flags with `--duplicate keep-separate` after review.
+
 ## Scene JSON
 
 For a source called `square`, the profile names the background as a still with asset ID `square-layers`. Keep its filename stable through pick. All files belong to one candidate and share its provenance. In `square-layers-scene.json`, filenames are relative to that file. Pixel coordinates start at the top left and increase right and down.

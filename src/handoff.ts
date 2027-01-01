@@ -2345,7 +2345,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     (faults.length &&
       (!options.confirmation || ["headless", "delegated"].includes(options.confirmation.method)))
   )
-    throw new InputError("Scene faults require human confirmation with pick --batch");
+    throw new InputError("Scene faults require human confirmation");
   // The snapshot, or the target's current profile where only its hand-off fields changed.
   const chosen = pickProfile(record.profile, options.currentProfile, record.runId);
   const profile = chosen.profile;
