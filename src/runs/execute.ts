@@ -1,3 +1,4 @@
+import { useLimitLines } from "../use-limits.ts";
 /**
  * The executor of a paid command (design section 9). For a real run it makes the free plan step,
  * refuses a forecast over the cap, creates the run directory `<runs>/r-<16 hex>/` with
@@ -234,7 +235,9 @@ export function spendShown(
   points: string[];
   details: Record<string, unknown>;
   lines: string[];
+  terms?: string[];
 } {
+  const limits = useLimitLines(body.jobs);
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
   const names = providers.map((p) => p.charAt(0).toUpperCase() + p.slice(1));
   const question = `Spend about ${dollars(body.forecastUsd)}${names.length > 0 ? ` on ${names.join(" and ")}` : ""}?`;
@@ -255,6 +258,7 @@ export function spendShown(
   const summary = `${body.command} would spend up to $${body.forecastUsd.toFixed(4)} (cap $${body.capUsd.toFixed(2)})`;
   return {
     question,
+    ...(limits.length && { terms: limits }),
     points,
     summary: regions
       ? `${summary}; regions: ${regions.map((r, i) => `${i + 1}) ${r}`).join("; ")}`
@@ -262,6 +266,7 @@ export function spendShown(
     details: {
       command: body.command,
       jobs: body.jobs,
+      ...(limits.length && { useLimits: limits }),
       ...(candidates !== undefined && { candidates }),
       ...(regions && { regions }),
       forecastUsd: body.forecastUsd,
@@ -270,6 +275,7 @@ export function spendShown(
       digest: id,
     },
     lines: [
+      ...limits,
       ...body.jobs.map(
         (j) =>
           `${j.operation}: ${j.count} call${j.count === 1 ? "" : "s"} to ${j.model}${j.provider ? ` (${j.provider})` : ""}, $${j.estimatedCostUsd.toFixed(4)} each`,

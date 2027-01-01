@@ -1,3 +1,4 @@
+import { checkLastFrame, museAspect, museVideo } from "../muse-video.ts";
 /**
  * The video route of an animation family: an image-to-video model animates the character
  * from its key pose (optionally to a last frame), which keeps identity across motion better than
@@ -116,6 +117,7 @@ export function planVideoCycle(
   spec: AssetSpec,
   profile: TargetProfile,
   routes: Routes,
+  lastFrame?: string,
 ): PlannedCall[] {
   checkLikeness(spec, false);
   if (!spec.animationFamily) throw new InputError("a video cycle spec needs an animationFamily");
@@ -127,6 +129,7 @@ export function planVideoCycle(
       (operation) => {
         const route = routes[operation];
         if (!route) throw new InputError(`no model route for operation "${operation}"`);
+        if (operation === VIDEO_OPERATION) checkLastFrame(route.model, lastFrame);
         return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
       },
     ),
@@ -166,9 +169,7 @@ export interface SentFrame extends LoadedReference {
   encoding: { format: "png" | "jpeg"; width: number; height: number; quality?: number };
 }
 
-const W = 16;
-const H = 9;
-const ASPECT = `${W}:${H}` as const;
+const DEFAULT_ASPECT = [16, 9] as const;
 
 // A flat opaque backdrop counts as room too. If there is no distinguishable
 // background (including a solid swatch), protect the entire supplied picture.
@@ -189,10 +190,12 @@ function pose(reference: LoadedReference) {
 
 // Align the source canvases by their centres, then translate them together.
 // Never move one pose independently to make its own silhouette fit.
-function canvases(references: LoadedReference[], airborne: boolean) {
+function canvases(references: LoadedReference[], airborne: boolean, model: string) {
   const poses = references.map(pose);
   const width = Math.max(...poses.map((p) => p.image.width));
   const height = Math.max(...poses.map((p) => p.image.height));
+  const aspect = model === museVideo.model ? museAspect(width, height) : DEFAULT_ASPECT;
+  const [W, H] = aspect;
   const placed = poses.map(({ image, box, cleared }) => ({
     image,
     cleared,
@@ -226,7 +229,7 @@ function canvases(references: LoadedReference[], airborne: boolean) {
     checkPixelCount({ width: w, height: h }, "video canvas");
     // Restore an existing backdrop only when neither endpoint needs padding.
     const unchanged = placed.every(({ image }) => image.width === w && image.height === h);
-    return placed.map(({ image, x, y, cleared }) => {
+    const images = placed.map(({ image, x, y, cleared }) => {
       if (unchanged) {
         if (cleared) for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
         return image;
@@ -240,6 +243,7 @@ function canvases(references: LoadedReference[], airborne: boolean) {
         );
       return canvas;
     });
+    return { images, aspect };
   }
 }
 
@@ -254,6 +258,7 @@ export function sentFrame(
   inlineBytes: number,
   canvas?: Raster,
   targetWidth?: number,
+  [W, H]: readonly [number, number] = DEFAULT_ASPECT,
 ): SentFrame {
   let raster = canvas ?? decodeImage(reference.bytes);
   const [br, bg, bb] = VIDEO_BACKGROUND;
@@ -373,7 +378,8 @@ export async function generateVideoCycle(
   options: GenerateVideoCycleOptions,
 ): Promise<Awaited<ReturnType<typeof importGenerated>>> {
   const { spec, bible, profile, routes } = options;
-  const plan = planVideoCycle(spec, profile, routes);
+  const plan = planVideoCycle(spec, profile, routes, options.lastFrame);
+  const model = routes[VIDEO_OPERATION]!.model;
   const grid = frameGrid(spec, profile, 1);
   const capUsd = options.capUsd ?? DEFAULT_CAP_USD;
   const budget = new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
@@ -434,11 +440,15 @@ export async function generateVideoCycle(
   const choice = await new TemplateChooser(templatesFor(profile), call).choose(
     templateRequest(spec),
   );
-  const [firstCanvas, lastCanvas] = canvases(
+  const {
+    images: [firstCanvas, lastCanvas],
+    aspect,
+  } = canvases(
     end ? [start, end] : [start],
     choice.template !== undefined && choice.template.contact !== "all",
+    model,
   );
-  let first = sentFrame(start, "first frame", inlineBytes, firstCanvas);
+  let first = sentFrame(start, "first frame", inlineBytes, firstCanvas, undefined, aspect);
   let last = end && sentFrame(end, "last frame", inlineBytes, lastCanvas);
   while (last && end && first.encoding.width !== last.encoding.width) {
     if (first.encoding.width > last.encoding.width)
@@ -464,7 +474,7 @@ export async function generateVideoCycle(
       throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
   }
   const video = await call.video(VIDEO_OPERATION, prompt, frames, {
-    aspectRatio: ASPECT,
+    aspectRatio: `${aspect[0]}:${aspect[1]}`,
     durationS: VIDEO_DURATION_S,
     seed,
   });
@@ -499,7 +509,7 @@ export async function generateVideoCycle(
   const chosen = cycle.frames.map((i) => decoded.frames[i] as Raster);
   const columns = sheetColumns(grid.count);
   const sheet = encodePng(joinSheet(chosen, columns, GUTTER, borderColour(chosen[0] as Raster)));
-  const model = routes[VIDEO_OPERATION]!.model;
+
   // The transforms between the frame given and the frame sent: composited onto the flat colour,
   // then encoded (and shrunk) to go inline.
   const sent = (r: SentFrame) => ({

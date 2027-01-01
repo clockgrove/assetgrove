@@ -1,3 +1,4 @@
+import { museVideo } from "../muse-video.ts";
 import { inPictureCheck } from "../picture-check.ts";
 import { z } from "zod";
 import { decodeMp3, mp3Signature } from "../audio/mp3.ts";
@@ -467,8 +468,8 @@ export class VercelGateway implements GenerationProvider {
   }
 
   /**
-   * The gateway's video call, as the SDK takes it. Audio is never asked for: the frames are all
-   * that is kept, and the route's estimate is the price without audio.
+   * The gateway's video call, as the SDK takes it. Disable optional audio. Muse always
+   * includes audio, which core removes before storing the clip.
    */
   #videoArgs(req: VideoRequest) {
     return {
@@ -481,7 +482,7 @@ export class VercelGateway implements GenerationProvider {
           ? [{ image: req.lastFrame.bytes, frameType: "last_frame" as const }]
           : []),
       ],
-      generateAudio: false,
+      ...(req.model !== museVideo.model && { generateAudio: false }),
       ...(req.aspectRatio && { aspectRatio: req.aspectRatio }),
       ...(req.durationS !== undefined && { duration: req.durationS }),
       ...(req.seed !== undefined && { seed: req.seed }),

@@ -1,3 +1,4 @@
+import { useLimitLines } from "../use-limits.ts";
 import type { RuleFinding } from "../project-rules.ts";
 /**
  * Adopting a person's hand edit (design section 4): the asset's working
@@ -160,6 +161,7 @@ export function adoptRequest(
 ): KindRequest {
   const current = currentVersion(asset.record)!;
   const head = recordHead(asset.record);
+  const limits = source.useLimits ?? [];
   const terms = shownTerms(libraryOriginSchema.safeParse(asset.card.data["origin"]).data);
   const body = {
     command: "library adopt",
@@ -177,6 +179,7 @@ export function adoptRequest(
     profileSha256: source.profileSha256,
     head,
     ...(terms !== undefined && { terms }),
+    ...(limits.length && { useLimits: limits }),
   };
   const id = digestOf(body);
   const number = asset.record.versions.length;
@@ -186,7 +189,9 @@ export function adoptRequest(
     question: `Adopt the hand-edited ${basename(asset.resource)} as ${asset.assetId} version ${number + 1}?`,
     facts: [`Replaces ${asset.assetId} version ${number}`],
     // The supplier's terms never fold on a form.
-    ...(terms !== undefined && { terms: [formTermsText(terms)] }),
+    ...((terms || limits.length) && {
+      terms: [...(terms ? [formTermsText(terms)] : []), ...limits],
+    }),
     points: [`Profile ${source.profile.name}`],
     summary:
       // Each hash and path is a detail line of its own: the first line stays short.
@@ -206,6 +211,7 @@ export function adoptRequest(
       profileSha256: source.profileSha256,
       lastAnnotation: head.last,
       ...(terms !== undefined && { terms }),
+      ...(limits.length && { useLimits: limits }),
       digest: id,
     },
     body,
@@ -281,6 +287,7 @@ export interface AdoptSource {
   }>;
   /** The candidate's provenance, used when no provenance is found where the layout puts it. */
   provenance?: Provenance;
+  useLimits?: string[];
 }
 
 /**
@@ -358,10 +365,11 @@ export async function adoptSource(
     ...(candidate.provenance !== undefined && { provenance: candidate.provenance }),
   };
   // Pick can change the staged license, and the card is an editable copy of the record.
-  const { license } = await currentProvenance(asset, staged, target, registry);
+  const { license, calls } = await currentProvenance(asset, staged, target, registry);
   const profile = { ...run.profile, license };
   return {
     ...staged,
+    useLimits: useLimitLines(calls ?? []),
     kind: "run",
     run: id,
     candidate: candidate.id,
@@ -423,6 +431,9 @@ async function importSource(
   // The registration jitter is the family's as written; a hand edit does not register it again.
   const provenance = await currentProvenance(asset, source, target, registry).catch(
     () => undefined,
+  );
+  source.useLimits = useLimitLines(
+    provenance?.calls ?? [...(record.generation?.calls ?? []), ...(record.calls ?? [])],
   );
   const jitter = provenance?.parameters?.["jitterPx"];
   if (typeof jitter === "number") source.fields = { ...source.fields, jitterPx: jitter };

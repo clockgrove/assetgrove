@@ -1,3 +1,4 @@
+import { checkLastFrame, museVideo } from "./muse-video.ts";
 import { checkAudioDuration } from "./audio/duration.ts";
 import { retryDelay } from "./picture-check.ts";
 import { speechPrice } from "./audio/speech-price.ts";
@@ -462,6 +463,7 @@ export class Caller {
     const output = outputOf?.(result);
     const record: CallRecord = {
       modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
+      ...(route.useLimits && { useLimits: structuredClone(route.useLimits) }),
       operation,
       model: route.model,
       route: name,
@@ -516,6 +518,11 @@ export class Caller {
         trainingOptOut: { ...route.trainingOptOut, source: "declared by the developer" as const },
       }),
     };
+    if (kind === "video" && route.model === museVideo.model) {
+      const clip = (result as VideoResult).video;
+      const { silentVideo } = await import("./silent-video.ts");
+      clip.bytes = silentVideo(clip.bytes);
+    }
     this.keep(record);
     if (journal !== undefined && callKey !== undefined) {
       journal.write({
@@ -1261,6 +1268,7 @@ export class Caller {
     const route = this.route(operation);
     const sendSeed = route.supportsSeed ? options.seed : undefined;
     const { first, last } = frames;
+    checkLastFrame(route.model, last);
     const frame = (f: LoadedReference) => ({ role: f.role, path: f.path, sha256: f.sha256 });
     const parameters: Record<string, unknown> = {
       ...(options.aspectRatio && { aspectRatio: options.aspectRatio }),

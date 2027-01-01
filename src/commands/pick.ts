@@ -1,3 +1,4 @@
+import { useLimitLines } from "../use-limits.ts";
 import { readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
@@ -240,6 +241,7 @@ export async function planPick(
       : undefined;
   if (args.duplicate === "existing-version" && selected === undefined)
     throw new InputError("choose a reported match with --existing-version <assetId>@<version>");
+  const limits = useLimitLines(candidates.flatMap((c) => c.provenance?.calls ?? []));
   const terms = run.candidates
     .filter((c) => args.candidate === undefined || c.id === args.candidate)
     .flatMap((c) => {
@@ -273,6 +275,7 @@ export async function planPick(
     ...(labels !== undefined && { labels }),
     ...(licenses.length > 0 && { licenses }),
     ...(terms.length > 0 && { terms }),
+    ...(limits.length && { useLimits: limits }),
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
@@ -359,7 +362,7 @@ export async function planPick(
       ...(labels !== undefined ? [`Labels: ${labelsText(labels.labels)}`] : []),
       ...finalFacts(final),
     ],
-    terms: termsLines(terms.map((t) => ({ candidate: t.candidate, shown: t }))),
+    terms: [...termsLines(terms.map((t) => ({ candidate: t.candidate, shown: t }))), ...limits],
     points: [
       ...(unchecked.length > 0
         ? ["The media is marked as model-made by another tool; no licence grant was checked"]
@@ -399,6 +402,7 @@ export async function planPick(
       ...(unchecked.length > 0 && { licenceGrantUnchecked: unchecked }),
       ...(licenses.length > 0 && { licenses }),
       ...(terms.length > 0 && { terms }),
+      ...(limits.length && { useLimits: limits }),
       ...(warning !== undefined && { warning }),
       ...(change !== undefined && { answers: change.answers }),
       ...(duplicates.length > 0 && {
