@@ -67,3 +67,24 @@ test("contrasting thin whiskers keep their own colour and opacity", () => {
   ] as const)
     for (let x = 84; x < 104; x++) assert.deepEqual(getPixel(head, x, y), [v, v, v, 255]);
 });
+
+test("a red strand carries its solid colour into a partially covered tip", () => {
+  const sheet = group();
+  for (let y = 44; y < 84; y++)
+    for (let x = 44; x < 84; x++) setPixel(sheet, x, y, [200, 40, 40, 255]);
+  for (let x = 84; x < 88; x++) setPixel(sheet, x, 62, [140, 105, 28, 255]);
+  const pixel = getPixel(cut(sheet).head, 87, 62);
+  assert.ok(
+    pixel.every((v, i) => Math.abs(v - [200, 40, 40, 178][i]!) <= 3),
+    String(pixel),
+  );
+});
+
+test("flat leather beside red stays solid in a lifted head", () => {
+  const sheet = group();
+  for (let y = 44; y < 84; y++)
+    for (let x = 44; x < 84; x++)
+      setPixel(sheet, x, y, y < 64 ? [200, 40, 40, 255] : [150, 94, 30, 255]);
+  const { head } = cut(sheet);
+  for (let x = 44; x < 48; x++) assert.deepEqual(getPixel(head, x, 64), [150, 94, 30, 255]);
+});

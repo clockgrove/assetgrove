@@ -277,7 +277,7 @@ test("opaque turnaround candidates share a ground chosen from the photos and pal
   });
   for (const candidate of record.candidates) {
     const prompt = candidate.calls[0]!.prompt;
-    assert.equal(prompt.split("#b87c70").length, 2);
+    assert.equal(prompt.split("#00FF00").length, 2);
     assert.ok(!prompt.includes("plain background") && !prompt.includes("light background"));
   }
 });

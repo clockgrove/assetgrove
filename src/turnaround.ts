@@ -17,7 +17,8 @@ import { biblePalette, describedFeatures, loadBible, lockVersion, parseBible } f
 import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
-import { clearGrounds, groundColour } from "./image/ground.ts";
+import { decodeAs } from "./image/decode.ts";
+import { countPhotoPixels, turnaroundKeys } from "./sheet/key.ts";
 import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
@@ -257,8 +258,13 @@ export function subjectKind(bible: StyleBible, subject: string): SubjectKind {
 const SLICE_TOLERANCE = 40;
 const GROUND_DRIFT = 24;
 
-function turnaroundGrounds(bible: StyleBible) {
-  return clearGrounds(bible.palette, SLICE_TOLERANCE + GROUND_DRIFT);
+async function turnaroundGround(bible: StyleBible, photos: LoadedReference[]) {
+  const choices = turnaroundKeys(bible.palette);
+  if (choices.length > 1) {
+    for (const photo of photos)
+      countPhotoPixels(choices, await decodeAs(photo.bytes, photo.mediaType, photo.path));
+  }
+  return choices.reduce((best, c) => (c.pixels < best.pixels ? c : best)).colour;
 }
 
 /** The sheet request, composed from the bible and the subject, never typed freehand. */
@@ -299,7 +305,7 @@ export function turnaroundPrompt(
     ...(bible.notes ?? [])
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
-    `${groundLine(options.ground ?? turnaroundGrounds(bible)[0]!)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
+    `${groundLine(options.ground ?? turnaroundKeys(bible.palette)[0]!.colour)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
     `Candidate ${candidate} of ${count}.`,
   ].join("\n");
 }
@@ -539,6 +545,7 @@ export function cutTurnaround(
   style: ResolvedStyle,
   options: {
     ground?: string;
+    palette?: string[];
     maxHaloFraction?: number;
     layout?: Pick<TurnaroundLayout, "columns" | "rows" | "views">;
   } = {},
@@ -583,14 +590,19 @@ export function cutTurnaround(
       return;
     }
     const matted = matteFigure(figure, style, {
+      ...(options.ground && {
+        turnaround: { ground: options.ground, palette: options.palette ?? [] },
+      }),
       preserveSolidEdges: true,
-      checkGroundOverlap: options.ground !== undefined,
     });
     if (options.ground && figure.usesBackgroundColour) {
       reasons.push({
         check: `${view}:ground-overlap`,
-        passed: matted.markingPixels === 0,
-        reason: `${view}: ${matted.markingPixels} figure pixels within ${SLICE_TOLERANCE} of the painted ground`,
+        passed: matted.markingPixels === 0 && !matted.broadOverlap,
+        reason:
+          matted.broadOverlap && !matted.markingPixels
+            ? `${view}: a patch of figure paint overlaps the painted ground colour`
+            : `${view}: ${matted.markingPixels} figure pixels within ${SLICE_TOLERANCE} of the painted ground`,
         source: "deterministic",
       });
     }
@@ -705,7 +717,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     return record;
   }
   const rows: { number: number; images: Raster[] }[] = [];
-  const ground = await groundColour(bible.palette, photos, turnaroundGrounds(bible));
+  const ground = await turnaroundGround(bible, photos);
   const ran = await concurrentCalls(
     Array.from({ length: candidates }, (_, n) => async () => {
       const i = n + 1;
@@ -743,6 +755,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         const sheet = decodeImage(image.bytes);
         const cut = cutTurnaround(sheet, style, {
           ground,
+          palette: bible.palette,
           layout,
           ...(options.maxHaloFraction !== undefined && {
             maxHaloFraction: options.maxHaloFraction,
