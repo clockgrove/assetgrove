@@ -285,6 +285,7 @@ Give `pieces.json` distinct subjects and states. Use lowercase letters, digits a
   "subjects": [
     {
       "name": "bean",
+      "height": 40,
       "shows": "Show the plant alone without a pot.",
       "references": [{ "role": "piece", "path": "approved/bean.png" }],
       "states": ["young", { "name": "grown", "shows": "Show two pods and no flowers." }]
@@ -294,9 +295,11 @@ Give `pieces.json` distinct subjects and states. Use lowercase letters, digits a
 }
 ```
 
-Use `shows` for what to paint or leave out. A state adds to its subject's description. Paths start beside the pieces file. Use `piece` for an approved likeness, `style` for how the world is painted and `layout` for what stands where. The set's pictures go on every sheet. A subject's pictures go only with that subject.
+Use `shows` for what to paint or leave out. Quote any words to paint, as in `"shows": "a sign reading “Farm Shop”"`. A state adds to its subject's description. Paths start beside the pieces file. Use `piece` for an approved likeness, `style` for how the world is painted and `layout` for what stands where. The set's pictures go on every sheet. A subject's pictures go only with that subject.
 
-With `"scale": "set"`, a barrel stays bigger than a flask. Each PNG gets its own dimensions. The manifest's `anchor` is the bottom-centre pixel measured from the top left (`pieceFoot` if the template uses `anchor` for something else). Omit `scale` to keep every PNG in the profile frame.
+With `"scale": "set"`, the forecast includes one vision call to compare the pieces after repairs. Give any subject a positive `height` for its tallest state. Use one unit throughout, such as centimetres. Vision estimates the rest in that unit, or chooses a shared unit if none are supplied. Shorter states keep their painted proportions.
+
+The manifest’s `drawHeight` gives the height of that state in set units. Each PNG gets its own dimensions. The manifest's `anchor` is the bottom-centre pixel measured from the top left (`pieceFoot` if the template uses `anchor` for something else). Omit `scale` to keep every PNG in the profile frame.
 
 Set the profile's `frames.width` and `frames.height`, use a still layout keyed by `spec.assetId` and include the `atlas-pack` preset.
 
@@ -306,7 +309,7 @@ pnpm assetgrove generate-pieces --spec pieces.json --bible BIBLE.md --profile pr
 
 Check each sheet’s prompt, references and the repair allowance before removing `--dry-run`. Later sheets use the first for style and scale. Even the fullest repair must fit the route’s picture limit, including the old set and palette when supplied. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
 
-In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined.
+In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined. For set scale it also returns `drawHeight`. Choose one pixels-per-unit value for the scene. Draw the atlas rectangle at height `drawHeight * pixelsPerUnit` and width `height * frame.w / frame.h`, with its bottom centre on the ground. The PNG keeps its registered resolution.
 
 Before release, generate at least 20 pieces on the default image route and have a person inspect the states, style, transparency and alignment.
 
@@ -322,7 +325,9 @@ Remove `--dry-run` to draw. Each sheet uses the matching current picks for ident
 
 ### Review at play size
 
-Set [pieceDisplay](target-profile.md#piece-display) before running `generate-pieces`. Open the returned `display.review` file at 100% zoom before picking. Each ground shows the registered frames at their smallest size. Piece names link to the staged run records. Incomplete sets show only recovered pieces. With no recovered pieces there is no review.
+For set scale, open `display.review` to see all recovered pieces on one ground line, even without a display profile. Scroll sideways to compare sizes and hover over a piece for its name and height.
+
+For visibility checks, set [pieceDisplay](target-profile.md#piece-display) before running `generate-pieces`. Open the returned `display.review` file at 100% zoom before picking. Each ground shows the registered frames at their smallest size. Piece names link to the staged run records. Incomplete sets show only recovered pieces. With no recovered pieces there is no review.
 
 For each entry in `display.grounds`, inspect `pairs` of similar asset IDs and `faint` IDs that blend into that ground. Check the [pixel comparison](decisions/scene-pieces.md#piece-visibility) against the intended meaning yourself. Two different drawings can both read as a moon.
 

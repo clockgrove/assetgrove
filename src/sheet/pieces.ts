@@ -25,6 +25,7 @@ import type {
   TargetProfile,
 } from "../types.ts";
 import type { PickedPieces } from "./picked-pieces.ts";
+import { drawHeights, type heightPlan } from "./piece-heights.ts";
 import { reviewPieces } from "./piece-display.ts";
 import { pieceShapes } from "./piece-shapes.ts";
 import type { PieceInputs, Picture } from "./piece-inputs.ts";
@@ -60,14 +61,19 @@ export function recognitionPrompt(grid: Grid, pieces: AssetSpec[], restyle = fal
   return [
     `Inspect this ${grid.columns} column by ${grid.rows} row sheet independently. Identify the actual drawing in each cell, left to right then top to bottom. Repeats are possible. Do not infer from order. Return only a JSON array with one entry per cell: the numeric ID below, null for empty or a short string describing an unrecognised drawing. Multiple drawings in one cell are unrecognised.`,
     ...(restyle
-      ? ["For any cell with visible words, return the words as a string instead of an ID."]
+      ? [
+          "Return visible words as a string instead of an ID unless they match words quoted in that piece’s shows description.",
+        ]
       : []),
-    ...pieces.map((p, i) => `${i + 1}: ${p.assetId}`),
+    ...pieces.map((p, i) => {
+      const shows = restyle && p.fields?.["shows"];
+      return `${i + 1}: ${p.assetId}${shows ? " shows: " + shows : ""}`;
+    }),
   ].join("\n");
 }
 
 export function pieceLine(p: AssetSpec, bible: StyleBible) {
-  return `${p.subject} in state ${p.fields?.["state"]}. ${bible.subjects?.[p.subject!]?.description ?? ""} ${p.fields?.["shows"] ?? ""}`.trimEnd();
+  return `${p.subject} in state ${p.fields?.["state"]}. ${bible.subjects?.[p.subject!]?.description ?? ""} ${p.fields?.["shows"] ? "shows: " + p.fields["shows"] : ""}`.trimEnd();
 }
 
 export function sheetPrompt(
@@ -103,7 +109,7 @@ export function sheetPrompt(
   const background = ground ? `. ${groundLine(ground)}` : " on a transparent background.";
   const prompt = [
     style,
-    `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. ${FIGURE_ROOM} No text, labels, grid lines, shadows or scenery.`,
+    `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. ${FIGURE_ROOM} No grid lines, shadows or scenery. Paint no text or labels except the exact words in quotation marks in that piece’s shows description.`,
     ...(setScale
       ? [
           "Keep one scale for the whole set. Preserve relative sizes across subjects and sheets. Do not enlarge small pieces to fill their cells.",
@@ -123,6 +129,7 @@ interface Request extends Pick<PieceInputs, "setScale" | "picturesFor"> {
   bible: { value: StyleBible; dir: string };
   style: string;
   grid: Grid;
+  sizing: ReturnType<typeof heightPlan> | undefined;
   recognition: string;
   maxOutputTokens: number;
   frame: Size;
@@ -256,6 +263,7 @@ async function stage(
   spec: AssetSpec,
   registered: NonNullable<ReturnType<typeof register>>,
   provenance: Provenance,
+  drawHeight: number | undefined,
 ) {
   const { work, profile, specDir, target } = request;
   const { anchor, bounds, pixels, frame } = registered;
@@ -301,7 +309,7 @@ async function stage(
           frames: { ...frame, count: 1 },
           anchor,
           bounds,
-          ...(request.setScale && { pieceFoot: anchor }),
+          ...(request.setScale && { pieceFoot: anchor, drawHeight }),
         },
         provenance: {
           ...provenance,
@@ -470,23 +478,38 @@ export async function drawPieces(request: Request) {
     }
     pending = pieces.filter((p) => !found.has(p.assetId));
     if (pass === 2 || !pending.length) {
+      const first = caller.records.length;
+      const heights =
+        request.sizing && ready.size
+          ? await drawHeights(caller, request.sizing, pieces, ready)
+          : undefined;
+      const sizingCalls = caller.records.slice(first);
       for (const [id, registered] of ready) {
         const { spec, calls, prompt, seed, sheet, cell } = found.get(id)!;
         const { scale, anchor, offset, frame } = registered;
         const provenance = provenanceOf(
           { kind: "generate-pieces" },
-          calls,
+          [...calls, ...sizingCalls],
           prompt,
-          { sheet, cell, scale, anchor, offset, frame, frameCount: 1 },
+          {
+            sheet,
+            cell,
+            scale,
+            anchor,
+            offset,
+            frame,
+            frameCount: 1,
+            ...(heights && { drawHeight: heights.get(id) }),
+          },
           bible.value,
           profile.value,
           calls.some((c) => c.seed !== undefined) ? seed : undefined,
           bible.dir,
         );
-        staged.set(id, await stage(request, spec, registered, provenance));
+        staged.set(id, await stage(request, spec, registered, provenance, heights?.get(id)));
       }
 
-      if (profile.value.pieceDisplay && ready.size) {
+      if ((profile.value.pieceDisplay || heights) && ready.size) {
         const frames = pieces.flatMap(({ assetId: id }) => {
           const registered = ready.get(id);
           return registered ? [{ id, pixels: registered.pixels }] : [];
@@ -498,9 +521,10 @@ export async function drawPieces(request: Request) {
         display = await reviewPieces(
           work.runDir,
           frames,
-          profile.value.pieceDisplay,
+          profile.value.pieceDisplay ?? { minEdge: 256, grounds: [] },
           style.edges,
           canvas,
+          heights,
         );
       }
     }
