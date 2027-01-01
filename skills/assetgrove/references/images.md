@@ -155,7 +155,7 @@ MCP tool: `generate_pieces`, arguments `spec`, `restyle`, `palette`, `bible`, `p
 layer-scene --source <approved picture> [--things <things.json>] --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Without a list, forecast one vision call and let the person edit the proposal. With a list, forecast two exact-size edits and show the review before the person picks the complete scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
+Forecast one vision call for whole objects a person could walk behind. Review the converted pixel boxes and foot lines in `things.json` back to front. Include hidden parts. With the list, forecast one background edit plus one lift per group of non-overlapping boxes. The default editor works. Replies scale evenly to fill the frame with up to 3% aspect ratio rounding. Check the aligned layers and filled-in parts in the review before the person picks the scene. See [scene layers](https://github.com/clockgrove/assetgrove/blob/main/docs/layers.md).
 
 A passing scene returns `batch`: after the person's choice, [pick that file as a batch](pick-and-review.md#pick---batch), which takes the background, every layer and the scene's JSON together. The JSON tells the game where each layer goes and its foot line, so a character is drawn in front of the things whose foot line is above its own feet on the screen and behind the others.
 

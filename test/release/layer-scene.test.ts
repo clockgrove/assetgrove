@@ -20,6 +20,47 @@ import { fixtureLibrary, sha256, GAME } from "../fixtures/library.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { useSigning } from "../fixtures/signing.ts";
 
+function command(dir: string, source: string, script: string, runsDir: string) {
+  return async (...flags: string[]) => {
+    const result = await cli([
+      "layer-scene",
+      "--source",
+      source,
+      "--profile",
+      join(dir, ".assetgrove", "profile.json"),
+      "--target",
+      dir,
+      "--provider-script",
+      script,
+      "--runs",
+      runsDir,
+      "--json",
+      ...flags,
+    ]);
+    return JSON.parse(result.stdout);
+  };
+}
+function version(bytes: Uint8Array) {
+  const hash = sha256(bytes);
+  return appendVersion(emptyReview(`asset://${GAME}/big/review`), {
+    sha256: hash,
+    at: "2026-01-01T00:00:00Z",
+    run: "r-0123456789abcdef",
+    candidate: "c1",
+    confirmation: { method: "headless", operator: "test" },
+  });
+}
+function approved(review: ReturnType<typeof version>, hash: string) {
+  return writeReview(
+    appendAnnotation(review, {
+      type: "Annotation",
+      motivation: "assessing",
+      "ag:action": "approve",
+      created: "2026-01-02T00:00:00Z",
+      target: { source: "big.png", "ag:version": hash },
+    }),
+  );
+}
 test("scene proposal stops for editing and two capped edits produce one review and pick", async (t) => {
   const { dir, root, runsDir } = fixtureLibrary();
   gitTarget(dir);
@@ -72,14 +113,7 @@ test("scene proposal stops for editing and two capped edits produce one review a
     outputGrant,
   });
   await writeFile(sidecar, JSON.stringify({ ...original, origin }));
-  const hash = sha256(bytes);
-  const review = appendVersion(emptyReview(`asset://${GAME}/big/review`), {
-    sha256: hash,
-    at: "2026-01-01T00:00:00Z",
-    run: "r-0123456789abcdef",
-    candidate: "c1",
-    confirmation: { method: "headless", operator: "test" },
-  });
+  const review = version(bytes);
   await writeFile(record, writeReview(review));
   const list = {
     things: [
@@ -88,10 +122,20 @@ test("scene proposal stops for editing and two capped edits produce one review a
     ],
   };
   const script = join(dir, "layers.mjs");
-  const draft = { things: [...list.things, { ...list.things[0], x: 127.5 }] };
+  const draft = { things: [...list.things, { ...list.things[0]!, x: 127, width: 1 }] };
   await writeFile(
     join(dir, "answer.txt"),
-    "Suggested objects:\n```json\n" + JSON.stringify(draft) + "\n```",
+    "Suggested objects:\n```json\n" +
+      JSON.stringify({
+        things: draft.things.map((t) => ({
+          ...t,
+          x: t.x / 128,
+          y: t.y / 96,
+          width: t.width / 128,
+          height: t.height / 96,
+        })),
+      }) +
+      "\n```",
   );
   await writeFile(join(dir, "plate.png"), encodePng(background));
   await writeFile(join(dir, "keyed.png"), encodePng(keyed));
@@ -104,37 +148,9 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
  return {images:[{mediaType:"image/png",bytes:read(i?"keyed.png":"plate.png")}],costUsd:0.05}}}`,
   );
   approve(script);
-  const run = async (...flags: string[]) => {
-    const result = await cli([
-      "layer-scene",
-      "--source",
-      source,
-      "--profile",
-      join(dir, ".assetgrove", "profile.json"),
-      "--target",
-      dir,
-      "--provider-script",
-      script,
-      "--runs",
-      runsDir,
-      "--json",
-      ...flags,
-    ]);
-    return JSON.parse(result.stdout);
-  };
+  const run = command(dir, source, script, runsDir);
   assert.equal((await run("--dry-run")).error.code, "invalid_input");
-  await writeFile(
-    record,
-    writeReview(
-      appendAnnotation(review, {
-        type: "Annotation",
-        motivation: "assessing",
-        "ag:action": "approve",
-        created: "2026-01-02T00:00:00Z",
-        target: { source: "big.png", "ag:version": hash },
-      }),
-    ),
-  );
+  await writeFile(record, approved(review, sha256(bytes)));
   const dry = await run("--dry-run");
   assert.equal(dry.ok, true, JSON.stringify(dry));
   assert.equal(dry.jobs.length, 1);
@@ -152,7 +168,12 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
   const args = ["--things", proposed.proposal];
   assert.equal((await run(...args, "--dry-run")).error.code, "invalid_input");
   await writeFile(proposed.proposal, JSON.stringify(list));
-  assert.equal((await run(...args, "--dry-run")).error.code, "invalid_input");
+  assert.equal(
+    (await run(...args, "--dry-run")).jobs.filter(
+      (j: { operation: string }) => j.operation === "edit",
+    ).length,
+    2,
+  );
   await useSigning({
     routes: {
       edit: {
@@ -203,4 +224,87 @@ export default {paid:true,vision:()=>({text:read("answer.txt").toString(),costUs
   assert.deepEqual(await pixel(scene.pieces[0].file), [10, 20, 30, 255]);
   assert.deepEqual(await pixel(scene.pieces[1].file), [80, 40, 30, 255]);
   for (const p of scene.pieces) assert.ok(existsSync(join(root, p.shadow.file)));
+});
+
+test("normalized scene proposals and grouped edits use the default route", async (t) => {
+  const { dir, root, runsDir } = fixtureLibrary();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const source = join(root, "big.png");
+  const frame = createRaster(1536, 1024);
+  frame.data.fill(255);
+  fill(frame, 400, 200, 80, 500, [50, 60, 70, 255]);
+  fill(frame, 300, 600, 400, 240, [100, 80, 70, 255]);
+  const bytes = encodePng(frame);
+  await writeFile(source, bytes);
+  await writeFile(join(root, "big.review.json"), approved(version(bytes), sha256(bytes)));
+  const script = join(dir, "scene.mjs");
+  await writeFile(
+    script,
+    `import {readFileSync} from "node:fs";
+ const read=name=>readFileSync(new URL(name,import.meta.url));
+ export default {vision:({maxOutputTokens})=>{if(maxOutputTokens<=4096)throw Error();const text=read("reply").toString();return {text,finishReason:text==="{"?"length":"stop"}},
+ image:({prompt})=>({images:[{mediaType:"image/png",bytes:read(prompt.includes("post")?prompt.includes("well")?"plate":"post":"well")}]})}`,
+  );
+  approve(script);
+  const run = command(dir, source, script, runsDir);
+  const answer = join(dir, "reply");
+  await writeFile(answer, "{");
+  assert.equal((await run()).error.code, "provider_error");
+  const partial = [{ x: -0.004, y: 0.5, width: 0.25, height: 0.5, groundY: 1.003 }, {}];
+  await writeFile(answer, JSON.stringify(partial));
+  const draft = await run("--round", "3");
+  assert.deepEqual(draft.things, [{ x: 0, y: 512, width: 384, height: 512, groundY: 1024 }]);
+  assert.deepEqual(JSON.parse(draft.rawAnswer), partial);
+  await writeFile(
+    answer,
+    JSON.stringify({
+      things: [
+        {
+          name: "post",
+          x: 0.25,
+          y: 0.125,
+          width: 0.125,
+          height: 0.625,
+          grounded: true,
+          groundY: 0.6875,
+        },
+        { name: "well", x: 0.15, y: 0.5, width: 0.35, height: 0.6, grounded: true, groundY: null },
+      ],
+    }),
+  );
+  const proposal = await run();
+  assert.equal(proposal.ok, true, JSON.stringify(proposal));
+  assert.deepEqual(JSON.parse(await readFile(proposal.proposal, "utf8")).things, [
+    { name: "post", x: 384, y: 128, width: 192, height: 640, grounded: true, groundY: 704 },
+    { name: "well", x: 230, y: 512, width: 538, height: 512, grounded: true },
+  ]);
+  const args = ["--things", proposal.proposal];
+  const plan = await run(...args, "--dry-run");
+  assert.equal(plan.jobs.filter((j: { operation: string }) => j.operation === "edit").length, 3);
+  assert.equal(
+    plan.forecastUsd,
+    plan.jobs.reduce(
+      (total: number, j: { estimatedCostUsd: number }) => total + j.estimatedCostUsd,
+      0,
+    ),
+  );
+  const plate = join(dir, "plate");
+  await writeFile(plate, encodePng(createRaster(10, 10)));
+  assert.equal((await run(...args)).error.code, "invalid_input");
+  const bg = createRaster(1264, 848);
+  bg.data.fill(255);
+  await writeFile(plate, encodePng(bg));
+  for (const name of ["post", "well"]) {
+    const sheet = createRaster(768, 512);
+    fill(sheet, 0, 0, 768, 512, [255, 0, 255, 255]);
+    if (name === "post") fill(sheet, 200, 100, 40, 250, [50, 60, 70, 255]);
+    else fill(sheet, 150, 300, 200, 120, [100, 80, 70, 255]);
+    await writeFile(join(dir, name), encodePng(sheet));
+  }
+  const result = await run(...args, "--round", "2");
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.deepEqual(
+    result.scene.pieces.map((p: { name: string }) => p.name),
+    ["post", "well"],
+  );
 });
