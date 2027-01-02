@@ -363,8 +363,13 @@ for (const scenario of [
         "repaint",
         "repair picture",
         "repair picture far",
-        "review repaint",
       ],
+    );
+    assert.deepEqual(
+      plan.reviewRepaint.perCall
+        .filter((c: { operation: string }) => c.operation === "puppet-paint")
+        .map((c: { purpose: string }) => c.purpose),
+      ["review repaint"],
     );
   });
 }

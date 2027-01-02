@@ -70,7 +70,13 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
     forecast.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15, 0.1, 0.1, 0.15, 0.15],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15],
+  );
+  assert.deepEqual(
+    forecast.reviewRepaint.perCall
+      .filter((c: { operation: string }) => c.operation === "puppet-joints")
+      .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
+    [0.1, 0.1, 0.15, 0.15],
   );
   const like = forecast.estimateUsd;
   assert.ok(like < full);

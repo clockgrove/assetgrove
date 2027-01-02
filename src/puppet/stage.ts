@@ -543,6 +543,7 @@ export async function makePuppet(
   original: Raster | undefined,
   forecastRepairs: (count: number) => void,
   views: ReturnType<typeof image>[] = [],
+  withRepaint: (repaint: () => Promise<void>) => Promise<string | void> = (repaint) => repaint(),
 ) {
   const aligned = image(side, "approved");
   const originals = original ? [image(original, "original")] : [];
@@ -896,30 +897,33 @@ export async function makePuppet(
   const replace = new Map([...first.faults].filter(([id]) => missing.includes(id)));
   if (sheet && replace.size) {
     try {
-      const replacement = await sheet.repaint(replace);
-      const added = [...new Set(replacement.warnings)].filter(
-        (note) => !reviewNotes.includes(note),
-      );
-      const second = await assemble(
-        replacement.images,
-        [...replacement.requests, ...sheet.requests.filter((r) => !replace.has(r.picture))],
-        [...reviewNotes, ...added],
-        true,
-      );
-      validate(second.rig, second.images);
-      const improvement =
-        first.faults.size - second.faults.size ||
-        first.remaining.length - second.remaining.length ||
-        second.score - first.score;
-      if (improvement > 0) {
-        best = second;
-        warnings.push(...added);
-      }
-      warnings.push(
-        "Review repaint " +
-          [...replace.keys()].join(", ") +
-          (best === first ? ": kept original" : ": kept replacement"),
-      );
+      const skipped = await withRepaint(async () => {
+        const replacement = await sheet.repaint(replace);
+        const added = [...new Set(replacement.warnings)].filter(
+          (note) => !reviewNotes.includes(note),
+        );
+        const second = await assemble(
+          replacement.images,
+          [...replacement.requests, ...sheet.requests.filter((r) => !replace.has(r.picture))],
+          [...reviewNotes, ...added],
+          true,
+        );
+        validate(second.rig, second.images);
+        const improvement =
+          first.faults.size - second.faults.size ||
+          first.remaining.length - second.remaining.length ||
+          second.score - first.score;
+        if (improvement > 0) {
+          best = second;
+          warnings.push(...added);
+        }
+        warnings.push(
+          "Review repaint " +
+            [...replace.keys()].join(", ") +
+            (best === first ? ": kept original" : ": kept replacement"),
+        );
+      });
+      if (skipped) warnings.push(skipped);
     } catch (error) {
       warnings.push(
         "Kept original after failed review repaint: " +

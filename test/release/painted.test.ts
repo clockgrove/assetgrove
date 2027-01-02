@@ -91,6 +91,11 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "joints",
       "correction 1",
       "correction 2",
+    ],
+  );
+  assert.deepEqual(
+    result.plan.reviewRepaint.perCall.map((c: { purpose: string }) => c.purpose),
+    [
       "review repaint",
       "label review repaint",
       "check review repaint",
@@ -103,7 +108,13 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45, 0.1, 0.1, 0.45, 0.15, 0.15],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
+  );
+  assert.deepEqual(
+    result.plan.reviewRepaint.perCall
+      .filter((c: { operation: string }) => c.operation === "puppet-joints")
+      .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
+    [0.1, 0.1, 0.45, 0.15, 0.15],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });

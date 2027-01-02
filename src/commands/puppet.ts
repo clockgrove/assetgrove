@@ -9,7 +9,8 @@ import { styleBibleOf } from "../bible-view.ts";
 import { provenanceOf } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { loadBible } from "../bible.ts";
-import { Budget, runCapParts } from "../budget.ts";
+import { billingOf } from "../limits.ts";
+import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { hasTransparency } from "../sheet/slice.ts";
@@ -33,7 +34,7 @@ import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
 import { localMarkOf } from "../local-use.ts";
 import { loadReference } from "../request.ts";
-import { imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
+import { routeName, imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import {
   buildWorkPlan,
@@ -47,7 +48,7 @@ import {
 import { ledgerFor } from "../spend.ts";
 
 import type { CallRecord } from "../types.ts";
-import { classify, dryRunOutcome, formatCalls, withPolicyCalls } from "./result.ts";
+import { classify, dryRunOutcome, formatCalls, usd, withPolicyCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Failure, RunContext } from "./types.ts";
 
@@ -228,15 +229,19 @@ async function prepare(args: Args, ctx: RunContext) {
         ]
       : []),
     ...fittingJobs(false),
-    ...(input.paint
-      ? [
-          edit("review repaint"),
-          read("label review repaint", "short"),
-          read("check review repaint", "short"),
-          ...fittingJobs(true).map((job) => ({ ...job, purpose: "refit " + job.purpose })),
-        ]
-      : []),
   ];
+  const reviewCalls = input.paint
+    ? [
+        edit("review repaint"),
+        read("label review repaint", "short"),
+        read("check review repaint", "short"),
+        ...fittingJobs(true).map((job) => ({ ...job, purpose: "refit " + job.purpose })),
+      ]
+    : [];
+  const reviewRepaint = {
+    estimateUsd: reviewCalls.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
+    perCall: reviewCalls,
+  };
   const jobs = batch
     ? members.flatMap((m) =>
         m.data ? each(m.data).map((j) => ({ ...j, purpose: m.subject + " " + j.purpose })) : [],
@@ -325,6 +330,7 @@ async function prepare(args: Args, ctx: RunContext) {
     batch,
     template,
     jobs,
+    reviewRepaint,
     repair,
     farSlots,
     extraRepair: input.paint ? repair : undefined,
@@ -418,6 +424,7 @@ export const puppetCommand = defineCommand<Args>({
       batch,
       template,
       jobs,
+      reviewRepaint,
       extraRepair,
       farSlots,
       repair,
@@ -443,6 +450,12 @@ export const puppetCommand = defineCommand<Args>({
         [
           ...skipped.map((m) => m.subject + " " + m.error.message),
           ...formatCalls(work, perCall),
+          ...(reviewRepaint.perCall.length
+            ? [
+                "Optional review repaint per figure (sheet, labels, check and refit) " +
+                  usd(reviewRepaint.estimateUsd),
+              ]
+            : []),
           ...(extraRepair
             ? [
                 "All far pictures share the sheet and check at no extra charge. Includes " +
@@ -458,6 +471,7 @@ export const puppetCommand = defineCommand<Args>({
           ...(skipped.length && { skipped }),
           kind: "puppet",
           calls: perCall.length,
+          ...(reviewRepaint.perCall.length && { reviewRepaint }),
           ...(extraRepair && {
             perAdditionalRepair: extraRepair,
             farPicturesPerFigure: "all",
@@ -580,6 +594,37 @@ export const puppetCommand = defineCommand<Args>({
               );
           },
           data.views,
+          async (repaint) => {
+            const slots = reviewRepaint.perCall.map(({ operation, estimatedCostUsd }) => {
+              const route = providers.routes[operation]!;
+              const { provider, id } = providers.serve(route, operation);
+              const { paid } = billingOf(
+                provider,
+                operation === "puppet-paint" ? "image" : "vision",
+              );
+              return {
+                amountUsd: estimatedCostUsd,
+                provider: id,
+                ...(paid && { route: routeName(id, operation, route.model) }),
+              };
+            });
+            let started = false;
+            try {
+              await budget.withGroup(slots, "review repaint", () => {
+                started = true;
+                return repaint();
+              });
+            } catch (error) {
+              if (started || !(error instanceof BudgetExceededError)) throw error;
+              return (
+                "Skipped review repaint requiring " +
+                usd(reviewRepaint.estimateUsd) +
+                ". " +
+                error.message
+              );
+            }
+            return undefined;
+          },
         );
         return result;
       });
