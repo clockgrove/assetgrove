@@ -651,6 +651,10 @@ export async function makePuppet(
       match.after >= 0.95 &&
       match.overlap >= 0.95;
     if (!close) return false;
+    // The sampled score cannot see a faded rim. Give both new and cast
+    // joints their first visual review, including an empty edge list.
+    if (matches.length === 1 && rig.parts.some((p) => p.parent && !isFar(p) && p.soft))
+      return false;
     // A cast may have lost a planted part. Even an exact standing
     // silhouette cannot settle that movement correction.
     try {

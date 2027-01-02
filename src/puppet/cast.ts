@@ -134,12 +134,21 @@ export function partPictures(lists: Map<string, string[]>, part: { name: string;
   return pictures;
 }
 
-type PlannedTop = { name: string; keepEdges: z.output<typeof keepEdges> | null };
+type PlannedTop = {
+  name: string;
+  pictures: { name: string }[];
+  keepEdges: z.output<typeof keepEdges> | null;
+};
 
 export function classifyTops(parts: Part[], plan: PlannedTop[]) {
   for (const part of parts) {
     if (!part.parent || isFar(part)) continue;
-    const edges = plan.find((p) => p.name === part.name)?.keepEdges;
+    // Cast plans list a shared picture once. A named joint still owns its own decision.
+    const top =
+      plan.find((p) => p.name === part.name) ??
+      plan.find((p) => p.pictures.some((pic) => pic.name === part.pictures[0]));
+    if (!top) continue;
+    const edges = top.keepEdges;
     if (edges) {
       part.soft = true;
       part.keepEdges = edges;

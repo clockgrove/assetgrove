@@ -587,22 +587,24 @@ function player() {
     // Leave room for the rotated texel and bilinear filtering at the silhouette.
     const inset = Math.SQRT2 * (ratio + 1);
     const span = Math.max(1, middle * ratio - inset);
-    // The outward normal of the paint stays in picture coordinates through the swing.
-    // Blend between adjacent sides on rounded corners.
-    function keep(x: number, y: number) {
+    // Use directions from the pin so tufts cannot turn a whole strip of the fade.
+    // Blend all sides at the pin over the local thickness, even if a load is wider.
+    const centre = edges?.length ? Math.max(2, depth(-limb.left, -limb.top)) : 0;
+    function keep(u: number, v: number) {
       if (!edges?.length) return 0;
-      let dx = depth(x - 2, y) - depth(x + 2, y);
-      let dy = depth(x, y - 2) - depth(x, y + 2);
-      // Thin tips can have no depth gradient. Use their direction from the pin.
-      if (!dx && !dy) {
-        dx = x + 0.5 + limb.left;
-        dy = y + 0.5 + limb.top;
-      }
-      const horizontal = edges.includes(dx < 0 ? "left" : "right");
-      const vertical = edges.includes(dy < 0 ? "top" : "bottom");
-      if (horizontal === vertical) return Number(horizontal);
-      const weight = smooth(Math.abs(dx) / (Math.abs(dx) + Math.abs(dy) || 1));
-      return horizontal ? weight : 1 - weight;
+      const x = Math.abs(u),
+        y = Math.abs(v);
+      const span = Math.max(x, y, centre);
+      const left = smooth(0.5 + (-u - y) / span);
+      const right = smooth(0.5 + (u - y) / span);
+      const top = smooth(0.5 + (-v - x) / span);
+      const bottom = smooth(0.5 + (v - x) / span);
+      const kept =
+        (edges.includes("left") ? left : 0) +
+        (edges.includes("right") ? right : 0) +
+        (edges.includes("top") ? top : 0) +
+        (edges.includes("bottom") ? bottom : 0);
+      return kept / (left + right + top + bottom);
     }
     function alpha(x: number, y: number, paint: number) {
       const u = x + 0.5 + limb.left,
@@ -615,7 +617,7 @@ function player() {
         smooth((over - inset) / span) *
         (1 - smooth(depth(x, y) / middle)) *
         (1 - down) *
-        (1 - keep(x, y));
+        (1 - keep(u, v));
       return Math.round(paint * (1 - hidden));
     }
     return { alpha, radius };
