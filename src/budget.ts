@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { InputError } from "./errors.ts";
 import { currentRunScope, type Journal } from "./runs/journal.ts";
 import type {
@@ -100,9 +101,18 @@ export interface Reservation {
   settled: boolean;
   /** The reservation's id in the spend ledger, when the budget has one. */
   readonly ledgerId?: string;
+  readonly callKey?: string;
+}
+
+interface Slot {
+  amountUsd: number;
+  provider: string;
+  /** Only paid slots name a ledger route. */
+  route?: string;
 }
 
 export class Budget {
+  private readonly group = new AsyncLocalStorage<(Slot & { ledgerId?: string })[]>();
   readonly capUsd: number;
   readonly ledger: SpendLedger | undefined;
   private spent = 0;
@@ -154,6 +164,36 @@ export class Budget {
     this.ledger?.check(Math.max(0, amountUsd - journaled - adopted), what);
   }
 
+  /** Hold the complete step before starting. Sibling tasks share the cap but cannot draw its slots. */
+  async withGroup(calls: readonly Slot[], what: string, work: () => Promise<void>): Promise<void> {
+    const total = calls.reduce((sum, c) => sum + c.amountUsd, 0);
+    this.fitCap(total, what);
+    const runId = currentRunScope()?.journal?.runId;
+    const paid = calls.flatMap(({ amountUsd, provider, route }) =>
+      route === undefined
+        ? []
+        : [
+            {
+              amountUsd,
+              provider,
+              route,
+              ...(runId !== undefined && { runId }),
+            },
+          ],
+    );
+    const ids = this.ledger?.reserveGroup(paid, what) ?? [];
+    const slots = calls.map((call) => {
+      const ledgerId = call.route === undefined ? undefined : ids.shift();
+      return { ...call, ...(ledgerId !== undefined && { ledgerId }) };
+    });
+    this.reserved += total;
+    try {
+      await this.group.run(slots, work);
+    } finally {
+      for (const slot of slots) this.settle({ ...slot, settled: false }, 0);
+    }
+  }
+
   /**
    * Throws `BudgetExceededError` when the amount does not fit beside what is spent and reserved,
    * or would cross a ledger limit. Only a paid call names its `route`, and only a call with a
@@ -161,6 +201,26 @@ export class Budget {
    * names the provider, run and call in the ledger's reservation.
    */
   reserve(amountUsd: number, what = "the call", route?: string, meta?: ReserveMeta): Reservation {
+    const slots = this.group.getStore();
+    if (slots) {
+      const index = slots.findIndex(
+        (s) =>
+          s.route === route &&
+          s.provider === meta?.provider &&
+          (meta.ceilingUsd ?? amountUsd) <= s.amountUsd + 1e-9,
+      );
+      if (index < 0) throw new InputError(`No reserved slot for ${what}`);
+      // A previous call may have settled above its ceiling since the group was admitted.
+      this.fitCap(0, what);
+      const slot = slots.splice(index, 1)[0]!;
+      this.reserved += amountUsd - slot.amountUsd;
+      return {
+        amountUsd,
+        settled: false,
+        ...(slot.ledgerId !== undefined && { ledgerId: slot.ledgerId }),
+        ...(meta?.callKey !== undefined && { callKey: meta.callKey }),
+      };
+    }
     this.fitCap(amountUsd, what);
     const ledgerId =
       route === undefined ? undefined : this.ledger?.reserve(amountUsd, what, route, meta);
@@ -203,7 +263,11 @@ export class Budget {
     if (credits !== undefined && ceiling !== undefined)
       addCredits(this.creditSpend, ceiling.provider, actualUsd, credits);
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
-    this.ledger.settle(reservation.ledgerId, actualUsd, { requestId, credits });
+    this.ledger.settle(reservation.ledgerId, actualUsd, {
+      requestId,
+      credits,
+      callKey: reservation.callKey,
+    });
     if (ceiling === undefined) return undefined;
     // Every paid settle is checked, one at or under its estimate too: calls settling in any order
     // after an overshoot elsewhere can be the one that takes the spend past a cap.

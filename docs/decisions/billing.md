@@ -18,6 +18,8 @@ Without explicit acceptance, a proposed unlimited key leaves the provider’s li
 
 `runConcurrently` (`src/concurrent.ts`) starts every task at once, because no provider rate limit is measured. Set `limit` only for a measured cause, recorded here.
 
+Reserve an optional group against the remaining run cap and append its paid slots together in one ledger write. Check the sum against earlier reservations so simultaneous runs cannot both claim the same balance. Scope the slots to the task that requested them. Settle each separately, recording its journal key once the request is known, and release unused slots at zero so retries and reconciliation retain per-call costs.
+
 Spend bound: reservations never pass the cap. Settled spend can pass it only by the overruns of calls already in flight, and each overrun is a forecast defect.
 
 ## Cloudflare uses the catalog API through guarded fetch

@@ -223,6 +223,7 @@ type Entry =
       id: string;
       at: string;
       costUsd: number;
+      callKey?: string;
       requestId?: string;
       /** Set on a metered call's settlement: null when its provider reported no count. */
       credits?: number | null;
@@ -755,30 +756,39 @@ export class SpendLedger {
    * Returns the reservation's ledger id, for `settle`.
    */
   reserve(amountUsd: number, what: string, route: string, meta: ReserveMeta = {}): string {
-    const id = randomUUID();
-    this.append({
-      op: "reserve",
-      id,
-      at: this.now().toISOString(),
-      route,
-      ...(meta.provider !== undefined && { provider: meta.provider }),
-      ...(meta.runId !== undefined && { runId: meta.runId }),
-      ...(meta.callKey !== undefined && { callKey: meta.callKey }),
-      ...(meta.ceilingUsd !== undefined && { ceilingUsd: meta.ceilingUsd }),
+    return this.reserveGroup([{ amountUsd, route, ...meta }], what)[0]!;
+  }
+
+  /** Append all slots together. Every competing reservation sees either the whole group or none. */
+  reserveGroup(
+    calls: readonly (ReserveMeta & { amountUsd: number; route: string })[],
+    what: string,
+  ): string[] {
+    if (!calls.length) return [];
+    const at = this.now().toISOString();
+    const entries = calls.map((call) => ({
+      op: "reserve" as const,
+      id: randomUUID(),
+      at,
+      ...call,
       ...(this.workItem !== undefined && { workItem: this.workItem }),
       ...(this.target !== undefined && { target: this.target }),
-      amountUsd,
-    });
+    }));
+    this.append(...entries);
     const added = this.cache.sync(this.path, this.now().getTime() - DAY_MS, this.target);
-    const mine = added.findIndex((e) => e.id === id);
+    const first = added.find((e) => e.id === entries[0]!.id);
     try {
-      if (mine < 0) throw new Error(`spend ledger ${this.path} lost a reservation`);
-      this.assertFits(this.limits(...added[mine]!.before), amountUsd, what);
+      if (!first) throw new Error(`spend ledger ${this.path} lost a reservation`);
+      this.assertFits(
+        this.limits(...first.before),
+        calls.reduce((sum, c) => sum + c.amountUsd, 0),
+        what,
+      );
     } catch (error) {
-      this.settle(id, 0);
+      for (const entry of entries) this.settle(entry.id, 0);
       throw error;
     }
-    return id;
+    return entries.map((e) => e.id);
   }
 
   /**
@@ -851,6 +861,7 @@ export class SpendLedger {
     id: string,
     costUsd: number,
     options: {
+      callKey?: string | undefined;
       requestId?: string | undefined;
       credits?: CreditUse | undefined;
     } = {},
@@ -858,6 +869,7 @@ export class SpendLedger {
     const { requestId, credits } = options;
     this.append({
       op: "settle",
+      ...(options.callKey !== undefined && { callKey: options.callKey }),
       id,
       at: this.now().toISOString(),
       costUsd,
@@ -937,14 +949,26 @@ export class SpendLedger {
         cause: error,
       });
     }
-    return parseEntries(text);
+    const entries = parseEntries(text);
+    // Group slots predate the request. Keep the key from first settlement through reconciliation.
+    const reservations = new Map<string, ReserveMeta>();
+    for (const entry of entries) {
+      if (entry.op === "reserve") reservations.set(entry.id, entry);
+      else if (typeof entry.callKey === "string") {
+        const slot = reservations.get(entry.id);
+        if (slot) slot.callKey ??= entry.callKey;
+      }
+    }
+    return entries;
   }
 
   /** One `appendFileSync` is one O_APPEND write, so concurrent appends never interleave. */
-  private append(entry: Entry): void {
+  private append(...entries: Entry[]): void {
     try {
       mkdirSync(dirname(this.path), { recursive: true });
-      appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+      appendFileSync(this.path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""), {
+        mode: 0o600,
+      });
     } catch (error) {
       throw new InputError(`cannot write spend ledger ${this.path}: ${(error as Error).message}`, {
         cause: error,
