@@ -42,6 +42,7 @@ import {
   fit,
   orderSoftLimbs,
   partPictures,
+  replacePictures,
   pictureIds,
   soft,
 } from "./cast.ts";
@@ -289,6 +290,15 @@ const planning = z.strictObject({
     .array(
       z.strictObject({
         name: id.describe("Part ID."),
+        comparison: z
+          .strictObject({
+            outer: sentence.describe(
+              "Near surface and evidence from structure and approved views.",
+            ),
+            inner: sentence.describe("Far surface including any differences even if hidden."),
+            appearance: z.enum(["same", "different"]),
+          })
+          .nullable(),
         side: z
           .enum(["near", "far", "single"])
           .describe(
@@ -313,6 +323,27 @@ const planning = z.strictObject({
     .min(1),
 });
 function unpack(plan: z.output<typeof planning>, fixed?: ReturnType<typeof checkList>) {
+  for (const p of [...plan.parts]) {
+    if ((p.side === "near") !== !!p.comparison)
+      throw new InputError("Expected a surface comparison for each near part: " + p.name);
+    if (!p.comparison) continue;
+    const name = "far_" + p.name;
+    const far = plan.parts.find((other) => other.name === name);
+    if (far && far.side !== "far") throw new InputError("Expected far side for " + name);
+    if (p.comparison.appearance === "same") {
+      if (!fixed && far && far.pictures.length === p.pictures.length)
+        plan.parts = plan.parts.filter((other) => other !== far);
+      continue;
+    }
+    if (far) continue;
+    if (fixed) throw new InputError("Supply separate pictures for " + name);
+    plan.parts.push({
+      name,
+      side: "far",
+      comparison: null,
+      pictures: p.pictures.map((pic) => ({ ...pic, name: "far_" + pic.name })),
+    });
+  }
   // The first picture is the one a puppet shows by itself. Supplied lists keep their order.
   if (!fixed)
     for (const p of plan.parts) p.pictures.sort((a, b) => Number(b.shown) - Number(a.shown));
@@ -343,6 +374,21 @@ function unpack(plan: z.output<typeof planning>, fixed?: ReturnType<typeof check
   if (fixed)
     for (const pic of pictures)
       pic.value = fixed.find((p) => p.name === pic.part)!.pictures[pic.id]!;
+  for (const pic of pictures) {
+    const near = plan.parts.find(
+      (p) => p.name === (pic.side === "far" ? pic.part.slice(4) : pic.part),
+    );
+    const comparison = near?.comparison;
+    if (pic.side === "far") {
+      pic.value +=
+        ". Far left copy, show the inner surface" + (comparison ? ": " + comparison.inner : ".");
+    } else if (comparison) {
+      if (!plan.parts.some((p) => p.name === "far_" + pic.part)) pic.shared = pic.value;
+      pic.value += pic.shared
+        ? ". Shared by both copies, show no side-specific features: " + comparison.outer
+        : ". Near right copy, show the outer surface: " + comparison.outer;
+    }
+  }
   return { ...plan, pictures, specs: fixed ?? specs };
 }
 const pair = z
@@ -401,12 +447,20 @@ export async function makePuppet(
   template: { rig: Rig; sheet: ReturnType<typeof image> } | undefined,
   original: Raster | undefined,
   forecastRepairs: (count: number) => void,
+  views: ReturnType<typeof image>[] = [],
+  forecastFar: (ids: string[]) => void = () => {},
 ) {
   const aligned = image(side, "approved");
   const originals = original ? [image(original, "original")] : [];
-  const sourceRule = original
-    ? "\nUse the original picture only for writing.\nLocate all boxes on picture 1."
-    : "";
+  const sourceRule =
+    (original
+      ? "\nUse the original picture only for writing.\nLocate all boxes on picture 1."
+      : "") +
+    (views.length
+      ? "\nUse the last " +
+        views.length +
+        " approved views for surface evidence. Locate boxes on picture 1."
+      : "");
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
   const { parts, hashes, requested } = input;
@@ -423,7 +477,7 @@ export async function makePuppet(
             cycles: template.rig.cycles,
           },
         ),
-        [aligned, template.sheet, ...originals],
+        [aligned, template.sheet, ...originals, ...views],
         planning.extend(delta.shape).transform((value) => {
           const plan = unpack(value);
           const result = adapt(template.rig, value, plan.pictures);
@@ -441,7 +495,7 @@ export async function makePuppet(
             (input.specs ? supplied : planParts) + sourceRule,
             { requested, specs: input.specs },
           ),
-          [aligned, ...originals],
+          [aligned, ...originals, ...views],
           planning.transform((value) => unpack(value, input.specs)),
           "short",
         )
@@ -449,6 +503,8 @@ export async function makePuppet(
   if (inherited) warnings.push(...inherited.changes);
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
+  if (planned && !input.specs)
+    forecastFar(planned.pictures.filter((p) => p.side === "far").map((p) => p.id));
   const writingSource = planned?.writing.length ? originals[0] : undefined;
   const edit =
     writingSource && hasTransparency(side)
@@ -462,6 +518,7 @@ export async function makePuppet(
   const specs = input.specs ?? planned!.specs;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
+  const replacements = new Map<string, string>();
   if (missing.length)
     await paintParts(
       planned!.pictures.filter((p) => missing.includes(p.id)),
@@ -478,7 +535,38 @@ export async function makePuppet(
       warnings,
       reviewNotes,
       forecastRepairs,
+      (near) => {
+        if (input.specs) return;
+        const id = "far_" + near.id;
+        if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
+          throw new InputError("Duplicate picture " + id);
+        replacements.set(near.id, id);
+        ids.push(id);
+        missing.push(id);
+        return {
+          id,
+          part: "far_" + near.part,
+          side: "far",
+          box: near.box,
+          value: near.shared + ". Far left copy, show the inner surface, even if hidden.",
+        };
+      },
     );
+  // Keep unaffected alternatives shared, in the same order and with the same offsets.
+  const farLists = new Map<string, string[]>();
+  for (const spec of specs) {
+    const keys = Object.keys(spec.pictures);
+    if (!keys.some((k) => replacements.has(k))) continue;
+    const name = "far_" + spec.name;
+    const list = keys.map((k) => replacements.get(k) ?? k);
+    farLists.set(name, list);
+    if (inherited) {
+      const part = inherited.rig.parts.find((p) => p.name === name);
+      if (!part) throw new InputError("Missing far copy " + name);
+      replacePictures(part, list);
+      for (const k of list) inherited.rig.images[k] = k + ".png";
+    }
+  }
   function finish(rig: Rig) {
     for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
       if (raster === parts[key]) continue;
@@ -544,6 +632,7 @@ export async function makePuppet(
       ...spec,
       side: planned?.parts.find((p) => p.name === spec.name)?.side,
     })),
+    farCopies: Object.fromEntries(farLists),
     requested,
     pictures: ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]),
     ...(input.rig && { fixedParts: input.rig.parts, height: input.rig.height }),
@@ -553,8 +642,12 @@ export async function makePuppet(
     ? motion.transform((info) => ({ ...info, height: fixed.height, parts: fixed.parts }))
     : joints.transform((info) => {
         const lists = new Map(specs.map((spec) => [spec.name, Object.keys(spec.pictures)]));
+        for (const [name, list] of farLists) lists.set(name, list);
         const missing = new Set(lists.keys());
+        for (const p of planned?.pictures ?? []) if (p.shared) missing.add("far_" + p.part);
         const parts = info.parts.map((part) => {
+          if (!lists.has(part.name) && !missing.has(part.name))
+            throw new InputError("Unclassified copy " + part.name);
           const pictures = partPictures(lists, part);
           missing.delete(part.name);
           return { ...part, pictures };

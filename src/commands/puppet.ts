@@ -31,6 +31,7 @@ import {
 import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
+import { localMarkOf } from "../local-use.ts";
 import { loadReference } from "../request.ts";
 import { imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
@@ -112,12 +113,21 @@ async function prepare(args: Args, ctx: RunContext) {
       );
     if (!args.copyCycle && (lock.use === "local" || ref.use === "local"))
       throw new InputError("the approved side view is local only");
-    const side = await loadReference(ref.path, "approved side", doc.dir);
     const input = args.copyCycle ? await picked(folder, subject) : await project(args);
+    const paths = input.paint
+      ? [...new Set(approvedPaths)].filter(
+          (path) => path !== ref.path && !localMarkOf(resolve(doc.dir, path)),
+        )
+      : [];
+    const [side, views] = await Promise.all([
+      loadReference(ref.path, "approved side", doc.dir),
+      Promise.all(paths.map((path) => loadReference(path, "approved identity view", doc.dir))),
+    ]);
     if (args.copyCycle) copyCycle(template!.rig, input.rig!, args.copyCycle);
     return {
       input,
       side,
+      views,
       raster: decodeImage(side.bytes),
       path: join(doc.dir, ref.path),
       leftView: ref.view === "left",
@@ -165,6 +175,16 @@ async function prepare(args: Args, ctx: RunContext) {
   const knownMissing = input.specs
     ?.flatMap((p) => Object.keys(p.pictures))
     .filter((id) => !input.parts[id]);
+  // Price the first pair for an unknown rig, or every known pair for a cast.
+  const farSlots = painting
+    ? template.rig.parts
+        .filter(
+          (p) =>
+            p.name.startsWith("far_") &&
+            template.rig.parts.some((near) => near.name === p.name.slice(4)),
+        )
+        .flatMap((p) => p.pictures.map((id) => p.name + "/" + id))
+    : ["far"];
   const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -188,7 +208,7 @@ async function prepare(args: Args, ctx: RunContext) {
             read("label " + purpose, "short"),
           ]),
           read("check pictures", "short"),
-          ...(knownMissing ?? [""]).flatMap((id) =>
+          ...(knownMissing ?? ["", ...farSlots]).flatMap((id) =>
             repair.map((job) => ({ ...job, purpose: id ? job.purpose + " " + id : job.purpose })),
           ),
         ]
@@ -222,6 +242,7 @@ async function prepare(args: Args, ctx: RunContext) {
                 ? [
                     m.subject,
                     m.data.side.sha256,
+                    m.data.views.map((v) => v.sha256),
                     m.data.input.hashes,
                     m.data.input.rig,
                     m.data.input.sources,
@@ -233,13 +254,19 @@ async function prepare(args: Args, ctx: RunContext) {
         }
       : {
           side: side.sha256,
+          views: digestOf(ready[0]!.views.map((v) => v.sha256)),
           pictures: digestOf(input.hashes),
           ...(input.sources.length && { provenance: digestOf(input.sources) }),
           cycles: digestOf(input.requested),
         },
     sends: jobs.length
       ? [
-          ...ready.map((m) => ({ path: m.path, option: "--bible" })),
+          ...ready.flatMap((m) =>
+            [m.path, ...m.views.map((v) => resolve(doc.dir, v.path))].map((path) => ({
+              path,
+              option: "--bible",
+            })),
+          ),
           ...(painting
             ? template.sends.map((s) => ({ ...s, option: "--like" }))
             : input.joint
@@ -282,6 +309,7 @@ async function prepare(args: Args, ctx: RunContext) {
     template,
     jobs,
     repair,
+    farSlots,
     extraRepair: input.paint && !knownMissing ? repair : undefined,
     route,
     capUsd,
@@ -374,6 +402,7 @@ export const puppetCommand = defineCommand<Args>({
       template,
       jobs,
       extraRepair,
+      farSlots,
       repair,
       route,
       capUsd,
@@ -399,7 +428,9 @@ export const puppetCommand = defineCommand<Args>({
           ...formatCalls(work, perCall),
           ...(extraRepair
             ? [
-                "Includes one repair per figure. Each additional faulty picture adds a repaint and check costing up to $" +
+                "Far pictures share the sheet and check. Includes one repair per figure plus " +
+                  farSlots.length +
+                  " for potential far pictures per figure. Each additional far picture or other repair adds a repaint and check allowance of $" +
                   extraRepair.reduce((sum, j) => sum + j.estimatedCostUsd, 0).toFixed(4) +
                   ".",
               ]
@@ -410,7 +441,10 @@ export const puppetCommand = defineCommand<Args>({
           ...(skipped.length && { skipped }),
           kind: "puppet",
           calls: perCall.length,
-          ...(extraRepair && { perAdditionalRepair: extraRepair }),
+          ...(extraRepair && {
+            perAdditionalRepair: extraRepair,
+            farPicturesPerFigure: farSlots.length,
+          }),
           perCall,
         },
       );
@@ -526,6 +560,20 @@ export const puppetCommand = defineCommand<Args>({
                 count * repair.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
                 "puppet repairs and checks",
               );
+          },
+          data.views,
+          (ids) => {
+            if (ids.length <= farSlots.length) return;
+            // Facing and planning have already run. Check the remaining sheet, repairs and assembly together.
+            const remaining = jobs
+              .filter((job) => !batch || job.purpose.startsWith(subject + " "))
+              .slice(2);
+            budget.check(
+              remaining.reduce((sum, j) => sum + j.estimatedCostUsd, 0) +
+                (ids.length - farSlots.length) *
+                  repair.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
+              "puppet including far pictures " + ids.join(", "),
+            );
           },
         );
         return result;

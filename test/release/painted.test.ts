@@ -86,6 +86,8 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "check pictures",
       "repair picture",
       "check repair",
+      "repair picture far",
+      "check repair far",
       "joints",
       "correction 1",
       "correction 2",
@@ -95,7 +97,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -491,7 +493,7 @@ test("a clean assembly stops after one correction reading", async (t) => {
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
       const result = await read.call(this, request);
-      if (request.images.length !== 3) return result;
+      if (!(request.responseSchema?.["required"] as string[]).includes("change")) return result;
       reviews++;
       return { ...result, text: JSON.stringify({ faults: [], change: {} }) };
     },

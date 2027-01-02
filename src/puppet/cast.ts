@@ -126,6 +126,18 @@ export function partPictures(lists: Map<string, string[]>, part: { name: string;
   return pictures;
 }
 
+export function replacePictures(part: Part, ids: string[]) {
+  if (ids.length !== part.pictures.length)
+    throw new InputError("Expected matching alternatives for " + part.name);
+  if (part.offsets) {
+    const offsets = part.offsets;
+    part.offsets = Object.fromEntries(
+      part.pictures.flatMap((id, i) => (offsets[id] ? [[ids[i]!, offsets[id]]] : [])),
+    );
+  }
+  part.pictures = ids;
+}
+
 export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Picture[]) {
   const { add, remove } = value;
   const rig = structuredClone(source);
@@ -152,23 +164,23 @@ export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Pict
   }
   for (const part of rig.parts) {
     const own = pictures.filter((p) => p.part === part.name);
-    if (
-      part.far &&
+    if (part.name.startsWith("far_") && !own.length) {
+      const near = rig.parts.find((other) => other.name === part.name.slice(4));
+      if (!near || near.pictures.some((id) => !pictures.some((p) => p.id === id && p.shared)))
+        throw new InputError("Unclassified cast copy " + part.name);
+      replacePictures(part, [...near.pictures]);
+    } else if (
+      (part.far || part.name.startsWith("far_")) &&
       own.length &&
       own.every((p) => p.side === "far") &&
       part.pictures.some((id) =>
         rig.parts.some((other) => other !== part && other.pictures.includes(id)),
       )
     ) {
-      if (own.length !== part.pictures.length)
-        throw new InputError("Expected matching alternatives for " + part.name);
-      if (part.offsets) {
-        const offsets = part.offsets;
-        part.offsets = Object.fromEntries(
-          part.pictures.flatMap((id, i) => (offsets[id] ? [[own[i]!.id, offsets[id]]] : [])),
-        );
-      }
-      part.pictures = own.map((p) => p.id);
+      replacePictures(
+        part,
+        own.map((p) => p.id),
+      );
     }
   }
   const ids = pictureIds(rig);
