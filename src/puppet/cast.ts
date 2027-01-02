@@ -138,7 +138,12 @@ export function replacePictures(part: Part, ids: string[]) {
   part.pictures = ids;
 }
 
-export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Picture[]) {
+export function adapt(
+  source: Rig,
+  value: z.output<typeof delta>,
+  pictures: Picture[],
+  derived = new Map<string, string>(),
+) {
   const { add, remove } = value;
   const rig = structuredClone(source);
   const parents = new Map(source.parts.map((p) => [p.name, p.parent]));
@@ -168,7 +173,8 @@ export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Pict
       const near = rig.parts.find((other) => other.name === part.name.slice(4));
       if (!near || near.pictures.some((id) => !pictures.some((p) => p.id === id && p.shared)))
         throw new InputError("Unclassified cast copy " + part.name);
-      replacePictures(part, [...near.pictures]);
+      if (!part.pictures.every((id) => near.pictures.includes(id)))
+        replacePictures(part, [...near.pictures]);
     } else if (
       (part.far || part.name.startsWith("far_")) &&
       own.length &&
@@ -179,7 +185,9 @@ export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Pict
     ) {
       replacePictures(
         part,
-        own.map((p) => p.id),
+        part.pictures.every((id) => derived.has(id))
+          ? part.pictures.map((id) => derived.get(id)!)
+          : own.map((p) => p.id),
       );
     }
   }

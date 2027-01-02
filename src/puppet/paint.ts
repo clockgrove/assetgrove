@@ -257,7 +257,7 @@ export async function paintParts(
   warnings: string[],
   reviewNotes: string[],
   forecastRepairs: (count: number) => void,
-  split: (near: Picture) => Picture | undefined,
+  split: (near: Picture) => Picture,
 ) {
   const key = nativeAlpha ? undefined : liftKey(side);
   const background = key
@@ -397,8 +397,11 @@ export async function paintParts(
   const wrong = await check(pictures);
   forecastRepairs(wrong.filter(({ faults }) => faults.length).length);
   for (const [i, p] of pictures.entries()) {
-    const { faults, separate, wrongNear } = wrong[i]!;
-    if (faults.length) {
+    let reading = wrong[i]!;
+    // A common fault can hide a side mismatch. Once the common fault is fixed,
+    // keep a valid use and give the other use its own repair.
+    for (let attempt = 0; reading.faults.length; attempt++) {
+      const { faults, separate, wrongNear } = reading;
       const far = separate ? split(p) : undefined;
       const target = far
         ? wrongNear
@@ -411,20 +414,27 @@ export async function paintParts(
         : p;
       if (far) parts[far.id] = parts[p.id]!;
       warnings.push("Repaint " + target.part + " / " + target.id + ": " + faults.join(", "));
-      const sheet = await painter([target], [target])("repair-" + (i + 1));
+      const sheet = await painter(
+        [target],
+        [target],
+      )("repair-" + (i + 1) + (attempt ? "-split" : ""));
       const cuts = shapes(sheet);
       if (!cuts.length || !hasTransparency(sheet))
         throw new InputError("Invalid replacement for " + target.id + ": " + faults.join(", "));
       parts[target.id] = matchScale(combine(cuts), parts[p.id]!);
-      const [remaining] = await check([target]);
-      if (remaining!.faults.length)
+      reading = (await check([target]))[0]!;
+      if (!attempt && reading.separate) {
+        forecastRepairs(1);
+        continue;
+      }
+      if (reading.faults.length)
         throw new InputError(
           "Puppet part " +
             target.part +
             " / " +
             target.id +
             " failed twice: " +
-            remaining!.faults.join(", "),
+            reading.faults.join(", "),
         );
       if (far) hashes[far.id] = sha256(encodePng(parts[far.id]!));
     }

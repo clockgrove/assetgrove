@@ -175,7 +175,7 @@ async function prepare(args: Args, ctx: RunContext) {
   const knownMissing = input.specs
     ?.flatMap((p) => Object.keys(p.pictures))
     .filter((id) => !input.parts[id]);
-  // Price the first pair for an unknown rig, or every known pair for a cast.
+  // All planned copies share the sheet and its check. These slots cover isolated repairs only.
   const farSlots = painting
     ? template.rig.parts
         .filter(
@@ -184,7 +184,15 @@ async function prepare(args: Args, ctx: RunContext) {
             template.rig.parts.some((near) => near.name === p.name.slice(4)),
         )
         .flatMap((p) => p.pictures.map((id) => p.name + "/" + id))
-    : ["far"];
+    : input.specs
+      ? input.specs
+          .filter(
+            (p) =>
+              !p.name.startsWith("far_") &&
+              !input.specs!.some((other) => other.name === "far_" + p.name),
+          )
+          .flatMap((p) => Object.keys(p.pictures).map((id) => "far_" + id))
+      : ["far"];
   const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -208,7 +216,7 @@ async function prepare(args: Args, ctx: RunContext) {
             read("label " + purpose, "short"),
           ]),
           read("check pictures", "short"),
-          ...(knownMissing ?? ["", ...farSlots]).flatMap((id) =>
+          ...[...(knownMissing ?? [""]), ...farSlots].flatMap((id) =>
             repair.map((job) => ({ ...job, purpose: id ? job.purpose + " " + id : job.purpose })),
           ),
         ]
@@ -310,7 +318,7 @@ async function prepare(args: Args, ctx: RunContext) {
     jobs,
     repair,
     farSlots,
-    extraRepair: input.paint && !knownMissing ? repair : undefined,
+    extraRepair: input.paint ? repair : undefined,
     route,
     capUsd,
   };
@@ -428,9 +436,9 @@ export const puppetCommand = defineCommand<Args>({
           ...formatCalls(work, perCall),
           ...(extraRepair
             ? [
-                "Far pictures share the sheet and check. Includes one repair per figure plus " +
+                "All far pictures share the sheet and check at no extra charge. Includes " +
                   farSlots.length +
-                  " for potential far pictures per figure. Each additional far picture or other repair adds a repaint and check allowance of $" +
+                  " potential far repairs per figure. Each additional repair costs an estimated $" +
                   extraRepair.reduce((sum, j) => sum + j.estimatedCostUsd, 0).toFixed(4) +
                   ".",
               ]
@@ -443,7 +451,8 @@ export const puppetCommand = defineCommand<Args>({
           calls: perCall.length,
           ...(extraRepair && {
             perAdditionalRepair: extraRepair,
-            farPicturesPerFigure: farSlots.length,
+            farPicturesPerFigure: "all",
+            farRepairsPerFigure: farSlots.length,
           }),
           perCall,
         },
@@ -562,19 +571,6 @@ export const puppetCommand = defineCommand<Args>({
               );
           },
           data.views,
-          (ids) => {
-            if (ids.length <= farSlots.length) return;
-            // Facing and planning have already run. Check the remaining sheet, repairs and assembly together.
-            const remaining = jobs
-              .filter((job) => !batch || job.purpose.startsWith(subject + " "))
-              .slice(2);
-            budget.check(
-              remaining.reduce((sum, j) => sum + j.estimatedCostUsd, 0) +
-                (ids.length - farSlots.length) *
-                  repair.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
-              "puppet including far pictures " + ids.join(", "),
-            );
-          },
         );
         return result;
       });

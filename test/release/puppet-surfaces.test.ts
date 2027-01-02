@@ -19,28 +19,47 @@ for (const [name, outer, inner, repair] of [
   ["boot", "plain leather", "plain leather", false],
   ["shoe", "outer star", "no mark", false],
   ["paw", "fur", "pads", false],
+  ["grip", "cloth", "cloth", false],
   ["hand", "bare knuckles", "open palm", true],
+  ["hand", "bare knuckles", "open palm", "both"],
 ] as const) {
-  test((repair ? "repair a falsely shared " : "plan a hidden far ") + name, async (t) => {
+  const title =
+    (repair === "both"
+      ? "repair both uses of a shared "
+      : repair
+        ? "repair a falsely shared "
+        : "plan a hidden far ") + name;
+  test(title, async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "pair-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
     const side = decodePng(drawing());
     const view = image(side, "turnaround");
-    const input = await project({});
+    const list = join(dir, "parts.json");
+    const specs = [
+      { name: "body", pictures: { body: "body" } },
+      { name, pictures: { [name]: name } },
+    ];
+    const supplied = name === "shoe" || repair === "both";
+    if (supplied) await writeFile(list, JSON.stringify(specs));
+    const input = await project(supplied ? { parts: list } : {});
     const distinct = outer !== inner;
-    const split = distinct && !repair;
+    const split = (distinct && !repair) || name === "grip";
     const far = "far_" + name;
     const ids = ["body", name, ...(split ? [far] : [])];
     const names = ["body", name, far];
-    const data = plan([
-      { name: "body", pictures: { body: "body" } },
-      { name, pictures: { [name]: name } },
-    ]);
+    const angles = names.map((name) => ({ name, value: 0 }));
+    const value = { travels: false, moments: [{ angles, contact: null, height: 24, rise: null }] };
+    const data = plan(specs);
+    if (name === "grip")
+      data.parts.push({
+        ...plan([{ name: far, pictures: { [far]: "held object" } }]).parts[0]!,
+        side: "far",
+      });
     const pair = data.parts[1]!;
     Object.assign(pair, {
       side: "near",
       comparison: {
-        appearance: split ? "different" : "same",
+        appearance: split && distinct ? "different" : "same",
         outer,
         inner: repair ? outer : inner,
       },
@@ -77,6 +96,11 @@ for (const [name, outer, inner, repair] of [
             if (!first || split)
               Object.assign(reply.readings.at(-1), { pair: true, side: "left", shows: inner });
           }
+          if (repair === "both" && checks <= 2)
+            Object.assign(reply.readings.at(-1), {
+              side: first ? "left" : "right",
+              surface: "outer",
+            });
           return schema.parse(reply);
         }
         if (kind === "correction") return schema.parse({ faults: [], change: {} });
@@ -95,28 +119,14 @@ for (const [name, outer, inner, repair] of [
             soft: false,
             bends: false,
           })),
-          cycles: [
-            {
-              name: "walk",
-              value: {
-                travels: false,
-                moments: [
-                  {
-                    angles: names.map((name) => ({ name, value: 0 })),
-                    contact: null,
-                    height: 24,
-                    rise: null,
-                  },
-                ],
-              },
-            },
-          ],
+          cycles: [{ name: "walk", value }],
         });
       },
       async (prompt) => {
         events.push("paint");
         if (checks) {
-          assert.ok(prompt.includes(far + " / " + far));
+          const target = repair === "both" && checks === 1 ? name : far;
+          assert.ok(prompt.includes(target + " / " + target));
           assert.ok(!prompt.includes("body / body"));
         }
         return drawing();
@@ -126,23 +136,50 @@ for (const [name, outer, inner, repair] of [
       undefined,
       (count) => events.push(count),
       [view],
-      (ids) => events.push(ids),
     );
     assert.deepEqual(events, [
-      split ? [far] : [],
       "paint",
-      Number(repair),
+      Number(!!repair),
+      ...(repair === "both" ? ["paint", 1] : []),
       ...(repair ? ["paint"] : []),
     ]);
-    assert.equal(checks, repair ? 2 : 1);
+    assert.equal(checks, repair === "both" ? 3 : repair ? 2 : 1);
     assert.deepEqual(
       stage.rig.parts.map((p) => p.pictures),
-      [["body"], [name], [distinct ? far : name]],
+      [["body"], [name], [distinct || split ? far : name]],
     );
     assert.equal(
       stage.warnings.some((w) => w.includes(far)),
-      repair,
+      !!repair,
     );
+    if (name === "boot") {
+      const rig = join(dir, "rig.json");
+      await writeFile(rig, JSON.stringify(stage.rig));
+      for (const id of ids) await writeFile(join(dir, id + ".png"), drawing());
+      const motion = await project({ rig, cycles: "walk,wave" });
+      Object.assign(pair, { comparison: { appearance: "different", outer, inner: "lining" } });
+      const wave = await makePuppet(
+        motion,
+        side,
+        dir,
+        async (_, images, schema, kind) =>
+          schema.parse(
+            images[1] === view
+              ? data
+              : kind === "correction"
+                ? { faults: [], change: {} }
+                : { warnings: [], cycles: [{ name: "wave", value }] },
+          ),
+        async () => assert.fail(),
+        true,
+        undefined,
+        undefined,
+        assert.fail,
+        [view],
+      );
+      assert.deepEqual(wave.rig.parts, JSON.parse(JSON.stringify(stage.rig.parts)));
+      assert.ok(wave.rig.cycles.wave);
+    }
   });
 }
 
@@ -181,13 +218,30 @@ test("the cap includes the potential far picture before planning", async (t) => 
   const readings = t.mock.method(ScriptedProvider.prototype, "analyzeImages");
   const dry = await cli([...args, "--dry-run"]);
   assert.equal(dry.code, 0, dry.stderr);
-  const { plan } = JSON.parse(dry.stdout);
-  assert.equal(plan.farPicturesPerFigure, 1);
-  const extra = plan.perAdditionalRepair.reduce(
+  const { plan: forecast } = JSON.parse(dry.stdout);
+  assert.equal(forecast.farPicturesPerFigure, "all");
+  const extra = forecast.perAdditionalRepair.reduce(
     (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
     0,
   );
   assert.ok(extra > 0);
-  assert.equal((await cli([...args, "--cap", String(plan.estimateUsd - extra)])).code, 3);
+  assert.equal((await cli([...args, "--cap", String(forecast.estimateUsd - extra)])).code, 3);
   assert.equal(readings.mock.callCount(), 0);
+  const pairs = plan(["hand", "shoe"].map((name) => ({ name, pictures: { [name]: name } })));
+  for (const part of pairs.parts)
+    Object.assign(part, {
+      side: "near",
+      comparison: { appearance: "different", outer: "mark", inner: "plain" },
+    });
+  readings.mock.mockImplementation(async () => ({
+    requestId: "plan",
+    text: JSON.stringify(pairs),
+  }));
+  const sheets = t.mock.method(ScriptedProvider.prototype, "generateImage", async () =>
+    assert.fail(),
+  );
+  await cli([...args, "--cap", String(forecast.estimateUsd)]);
+  assert.equal(sheets.mock.callCount(), 1);
+  const prompt = sheets.mock.calls[0]!.arguments[0].prompt;
+  for (const part of pairs.parts) assert.ok(prompt.includes("far_" + part.name));
 });
