@@ -2,7 +2,7 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { digestOf } from "../confirm/index.ts";
 import type { Raster } from "../image/raster.ts";
-import { validate, type Cycle, type Parts, type Rig } from "./runtime.ts";
+import { validate, type Cycle, type Part, type Parts, type Rig } from "./runtime.ts";
 
 import type { Picture } from "./paint.ts";
 const name = z
@@ -19,9 +19,10 @@ export const stretch = z.number().min(0.25).max(4);
 export const soft = z
   .boolean()
   .describe(
-    "Fade the top wherever the same surface continues across the joint, such as bare skin at an elbow or fur at a haunch. Leave off where a cuff, sleeve, pad or hem ends at the joint.",
+    "Fade the top wherever the same surface continues across the joint, such as bare skin at an elbow, fur at a haunch or trousers continuing from waist to thigh. Set false where a cuff, sleeve, pad or hem ends or a leg emerges from under a coat, skirt or loose shirt.",
   );
 const adjustment = z.object({
+  soft: soft.optional(),
   pin: pair.optional().describe("Joint fractions on the part"),
   attach: pair.optional().describe("Joint fractions on its parent"),
   size: z.number().positive().optional().describe("Scale only this picture"),
@@ -48,6 +49,35 @@ export const delta = z.strictObject({
   ),
   remove: z.array(name).describe("Unnecessary part IDs"),
 });
+
+/** Only for validated, generated rigs. Resolve parents first for nested soft joints. */
+export function orderSoftLimbs(rig: Rig) {
+  const byName = new Map(rig.parts.map((part) => [part.name, part]));
+  const placed = new Set<Part>();
+  const near = (part: Part) => !part.far && !part.name.startsWith("far_");
+
+  function place(limb: Part) {
+    if (placed.has(limb) || !limb.parent) return;
+    placed.add(limb);
+    const parent = byName.get(limb.parent)!;
+    place(parent);
+    if (!limb.soft || !near(limb)) return;
+    const at = rig.parts.indexOf(parent);
+    if (rig.parts.indexOf(limb) > at) return;
+
+    const moved: Part[] = [];
+    const behind = rig.parts.slice(0, at).filter((part) => {
+      if (!near(part)) return true;
+      let ancestor = part;
+      while (ancestor.parent && ancestor !== limb) ancestor = byName.get(ancestor.parent)!;
+      if (ancestor !== limb) return true;
+      if (part !== limb) moved.push(part);
+      return false;
+    });
+    rig.parts = [...behind, parent, limb, ...moved, ...rig.parts.slice(at + 1)];
+  }
+  rig.parts.forEach(place);
+}
 
 export function pictureIds(rig: Rig) {
   return [...new Set(rig.parts.flatMap((p) => p.pictures))];
@@ -157,6 +187,7 @@ export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Pict
     { ...rig, cycles: {} },
     Object.fromEntries(ids.map((id) => [id, { width: 1, height: 1 }])),
   );
+  orderSoftLimbs(rig);
   return {
     rig,
     changes: [...remove.map((n) => "Removed " + n), ...add.map((p) => "Added " + p.name)],
@@ -185,6 +216,7 @@ export function correct(current: Rig, parts: Parts<Raster>, patch: z.output<type
     rig.cycles[key] = cycle as Cycle;
   }
   validate(rig, parts);
+  orderSoftLimbs(rig);
   const changed = digestOf(rig.cycles) !== digestOf(current.cycles);
   if (changed && !patch.reason) throw new InputError("Explain movement changes");
   return { rig, reason: patch.reason, faults: patch.faults };

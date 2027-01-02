@@ -37,7 +37,10 @@ List a far copy separately if it now needs distinct paint, with unique picture I
 Use the picked pictures only for structure and joint ends.
 Take all appearance from the approved figure.
 ${boundaries}`;
-export const fitting = `Check for gaps, wrong sizes, misplaced joints, misaligned alternatives and movement unsuited to this build.
+const limbTops = `Keep limb tops behind hair or clothes that hang over them, such as a coat, skirt or loose shirt. Adjust attachment there and leave soft false.
+Where the limb itself wears trousers continuing from the waist, set soft true. A near soft limb goes in front of its parent.`;
+export const fitting = `${limbTops}
+Check for gaps, wrong sizes, misplaced joints, misaligned alternatives and movement unsuited to this build.
 Correct only what needs changing.
 Replace a cycle in full only when movement does not fit, with a reason.
 Report specific faults still visible after correction.`;
@@ -47,7 +50,7 @@ Report only missing, joined or extra shapes as faults.
 Leave appearance concerns in warnings.`;
 export const jointPrompt = `Use the given pixel dimensions, not thumbnail sizes.
 Order parts back to front.
-Hide limb tops under loose clothes and hair.
+${limbTops}
 Put a near limb whose top shows in front of the body.
 Keep fixed parts unchanged and supply only requested cycles.
 Use every listed part name exactly once and keep separately listed far names.
@@ -62,7 +65,7 @@ Place the head pin at the neck base behind a covering collar.
 Explain unusual locomotion in warnings.
 Keep the lean that balances a load and let the load sway behind the step.`;
 export const correctPrompt = `Look for gaps, stumps, bad layering, misplaced pins, backward bends and unsuitable strides.
-Keep limb tops under covering clothes or hair, adjusting attachment rather than drawing order.
+${limbTops}
 Show the whole moving limb where its top shows on the figure.
 Match the thickness, length and bend at rest.
 Correct only differing values.
