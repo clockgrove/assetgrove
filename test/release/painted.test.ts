@@ -92,7 +92,8 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   assert.equal(stage.warnings.length, 3);
   assert.equal(stage.rig.parts[0].size, 0.9);
   assert.equal(stage.rig.cycles.wave.moments[0].angles.bud, 10);
-  assert.equal(stage.rig.cycles.walk.moments[0].angles.bud, 30);
+  // The correction turns the root to 20 and leaves the walk out, so the walk centres on the new lean.
+  assert.equal(stage.rig.cycles.walk.moments[0].angles.bud, 20);
   assert.deepEqual(Object.keys(stage.rig.cycles), ["walk", "wave"]);
   const dir = join(stage.runDir, "parts");
   const closed = decodePng(await readFile(join(dir, "shut.png")));
