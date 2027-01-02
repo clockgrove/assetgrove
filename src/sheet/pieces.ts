@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
@@ -6,7 +6,8 @@ import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from 
 import { FIGURE_ROOM } from "../figure-margin.ts";
 import { decodePng, decodeImage, encodePng, opaqueBox, stripBounds } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
-import { provenanceOf, writeRun } from "../loop.ts";
+import { writeAtomic } from "../library/write.ts";
+import { provenanceOf, type RunRecord, writeRun } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
@@ -29,7 +30,7 @@ import type {
 } from "../types.ts";
 import type { PickedPieces } from "./picked-pieces.ts";
 import { drawHeights, type heightPlan } from "./piece-heights.ts";
-import { reviewPieces } from "./piece-display.ts";
+import { PIECE_REVIEW, reviewPieces } from "./piece-display.ts";
 import { pieceShapes } from "./piece-shapes.ts";
 import type { PieceInputs, Picture } from "./piece-inputs.ts";
 import { isCutOut } from "../postprocess.ts";
@@ -325,9 +326,8 @@ async function stage(
   const bytes = embedDigitalSourceType(encodePng(pixels), "image/png", digitalSourceType, {
     models: provenance.models,
   });
-  await mkdir(runDir, { recursive: true });
-  await writeFile(join(runDir, file), bytes);
-  await writeRun(runDir, {
+  await writeAtomic(join(runDir, file), bytes);
+  const run: RunRecord = {
     runId: `${work.digest.slice(0, 16)}-${spec.assetId}`,
     runDir,
     createdAt: provenance.finishedAt,
@@ -370,7 +370,8 @@ async function stage(
         },
       },
     ],
-  });
+  };
+  await writeRun(runDir, run, { restaged: true });
   return { run: runDir, candidate: "c1", target };
 }
 
@@ -405,6 +406,7 @@ export async function drawPieces(request: Request) {
   const style = resolveStyle(profile.value.style, bible.value.palette);
   let found = new Map<string, Found>();
   const scales = new Map<string, number>();
+  const batch = join(work.runDir, "pick.json");
   const staged = new Map<string, Awaited<ReturnType<typeof stage>>>();
   const reports = [];
   const scaleGroup = (spec: AssetSpec) => (request.setScale ? "" : spec.subject!);
@@ -586,6 +588,10 @@ export async function drawPieces(request: Request) {
           ? await drawHeights(caller, request.sizing, pieces, ready)
           : undefined;
       const sizingCalls = caller.records.slice(first);
+      // A resumed repair can rescale every state. Withdraw the previous set
+      // before replacing any of its files, even if staging stops partway.
+      await rm(batch, { force: true });
+      await rm(join(work.runDir, PIECE_REVIEW), { force: true });
       for (const [id, registered] of ready) {
         const { spec, calls, prompt, seed, sheet, cell } = found.get(id)!;
         const { scale, anchor, offset, frame } = registered;
@@ -648,8 +654,7 @@ export async function drawPieces(request: Request) {
   );
   const result = { reports, paths, ...(display && { display }) };
   if (pending.length) return { complete: false, ...result };
-  const batch = join(work.runDir, "pick.json");
-  await writeFile(
+  await writeAtomic(
     batch,
     JSON.stringify(
       pieces.map((p) => staged.get(p.assetId)),

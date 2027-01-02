@@ -4,6 +4,8 @@ import { createRaster, encodePng, parseHex, type Raster } from "../image/raster.
 import { resampleTo } from "../image/resample.ts";
 import type { Rgb, Size, TargetProfile } from "../types.ts";
 
+export const PIECE_REVIEW = "piece-review.html";
+
 type Display = NonNullable<TargetProfile["pieceDisplay"]>;
 type Piece = { id: string; pixels: Raster };
 
@@ -123,7 +125,7 @@ export async function reviewPieces(
     );
     return report;
   });
-  const review = join(runDir, "piece-review.html");
+  const review = join(runDir, PIECE_REVIEW);
   await writeFile(review, [...html, "</body></html>"].join("\n"));
   return { review, minEdge: display.minEdge, grounds };
 }

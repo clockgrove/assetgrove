@@ -895,11 +895,19 @@ export function candidateCredits(calls: Array<{ credits?: number | null; costSou
   };
 }
 
-export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
+export async function writeRun(
+  runDir: string,
+  run: RunRecord,
+  options?: { restaged: boolean },
+): Promise<void> {
   const path = join(runDir, RUN_FILE);
   const scope = currentRunScope();
   if (!run.picked && scope?.previousPick) {
-    const picked = await scope.previousPick(path, run.runId);
+    const picked = await scope.previousPick(
+      path,
+      run.runId,
+      options?.restaged ? run.candidates : undefined,
+    );
     if (picked) run.picked = picked;
   }
   // JSON drops the profile's target mark, so the record keeps it beside `profileDir`.

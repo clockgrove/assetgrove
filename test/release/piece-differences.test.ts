@@ -10,23 +10,10 @@ test("one reading per sheet repairs explicit differences alongside gaps and revi
     leaf = "missing leaf " + "葉".repeat(100),
     stem = "missing stem",
     fruit = "missing fruit " + "実".repeat(100);
+  const fault = (id: number, ...differences: string[]) => ({ id, differences });
   const answers = [
-    [
-      { id: 1, differences: [count] },
-      { id: 2, differences: [soil] },
-      { id: 3, differences: [leaf] },
-      null,
-      5,
-      { id: 6, differences: [stem, fruit] },
-    ],
-    [
-      4,
-      1,
-      { id: 2, differences: ["soil", "rock"] },
-      "stone",
-      { id: 6, differences: [fruit] },
-      null,
-    ],
+    [fault(1, count), fault(2, soil), fault(3, leaf), null, 5, fault(6, stem, fruit)],
+    [4, 1, fault(2, "soil", "rock"), "stone", fault(6, fruit), null],
   ];
   const { reports, display, batch, readings, states } = await drawReadings(answers);
   assert.equal(readings.length, 2);
@@ -70,10 +57,8 @@ test("one reading per sheet repairs explicit differences alongside gaps and revi
     assert.ok(
       lines.some((line) => line.includes("stage" + i) && line.includes(JSON.stringify(notes))),
     );
-  const correction = lines
-    .find((line) => line.includes("stage2"))!
-    .split(": ")
-    .at(-1)!;
+  const repair = lines.find((line) => line.includes("stage2"))!;
+  const correction = repair.split(": ").at(-1)!;
   assert.ok(Buffer.byteLength(correction) <= 256);
   assert.ok(JSON.parse(correction)[0].startsWith("missing leaf"));
   assert.ok(lines.some((line) => line.includes("stage3")));

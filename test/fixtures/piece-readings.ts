@@ -3,24 +3,25 @@ import { approve } from "./env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
-
 import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
 import { useSigning } from "./signing.ts";
 import { syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
 
 export async function drawReadings(answers: unknown[], size = 6) {
-  await useSigning({
-    routes: {
-      sheet: { provider: "scripted", model: "test-grid", size: "96x64", estimatedCostUsd: 0.1 },
-    },
-  });
+  const sheetRoute = {
+    provider: "scripted" as const,
+    model: "test-grid",
+    size: "96x64",
+    estimatedCostUsd: 0.1,
+    outputGrant: { license: "MIT", plan: "fixture", commercial: true, relabel: true },
+  };
+  await useSigning({ routes: { sheet: sheetRoute } });
   const world = await syntheticWorld();
   const { dir, targetDir, runsDir } = world;
   const spec = join(dir, "set.json"),
-    profile = join(dir, "profile.json"),
+    profile = join(targetDir, "profile.json"),
     script = join(dir, "draw.mjs");
   const states = ["three seeds", "no soil", "two leaves", "bud", "flower", "stem and fruit", "pod"]
     .slice(0, size)
@@ -31,7 +32,7 @@ export async function drawReadings(answers: unknown[], size = 6) {
   for (let y = 0; y < 64; y++)
     for (let x = 0; x < 96; x++)
       if (x % 32 >= 8 && x % 32 < 24 && y % 32 >= 8 && y % 32 < 24)
-        setPixel(sheet, x, y, [40, 80, 120, 255]);
+        setPixel(sheet, x, y, [40 + x, 80, 120, 255]);
   await writeFile(
     script,
     `import {appendFileSync,readFileSync} from "node:fs";
@@ -52,9 +53,9 @@ export async function drawReadings(answers: unknown[], size = 6) {
   args.push("--runs", runsDir, "--provider-script", script, "--json");
   const forecast = JSON.parse((await cli([...args, "--dry-run"])).stdout).forecastUsd;
   let initial: string | undefined;
-  async function run() {
+  async function run(code = 0) {
     const result = await cli(args);
-    assert.equal(result.code, 0, result.stdout + result.stderr);
+    assert.equal(result.code, code, result.stdout + result.stderr);
     const draws = await readFile(join(dir, "draws"), "utf8");
     initial ??= draws;
     assert.equal(draws, initial);
@@ -67,5 +68,5 @@ export async function drawReadings(answers: unknown[], size = 6) {
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line));
-  return { ...result, readings, states, resume: run };
+  return { ...result, targetDir, readings, states, resume: run };
 }

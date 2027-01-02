@@ -423,10 +423,23 @@ async function clearBorderline(
   return { ...record, clearedBy: { id: cleared.digest, method: cleared.method } };
 }
 
-async function previousPick(path: string, runId: string) {
+async function previousPick(
+  path: string,
+  runId: string,
+  replacements?: import("../loop.ts").RunRecord["candidates"],
+) {
   try {
     const record = JSON.parse(await readFile(path, "utf8")) as import("../loop.ts").RunRecord;
-    return record.runId === runId ? record.picked : undefined;
+    const { picked } = record;
+    if (record.runId !== runId || !picked) return;
+    // An ordinary checkpoint can still be waiting for the picked candidate.
+    // A restaged set has all its candidates, but their IDs can be reused.
+    if (replacements) {
+      const original = record.candidates.find((candidate) => candidate.id === picked.candidateId);
+      const replacement = replacements.find((candidate) => candidate.id === picked.candidateId);
+      if (!original?.sha256 || original.sha256 !== replacement?.sha256) return;
+    }
+    return picked;
   } catch (error) {
     // A failed attempt can leave no record or a truncated one.
     if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === "ENOENT")
