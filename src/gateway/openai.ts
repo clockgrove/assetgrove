@@ -1,3 +1,4 @@
+import { EmptyImageError } from "./empty-image.ts";
 import type { createOpenAI } from "@ai-sdk/openai";
 import { withoutAuthorization } from "./proxy.ts";
 import { ProviderError } from "../errors.ts";
@@ -92,6 +93,10 @@ export class OpenAIProvider implements GenerationProvider {
     try {
       return await call();
     } catch (error) {
+      if (label === "image" && (await import("ai")).NoImageGeneratedError.isInstance(error))
+        throw new EmptyImageError("openai image", {
+          requestId: error.responses?.[0]?.headers?.["x-request-id"],
+        });
       throw providerFailure("openai", label, error);
     }
   }

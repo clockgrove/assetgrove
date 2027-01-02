@@ -1,9 +1,12 @@
+import { EmptyImageError, pictureRefused } from "./empty-image.ts";
 import { speechForecastUsd } from "../speech.ts";
 import { z } from "zod";
 import { ProviderError } from "../errors.ts";
 import { OPERATION_ROLES, type Route, tokenCostUsd, visionForecastUsd } from "../routes.ts";
 import {
   LYRIA,
+  NANO,
+  RMBG,
   MEDIA_DEFAULT_ROUTES,
   MEDIA_HOSTS,
   MEDIA_MODEL_ROUTES,
@@ -281,6 +284,17 @@ export class CloudflareProvider implements GenerationProvider {
       ...id,
       ...usageOf(model, record(raw.usage ?? body.usage)),
     };
+    if (
+      (model === NANO || model === RMBG) &&
+      result !== undefined &&
+      (raw.image == null || raw.image === "")
+    )
+      throw new EmptyImageError(
+        "cloudflare image",
+        metadata,
+        raw.finish_reason ?? raw.finishReason ?? body.finish_reason ?? body.finishReason,
+        pictureRefused(body) || pictureRefused(raw),
+      );
     if (result === undefined || result === null)
       throw new ProviderError("cloudflare: empty catalog reply", metadata);
     return { result, metadata };

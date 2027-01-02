@@ -1,3 +1,4 @@
+import { EmptyImageError, pictureRefused } from "./empty-image.ts";
 import { fitsDuration, LYRIA_4, SEED_AUDIO } from "../audio/duration.ts";
 import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { EventSourceParserStream } from "eventsource-parser/stream";
@@ -379,18 +380,22 @@ export class OpenRouterProvider implements GenerationProvider {
     );
     const data = Array.isArray(json["data"]) ? json["data"] : [];
     const images = data.flatMap((d: unknown) => {
-      if (!isRecord(d) || typeof d["b64_json"] !== "string") return [];
+      if (!isRecord(d) || typeof d["b64_json"] !== "string" || !d["b64_json"].trim()) return [];
       const bytes = new Uint8Array(Buffer.from(d["b64_json"], "base64"));
       const mediaType = typeof d["media_type"] === "string" ? d["media_type"] : undefined;
       return [{ mediaType: mediaType ?? sniffMediaType(bytes), bytes }];
     });
     const ids = requestIdOf(response.headers.get("x-generation-id"), json["id"]);
     const costs = costOf(json["usage"]);
-    if (images.length === 0)
-      throw new ProviderError(`openrouter image: ${req.model} returned no image`, {
-        ...costs,
-        ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }),
-      });
+    if (images.length === 0) {
+      const item = isRecord(data[0]) ? data[0] : {};
+      throw new EmptyImageError(
+        `openrouter image: ${req.model}`,
+        { ...ids, ...costs },
+        json["finish_reason"] ?? item["finish_reason"] ?? json["finishReason"],
+        pictureRefused(json) || pictureRefused(item),
+      );
+    }
     return {
       images,
       ...ids,

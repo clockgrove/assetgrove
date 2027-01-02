@@ -30,8 +30,8 @@ export const MEDIA_HOSTS = [
   "pub-04a6d208d361438ea01b797e6973bd19.r2.dev",
 ];
 
-const NANO = "google/nano-banana-3";
-const RMBG = "bria/rmbg-3.0";
+export const NANO = "google/nano-banana-3";
+export const RMBG = "bria/rmbg-3.0";
 const SOUND = "elevenlabs/eleven-text-to-sound-v3";
 export const LYRIA = "google/lyria-4";
 const KLING = "klingai/kling-v4";

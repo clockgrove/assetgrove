@@ -1,3 +1,4 @@
+import { EmptyImageError, pictureRefused, policyFinish } from "./empty-image.ts";
 import { museVideo } from "../muse-video.ts";
 import { inPictureCheck } from "../picture-check.ts";
 import { z } from "zod";
@@ -251,6 +252,18 @@ export class VercelGateway implements GenerationProvider {
     try {
       return await call(gateway, ai);
     } catch (error) {
+      if (label === "image" && ai.NoImageGeneratedError.isInstance(error)) {
+        const gw = gatewayMeta(error.calls?.[0]?.providerMetadata as Metadata);
+        throw new EmptyImageError(
+          "gateway image",
+          {
+            ...requestId(gw["generationId"], error.responses?.[0]?.headers?.["x-vercel-id"]),
+            costUsd: toNumber(gw["cost"]),
+          },
+          gw["finishReason"],
+          pictureRefused(gw),
+        );
+      }
       throw providerFailure("gateway", label, error);
     }
   }
@@ -452,9 +465,11 @@ export class VercelGateway implements GenerationProvider {
     const cost = toNumber(gw["cost"]);
     const ids = requestId(gw["generationId"], result.response.id);
     if (images.length === 0)
-      throw new ProviderError(
-        `gateway image: ${req.model} returned no image (finish reason ${result.finishReason})`,
-        { costUsd: cost, ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }) },
+      throw new EmptyImageError(
+        `gateway image: ${req.model}`,
+        { ...ids, costUsd: cost },
+        result.finishReason,
+        pictureRefused(gw) || policyFinish(result.rawFinishReason ?? ""),
       );
     // The settings the provider reports it used, its thinking level among them.
     const reported = reportedImageSettings(result.providerMetadata);
