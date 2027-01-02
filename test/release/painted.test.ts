@@ -493,7 +493,8 @@ test("a clean assembly stops after one correction reading", async (t) => {
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
       const result = await read.call(this, request);
-      if (!(request.responseSchema?.["required"] as string[]).includes("change")) return result;
+      if (!(request.responseSchema?.["required"] as string[] | undefined)?.includes("change"))
+        return result;
       reviews++;
       return { ...result, text: JSON.stringify({ faults: [], change: {} }) };
     },

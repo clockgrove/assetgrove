@@ -78,7 +78,7 @@ export default {
       assert.deepEqual(responseSchema?.["required"], ["readings"]);
       return checked(2);
     }
-    const planning = (responseSchema?.["required"] as string[]).includes("writing");
+    const planning = (responseSchema?.["required"] as string[] | undefined)?.includes("writing");
     const field =
       !planning && images.length === 3
         ? "change"

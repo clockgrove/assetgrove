@@ -98,15 +98,15 @@ async function prepare(args: Args, ctx: RunContext) {
   const template = args.like ? await picked(folder, args.like) : undefined;
   async function member(subject: string) {
     const lock = doc.data.identities[subject];
-    const approvedPaths = [lock?.turnaround, ...(lock?.references ?? [])];
+    if (!lock?.approved)
+      throw new InputError(`${subject} has no approved identity: run turnaround and pick a sheet`);
+    const approvedPaths = [lock.turnaround, ...(lock.references ?? [])];
     const ref = doc.data.anchors.positive.find(
       (a) =>
         a.subject === subject &&
         approvedPaths.includes(a.path) &&
         (a.view === "left" || a.view === "right"),
     );
-    if (!lock?.approved)
-      throw new InputError(`${subject} has no approved identity: run turnaround and pick a sheet`);
     if (!ref)
       throw new InputError(
         `No approved picture of ${subject} is marked as its side view: list that picture among the identity's references and add "view: left" or "view: right" to it in the bible's anchors.positive, or run turnaround and pick a sheet`,
