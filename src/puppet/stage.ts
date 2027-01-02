@@ -35,7 +35,16 @@ import {
   correctPrompt,
   outlineNote,
 } from "./prompts.ts";
-import { adapt, correct, delta, fit, partPictures, pictureIds, soft } from "./cast.ts";
+import {
+  adapt,
+  correct,
+  delta,
+  fit,
+  orderSoftLimbs,
+  partPictures,
+  pictureIds,
+  soft,
+} from "./cast.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
@@ -620,6 +629,7 @@ export async function makePuppet(
     warnings.push(...reading.report);
     concerns = reading.notes;
     rig = reading.next;
+    if (!fixed) orderSoftLimbs(rig);
     if (reading.clean) break;
   }
   finish(rig!);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { InputError } from "../errors.ts";
-import { stretch } from "./cast.ts";
+import { soft, stretch } from "./cast.ts";
 import type { Rig } from "./runtime.ts";
 
 const pin = z
@@ -21,7 +21,7 @@ const part = z
     wide: stretch.describe("Width multiplier on a single picture, shared by its far copy"),
     offsets: z.record(name, pin),
     far: z.boolean(),
-    soft: z.boolean(),
+    soft,
     bends: z.boolean(),
   })
   .partial();
