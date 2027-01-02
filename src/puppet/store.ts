@@ -30,6 +30,7 @@ interface Puppet {
   warnings: string[];
   reviewNotes?: string[];
   matches?: Match[];
+  planMatch?: Match;
   split?: SplitReport;
   profile: TargetProfile;
   profilePath: string;
@@ -160,6 +161,8 @@ export async function editPuppet(dir: string, change: Rig | ((rig: Rig) => void)
       typeof change === "function" ? undefined : change,
     );
     if (typeof change === "function") change(rig);
+    const last = state.matches?.at(-1);
+    if (last) state.planMatch = last;
     return await stagePuppet(dir, { ...state, matches: [], rig }, parts, side, true);
   } finally {
     lock.release();

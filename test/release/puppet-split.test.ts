@@ -17,9 +17,11 @@ test("new rounds use the better measured limb split for the same art and movemen
     for (let y = 10; y < 45; y++) setPixel(side, x, y, [255, 0, 0, 255]);
   await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), encodePng(side));
   let proposals = 0;
+  let supplied = false;
+  let painted: string[] = [];
   let names: string[] = [];
   t.mock.method(ScriptedProvider.prototype, "generateImage", async (request: ImageRequest) => {
-    const count = request.prompt.includes("upper") ? 3 : 2;
+    const count = request.prompt.includes("upper") && !supplied ? 3 : 2;
     const sheet = createRaster(120, 64);
     for (let i = 0; i < count; i++)
       for (let x = 5; x < 20; x++)
@@ -36,14 +38,15 @@ test("new rounds use the better measured limb split for the same art and movemen
     }
     if (keys.includes("labels")) {
       const data = JSON.parse(request.prompt.split("<data>")[1]!.split("</data>")[0]!);
-      names = data.map((p: { id: string }) => p.id);
+      painted = data.map((p: { id: string }) => p.id);
+      names = supplied ? [...painted, "foot"] : painted;
       return reply({
-        labels: names.map((name, i) => ({ name, value: [i + 1] })),
+        labels: painted.map((name, i) => ({ name, value: [i + 1] })),
         faults: [],
         warnings: [],
       });
     }
-    if (keys.includes("readings")) return { requestId: "check", ...checked(names.length) };
+    if (keys.includes("readings")) return { requestId: "check", ...checked(painted.length) };
     if (keys.includes("change")) return reply({ faults: [], change: {} });
     const moments = [{ angles: [], contact: null, height: 20, rise: null }];
     return reply({
@@ -64,10 +67,14 @@ test("new rounds use the better measured limb split for the same art and movemen
       cycles: [{ name: "walk", value: { travels: false, moments } }],
     });
   });
-  const build = (round: number, movement = "walk") =>
+  const walk = JSON.stringify({ walk: "Trudge through a blizzard" });
+  const build = (round: number, movement = walk) =>
     run(...command.map((s) => (s === "walk" ? movement : s)), "--round", String(round));
   // Independent builds can finish before either sees the other.
   const good = await build(1);
+  assert.equal(good.split.reason, "no-compatible-plan");
+  await run("puppet-edit", "--run", good.runDir, "--path", "parts.1.rest", "--value", "2");
+  assert.deepEqual((await readPuppet(good.runDir)).matches, []);
   const saved = join(w.dir, "saved");
   await rename(good.runDir, saved);
   const worse = await build(2);
@@ -89,8 +96,24 @@ test("new rounds use the better measured limb split for the same art and movemen
   const changed = await build(5, JSON.stringify({ walk: "Lift the foot high" }));
   assert.equal(changed.split.reason, "no-compatible-plan");
   assert.equal(proposals, 3);
+  const file = join(w.dir, "parts.json");
+  await writeFile(
+    file,
+    JSON.stringify(
+      ["upper", "lower", "foot"].map((name) => ({ name, pictures: { [name]: name } })),
+    ),
+  );
+  // Only the supplied list is staged here. Its foot carries the good run’s provenance.
+  const separate = command.map((arg) =>
+    arg === w.runsDir ? join(w.dir, "separate") : arg === "walk" ? walk : arg,
+  );
+  supplied = true;
+  const mixed = await run(...separate, "--parts", file, "--pictures", join(good.runDir, "parts"));
+  supplied = false;
+  assert.ok(mixed.matches.length);
+  assert.equal((await run(...separate, "--round", "2")).split.reason, "no-compatible-plan");
   setPixel(side, 25, 20, [0, 0, 255, 255]);
   await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), encodePng(side));
   assert.equal((await build(6)).split.reason, "no-compatible-plan");
-  assert.equal(proposals, 4);
+  assert.equal(proposals, 6);
 });

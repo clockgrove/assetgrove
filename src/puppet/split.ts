@@ -5,7 +5,7 @@ import { runConcurrently } from "../concurrent.ts";
 import { InputError } from "../errors.ts";
 import { readJson } from "../json.ts";
 import { writeAtomic } from "../library/write.ts";
-import { CALLS_DIR, journalCount } from "../runs/journal.ts";
+import { CALLS_DIR, journalEntries } from "../runs/journal.ts";
 import type { CallRecord } from "../types.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 
@@ -52,9 +52,9 @@ export async function splitHistory(dir: string, subject: string, side: string) {
     const { value } = await readJson<Split | null>(path);
     return { path, pinned: value };
   }
-  // Before facing only prompt policy can have answered on a fresh run.
   // Preserve journal replay for interrupted runs that predate split.json.
-  if (journalCount(join(dir, CALLS_DIR)) > 1) return { path, resume: true };
+  if (journalEntries(join(dir, CALLS_DIR)).some((entry) => entry.operation === "puppet-joints"))
+    return { path, resume: true };
 
   const runs = (await readdir(root, { withFileTypes: true }))
     .filter((d) => d.isDirectory() && /^r-[a-f0-9]{16}$/.test(d.name) && d.name !== basename(dir))
@@ -65,11 +65,15 @@ export async function splitHistory(dir: string, subject: string, side: string) {
       const folder = join(root, run);
       if (!isPuppetRun(folder)) return;
       try {
-        const { provenance, matches } = await readPuppet(folder);
-        const last = matches?.at(-1);
+        const { provenance, matches, planMatch } = await readPuppet(folder);
+        const last = matches?.at(-1) ?? planMatch;
         if (!last || provenance.subject !== subject || provenance.side !== side) return;
-        const call = provenance.calls.find((c) => c.operation === "puppet-joints");
-        if (!call) return;
+        // Supplied pictures prepend their source calls and answers. A plan
+        // before this run's facing reading belongs to a different assembly.
+        const facing = provenance.calls.findLastIndex((c) => c.operation === "puppet-facing");
+        const plan = provenance.calls.findIndex((c) => c.operation === "puppet-joints");
+        if (facing < 0 || plan <= facing) return;
+        const call = provenance.calls[plan]!;
         return {
           run,
           call,
