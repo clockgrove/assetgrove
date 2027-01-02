@@ -22,7 +22,7 @@ import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts"
 import { rootPrefix, rootWarnings } from "./roots.ts";
 import { attachmentPrefix, attachmentWarnings } from "./attachments.ts";
 import { rememberSplit, type SplitReport } from "./split.ts";
-import type { Match } from "./fit.ts";
+import type { Match, PartEdges } from "./fit.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
 
@@ -31,6 +31,7 @@ interface Puppet {
   warnings: string[];
   reviewNotes?: string[];
   matches?: Match[];
+  partEdges?: PartEdges;
   split?: SplitReport;
   profile: TargetProfile;
   profilePath: string;
@@ -67,8 +68,9 @@ function inspect(
     warnings,
     reviewNotes = warnings,
     matches = [],
+    partEdges,
     split,
-  }: Pick<Puppet, "warnings" | "reviewNotes" | "matches" | "split">,
+  }: Pick<Puppet, "warnings" | "reviewNotes" | "matches" | "partEdges" | "split">,
 ) {
   const labels = [...reviewNotes];
   if (matches.length) {
@@ -87,6 +89,7 @@ function inspect(
       warnings,
       ...(split && { split }),
       ...(matches.length && { matches }),
+      ...(partEdges && { partEdges }),
       picture: sha256(picture),
       page: sha256(Buffer.from(page)),
       side: sha256(encodePng(side)),
@@ -111,6 +114,7 @@ export async function stagePuppet(
 ) {
   checkPictures(rig, parts);
   if (edited) {
+    delete state.partEdges;
     state.warnings = state.warnings.filter(
       (line) => !line.startsWith(attachmentPrefix) && !line.startsWith(rootPrefix),
     );
