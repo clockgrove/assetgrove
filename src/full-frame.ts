@@ -141,10 +141,16 @@ export function opaqueRoute(route: Route): Route {
  */
 export function deliverFullFrame(
   image: Raster,
-  options: { frame: Size; style?: ResolvedStyle; palette: readonly string[] },
+  options: {
+    frame: Size;
+    style?: ResolvedStyle;
+    palette: readonly string[];
+    beforeStyle?: ((frame: Raster, mapToPalette: boolean) => void) | undefined;
+  },
 ): { strip: Raster; flattened: number; step?: TransformStep } {
   const { style } = options;
   const { frame, flattened } = opaqueFrame(image, options.frame, style?.edges ?? "antialiased");
+  options.beforeStyle?.(frame, !style || style.color.rule === "palette");
   if (style !== undefined) {
     const styled = runOperation(
       [{ name: "frame-1", raster: frame, mediaType: "image/png", meta: {} }],

@@ -687,6 +687,7 @@ async function finishFullFrame(
   delivered?: (
     strip: Raster,
   ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
+  beforeStyle?: (frame: Raster, mapToPalette: boolean) => void,
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
@@ -698,6 +699,7 @@ async function finishFullFrame(
     frame: grid.frame,
     ...(style !== undefined && { style }),
     palette: bible.palette,
+    beforeStyle,
   });
   const rule =
     style === undefined ? bible.palette : style.color.rule === "palette" ? style.color.palette : [];
@@ -956,14 +958,18 @@ export const stillGenerator: Generator = {
             return { reasons, parameters: { composition: { image, landmarks: results, kept } } };
           };
     if (whole !== undefined) {
-      const review = (picture: Raster, sent: string, original?: LoadedReference) =>
-        finishFullFrame(ctx, grid, picture, qaRefs, sent, whole, original, located);
+      const review = (
+        picture: Raster,
+        sent: string,
+        original?: LoadedReference,
+        beforeStyle?: (frame: Raster, mapToPalette: boolean) => void,
+      ) => finishFullFrame(ctx, grid, picture, qaRefs, sent, whole, original, located, beforeStyle);
       const first = await review(raster, prompt);
       const failed = outputSettingsReason(mismatches);
       if (failed) return { ...first, qa: combineQa(first.qa.reasons, [failed]) };
       if (!lighting) return first;
-      return relight(ctx, first, grid.frame, (image, editPrompt, original) =>
-        review(asRaster(image, "relight"), editPrompt, original),
+      return relight(ctx, first, grid.frame, (image, editPrompt, original, beforeStyle) =>
+        review(asRaster(image, "relight"), editPrompt, original, beforeStyle),
       );
     }
     // Whether the request of the image kept (the last image call, a redraw or the first) asked a

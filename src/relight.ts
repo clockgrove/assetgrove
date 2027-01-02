@@ -3,6 +3,7 @@ import { BudgetExceededError } from "./budget.ts";
 import { CandidateStepError } from "./candidate-error.ts";
 import { ProviderError } from "./errors.ts";
 import { PromptRefusedError } from "./policy/text.ts";
+import type { Raster } from "./image/raster.ts";
 import { lightingInks } from "./relight-inks.ts";
 import { redact } from "./redact.ts";
 import type { ImageInput } from "./gateway/provider.ts";
@@ -44,6 +45,12 @@ function faults(reasons: Reason[]) {
   return reasons.filter((r) => !r.passed && !r.shadow).map((r) => `${r.check}: ${r.reason}`);
 }
 
+interface Attempt {
+  picture: GeneratedCandidate;
+  reasons: Reason[];
+  painted?: ImageInput;
+}
+
 export async function relight(
   ctx: GeneratorContext,
   first: GeneratedCandidate,
@@ -52,6 +59,7 @@ export async function relight(
     image: ImageInput,
     prompt: string,
     original: LoadedReference,
+    beforeStyle?: (frame: Raster, mapToPalette: boolean) => void,
   ) => Promise<GeneratedCandidate>,
 ): Promise<GeneratedCandidate> {
   // Apply the same advisory rules the staging loop uses to select the final picture.
@@ -73,9 +81,8 @@ export async function relight(
   };
   const base = lightingPrompt(ctx);
   let prompt = base;
-  const pictures = [{ picture: first, reasons: initial.reasons }];
+  const pictures: Attempt[] = [{ picture: first, reasons: initial.reasons }];
   const inks = ctx.bible.inkNames && lightingInks(bytes, ctx.bible.palette);
-  let closest: { round: number; distance: number } | undefined;
   let selected = 0;
   for (let round = 1; round <= RELIGHT_ROUNDS; round++) {
     try {
@@ -86,26 +93,25 @@ export async function relight(
           omitStyleReferences: true,
         }),
       );
-      const picture = await review(value.image, value.prompt, original);
+      const source: Pick<Attempt, "painted"> = {};
+      const picture = await review(
+        value.image,
+        value.prompt,
+        original,
+        inks &&
+          ((frame, mapToPalette) => {
+            if (inks.convert(frame, mapToPalette)) source.painted = value.image;
+          }),
+      );
       const failed = outputSettingsReason(mismatches);
       if (failed) picture.qa.reasons.push(failed);
       const { passed, reasons } = verdict(picture);
       // Keep the comparison on the attempt. It must never reject the fallback at staging.
       const comparison = inks?.compare(picture.output.bytes);
-      if (comparison) reasons.push(comparison.reason);
-      pictures.push({ picture, reasons });
+      if (comparison) reasons.push(comparison);
+      pictures.push({ picture, reasons, ...source });
       if (reasons.some((reason) => reason.notMade)) break;
-      if (comparison && !comparison.reason.passed) {
-        if (passed && (!closest || comparison.distance < closest.distance))
-          closest = { round, distance: comparison.distance };
-        if (
-          round === RELIGHT_ROUNDS &&
-          closest &&
-          inks &&
-          closest.distance < inks.originalDistance()
-        )
-          selected = closest.round;
-      } else if (passed) {
+      if (passed && (!comparison || comparison.passed)) {
         selected = round;
         break;
       }
@@ -130,7 +136,7 @@ export async function relight(
 
 function recordLighting(
   index: number,
-  pictures: { picture: GeneratedCandidate; reasons: Reason[] }[],
+  pictures: Attempt[],
   selected: number,
   interruption?: string,
 ) {
@@ -138,11 +144,14 @@ function recordLighting(
   const artifacts: NonNullable<GeneratedCandidate["artifacts"]> = [];
   const id = `c${index + 1}`;
   const directory = `${id}-still`;
-  const steps = pictures.map(({ picture, reasons }, i) => {
+  const steps = pictures.map(({ picture, reasons, painted }, i) => {
+    const source = `lighting-${i}-painted.${painted?.mediaType === "image/jpeg" ? "jpg" : "png"}`;
+    if (painted) artifacts.push({ name: source, bytes: painted.bytes });
     const name = i === 0 ? "original.png" : `lighting-${i}.png`;
     if (i !== selected) artifacts.push({ name, bytes: picture.output.bytes });
     return {
       file: i === selected ? `${id}.png` : `${directory}/${name}`,
+      ...(painted && { painted: `${directory}/${source}` }),
       prompt: picture.prompt,
       parameters: picture.parameters,
       steps: picture.steps,
@@ -151,18 +160,23 @@ function recordLighting(
   });
   const failures = steps.slice(1).map((s, i) => `${i + 1}: ${faults(s.reasons).join(", ")}`);
   if (interruption) failures.push(`${steps.length}: ${interruption}`);
-  const warning = faults(steps[selected]!.reasons).length
-    ? ` Closest to the inks. ${failures.join(". ")}`
-    : "";
-  const reason = selected
-    ? `Kept lighting attempt ${selected}.${warning}`
-    : `Kept the original. Lighting failed. ${failures.join(". ")}`;
+  const converted = steps.flatMap((step, i) => (step.painted ? [i] : []));
+  const reason =
+    (selected
+      ? `Kept lighting attempt ${selected}.`
+      : `Kept the original. Lighting failed. ${failures.join(". ")}`) +
+    (converted.length
+      ? ` Converted shades to palette inks in lighting ${converted.join(", ")}.`
+      : "");
   const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   const page = `<!doctype html><meta charset="utf-8"><title>Lighting review</title>
 <style>body{font:1rem system-ui}main{display:flex;gap:1rem}figure{flex:1;margin:0}img{width:100%}</style>
 <h1>Lighting review</h1><p>${escape(reason)}</p><main>${steps
     .map(
-      ({ file, reasons }, i) =>
+      ({ file, reasons, painted }, i) =>
+        (painted
+          ? `<figure><h2>Lighting ${i} as painted</h2><img src="${posix.relative(directory, painted)}" alt="Before ink conversion"></figure>`
+          : "") +
         `<figure><h2>${i ? `Lighting ${i}` : "Original"}${i === selected ? " (candidate)" : ""}</h2><img src="${posix.relative(directory, file)}" alt="Scene"><figcaption>${escape(faults(reasons).join(" • "))}</figcaption></figure>`,
     )
     .join("")}</main>`;
