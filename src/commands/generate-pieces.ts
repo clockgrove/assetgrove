@@ -258,14 +258,14 @@ export const generatePiecesCommand = defineCommand<Args>({
   tool: "generate_pieces",
   summary: "make a set of pieces, or redraw a set in a new look with --restyle",
   details:
-    "Draws a uniform grid per sheet, identifies its contents and retries missing or mismatched pieces once. The forecast includes both passes. Review the pieces before pick --batch.",
+    'Draws a uniform grid per sheet, identifies its contents and retries missing or mismatched pieces once. Set "kind": "character" on a subjects entry to give its states figure proportions. Bible characters already get them. The forecast includes both passes. Review the pieces before pick --batch.',
   input: {
     type: "object",
     properties: {
       spec: {
         type: "string",
         description:
-          "JSON subjects with name and states, optional shows, height, references and set scale",
+          'JSON subjects with name and states, optional kind ("character"), shows, height, references and set scale',
       },
       restyle: {
         type: "boolean",

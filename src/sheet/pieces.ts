@@ -89,7 +89,7 @@ export function recognitionPrompt(
 }
 
 export function pieceLine(p: AssetSpec, bible: StyleBible) {
-  const defaults = styleNotes(p, bible).filter(
+  const defaults = styleNotes(p, bible, "piece").filter(
     (note) => isFigureNote(note) || note === FIGURE_PRIORITY,
   );
   return [
