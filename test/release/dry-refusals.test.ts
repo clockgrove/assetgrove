@@ -66,6 +66,7 @@ for (const command of commands.filter(isPaid)) {
       puppet: ["--subject", "fern", ...inputs],
       "identity-eval": ["--cases", spec, "--bible", bible],
       "identity-check": ["--bible", bible],
+      "bible check": ["--bible", spec],
       "animation-qa": strip,
       "fix-frame": [...strip, "--frame", "3", "--from", "2", ...out],
       vary: ["--run", runs, "--candidate", "c1"],
