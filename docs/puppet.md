@@ -1,6 +1,6 @@
 # A jointed puppet
 
-Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Trial figures with two or three movements cost $0.47–$0.72 and took three to five minutes each. With only a walk, five people and animals cost $0.33–$0.69 each. A sprite sheet suits top-down views and hair or cloth that must flow (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
+Use a puppet for a side view with distinct moving parts, especially when the game controls pace, speech or equipment. Trial figures with two or three movements cost $0.47–$0.86 and took three to eight minutes each. With only a walk, five people and animals cost $0.33–$0.69 each. A sprite sheet suits top-down views and hair or cloth that must flow (about $0.05 per sheet). Try video for soft bodies or continuous deformation ($0.35 per clip plus the starting picture). Choose 3D for arbitrary camera angles ($0.40 for the model, $0.25 to rig it and $0.10 per clip, plus references). These are examples. Forecast the actual routes before spending.
 
 ## Make and review
 
