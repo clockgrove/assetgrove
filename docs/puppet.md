@@ -96,7 +96,7 @@ After joint placement, cast changes and each correction, a near `soft` limb behi
 
 `pin` is the pivot in this picture and `attach` its position in the parent. Both use fractions from the top left, right and down positive. `rest` and each moment's complete `angles` map use clockwise degrees relative to the parent. The top-level height is the resting root pivot's distance above ground in pixels.
 
-Each `attach` must land on paint (alpha at least 128) in every parent picture, including alternate pictures at their offsets. Joint placement, cast fitting and corrections reject a reading that misses. The next attempt gets the part, picture and distance to move in pixels, with directions. If the last correction misses, the puppet keeps the previous rig and warns you which part missed. With `--rig` or `puppet-edit`, you get the warning and keep your placement.
+Each `attach` must land on paint (alpha at least 128) in every parent picture, including alternate pictures at their offsets. Joint placement, cast fitting and corrections reject a reading that misses. The next attempt gets the part, picture and distance to move in pixels, with directions. Distances use the finished parent dimensions after stretching. `targetAttach` gives the centre of the nearest painted pixel as fractions of that frame. If the last correction misses, the puppet keeps the previous rig and warns you which part missed. With `--rig` or `puppet-edit`, you get the warning and keep your placement.
 
 The optional positive `size` defaults to 1. Use it to correct a painting error. It scales this part and the points where its children attach. Each child keeps its own size. Cutting always keeps the painted pixels at their original scale.
 

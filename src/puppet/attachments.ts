@@ -27,11 +27,7 @@ function repair(image: Raster, x: number, y: number) {
       dy = row - y;
     }
   }
-  if (distance === Infinity) return "no painted pixel";
-  const moves = [];
-  if (dx) moves.push(Math.abs(dx) + " px " + (dx > 0 ? "right" : "left"));
-  if (dy) moves.push(Math.abs(dy) + " px " + (dy > 0 ? "down" : "up"));
-  return "move " + moves.join(" and ");
+  return distance === Infinity ? undefined : { dx, dy };
 }
 
 // All pictures use the first picture's coordinate frame.
@@ -39,7 +35,7 @@ export function covered(
   parts: Parts<Raster>,
   part: Part,
   pin: number[],
-  report?: (key: string, move: string) => void,
+  report?: (key: string, move: ReturnType<typeof repair>, targetAttach?: number[]) => void,
 ) {
   const frame = parts[part.pictures[0]!]!;
   let ok = true;
@@ -50,7 +46,12 @@ export function covered(
     const y = Math.floor(pin[1]! * frame.height - dy);
     if (paintedPixel(image, x, y)) continue;
     if (!report) return false;
-    report(key, repair(image, x, y));
+    const move = repair(image, x, y);
+    report(
+      key,
+      move,
+      move && [(x + move.dx + dx + 0.5) / frame.width, (y + move.dy + dy + 0.5) / frame.height],
+    );
     ok = false;
   }
   return ok;
@@ -63,8 +64,26 @@ export function attachmentWarnings(rig: Rig, parts: Parts<Raster>) {
   const warnings: string[] = [];
   for (const p of rig.parts) {
     if (!p.parent) continue;
-    covered(parts, nodes.get(p.parent)!, p.attach, (key, move) => {
-      warnings.push(attachmentPrefix + p.name + " on " + p.parent + " (" + key + "): " + move);
+    const parent = nodes.get(p.parent)!;
+    covered(parts, parent, p.attach, (picture, move, targetAttach) => {
+      const frame = parts[parent.pictures[0]!]!;
+      warnings.push(
+        attachmentPrefix +
+          JSON.stringify({
+            part: p.name,
+            parent: p.parent,
+            picture,
+            finishedWidth: frame.width,
+            finishedHeight: frame.height,
+            ...(move
+              ? {
+                  ...(move.dx && { [move.dx > 0 ? "rightPx" : "leftPx"]: Math.abs(move.dx) }),
+                  ...(move.dy && { [move.dy > 0 ? "downPx" : "upPx"]: Math.abs(move.dy) }),
+                  targetAttach,
+                }
+              : { noPaint: true }),
+          }),
+      );
     });
   }
   return warnings;

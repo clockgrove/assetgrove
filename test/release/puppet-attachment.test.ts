@@ -67,7 +67,14 @@ test("a rejected tail correction keeps the joint on paint across picture swaps",
   assert.deepEqual(result.rig.parts.find((p) => p.name === "tail")!.attach, on);
   assert.equal(retries.length, 2);
   for (const message of [retries[1]!, result.warnings.at(-1)!]) {
-    for (const field of ["tail", "body", "turn", "1 px right"])
-      assert.ok(message.includes(field), message);
+    assert.deepEqual(JSON.parse(message.slice(message.indexOf("{"))), {
+      part: "tail",
+      parent: "body",
+      picture: "turn",
+      finishedWidth: side.width,
+      finishedHeight: side.height,
+      rightPx: 1,
+      targetAttach: [4.5 / side.width, 10.5 / side.height],
+    });
   }
 });

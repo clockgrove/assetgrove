@@ -16,7 +16,15 @@ import { hasTransparency } from "../sheet/slice.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { picked, castSheet, facing, InvalidReading, project, makePuppet } from "../puppet/stage.ts";
+import {
+  picked,
+  castSheet,
+  facing,
+  AttachmentMiss,
+  InvalidReading,
+  project,
+  makePuppet,
+} from "../puppet/stage.ts";
 import { paintPrompt, checkPrompt, writingCheck, writingEdit } from "../puppet/paint.ts";
 import {
   planParts,
@@ -560,6 +568,7 @@ export const puppetCommand = defineCommand<Args>({
                 );
                 return { data, result: schema.parse(data) };
               } catch (error) {
+                if (error instanceof InvalidReading) throw error;
                 throw new InvalidReading(
                   error instanceof SyntaxError ? "Invalid puppet vision JSON" : String(error),
                 );
@@ -579,8 +588,9 @@ export const puppetCommand = defineCommand<Args>({
                 try {
                   read(text);
                   return true;
-                } catch {
-                  return false;
+                } catch (error) {
+                  // A rejected first fit determines the second prompt on replay.
+                  return !!replay?.attachmentMiss && error instanceof AttachmentMiss;
                 }
               },
             });

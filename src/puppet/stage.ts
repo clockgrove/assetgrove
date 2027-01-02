@@ -275,6 +275,7 @@ function bodyHeights(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, n
 }
 
 export class InvalidReading extends InputError {}
+export class AttachmentMiss extends InvalidReading {}
 // Native structured output needs closed objects. Keep arbitrary names in
 // arrays on the wire, then restore the maps used by the project and player.
 function named<T>(value: z.ZodType<T>) {
@@ -702,7 +703,7 @@ export async function makePuppet(
       if (input.rig) return { images: parts, figure };
       const prepared = prepareFit(rig, parts, missing, figure);
       const faults = attachmentWarnings(rig, prepared.images);
-      if (faults.length) throw new InvalidReading(faults.join("\n"));
+      if (faults.length) throw new AttachmentMiss(faults.join("\n"));
       return prepared;
     }
     function measure(rig: Rig, prepared: ReturnType<typeof prepareFit>) {
@@ -746,7 +747,9 @@ export async function makePuppet(
       assembled = initial.images;
       let faults = attachmentWarnings(rig, assembled);
       const dimensions = ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]);
-      const close = !faults.length && measure(rig, initial);
+      let retry = "";
+      let valid = !faults.length;
+      const close = valid && measure(rig, initial);
       for (let look = 0; !close && look < 2; look++) {
         const assembly = partReference(
           {
@@ -761,7 +764,7 @@ export async function makePuppet(
             ...correctionScope(rig, fitState.fitted),
             rig,
             dimensions,
-            faults: [...faults, ...reviewNotes],
+            faults: retry ? [...faults, ...reviewNotes, retry] : [...faults, ...reviewNotes],
           }) + gait,
           [reference, pictures, assembly],
           fit.transform((value) => {
@@ -769,10 +772,16 @@ export async function makePuppet(
             return { ...result, prepared: checkedPictures(result.rig) };
           }),
           "correction",
-          { rejected: look > 0 },
+          { rejected: look > 0 && valid, attachmentMiss: !look },
         ).catch((error: unknown) => {
+          if (!look && error instanceof AttachmentMiss) {
+            retry = "Rejected first fit: " + error.message;
+            warnings.push(retry);
+            return;
+          }
           if (
             !look ||
+            !valid ||
             !(
               error instanceof InvalidReading ||
               (error instanceof ProviderError && error.providerCode === "length")
@@ -781,7 +790,8 @@ export async function makePuppet(
             throw error;
           warnings.push("Rejected second fit: " + error.message);
         });
-        if (!result) break;
+        if (!result) continue;
+        valid = true;
         requests.push(...resolve(result.assessments, result.rig));
         rig = result.rig;
         measure(rig, result.prepared);

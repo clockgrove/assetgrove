@@ -23,7 +23,7 @@ export type Vision = <T>(
   images: ReturnType<typeof image>[],
   schema: z.ZodType<T>,
   kind: "short" | "joints" | "correction",
-  replay?: { rejected: boolean; failures?: boolean },
+  replay?: { rejected: boolean; attachmentMiss?: boolean; failures?: boolean },
 ) => Promise<T>;
 export type Paint = (
   prompt: string,
