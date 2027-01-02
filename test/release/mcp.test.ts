@@ -165,6 +165,7 @@ export default {
       prompt: "A friendly round icon, flat cel shading, bold outlines.",
       negativePrompt: "No text or photographic textures.",
       violations: [], clamps: [], styleScore: 1, passed: true, reason: "scripted match",
+      contents: { missing: [], forbidden: [], copied: [], differences: [] },
       checks: ${JSON.stringify(checks)}.map((check) => ({ check, passed: true, reason: "ok" })),
     }) };
   },
