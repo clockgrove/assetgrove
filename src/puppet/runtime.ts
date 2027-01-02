@@ -592,13 +592,16 @@ function player() {
     const centre = edges?.length ? Math.max(2, depth(-limb.left, -limb.top)) : 0;
     function keep(u: number, v: number) {
       if (!edges?.length) return 0;
+      // Below the pin the sides continue down the limb. Hold the blend at
+      // half the local radius, where bottom covers the centre and sides cover the rims.
+      const down = Math.min(v, centre / 2);
       const x = Math.abs(u),
-        y = Math.abs(v);
-      const span = Math.max(x, y, centre);
+        y = Math.abs(down);
+      const span = Math.max(x, y, centre) - Math.max(0, down);
       const left = smooth(0.5 + (-u - y) / span);
       const right = smooth(0.5 + (u - y) / span);
-      const top = smooth(0.5 + (-v - x) / span);
-      const bottom = smooth(0.5 + (v - x) / span);
+      const top = smooth(0.5 + (-down - x) / span);
+      const bottom = smooth(0.5 + (down - x) / span);
       const kept =
         (edges.includes("left") ? left : 0) +
         (edges.includes("right") ? right : 0) +

@@ -38,10 +38,10 @@ test("a same-fur haunch keeps its front rim and blends its top at rest and throu
     for (let i = 0; i < image.data.length; i += 4) image.data.set([120, 100, 80, 255], i);
   // The cut-out has a light rim on both sides of the join. Only the front shows in the reference.
   const tuft = (i: number) => Math.abs((i % 10) - 5);
-  for (let i = 16; i < 32; i++) {
+  for (let i = 16; i < leg.height; i++) {
     for (let j = 0; j <= tuft(i); j++) {
       const alpha = j === tuft(i) ? 255 : 0;
-      setPixel(leg, i, j, [180, 160, 140, alpha]);
+      if (i < 32) setPixel(leg, i, j, [180, 160, 140, alpha]);
       setPixel(leg, 47 - j, i, [180, 160, 140, alpha]);
     }
   }
@@ -54,9 +54,9 @@ test("a same-fur haunch keeps its front rim and blends its top at rest and throu
       const alpha = fade.alpha(x, y, leg.data[i + 3]!) / 255;
       return Math.round(leg.data[i]! * alpha + body.data[0]! * (1 - alpha));
     }
-    for (let i = 16; i < 32; i++) {
+    for (let i = 16; i < leg.height; i++) {
       assert.equal(red(47 - tuft(i), i), 180);
-      assert.equal(red(i, tuft(i)), 120);
+      if (i < 32) assert.equal(red(i, tuft(i)), 120);
     }
   }
 });
