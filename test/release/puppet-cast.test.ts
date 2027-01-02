@@ -145,7 +145,12 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   assert.equal(copied.members.length, 2);
   const updated = copied.members[0];
   assert.deepEqual(updated.rig.parts, ash.rig.parts);
-  assert.deepEqual(updated.rig.cycles.walk, changed.rig.cycles.walk);
+  // A copied walk rises and falls with the height its new figure stands at.
+  const { height, ...moment } = changed.rig.cycles.walk.moments[0];
+  const copiedHeight = (rig: { height: number }) => (height * rig.height) / changed.rig.height;
+  const { height: lifted, ...rest } = updated.rig.cycles.walk.moments[0];
+  assert.deepEqual(rest, moment);
+  assert.ok(Math.abs(lifted - copiedHeight(updated.rig)) < 1e-9);
   assert.notDeepEqual(await readFile(updated.review), await readFile(ash.review));
   assert.equal(
     JSON.parse(await readFile(join(folder, "ash", "rig.json"), "utf8")).cycles.walk.moments[0]
@@ -154,7 +159,12 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   );
   assert.equal(copied.members[1].rig.cycles.walk.moments[0].angles.tail, 12);
   assert.equal(copied.members[1].rig.cycles.walk.moments[0].angles.bud, 45);
-  assert.equal(copied.members[1].rig.cycles.walk.moments[0].height, 10);
+  assert.equal(copied.members[1].rig.height, 9);
+  assert.ok(
+    Math.abs(
+      copied.members[1].rig.cycles.walk.moments[0].height - copiedHeight(copied.members[1].rig),
+    ) < 1e-9,
+  );
   assert.deepEqual(copied.previews, [...updated.previews, ...copied.members[1].previews]);
   const replay = await run([...command("ash,oak"), "--copy-cycle", "walk"]);
   assert.deepEqual(replay.previews, copied.previews);
