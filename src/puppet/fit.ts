@@ -14,6 +14,7 @@ export type Match = { before: number; after: number; overlap: number } | { skipp
 interface FitState {
   ratio?: number;
   fitted?: Set<string>;
+  feet?: Map<string, Record<string, number>[]>;
 }
 
 type Sizes = Parts<Pick<Raster, "width" | "height">>;
@@ -393,7 +394,16 @@ export function fitStanding(
   let visible = new Set<string>();
   let start = score(rig, original, original, visible);
   // Discarded pose edits must not override adjustments for surviving joints.
-  let authored = review?.conflicts.size ? undefined : review?.authored;
+  const edit = review?.conflicts.size ? undefined : review?.authored;
+  const priorFeet = state.feet;
+  const authored: AuthoredPose = {
+    height: edit?.height,
+    moment(name, i) {
+      const current = edit?.moment(name, i);
+      return { ...current, angles: { ...priorFeet?.get(name)?.[i], ...current?.angles } };
+    },
+  };
+  let accepted = !!edit;
   if (review?.faults.size) {
     // Keep drawing order, fades and unrelated part edits identical on both sides.
     const baseline = structuredClone({
@@ -426,7 +436,7 @@ export function fitStanding(
     if (!reason && !carryStance(baseline, rig, original, previous, authored))
       reason = "the movement could not follow the joint";
     if (reason) {
-      authored = undefined;
+      accepted = false;
       // A retained picture offset can put the restored attachment off paint.
       const misses = attachmentWarnings(baseline, previous);
       if (misses.length) {
@@ -446,20 +456,25 @@ export function fitStanding(
         review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
     }
   }
-  // Local refinement may move a pin again. Hold named foot angles, but
-  // still let the body and the rest of the chain follow the new geometry.
-  const feet = new Set<string>();
-  if (authored)
+  // Both assembly paths reuse state even on a clean second look. Snapshot
+  // only accepted foot angles, since cast replies can refer to a mutable rig.
+  if (accepted) {
+    const feet = new Set<string>();
     for (const { moments } of Object.values(rig.cycles))
       for (const { contact } of moments) if (contact) feet.add(contact.part);
+    state.feet = new Map(
+      Object.entries(rig.cycles).map(([name, { moments }]) => [
+        name,
+        moments.map((_, i) =>
+          Object.fromEntries(
+            Object.entries(authored.moment(name, i)!.angles!).filter(([part]) => feet.has(part)),
+          ),
+        ),
+      ]),
+    );
+  }
   const corrections: AuthoredPose = {
-    moment(name, i) {
-      const angles = authored?.moment(name, i)?.angles;
-      if (angles)
-        return {
-          angles: Object.fromEntries(Object.entries(angles).filter(([part]) => feet.has(part))),
-        };
-    },
+    moment: (name, i) => ({ angles: state.feet?.get(name)?.[i] }),
   };
   const fixed = (p: Part) =>
     supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);

@@ -350,3 +350,33 @@ test("a rollback that misses alternate paint restores the previous assembly", ()
   assert.deepEqual(attachmentWarnings(next, prepared.images), []);
   assert.deepEqual(next.parts, rig.parts);
 });
+
+test("a clean second fit retains a foot correction as the attachment improves", () => {
+  const { rig, parts, side } = drawing(2);
+  const shin = rig.parts.find((p) => p.name === "shin0")!;
+  shin.attach[0] += 0.25;
+  const angles = Object.fromEntries(rig.parts.map((p) => [p.name, 0]));
+  rig.cycles.walk = {
+    travels: false,
+    moments: [0, 1].map(() => ({
+      angles: { ...angles },
+      contact: { part: "shin0", pin: [0.5, 1] },
+    })),
+  };
+  const state = { fitted: new Set(["shin0"]), ratio: 1 };
+  const change = {
+    shin0: { jointFault: "misaligned", attach: [0.65, shin.attach[1]] as Part["pin"] },
+  };
+  const edits = jointChanges(rig, state.fitted, change, {
+    moment: () => ({ angles: { shin0: 9 } }),
+  });
+  const next = structuredClone(rig);
+  next.parts.find((p) => p.name === "shin0")!.attach = change.shin0.attach;
+  for (const m of next.cycles.walk!.moments) m.angles.shin0 = 9;
+  const refused: string[] = [];
+  fitStanding(next, parts, Object.keys(parts), side, state, { ...edits, refused });
+  assert.deepEqual(refused, []);
+  const match = fitStanding(next, parts, Object.keys(parts), side, state);
+  assert.ok("after" in match && match.after > match.before);
+  assert.equal(next.cycles.walk!.moments[0]!.angles.shin0, 9);
+});

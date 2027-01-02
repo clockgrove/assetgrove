@@ -75,6 +75,11 @@ function walk(four: boolean, mirror: boolean) {
       }),
     ),
   };
+  if (four) {
+    add("chest", "body", "body", [0.5, 0.5], [0.5, 0.5], 0);
+    for (const p of rig.parts) if (p.name.endsWith("foreleg")) p.parent = "chest";
+    for (const m of rig.cycles.walk.moments) m.angles.chest = 0;
+  }
   validate(rig, parts);
   const fitted = structuredClone(rig);
   for (const p of fitted.parts) if (p.name.endsWith("leg") && !p.far) p.size = 1.06;
@@ -99,6 +104,7 @@ test("short legs keep pitch and ground contact through both handovers in either 
       if (!mirror) {
         const lift = (i: number) => {
           const layers = at(i);
+          if (four) assert.equal(layers.at(-1)!.y, layers[0]!.y);
           return layers.find((p) => p.name === "hindleg")!.y - layers[0]!.y - 150 * (0.508 - 0.5);
         };
         assert.ok(Math.abs(lift(1)) > 1);
@@ -107,6 +113,7 @@ test("short legs keep pitch and ground contact through both handovers in either 
       }
       for (const [i, m] of moments.entries()) {
         const layers = at(i);
+        if (four) assert.equal(layers.at(-1)!.y, layers[0]!.y);
         for (const p of fitted.parts.filter((p) => p.name.endsWith("foot"))) {
           const expected = rig.cycles.walk!.moments[i]!.angles;
           assert.equal(
@@ -148,4 +155,13 @@ test("a sparse correction keeps the named near foot angles at landing and lift",
     [1, 5].map((i) => next.cycles.walk!.moments[i]!.angles.hindfoot),
     [23.2, 5],
   );
+});
+
+test("a large reach error cannot lift the hips off their attachments", () => {
+  const { rig, fitted, parts } = walk(false, false);
+  fitted.parts[1]!.attach[1] -= 0.3;
+  assert.equal(carryStance(rig, fitted, parts), false);
+  const layers = pose(fitted, parts, "walk", 1 / 8);
+  const attach = 150 * (fitted.parts[1]!.attach[1] - 0.5);
+  assert.ok(Math.abs(layers[1]!.y - layers[0]!.y - attach) < 1e-6);
 });
