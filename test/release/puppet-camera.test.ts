@@ -34,6 +34,7 @@ for (const scenario of [
   "white edit ground",
   "detached ball",
   "gradient",
+  "texture",
   "wrong part digits",
   "quadruped",
 ]) {
@@ -45,7 +46,8 @@ for (const scenario of [
     const retry = scenario === "digit retry";
     const opaque = scenario === "white jersey";
     const whiteEdit = scenario === "white edit ground";
-    const gradient = scenario === "gradient";
+    const texture = scenario === "texture";
+    const gradient = scenario === "gradient" || texture;
     const digits =
       opaque ||
       whiteEdit ||
@@ -61,11 +63,13 @@ for (const scenario of [
     const red = [255, 0, 0, 255];
     if (opaque) fill(original, 0, 0, 96, 192, white);
     if (gradient) for (let y = 0; y < 192; y++) fill(original, 0, y, 96, 1, [y, y, y, 255]);
+    if (texture) for (let x = 0; x < 96; x += 2) fill(original, x, 0, 1, 192, white);
     if (scenario === "detached ball") fill(original, 75, 60, 18, 18, red);
-    if (writing)
+    if (writing && !texture)
       for (let y = 5; y < 185; y++)
         for (let x = 3; x < (y < 80 ? 30 : 60); x++) setPixel(original, x, y, [255, 0, 0, 255]);
     if (opaque || whiteEdit) fill(original, 6, 85, 48, 80, white);
+    if (texture) fill(original, 24, 0, 48, 192, red);
     await writeFile(join(w.bibleDir, path), encodePng(original));
     const bible = await syntheticBibleMd(w, (b) => {
       b.identities.fern = {
@@ -105,8 +109,13 @@ for (const scenario of [
     if (writing) setPixel(approved, 90, 9, [0, 0, 0, 255]);
     if (opaque || whiteEdit) fill(approved, 43, 85, 48, 80, red);
     if (whiteEdit) fill(approved, 48, 90, 32, 65, white);
+    if (texture) {
+      approved.data.fill(0);
+      fill(approved, 24, 0, 48, 192, red);
+      setPixel(approved, 46, 9, [0, 0, 0, 255]);
+    }
     const edited = decodePng(encodePng(approved));
-    if (opaque || gradient)
+    if (opaque || (gradient && !texture))
       for (let y = 0; y < 192; y++)
         for (let x = 0; x < 96; x++)
           if (y < 5 || y >= 185 || x >= 93 || x < (y < 80 ? 66 : 36))
@@ -121,16 +130,16 @@ for (const scenario of [
     );
     const padded = resampleTo(
       edited,
-      digits ? 1 : 2,
+      gradient ? 4 : digits ? 1 : 2,
       { x: digits ? 280 : 150, y: digits ? 32 : 0 },
-      { width: 768, height: 400 },
+      gradient ? { width: 1024, height: 1536 } : { width: 768, height: 400 },
       "crisp",
     );
     // A second figure on a wide canvas. The first has the same bounds but the wrong outline.
     const wrong = createRaster(96, 192);
     for (let y = 5; y < 185; y++)
       for (let x = 36; x < 93; x++) setPixel(wrong, x, y, [255, 0, 0, 255]);
-    if (writing) blit(padded, wrong, 0, 0);
+    if (writing && !gradient) blit(padded, wrong, 0, 0);
     if (whiteEdit)
       for (let i = 0; i < padded.data.length; i += 4)
         if (!padded.data[i + 3]) padded.data.set(white, i);
@@ -168,7 +177,7 @@ for (const scenario of [
           {
             mediaType: "image/png",
             bytes: edit
-              ? encodePng(outline && calls.length === 1 ? wrong : gradient ? edited : padded)
+              ? encodePng(outline && calls.length === 1 ? wrong : padded)
               : repair
                 ? both && calls.length === 2
                   ? encodePng(first)

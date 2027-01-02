@@ -8,7 +8,6 @@ import { crop } from "../image/region.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
-import { blit } from "../sheet/import.ts";
 import { components, hasTransparency } from "../sheet/slice.ts";
 import { combine, numbered, shapes, type Shape } from "./cut.ts";
 import { silhouette } from "./review.ts";
@@ -87,7 +86,7 @@ export async function restoreWriting(
   paint: Paint,
   vision: Vision,
 ) {
-  const target = writingOutline(side);
+  const target = writingOutline(side) ?? gradientOutline(side);
   if (!target && hasTransparency(side))
     throw new InputError("Cannot identify the approved outline for the writing edit");
   let fault = "";
@@ -181,21 +180,46 @@ function* figures(target: Raster, edited: Raster) {
   }
 }
 
+// A smooth ground can vary too much for a single colour key. Only use
+// the corner gradient if it also explains the entire border.
+function gradientOutline(side: Raster) {
+  const { width, height, data } = side;
+  if (width < 2 || height < 2 || hasTransparency(side)) return;
+  const mask = { ...side, data: data.slice() };
+  const last = 4 * (width - 1);
+  const bottom = 4 * width * (height - 1);
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1);
+      const i = 4 * (y * width + x);
+      let difference = 0;
+      for (let c = 0; c < 3; c++) {
+        const top = data[c]! * (1 - u) + data[last + c]! * u;
+        const base = data[bottom + c]! * (1 - u) + data[bottom + last + c]! * u;
+        difference = Math.max(difference, Math.abs(data[i + c]! - (top * (1 - v) + base * v)));
+      }
+      if (difference <= 1) mask.data[i + 3] = 0;
+      else if (!x || !y || x === width - 1 || y === height - 1) return;
+    }
+  }
+  return writingOutline(mask);
+}
+
 function restoreFrame(edited: Raster, side: Raster, target: ReturnType<typeof writingOutline>) {
   if (!target) {
-    // No reliable outline on a shaded ground. Fit the whole canvas and
-    // leave the approved ground visible through a transparent edit.
-    const scale = fitScale(edited, side);
-    const fitted = resampleTo(
-      edited,
+    // With no source mask, compositing would leave the old figure visible.
+    if (!hasTransparency(edited)) return;
+    const figure = shapes(edited).sort(byArea)[0]?.image;
+    if (!figure) return;
+    const scale = fitScale(figure, side);
+    return resampleTo(
+      figure,
       scale,
-      { x: (side.width - edited.width * scale) / 2, y: (side.height - edited.height * scale) / 2 },
+      { x: (side.width - figure.width * scale) / 2, y: (side.height - figure.height * scale) / 2 },
       side,
       "antialiased",
     );
-    const result = { ...side, data: side.data.slice() };
-    blit(result, fitted, 0, 0);
-    return result;
   }
   const outline = writingOutline(edited);
   if (!outline) return;
