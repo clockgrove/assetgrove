@@ -1,3 +1,4 @@
+import { assessments } from "./repaint.ts";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { digestOf } from "../confirm/index.ts";
@@ -200,6 +201,7 @@ export function adapt(
 }
 
 export const fit = z.object({
+  assessments: assessments.optional(),
   height: z.number().optional().describe("Standing root height in pixels"),
   parts: z.record(name, adjustment).default({}),
   cycles: z.record(name, z.unknown()).default({}),
@@ -224,5 +226,5 @@ export function correct(current: Rig, parts: Parts<Raster>, patch: z.output<type
   orderSoftLimbs(rig);
   const changed = digestOf(rig.cycles) !== digestOf(current.cycles);
   if (changed && !patch.reason) throw new InputError("Explain movement changes");
-  return { rig, reason: patch.reason, faults: patch.faults };
+  return { rig, reason: patch.reason, assessments: patch.assessments ?? [], faults: patch.faults };
 }
