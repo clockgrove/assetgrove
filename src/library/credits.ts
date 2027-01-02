@@ -188,7 +188,7 @@ export function creditsAsset(
   const unknown = !generated && kind !== "human-made" && kind !== "third-party";
   const provider =
     (generated || unknown
-      ? (makerOf(calls)?.provider ??
+      ? (makerOf(calls, provenance?.["parameters"])?.provider ??
         readCallRoute(calls[0])?.provider ??
         readCallRoute({ route })?.provider)
       : text(origin?.source)) ?? null;

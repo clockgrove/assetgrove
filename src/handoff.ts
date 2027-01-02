@@ -731,7 +731,7 @@ function layoutContext(
       sha256: sha256(output.bytes),
     },
     provenance,
-    maker: makerOf(provenance.calls),
+    maker: makerOf(provenance.calls, provenance.parameters),
     run: write.run,
   };
 }

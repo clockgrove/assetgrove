@@ -32,7 +32,11 @@ function call(provider: string, operation: string, model: string): CallRecord {
   };
 }
 
-async function deliver(kind: string, calls: CallRecord[]) {
+async function deliver(
+  kind: string,
+  calls: CallRecord[],
+  parameters: Record<string, unknown> = {},
+) {
   const targetDir = gitTarget(realpathSync(await mkdtemp(join(tmpdir(), "maker-"))));
   const profile = libraryProfile();
   profile.review.write = false;
@@ -56,6 +60,7 @@ async function deliver(kind: string, calls: CallRecord[]) {
     provenance: {
       ...syntheticProvenance,
       generator: kind,
+      parameters,
       models: calls.map((c) => c.model),
       calls,
       route: calls.map((c) => c.route).join(" + "),
@@ -103,4 +108,58 @@ test("an edited picture credits the editor and keeps every model", async () => {
     terms: "editor terms",
     models: ["paint", "brush", "check"],
   });
+});
+
+test("rejected lighting edits leave the original painter as maker", async () => {
+  const { credit, manifest } = await deliver(
+    "still",
+    [
+      call("painter", "still", "paint"),
+      call("reader", "vision", "check"),
+      call("editor", "edit", "brush"),
+      call("reader", "vision", "check"),
+      call("editor", "edit", "brush"),
+      call("reader", "vision", "check"),
+    ],
+    { relight: { selected: 0 } },
+  );
+  assert.equal(credit.provider, "painter");
+  assert.deepEqual(manifest, {
+    provider: "painter",
+    model: "paint",
+    route: "painter:still:paint",
+    terms: "painter terms",
+    models: ["paint", "check", "brush", "check", "brush", "check"],
+  });
+});
+
+test("local rerig credits the mesh maker while retaining the rig and clip history", async () => {
+  const { credit, manifest } = await deliver(
+    "character-3d",
+    [
+      call("studio", "model3d", "mesh"),
+      call("rigger", "rig3d", "bones"),
+      call("animator", "clips3d", "walk"),
+    ],
+    { rerig: { sourceModel: "fern.glb" } },
+  );
+  assert.equal(credit.provider, "studio");
+  assert.equal(manifest.route, "studio:model3d:mesh");
+  assert.deepEqual(manifest.models, ["mesh", "bones", "walk"]);
+});
+
+test("lighting credits the selected round even after an empty retry and a later rejection", async () => {
+  const empty = call("editor", "edit", "empty");
+  empty.output = { requested: {}, returned: { outputFormat: "none" } };
+  const { manifest } = await deliver(
+    "still",
+    [
+      call("painter", "still", "paint"),
+      empty,
+      call("editor", "edit", "kept"),
+      call("editor", "edit", "rejected"),
+    ],
+    { relight: { selected: 1 } },
+  );
+  assert.equal(manifest.model, "kept");
 });
