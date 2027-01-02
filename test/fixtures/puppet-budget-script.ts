@@ -14,12 +14,8 @@ export default {
     const result = script.vision(request);
     if (index !== 2) return result;
     const labels = JSON.parse(result.text);
-    labels.assessments = ["shut", "wide"].map((picture) => ({
-      picture,
-      fault: "joined petals",
-      omit: "stem",
-      remedy: "paint",
-    }));
+    const fault = { fault: "joined petals", omit: "stem", remedy: "paint" };
+    labels.assessments = ["shut", "wide"].map((picture) => ({ picture, ...fault }));
     return { text: JSON.stringify(labels) };
   },
 };

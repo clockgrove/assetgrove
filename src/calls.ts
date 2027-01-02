@@ -307,6 +307,7 @@ export class Caller {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
+      this.budget.reuseSlot(served.id, forecastUsd ?? route.estimatedCostUsd);
       this.budget.addPrior(journaled.record.costUsd ?? 0, `the journaled ${operation} call`);
       this.priorCredits(served.id, journaled.record);
       if (journaled.emptyAttempt) this.keep(journaled.emptyAttempt);
@@ -366,6 +367,7 @@ export class Caller {
       return Math.min(estimated, ceilingUsd);
     };
     let firstFailure: ProviderError | undefined;
+    let reservedBefore = false;
     const reserve = async (): Promise<Reservation> => {
       const amountUsd = await amount();
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
@@ -375,7 +377,7 @@ export class Caller {
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
       try {
-        return this.budget.reserve(
+        const reservation = this.budget.reserve(
           amountUsd,
           `the ${operation} call`,
           billing.paid ? name : undefined,
@@ -385,7 +387,10 @@ export class Caller {
             ...(callKey !== undefined && { callKey }),
             ceilingUsd,
           },
+          reservedBefore,
         );
+        reservedBefore = true;
+        return reservation;
       } catch (error) {
         // A billed failure can exhaust the cap. No retry was sent, so retain its cause.
         if (firstFailure && error instanceof BudgetExceededError) throw firstFailure;
@@ -486,6 +491,9 @@ export class Caller {
           settlesReported: billing.settle === "reported",
           ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
         }));
+        // Only a successful adoption avoided reserve(). A failed adoption's replacement
+        // is the first new attempt and must still admit the outstanding group.
+        if (!reservedBefore) this.budget.reuseSlot(served.id, ceilingUsd);
       } else {
         for (let attempt = 0; ; attempt++) {
           if (attempt > 0) startedAt = this.now().toISOString();

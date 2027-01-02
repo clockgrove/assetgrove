@@ -108,7 +108,7 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   assert.ok(ash.warnings.includes("short legs"));
   await run(["puppet-edit", "--run", oak.runDir, "--path", "height", "--value", "9"]);
   for (const [member, count] of [
-    [oak, 4],
+    [oak, 7],
     [ash, 5],
   ] as const) {
     const state = JSON.parse(await readFile(join(member.runDir, "puppet.json"), "utf8"));

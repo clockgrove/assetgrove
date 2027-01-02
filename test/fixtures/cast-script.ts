@@ -3,6 +3,8 @@ import { decodePng } from "../../src/image/raster.ts";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
 import { drawing, plan, checked, specs } from "./painted-script.ts";
 
+const oakFit = Promise.withResolvers<void>();
+let ashFitted = false;
 const both = Promise.withResolvers<void>();
 const seen = new Set<number>();
 const reply = (data: unknown) => ({ text: JSON.stringify(data) });
@@ -10,10 +12,12 @@ export default {
   decide() {
     return { answer: { type: "choice", choice: "right" } };
   },
-  image({ references, prompt }: ImageRequest) {
-    assert.equal(references.length, 1);
+  async image({ references, prompt }: ImageRequest) {
+    if (prompt.includes("joined petals")) assert.ok(ashFitted);
+    assert.equal(references.length, prompt.includes("joined petals") ? 2 : 1);
     const width = decodePng(references[0]!.bytes).width;
 
+    if (width === 82) await oakFit.promise;
     assert.equal(prompt.includes("tail"), width === 81);
     return { images: [{ mediaType: "image/png", bytes: drawing() }] };
   },
@@ -65,8 +69,15 @@ export default {
         parts: { bud: { size: 1.2, offsets: { wide: [2, 1] } } },
         faults: ["pin too low"],
       });
-    if (width === 82) assert.equal(rig.parts[0].size, 1.2);
+    if (width === 82) {
+      assert.equal(rig.parts[0].size, 1.2);
+      ashFitted = true;
+    }
+    if (width === 81) oakFit.resolve();
+    const fault = { fault: "joined petals", omit: "stem", remedy: "paint" };
     return reply({
+      assessments:
+        width === 81 ? ["shut", "wide", "tail"].map((picture) => ({ picture, ...fault })) : [],
       parts: { bud: { pin: [0.3, 0.4], size: 1.1, offsets: {} } },
       ...(width === 82 && {
         cycles: { walk: { travels: false, moments: [{ angles: { bud: 10 }, height: 20 }] } },

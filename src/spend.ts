@@ -218,12 +218,12 @@ type Entry =
       target?: string;
       amountUsd: number;
     } & ReserveMeta)
+  | { op: "claim"; id: string; at: string; runId: string; callKey: string }
   | {
       op: "settle";
       id: string;
       at: string;
       costUsd: number;
-      callKey?: string;
       requestId?: string;
       /** Set on a metered call's settlement: null when its provider reported no count. */
       credits?: number | null;
@@ -232,6 +232,8 @@ type Entry =
 
 /** What a reservation names beside its route: the provider, the run and the call (design section 3). */
 export interface ReserveMeta {
+  /** Digest of the locked run directory holding a slot before any call. */
+  slotOwner?: string;
   /** The settings id of the provider that serves the call. */
   provider?: string;
   /** The run (`r-<16 hex>`) the call belongs to. */
@@ -387,6 +389,7 @@ class LedgerCache {
     this.slide(since);
     const added: { id: string; rec: Rec; before: Sums }[] = [];
     for (const entry of entries) {
+      if (entry.op === "claim") continue;
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
         // A later settle with no credits (reconcile's, at the looked-up cost) keeps the credits
@@ -791,6 +794,22 @@ export class SpendLedger {
     return entries.map((e) => e.id);
   }
 
+  /** Attach a slot to its request before dispatch. Only claimed slots appear in runCalls. */
+  claim(id: string, runId: string, callKey: string): void {
+    this.append({ op: "claim", id, at: this.now().toISOString(), runId, callKey });
+  }
+
+  /** Called under the run lock, before checking the resumed forecast. */
+  releaseUnused(slotOwner: string): void {
+    const unused = new Set<string>();
+    for (const entry of this.read()) {
+      if (entry.op === "reserve") {
+        if (entry.slotOwner === slotOwner) unused.add(entry.id);
+      } else unused.delete(entry.id);
+    }
+    for (const id of unused) this.settle(id, 0);
+  }
+
   /**
    * The paid calls of one run, every attempt's, each with what the ledger counts for it: its settled cost, or its estimate while unsettled. Spends nothing.
    */
@@ -861,7 +880,6 @@ export class SpendLedger {
     id: string,
     costUsd: number,
     options: {
-      callKey?: string | undefined;
       requestId?: string | undefined;
       credits?: CreditUse | undefined;
     } = {},
@@ -869,7 +887,6 @@ export class SpendLedger {
     const { requestId, credits } = options;
     this.append({
       op: "settle",
-      ...(options.callKey !== undefined && { callKey: options.callKey }),
       id,
       at: this.now().toISOString(),
       costUsd,
@@ -950,13 +967,16 @@ export class SpendLedger {
       });
     }
     const entries = parseEntries(text);
-    // Group slots predate the request. Keep the key from first settlement through reconciliation.
+    // Group slots predate the request. Join claims to their reservations for resume and reconciliation.
     const reservations = new Map<string, ReserveMeta>();
     for (const entry of entries) {
       if (entry.op === "reserve") reservations.set(entry.id, entry);
-      else if (typeof entry.callKey === "string") {
+      else if (entry.op === "claim") {
         const slot = reservations.get(entry.id);
-        if (slot) slot.callKey ??= entry.callKey;
+        if (slot) {
+          slot.callKey = entry.callKey;
+          slot.runId = entry.runId;
+        }
       }
     }
     return entries;
@@ -996,6 +1016,8 @@ function isEntry(value: unknown): value is Entry {
   if (typeof value !== "object" || value === null) return false;
   const e = value as Record<string, unknown>;
   if (typeof e["id"] !== "string" || typeof e["at"] !== "string") return false;
+  if (e["op"] === "claim")
+    return typeof e["runId"] === "string" && typeof e["callKey"] === "string";
   if (e["op"] === "reserve")
     return (
       typeof e["route"] === "string" &&

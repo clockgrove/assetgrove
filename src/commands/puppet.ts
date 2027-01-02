@@ -10,7 +10,7 @@ import { provenanceOf } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { loadBible } from "../bible.ts";
 import { billingOf } from "../limits.ts";
-import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { hasTransparency } from "../sheet/slice.ts";
@@ -488,6 +488,10 @@ export const puppetCommand = defineCommand<Args>({
       "puppet sheets, labels and joint readings",
     );
     const sheet = template && !args.copyCycle ? castSheet(template) : undefined;
+    // All cast lanes start together. Failed, complete and fault-free members also signal
+    // completion so no repaint can spend money a sibling still needs for its first fit.
+    const required = members.map(() => Promise.withResolvers<void>());
+    let readyForReview: Promise<void> | undefined;
     async function stage(
       subject: string,
       data: NonNullable<(typeof members)[number]["data"]>,
@@ -595,6 +599,11 @@ export const puppetCommand = defineCommand<Args>({
           },
           data.views,
           async (repaint) => {
+            required[index]!.resolve();
+            readyForReview ??= Promise.all(required.map((r) => r.promise)).then(() =>
+              budget.protectReplay(),
+            );
+            await readyForReview;
             const slots = reviewRepaint.perCall.map(({ operation, estimatedCostUsd }) => {
               const route = providers.routes[operation]!;
               const { provider, id } = providers.serve(route, operation);
@@ -608,19 +617,10 @@ export const puppetCommand = defineCommand<Args>({
                 ...(paid && { route: routeName(id, operation, route.model) }),
               };
             });
-            let started = false;
-            try {
-              await budget.withGroup(slots, "review repaint", () => {
-                started = true;
-                return repaint();
-              });
-            } catch (error) {
-              if (started || !(error instanceof BudgetExceededError)) throw error;
+            const error = await budget.withGroup(slots, "review repaint", repaint);
+            if (error) {
               return (
-                "Skipped review repaint requiring " +
-                usd(reviewRepaint.estimateUsd) +
-                ". " +
-                error.message
+                "Skipped review repaint requiring " + usd(error.requestedUsd) + ". " + error.message
               );
             }
             return undefined;
@@ -729,14 +729,16 @@ export const puppetCommand = defineCommand<Args>({
     );
     const results = await runConcurrently<Member>(
       members.map(({ subject, data, error }, i) => async () => {
-        if (!data) return { subject, error };
         try {
+          if (!data) return { subject, error };
           const dir = puppetMemberDir(runDir, i);
           if (completed[i])
             return { subject, runDir: dir, candidate: "c1", ...(await currentPuppet(dir)) };
           return await stage(subject, data, dir, i);
         } catch (error) {
           return { subject, error: classify(error) };
+        } finally {
+          required[i]!.resolve();
         }
       }),
     );

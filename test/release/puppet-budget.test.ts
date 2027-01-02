@@ -2,10 +2,11 @@ import { runCommand } from "../../src/commands/runner.ts";
 import { createRunContext, settingsScope } from "../../src/commands/context.ts";
 import { puppetCommand } from "../../src/commands/puppet.ts";
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import type { ImageResult } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -73,6 +74,17 @@ test("fallback below the full repaint price stages the original with faults and 
     JSON.stringify(result.warnings),
   );
 });
+function onRepaint(t: TestContext, intercept: () => void | ImageResult | Promise<void>) {
+  const paint = ScriptedProvider.prototype.generateImage;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "generateImage",
+    async function (this: ScriptedProvider, req: Parameters<typeof paint>[0]) {
+      const override = req.prompt.includes("joined petals") ? await intercept() : undefined;
+      return override ?? paint.call(this, req);
+    },
+  );
+}
 test("competition for the last repaint admits only one run at the exact cap", async (t) => {
   const caps = { runUsd: exact, dailyUsd: 10, workItemUsd: first + exact };
   writeSettings({ caps });
@@ -93,20 +105,13 @@ test("competition for the last repaint admits only one run at the exact cap", as
       return answer;
     },
   );
-  const paint = ScriptedProvider.prototype.generateImage;
   let held: number[] = [];
-  t.mock.method(
-    ScriptedProvider.prototype,
-    "generateImage",
-    function (this: ScriptedProvider, req: Parameters<typeof paint>[0]) {
-      if (req.prompt.includes("joined petals"))
-        held = ledger
-          .entries()
-          .filter((e) => e.workItem === "cast" && e.costUsd === undefined)
-          .map((e) => e.amountUsd);
-      return paint.call(this, req);
-    },
-  );
+  onRepaint(t, () => {
+    held = ledger
+      .entries()
+      .filter((e) => e.workItem === "cast" && e.costUsd === undefined)
+      .map((e) => e.amountUsd);
+  });
   const results = await Promise.all(
     [2, 3].map(async (round) => {
       const ctx = await createRunContext({
@@ -120,7 +125,7 @@ test("competition for the last repaint admits only one run at the exact cap", as
         ctx,
       ).finally(() => ready.resolve());
       assert.equal(result.exitCode, 0, result.human);
-      return result.fields as { spentUsd: number };
+      return result.fields as { spentUsd: number; runId: string };
     }),
   );
   assert.equal(waiting, 2);
@@ -130,4 +135,57 @@ test("competition for the last repaint admits only one run at the exact cap", as
   assert.equal(entries.filter((e) => e.requestId === "scripted-image-2").length, 1);
   assert.ok(entries.every((e) => e.costUsd !== undefined && (!e.requestId || e.callKey)));
   assert.ok(results.every((r) => r.spentUsd <= exact));
+  for (const { runId } of results) assert.ok(ledger.runCalls(runId).every((c) => c.callKey));
+});
+
+test("replay collects a paid repaint with no room for another group", async () => {
+  const caps = { runUsd: exact, dailyUsd: 100, workItemUsd: exact };
+  writeSettings({ caps });
+  approve(script);
+  const args = [...(await command()), "--work-item", "replay", "--cap", String(exact)];
+  const result = await run(args);
+  assert.equal(result.spentUsd.toFixed(5), "3.15100");
+  const ledger = SpendLedger.fromSettings({ stateDir, caps });
+  const before = ledger.entries();
+  await writeFile(join(result.runDir, "state.json"), JSON.stringify({ status: "running" }));
+  const resumed = await run(args);
+  assert.equal(resumed.spentUsd, result.spentUsd);
+  assert.deepEqual(resumed.warnings, result.warnings);
+  assert.deepEqual(ledger.entries(), before);
+});
+
+test("interruption during paint leaves only the dispatched call charged on resume", async (t) => {
+  const caps = { runUsd: 3.5, dailyUsd: 100, workItemUsd: 3.5 };
+  writeSettings({ caps });
+  approve(script);
+  const ledger = SpendLedger.fromSettings({ stateDir, caps });
+  let snapshot = "";
+  onRepaint(t, async () => {
+    snapshot = await readFile(ledger.path, "utf8");
+    throw Error("interrupted");
+  });
+  const args = [...(await command()), "--work-item", "interrupt", "--cap", "3.50"];
+  const result = await run(args);
+  assert.ok(snapshot);
+  // Restore the durable state as it stood before any response or finally block.
+  await writeFile(ledger.path, snapshot);
+  await writeFile(join(result.runDir, "state.json"), JSON.stringify({ status: "running" }));
+  const resumed = await run(args);
+  assert.ok(resumed.rig);
+  const open = ledger.entries().filter((e) => e.costUsd === undefined);
+  assert.equal(open.length, 1);
+  assert.equal(open[0]!.amountUsd, 0.16936);
+  assert.ok(ledger.runCalls(result.runId).every((c) => c.callKey));
+});
+
+test("empty repaint retries without consuming the refit reservations", async (t) => {
+  writeSettings({ caps: { dailyUsd: 100, workItemUsd: 100 } });
+  approve(script);
+  let attempts = 0;
+  onRepaint(t, () =>
+    ++attempts === 1 ? { images: [], costUsd: 0, requestId: "empty" } : undefined,
+  );
+  const result = await run([...(await command()), "--round", "4", "--cap", String(exact)]);
+  assert.equal(attempts, 2);
+  assert.equal(result.spentUsd.toFixed(5), "3.15100");
 });

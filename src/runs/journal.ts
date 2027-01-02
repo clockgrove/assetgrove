@@ -397,6 +397,8 @@ export interface Clearance {
 
 /** The run a paid command is executing: its journal and where answered calls are reported. */
 export interface RunScope {
+  /** Identifies the locked directory even when projects share a request id. */
+  slotOwner?: string;
   /** Reuse answered calls on resume, but never cache a partial verdict as finished. */
   incompleteChecks?: boolean;
   /** A resumed command can replace multiple run records under a single journal. */
