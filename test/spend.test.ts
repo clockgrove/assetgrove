@@ -491,7 +491,7 @@ async function cliJson(args: string[]): Promise<Record<string, unknown>> {
  */
 /** One shelter run: its forecast (six edits at their estimates and a QA call), what it spends, and a limit that holds one run but not two. */
 const RUN_USD = 6 * defaultRoutes["edit"]!.estimatedCostUsd + defaultRoutes.vision.estimatedCostUsd;
-const SPENT_USD = 0.588474 + defaultRoutes.vision.estimatedCostUsd;
+const SPENT_USD = 0.58923 + defaultRoutes.vision.estimatedCostUsd;
 const WORK_ITEM_USD = 1.2;
 
 async function stageWorld(paid: boolean) {

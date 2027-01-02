@@ -288,12 +288,15 @@ const SLICE_TOLERANCE = 40;
 const GROUND_DRIFT = 24;
 
 async function turnaroundGround(bible: StyleBible, photos: LoadedReference[]) {
-  const choices = turnaroundKeys(bible.palette);
+  const choices = turnaroundKeys(bible.palette, bible.colorRule === "full");
   if (choices.length > 1) {
     for (const photo of photos)
       countPhotoPixels(choices, await decodeAs(photo.bytes, photo.mediaType, photo.path));
   }
-  return choices.reduce((best, c) => (c.pixels < best.pixels ? c : best)).colour;
+  // Avoid a key indistinguishable from declared paint even if the photos lack it.
+  const safe = choices.filter((c) => c.limit < 255 - GROUND_DRIFT);
+  return (safe.length ? safe : choices).sort((a, b) => a.pixels - b.pixels || a.limit - b.limit)[0]!
+    .colour;
 }
 
 /** The sheet request, composed from the bible and the subject, never typed freehand. */
@@ -603,6 +606,7 @@ export function cutTurnaround(
   options: {
     ground?: string;
     palette?: string[];
+    colorRule?: StyleBible["colorRule"];
     maxHaloFraction?: number;
     layout?: Pick<TurnaroundLayout, "columns" | "rows" | "views">;
   } = {},
@@ -654,7 +658,11 @@ export function cutTurnaround(
     }
     const matted = matteFigure(figure, style, {
       ...(!sourceAlpha && {
-        turnaround: { ...(ground && { ground }), palette: options.palette ?? [] },
+        turnaround: {
+          ...(ground && { ground }),
+          palette: options.palette ?? [],
+          fullColour: options.colorRule === "full",
+        },
       }),
       preserveSolidEdges: true,
     });
@@ -824,6 +832,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         const cut = cutTurnaround(sheet, style, {
           ...(ground && { ground }),
           palette: bible.palette,
+          colorRule: bible.colorRule,
           layout,
           ...(options.maxHaloFraction !== undefined && {
             maxHaloFraction: options.maxHaloFraction,

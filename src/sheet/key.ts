@@ -47,13 +47,14 @@ function paletteReach(palette: string[], index: number) {
   return peak;
 }
 
-export function turnaroundKeys(palette: string[]) {
+export function turnaroundKeys(palette: string[], fullColour = false) {
   const choices = order.map((index) => ({
     index,
     colour: keys[index]!,
     limit: paletteReach(palette, index),
     pixels: 0,
   }));
+  if (fullColour) return choices;
   const least = Math.min(...choices.map((c) => c.limit));
   return choices.filter((c) => c.limit === least);
 }
@@ -63,6 +64,29 @@ export function countPhotoPixels(choices: ReturnType<typeof turnaroundKeys>, { d
     if (!data[i + 3]) continue;
     for (const choice of choices) if (chroma(data, i, choice.index) > 0) choice.pixels++;
   }
+}
+
+// A flat outline can lie exactly on a blend line. Look for the same paint
+// across the rim, not just along it (a one-pixel antialiased edge repeats too).
+export function solidPatch({ width, height, data }: Raster, p: number) {
+  const x = p % width,
+    y = Math.floor(p / width);
+  for (let top = Math.max(0, y - 2); top <= Math.min(y, height - 3); top++) {
+    square: for (let left = Math.max(0, x - 2); left <= Math.min(x, width - 3); left++) {
+      for (let row = top; row < top + 3; row++)
+        for (let col = left; col < left + 3; col++) {
+          const q = row * width + col;
+          if (
+            data[4 * q] !== data[4 * p] ||
+            data[4 * q + 1] !== data[4 * p + 1] ||
+            data[4 * q + 2] !== data[4 * p + 2]
+          )
+            continue square;
+        }
+      return true;
+    }
+  }
+  return false;
 }
 
 export type PaintKey = Pick<ReturnType<typeof liftKey>, "index" | "limit" | "rgb"> & {
@@ -80,6 +104,7 @@ export function interiorKey(
   edge: Uint8Array,
   palette: string[],
   ground: string,
+  fullColour = false,
 ): PaintKey | undefined {
   const index = keys.indexOf(ground.toUpperCase());
   if (index < 0) return undefined;
@@ -97,8 +122,19 @@ export function interiorKey(
     rank -= counts[value]!;
     value++;
   }
-  const limit = Math.max(value, paletteReach(palette, index));
-  const span = chroma(background, 0, index) - limit;
+  let limit = Math.max(value, paletteReach(palette, index));
+  const peak = chroma(background, 0, index);
+  if (fullColour) {
+    // Small solid markings can fall below the percentile or sit entirely in the rim.
+    // Keep the last tenth of the span for near-ground paint, as in despill.
+    const cutoff = limit + 0.9 * (peak - limit);
+    for (let p = 0; p < mask.length; p++) {
+      if (!mask[p]) continue;
+      const reach = chroma(crop.data, 4 * p, index);
+      if (reach > limit && reach < cutoff && solidPatch(crop, p)) limit = reach;
+    }
+  }
+  const span = peak - limit;
   if (span <= 0) return undefined;
   return { index, limit, rgb: background, minimum: span / 10 };
 }

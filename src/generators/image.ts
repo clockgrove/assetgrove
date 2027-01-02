@@ -456,7 +456,8 @@ function reviewPicture(
   const checks = original ? RELIT_CHECKS : fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
   const images = [candidate, ...refs];
   const visionPrompt = buildVisionPrompt({
-    colorRule: bible.colorRule,
+    colorRule:
+      frameColor(ctx.profile, bible.palette).rule === "palette" ? "palette" : bible.colorRule,
     subject,
     subjectDescription,
     pictureDescription,

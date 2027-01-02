@@ -212,7 +212,11 @@ export function tilesObjectsKind(context: ExtensionContext): AssetKind {
       const style = raster.resolveStyle(ctx.profile.style, ctx.bible.palette);
       const { width, height } = sheetSize(sheet.grid);
       const prompt = context.prompt.withNote(
-        objectsPrompt(objects, ctx.bible.palette.length ? context.prompt.paletteLine(ctx.bible) : "", context.prompt.styleNotes(ctx.spec, ctx.bible)),
+        objectsPrompt(
+          objects,
+          ctx.bible.palette.length ? context.prompt.paletteLine(ctx.bible) : "",
+          context.prompt.styleNotes(ctx.spec, ctx.bible),
+        ),
         ctx.note,
       );
       const image = await ctx.call.image(OBJECTS_OPERATION, prompt, [], ctx.seed);

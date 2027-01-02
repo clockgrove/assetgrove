@@ -1390,7 +1390,6 @@ version is appended with answers naming the requests. The run that made the asse
                       prepared.biblePath,
                       {
                         ...(source.profile.style && { style: source.profile.style }),
-                        ...(prepared.editStyle && { palette: prepared.editStyle.color.palette }),
                         original: prepared.bytes,
                       },
                     )
