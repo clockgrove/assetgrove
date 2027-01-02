@@ -55,6 +55,7 @@ import { targetPaths } from "./machine-identity.ts";
 import { checkFacing } from "./animation/facing.ts";
 import { commandIdentity, defaultGate, requireApproval, resolveProgram } from "./approvals.ts";
 import type { ApprovalGate, CommandStep } from "./approvals.ts";
+import { makerOf } from "./maker.ts";
 import { licenseFields, requireLicensable } from "./license.ts";
 import { bindingOf, callsSha256 } from "./provenance-binding.ts";
 import { validatorCommand } from "./validator-command.ts";
@@ -713,7 +714,7 @@ export async function writeToTarget(write: TargetWrite): Promise<TargetWriteResu
   return commitTargetWrite(await prepareTargetWrite(write));
 }
 
-/** What the profile's layout and templates read as `spec`, `profile`, `bible`, `output`, `provenance` and `run`. */
+/** What the profile's layout and templates read as `spec`, `profile`, `bible`, `output`, `provenance`, `maker` and `run`. */
 function layoutContext(
   write: TargetWrite,
   provenance: Provenance,
@@ -730,6 +731,7 @@ function layoutContext(
       sha256: sha256(output.bytes),
     },
     provenance,
+    maker: makerOf(provenance.calls, provenance.parameters),
     run: write.run,
   };
 }
