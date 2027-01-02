@@ -85,6 +85,7 @@ function spriteProfile(size: number, crisp: boolean): TargetProfile {
     },
     manifest: {
       assetManifestVersion: 1,
+      maker: "{{maker?}}",
       assetId: "{{spec.assetId}}",
       animationFamily: "{{spec.animationFamily?}}",
       source: {
@@ -123,6 +124,7 @@ function paintedProfile(): TargetProfile {
     },
     manifest: {
       assetManifestVersion: 1,
+      maker: "{{maker?}}",
       assetId: "{{spec.assetId}}",
       source: {
         kind: "{{sourceKind}}",
@@ -167,6 +169,7 @@ function model3dProfile(): TargetProfile {
     },
     manifest: {
       assetManifestVersion: 1,
+      maker: "{{maker?}}",
       assetId: "{{spec.assetId}}",
       kind: "{{spec.kind}}",
       source: {
