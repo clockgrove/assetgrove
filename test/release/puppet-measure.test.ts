@@ -81,7 +81,7 @@ test("a close standing match saves one correction unless a concern remains", asy
     assert.equal(matches[0].after, 1);
     assert.equal(matches[0].overlap, 1);
     if (concern) {
-      assert.ok(matches[1].before < 1);
+      assert.equal(matches[1].before, 1);
       assert.equal(matches[1].after, 1);
       assert.equal(rig.parts[0].rest, 0);
     }
