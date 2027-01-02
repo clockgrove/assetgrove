@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cli } from "../../src/testing/cli.ts";
-import { approve } from "./env.ts";
+import { approve, stateDir } from "./env.ts";
 import { drawing } from "./painted-script.ts";
 import { syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
 
@@ -12,6 +12,8 @@ export async function setup(
   cycles = "walk,wave",
   singleView = false,
 ) {
+  // Each world starts with identical art and movements but its own pick history.
+  await rm(join(stateDir, "puppet-splits"), { recursive: true, force: true });
   const w = await syntheticWorld();
   await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing());
   const bible = await syntheticBibleMd(w, (b) => {
