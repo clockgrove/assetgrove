@@ -45,6 +45,7 @@ import {
   loadBibleInputs,
   loadReference,
   sha256,
+  paletteLine,
   styleNotes,
   subjectLine,
   withNote,
@@ -157,7 +158,7 @@ export function buildVideoPrompt(
     ...motion,
     `Frames will be cut into ${grid.count}-frame game sprites of ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette readable.`,
     "Static camera: no camera motion, pan, zoom or cut.",
-    `Palette: ${bible.palette.join(", ")}.`,
+    paletteLine(bible),
     ...styleNotes(spec, bible).map((note) => `Style note: ${note}`),
     "Plain flat uniform light background, no scenery, no shadow on the ground, no text.",
   ].join("\n");

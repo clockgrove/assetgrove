@@ -465,7 +465,7 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
           [
             `A seamless, tileable texture of ${terrain} seen from above, for a ${tileSize}px game tile: ${terrain} fills the whole square image, edge to edge, and its left edge continues its right edge and its top edge its bottom edge, so copies placed side by side show no seam.`,
             "No objects, no border, no frame, no shading toward the edges, no text.",
-            `Palette, use only these colours: ${ctx.bible.palette.join(", ")}.`,
+            context.prompt.paletteLine(ctx.bible),
             ...context.prompt.styleNotes(ctx.spec, ctx.bible).map((n) => `Style note: ${n}`),
           ].join("\n"),
           ctx.note,

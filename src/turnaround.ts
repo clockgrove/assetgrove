@@ -60,6 +60,7 @@ import {
   referenceImageProblem,
   sha256,
   sniffMediaType,
+  paletteLine,
   styleNotes,
 } from "./request.ts";
 import { languageImageSettings } from "./image-model.ts";
@@ -339,7 +340,7 @@ export function turnaroundPrompt(
           "It stands as a real body of its build stands. If it carries a load, its body takes the weight: it leans to balance it, the loaded shoulder gives and the knees soften.",
         ]
       : []),
-    `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
+    `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. ${paletteLine(bible)}`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
     ...styleNotes({ kind: "turnaround", assetId: subject }, bible)
       .filter((note) => !characterNotes.has(note))

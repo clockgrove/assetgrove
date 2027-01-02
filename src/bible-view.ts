@@ -183,6 +183,7 @@ export function styleBibleOf(doc: BibleDocument): StyleBible {
     version: bible.version,
     ...(bible.referenceLicense !== undefined && { referenceLicense: bible.referenceLicense }),
     palette: biblePalette(bible),
+    colorRule: bible.colorRule,
     ...(bible.colorRule === "palette" && { inkNames: bibleInkNames(bible) }),
     ...referencesOf(doc),
     ...(bible.perspective !== undefined && { perspective: bible.perspective }),

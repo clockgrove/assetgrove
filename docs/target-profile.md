@@ -69,6 +69,8 @@ subjects:
     bounds: { widthM: 1.6, heightM: 0.9, depthM: 1.2 }
 ```
 
+With `colorRule: full`, the palette sets the mood and a colour named in a description is painted as named. With `colorRule: palette`, pictures use only the palette colours, even when a description names another.
+
 [bible-format.md](../skills/assetgrove-art-direction/references/bible-format.md) describes every field. The model gets the subject's references (the positive anchors naming it, then its identity lock's images), the perspective sample and a palette swatch; a subject with none is refused. The prompt is composed from these fields and the spec, never freehand.
 
 ## Target profile

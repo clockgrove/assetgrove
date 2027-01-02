@@ -51,6 +51,7 @@ export function bibleMarkdown(
   const bible = structuredClone(BIBLE_PRESETS["cozy-storybook"]) as ArtBible;
   bible.version = view.version;
   bible.world = "Synthetic Grove";
+  if (view.colorRule) bible.colorRule = view.colorRule;
   if (view.referenceLicense !== undefined) bible.referenceLicense = view.referenceLicense;
   const palette: Record<string, unknown> = { $type: "color" };
   view.palette.forEach((hex, i) => {

@@ -266,6 +266,9 @@ export function stylePrompt(
     ...(axes
       ? [
           `The bible's look: rendering ${axes.rendering}; realism ${axes.realism};${proportions} outline ${axes.outline.weight} ${axes.outline.colour}; shading ${axes.shading}; detail ${axes.detailDensity}; texture ${axes.texture}; lighting ${axes.lightingKey}; colour rule ${bible!.data.colorRule}.`,
+          ...(bible?.data.colorRule === "full"
+            ? ["Judge the palette by its overall mood. Individual colours outside it are no fault."]
+            : []),
           ...(scope === "unknown" ? [FIGURES_ONLY] : []),
         ]
       : []),

@@ -86,7 +86,7 @@ import { applyStability, kindQaRegistry, mergeFiltering } from "../qa/stability.
 import { parseRegions } from "../regions.ts";
 import type { Region } from "../regions.ts";
 import { sentImage } from "../image/sent.ts";
-import { sha256, sharedTexts, sniffMediaType, withSharedText } from "../request.ts";
+import { paletteLine, sha256, sharedTexts, sniffMediaType, withSharedText } from "../request.ts";
 import {
   DEFAULT_RUNS,
   DRY_RUN_PROPERTY,
@@ -118,6 +118,7 @@ import type {
   Provenance,
   Reason,
   Size,
+  StyleBible,
   TargetProfile,
 } from "../types.ts";
 import {
@@ -804,7 +805,12 @@ function whereOf(region: Region): string {
   return `in the area from ${x}${u} to ${x + width}${u} across and ${y}${u} to ${y + height}${u} down`;
 }
 
-function editPrompt(regions: readonly Region[], masked: boolean, keepRest: boolean): string {
+function editPrompt(
+  regions: readonly Region[],
+  masked: boolean,
+  keepRest: boolean,
+  bible?: StyleBible,
+): string {
   let next = 2;
   const lines = ["Reference image 1 is the current version of the asset."];
   for (const [i, r] of regions.entries())
@@ -817,7 +823,13 @@ function editPrompt(regions: readonly Region[], masked: boolean, keepRest: boole
     ...regions.map((r, i) => `Change ${i + 1}, ${whereOf(r)}: ${r.note}`),
   );
   if (keepRest && !masked) lines.push("Keep everything outside these areas exactly as it is.");
-  lines.push("Keep the subject, identity, design, palette, style, framing and scale.", "No text.");
+  if (bible) lines.push(paletteLine(bible));
+  lines.push(
+    bible
+      ? "Keep the subject, identity, design, style, framing and scale."
+      : "Keep the subject, identity, design, palette, style, framing and scale.",
+    "No text.",
+  );
   return lines.join("\n");
 }
 
@@ -1131,7 +1143,12 @@ version is appended with answers naming the requests. The run that made the asse
         });
       if (job === "fix-frame") choose().catch(() => {});
       const { frameMasks } = prepared;
-      const prompt = editPrompt(regions, job === "masked-edit", args.keepRest === true);
+      const prompt = editPrompt(
+        regions,
+        job === "masked-edit",
+        args.keepRest === true,
+        prepared.bible?.value,
+      );
       const outcomes: Array<Done | undefined> = new Array(candidates);
       // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.
       let fatal: { index: number; error: unknown } | undefined;

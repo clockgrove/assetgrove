@@ -13,7 +13,8 @@ Art direction lives in a target-owned Markdown bible: validated YAML front matte
 `BIBLE.md` is the one style bible, and every command that takes `--bible` reads it. `plan` and `apply` compile it. The other commands read its style view (`styleBibleOf`, `src/bible-view.ts`), derived on every load and never written, so the two cannot drift.
 
 - The view's references are the positive anchors, then each identity lock's turnaround and references. The perspective sample is left out when it names no subject.
-- The palette is `tokens.palette`. The style notes render every axis, the audience and the content limits. An axis a look overrides is marked, so a spec with no look keeps the world's style.
+- Requests and checks share the bible’s colour rule so a repair keeps named colours. With `full`, `tokens.palette` sets the mood and descriptions can name other colours. With `palette`, only those inks are allowed.
+- The style notes render every axis, the audience and the content limits. An axis a look overrides is marked, so a spec with no look keeps the world's style.
 - A JSON file given as `--bible` is refused, naming `BIBLE.md`.
 
 ## Sheet generation first
