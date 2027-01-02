@@ -104,14 +104,22 @@ export function carryStance(
     for (const [i, moment] of moments.entries()) {
       const previous = moments.at(i - 1)!.contact;
       if (!moment.contact || !previous) continue;
-      if (
-        previous.part === moment.contact.part &&
-        previous.pin.every((v, j) => v === moment.contact!.pin[j])
-      )
-        continue;
-      const limit = Math.max(0.5, jump(before, previousParts, i) + 1e-6);
+      let scale = 1;
+      if (previous.part === moment.contact.part) {
+        const { part, pin } = moment.contact;
+        const dx = pin[0] - previous.pin[0],
+          dy = pin[1] - previous.pin[1];
+        if (!dx && !dy) continue;
+        // A roll spans the same fraction of the resized foot.
+        const span = (foot: Part, images: Parts<Raster>) => {
+          const image = images[foot.pictures[0]!]!;
+          return (foot.size ?? 1) * Math.hypot(dx * image.width, dy * image.height);
+        };
+        scale = span(nodes.get(part)!, parts) / span(old.get(part)!, previousParts);
+      }
+      const limit = Math.max(0.5, jump(before, previousParts, i) * scale + 1e-6);
       if (jump(after, parts, i) > limit) {
-        settle(after, parts, moment, previous, moments);
+        settle(after, parts, moment, previous, before.cycles[name]!.moments, old);
         if (jump(after, parts, i) > limit) return false;
       }
     }

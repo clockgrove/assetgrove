@@ -214,6 +214,7 @@ function player() {
     { part, pin }: Contact,
     ground: { x: number; y: number },
     leg = legOf(rig, part)!,
+    preferredBend?: number,
   ): Frame {
     const { knee, hip } = leg;
     const { place, point } = layout(rig, parts, frame);
@@ -242,7 +243,8 @@ function player() {
     const body = { x: frame.x - moved.x * (1 - share), y: frame.y - moved.y * (1 - share) };
     if (!(upper > 0 && lower > 0 && reach > 0))
       return { angles: frame.angles, x: frame.x - moved.x, y: frame.y - moved.y };
-    const bend = (k.x - h.x) * (a.y - h.y) - (k.y - h.y) * (a.x - h.x) < 0 ? -1 : 1;
+    const cross = (k.x - h.x) * (a.y - h.y) - (k.y - h.y) * (a.x - h.x);
+    const bend = (preferredBend ?? cross) < 0 ? -1 : 1;
     const cos = (upper ** 2 + reach ** 2 - lower ** 2) / (2 * upper * reach);
     const line = Math.atan2(dy, dx);
     const thigh = line - bend * Math.acos(Math.min(1, Math.max(-1, cos)));
@@ -274,9 +276,10 @@ function player() {
     parts: Parts<Size>,
     moment: Moment,
     previous: Contact,
-    moments: Moment[],
+    original: Moment[],
+    originalParts: Map<string, Part>,
   ) {
-    if (smoothContacts(rig, moments)) return;
+    if (smoothContacts(rig, original)) return;
     const current = moment.contact!;
     const frame = { angles: moment.angles, x: 0, y: 0 };
     const { place, point } = layout(rig, parts, frame);
@@ -289,14 +292,26 @@ function player() {
     const parent = rig.parts.find((p) => p.name === part)!.parent;
     if (!parent || previous.part === current.part) return;
     if (rig.parts.find((p) => p.name === parent)!.parent) {
-      moment.angles = plant(
+      const leg = legOf(rig, part) ?? { hip: parent, knee: part };
+      // A straight landing gives no reliable direction. Read the authored
+      // cycle before pin compensation or an earlier handover changed it.
+      let bend = 0;
+      for (const { angles } of original) {
+        const angle = angles[leg.knee]!;
+        if (Math.abs(angle) > Math.abs(bend)) bend = angle;
+      }
+      bend ||= originalParts.get(leg.knee)!.rest || 1;
+      const held = plant(
         rig,
         parts,
         frame,
         low!.contact,
         { x: low!.x, y: high!.y },
-        legOf(rig, part) ?? { hip: parent, knee: part },
+        leg,
+        bend,
       ).angles;
+      if (bend * held[leg.knee]! < 0) return;
+      moment.angles = held;
     } else {
       // A rigid leg can only swing about its pin.
       const pivot = place(part);
