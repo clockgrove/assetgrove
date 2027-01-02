@@ -351,27 +351,27 @@ function tokenValue(tokens: Obj, path: string): unknown {
     ? tokenValue(tokens, result.slice(1, -1))
     : result;
 }
-export function biblePalette(bible: ArtBible): string[] {
+export function bibleInkNames(bible: ArtBible): string[] {
   const palette = object(bible.tokens["palette"], "tokens.palette");
-  return Object.keys(palette)
-    .filter((name) => !name.startsWith("$"))
-    .map((name) => {
-      if (tokenType(bible.tokens, `palette.${name}`) !== "color")
-        throw new InputError("palette must use color tokens");
-      const color = object(tokenValue(bible.tokens, `palette.${name}`), `palette.${name}`);
-      if (color["colorSpace"] !== "srgb")
-        throw new InputError("bible palette colours must use sRGB");
-      const components = color["components"] as number[];
-      if (components.some((v) => typeof v !== "number"))
-        throw new InputError("palette colours cannot have missing components");
-      return `#${components
-        .map((v) =>
-          Math.round(v * 255)
-            .toString(16)
-            .padStart(2, "0"),
-        )
-        .join("")}`;
-    });
+  return Object.keys(palette).filter((name) => !name.startsWith("$"));
+}
+export function biblePalette(bible: ArtBible): string[] {
+  return bibleInkNames(bible).map((name) => {
+    if (tokenType(bible.tokens, `palette.${name}`) !== "color")
+      throw new InputError("palette must use color tokens");
+    const color = object(tokenValue(bible.tokens, `palette.${name}`), `palette.${name}`);
+    if (color["colorSpace"] !== "srgb") throw new InputError("bible palette colours must use sRGB");
+    const components = color["components"] as number[];
+    if (components.some((v) => typeof v !== "number"))
+      throw new InputError("palette colours cannot have missing components");
+    return `#${components
+      .map((v) =>
+        Math.round(v * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+  });
 }
 const AXIS_TEXT = ["realism", "proportions", "detailDensity", "texture", "lightingKey"];
 function validateAxes(a: Obj, label: string, partial: boolean) {
