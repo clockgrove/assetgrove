@@ -14,6 +14,7 @@ export type Match = { before: number; after: number; overlap: number } | { skipp
 interface FitState {
   ratio?: number;
   fitted?: Set<string>;
+  feet?: Map<string, Record<string, number>[]>;
 }
 
 type Sizes = Parts<Pick<Raster, "width" | "height">>;
@@ -392,6 +393,17 @@ export function fitStanding(
   const score = measure(side, figure, state.ratio);
   let visible = new Set<string>();
   let start = score(rig, original, original, visible);
+  // Discarded pose edits must not override adjustments for surviving joints.
+  const edit = review?.conflicts.size ? undefined : review?.authored;
+  const priorFeet = state.feet;
+  const authored: AuthoredPose = {
+    height: edit?.height,
+    moment(name, i) {
+      const current = edit?.moment(name, i);
+      return { ...current, angles: { ...priorFeet?.get(name)?.[i], ...current?.angles } };
+    },
+  };
+  let accepted = !!edit;
   if (review?.faults.size) {
     // Keep drawing order, fades and unrelated part edits identical on both sides.
     const baseline = structuredClone({
@@ -421,11 +433,10 @@ export function fitStanding(
     let reason: string | undefined;
     if (start.score < held.score || start.overlap < held.overlap)
       reason = "the standing match worsened";
-    // Discarded pose edits must not override stance adjustments for surviving joints.
-    const authored = review.conflicts.size ? undefined : review.authored;
     if (!reason && !carryStance(baseline, rig, original, previous, authored))
       reason = "the movement could not follow the joint";
     if (reason) {
+      accepted = false;
       // A retained picture offset can put the restored attachment off paint.
       const misses = attachmentWarnings(baseline, previous);
       if (misses.length) {
@@ -445,6 +456,26 @@ export function fitStanding(
         review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
     }
   }
+  // Both assembly paths reuse state even on a clean second look. Snapshot
+  // only accepted foot angles, since cast replies can refer to a mutable rig.
+  if (accepted) {
+    const feet = new Set<string>();
+    for (const { moments } of Object.values(rig.cycles))
+      for (const { contact } of moments) if (contact) feet.add(contact.part);
+    state.feet = new Map(
+      Object.entries(rig.cycles).map(([name, { moments }]) => [
+        name,
+        moments.map((_, i) =>
+          Object.fromEntries(
+            Object.entries(authored.moment(name, i)!.angles!).filter(([part]) => feet.has(part)),
+          ),
+        ),
+      ]),
+    );
+  }
+  const corrections: AuthoredPose = {
+    moment: (name, i) => ({ angles: state.feet?.get(name)?.[i] }),
+  };
   const fixed = (p: Part) =>
     supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
@@ -563,7 +594,7 @@ export function fitStanding(
       joined &&
       end.score > result.score &&
       end.overlap >= start.overlap &&
-      carryStance(rig, next, final, original)
+      carryStance(rig, next, final, original, corrections)
     ) {
       result = end;
       winner = next;

@@ -42,7 +42,7 @@ export interface Rig {
   parts: Part[];
   cycles: Record<string, Cycle>;
 }
-type Frame = { x: number; y: number; angles: Angles };
+type Frame = { x: number; y: number; angles: Angles; hips?: Parts<number> };
 type Context = {
   save(): void;
   restore(): void;
@@ -188,7 +188,11 @@ function player() {
       for (const p of path.reverse()) {
         const base =
           p.parent === null ? { x: frame.x, y: frame.y, angle: 0 } : point(p.parent, p.attach);
-        pins.set(p.name, { x: base.x, y: base.y, angle: base.angle + frame.angles[p.name]! });
+        pins.set(p.name, {
+          x: base.x,
+          y: base.y + (frame.hips?.[p.name] ?? 0),
+          angle: base.angle + frame.angles[p.name]!,
+        });
       }
       return pins.get(name)!;
     }
@@ -213,12 +217,47 @@ function player() {
     );
   }
 
-  /** The knee, or what stands for it, and the hip above a planted foot. Undefined for a shorter leg. */
-  function legOf(rig: Rig, foot: string) {
-    const up = (name: string) => rig.parts.find((p) => p.name === name)!.parent;
-    const knee = up(foot);
-    const hip = knee === null ? null : up(knee);
-    return knee === null || hip === null || up(hip) === null ? undefined : { knee, hip };
+  function blendHips(a: Frame["hips"], b: Frame["hips"], t: number) {
+    if (!a && !b) return;
+    const weight = t * t * (3 - 2 * t);
+    const result: Parts<number> = {};
+    for (const [name, y] of Object.entries(a ?? {})) result[name] = y * (1 - weight);
+    for (const [name, y] of Object.entries(b ?? {}))
+      result[name] = (result[name] ?? 0) + y * weight;
+    return result;
+  }
+
+  // Follow each support chain once. Where two branches meet, the
+  // shared piece belongs to the trunk even if it isn't the root.
+  function contactLegs(rig: Rig, moments: Moment[]) {
+    const parents = new Map(rig.parts.map((p) => [p.name, p.parent]));
+    const branches = new Map<string, string>();
+    const trunk = new Set<string>();
+    const feet = new Set<string>();
+    for (const { contact } of moments) {
+      if (!contact || feet.has(contact.part)) continue;
+      feet.add(contact.part);
+      let child = contact.part;
+      for (let parent = parents.get(child); parent; parent = parents.get(child)) {
+        const other = branches.get(parent);
+        if (other) {
+          if (other !== child) trunk.add(parent);
+          break;
+        }
+        branches.set(parent, child);
+        child = parent;
+      }
+    }
+    const link = (part: string) => {
+      const parent = parents.get(part);
+      return parent && parents.get(parent) && !trunk.has(parent) ? parent : undefined;
+    };
+    function legOf(foot: string) {
+      const knee = link(foot);
+      const hip = knee && link(knee);
+      return knee && hip ? { knee, hip } : undefined;
+    }
+    return { link, legOf, smooth: [...feet].every(legOf) };
   }
   // Turn the hip and the knee so that the foot, at its own angle, meets the ground point.
   // A body out of the leg's reach gives way towards where the unturned leg would carry it.
@@ -228,7 +267,7 @@ function player() {
     frame: Frame,
     { part, pin }: Contact,
     ground: { x: number; y: number },
-    leg = legOf(rig, part)!,
+    leg: { knee: string; hip: string },
     preferredBend?: number,
   ): Frame {
     const { knee, hip } = leg;
@@ -236,7 +275,7 @@ function player() {
     const h = place(hip),
       k = place(knee),
       sole = point(part, pin),
-      a = knee === part ? sole : place(part);
+      a = place(part);
     const upper = Math.hypot(k.x - h.x, k.y - h.y),
       lower = Math.hypot(a.x - k.x, a.y - k.y);
     const moved = { x: sole.x - ground.x, y: sole.y - ground.y };
@@ -275,17 +314,13 @@ function player() {
       ...frame.angles,
       [hip]: frame.angles[hip]! + first,
       [knee]: frame.angles[knee]! + second - first,
-      ...(knee === part ? {} : { [part]: frame.angles[part]! - second }),
+      [part]: frame.angles[part]! - second,
     };
     return { angles, ...body };
   }
 
-  function smoothContacts(rig: Rig, moments: Moment[]) {
-    return moments.every(({ contact }) => !contact || legOf(rig, contact.part));
-  }
-
-  // One short chain disables smoothing for the entire cycle. Settle the
-  // longer leg at the shared moment, before the player integrates travel.
+  // In mixed cycles settle a real knee before integrating travel. A
+  // hip-to-ankle piece leaves the height difference to the player.
   function settle(
     rig: Rig,
     parts: Parts<Size>,
@@ -293,8 +328,11 @@ function player() {
     previous: Contact,
     original: Moment[],
     originalParts: Map<string, Part>,
+    named?: Angles,
+    limit = 0.5,
+    legs = contactLegs(rig, original),
   ) {
-    if (smoothContacts(rig, original)) return;
+    if (legs.smooth || previous.part === moment.contact!.part) return;
     const current = moment.contact!;
     const frame = { angles: moment.angles, x: 0, y: 0 };
     const { place, point } = layout(rig, parts, frame);
@@ -305,9 +343,10 @@ function player() {
     const [low, high] = tips.sort((a, b) => b.y - a.y);
     const { part } = low!.contact;
     const parent = rig.parts.find((p) => p.name === part)!.parent;
-    if (!parent || previous.part === current.part) return;
-    if (rig.parts.find((p) => p.name === parent)!.parent) {
-      const leg = legOf(rig, part) ?? { hip: parent, knee: part };
+    if (!parent || low!.y - high!.y <= limit) return;
+    if (legs.link(part)) {
+      const leg = legs.legOf(part);
+      if (!leg || named?.[part] !== undefined) return;
       // A straight landing gives no reliable direction. Read the authored
       // cycle before pin compensation or an earlier handover changed it.
       let bend = 0;
@@ -348,8 +387,8 @@ function player() {
     }
     if (!Object.hasOwn(rig.cycles, name)) throw Error("Unknown puppet cycle " + name);
     const { moments, travels } = rig.cycles[name]!;
-    const point = (angles: Angles, c: Contact) =>
-      layout(rig, parts, { angles, x: 0, y: 0 }).point(c.part, c.pin);
+    const point = (angles: Angles, c: Contact, hips?: Frame["hips"]) =>
+      layout(rig, parts, { angles, x: 0, y: 0, hips }).point(c.part, c.pin);
     let grounded = 0,
       contacts = 0;
     const steps = moments.map(({ angles, contact, height = 0, rise = 0 }, i) => {
@@ -389,13 +428,32 @@ function player() {
     }
     // Joints that turn evenly lift and drop the body between two moments. Where the
     // legs can take it up, the body follows a smooth path and the leg keeps the foot down.
-    const smooth = smoothContacts(rig, moments);
+    const { smooth, legOf, link } = contactLegs(rig, moments);
     // Heel and toe, or two feet, seldom agree on the body's height at a moment: take the lower, which both can reach.
     if (smooth)
       steps.forEach((step, i) => {
         const after = steps[(i + 1) % steps.length]!;
         if (step.contact && after.contact) step.end = after.y = Math.max(step.end, after.y);
       });
+    // At a change of support the hips share the height discrepancy. Ease
+    // both offsets on the way in and out, including the airborne leg, so
+    // changing the pin that carries the body cannot pop either picture.
+    const hip = (foot: string) => legOf(foot)?.hip ?? link(foot);
+    const hips = steps.map((step, i) => {
+      const before = steps.at(i - 1)!;
+      if (smooth || !step.contact || !before.contact || step.contact.part === before.contact.part)
+        return;
+      const a = hip(before.contact.part),
+        b = hip(step.contact.part);
+      if (!a || !b || a === b) return;
+      const half = (before.end - step.y) / 2;
+      // Only small differences can hide in the joint overlap. Leave
+      // larger ones visible to carryStance's existing jump check.
+      const { place } = layout(rig, parts, { angles: step.angles, x: 0, y: 0 });
+      const reach = Math.min(-before.end - place(a).y, -step.y - place(b).y);
+      if (Math.abs(half) > 0.05 * reach) return;
+      return { [a]: half, [b]: -half };
+    });
     const speeds = steps.map((step, i) => {
       const before = steps.at(i - 1)!;
       const air = step.of ? step : before.of ? before : undefined;
@@ -420,7 +478,14 @@ function player() {
       const turns = (angles: Angles, x: number, y: number) => {
         if (!smooth || !contact) return [];
         const ground = { x: travels ? start!.x : x + point(angles, contact).x, y: 0 };
-        const held = plant(rig, parts, { angles, x, y }, contact, ground).angles;
+        const held = plant(
+          rig,
+          parts,
+          { angles, x, y },
+          contact,
+          ground,
+          legOf(contact.part)!,
+        ).angles;
         return Object.entries(held).map(([name, angle]) => [name, angle - angles[name]!] as const);
       };
       return { start: turns(angles, 0, y), end: turns(next.angles, advance, end) };
@@ -447,9 +512,10 @@ function player() {
           x: travels ? x - ahead + step.start!.x : x + point(angles, step.contact).x,
           y: 0,
         };
-        return plant(rig, parts, { angles, x, y }, step.contact, ground);
+        return plant(rig, parts, { angles, x, y }, step.contact, ground, legOf(step.contact.part)!);
       }
-      const anchor = step.contact && point(angles, step.contact);
+      const offsets = blendHips(hips[index], hips[(index + 1) % steps.length], t);
+      const anchor = step.contact && point(angles, step.contact, offsets);
       const x =
         loops * distance + step.x + (travels && anchor ? step.start!.x - anchor.x : flight * t);
       const u = (step.at + t) / step.of;
@@ -458,7 +524,7 @@ function player() {
         : step.of
           ? step.y + (step.end - step.y) * u - step.rise * 4 * u * (1 - u)
           : step.y + (steps[(index + 1) % steps.length]!.y - step.y) * t;
-      return { angles, x, y };
+      return { angles, x, y, hips: offsets };
     }
     return { distance, sample };
   }
@@ -669,7 +735,7 @@ function player() {
   function createPlayer(rig: Rig, parts: Parts<Size>) {
     validate(rig, parts);
     let active = motion(rig, parts, null);
-    let frame = active.sample(0),
+    let frame: Frame = active.sample(0),
       from = frame;
     let elapsed = 0,
       duration = 0,
@@ -688,11 +754,12 @@ function player() {
         seconds -= delta;
         if (elapsed < duration) {
           const t = elapsed / duration;
-          const target = active.sample(0);
+          const target: Frame = active.sample(0);
           frame = {
             x: from.x,
             y: from.y + (target.y - from.y) * t,
             angles: interpolate(rig, from.angles, target.angles, t),
+            hips: blendHips(from.hips, target.hips, t),
           };
           return;
         }
@@ -709,9 +776,10 @@ function player() {
       draw: (ctx: Context, choices?: Parts<string>) => render(ctx, rig, parts, poseNow(choices)),
     };
   }
-  return { validate, pose, draw, render, stride, createPlayer, joint, settle };
+  return { validate, pose, draw, render, stride, createPlayer, joint, contactLegs, settle };
 }
-export const { validate, pose, draw, render, stride, createPlayer, joint, settle } = player();
+export const { validate, pose, draw, render, stride, createPlayer, joint, contactLegs, settle } =
+  player();
 export function browserSource() {
   return `export const {validate,pose,draw,render,stride,createPlayer,joint} = (${player.toString()})();\n`;
 }
