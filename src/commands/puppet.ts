@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mkdir } from "node:fs/promises";
 import { runConcurrently } from "../concurrent.ts";
+import { chooseSplit, splitSummary, type SplitReport } from "../puppet/split.ts";
 import { Pairing } from "../puppet/pairs.ts";
 import { copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
@@ -349,9 +350,11 @@ async function prepare(args: Args, ctx: RunContext) {
 }
 
 function summary(staged: Awaited<ReturnType<typeof currentPuppet>>) {
-  return [`puppet c1, review ${staged.review}, play ${staged.animation}`, ...staged.warnings].join(
-    "\n",
-  );
+  return [
+    `puppet c1, review ${staged.review}, play ${staged.animation}`,
+    ...(staged.split ? [splitSummary(staged.split)] : []),
+    ...staged.warnings,
+  ].join("\n");
 }
 
 type Member = { subject: string } & (
@@ -539,6 +542,7 @@ export const puppetCommand = defineCommand<Args>({
       let caller = new Caller(options);
       const answers: unknown[] = [];
       const prompts: string[] = [];
+      let splitReport: SplitReport | undefined;
       const assembly = await collectCalls(calls, async () => {
         let left = leftView;
         if (jobs.length) {
@@ -573,6 +577,24 @@ export const puppetCommand = defineCommand<Args>({
                   error instanceof SyntaxError ? "Invalid puppet vision JSON" : String(error),
                 );
               }
+            }
+            if (!template && !input.specs && answers.length === 0) {
+              const split = await chooseSplit(
+                runDir,
+                ctx.settings.stateDir,
+                subject,
+                side.sha256,
+                prompt,
+                images.map((image) => image.sha256),
+                (answer) => schema.parse(answer),
+              );
+              if ("result" in split) {
+                calls.push(split.call);
+                answers.push(split.answer);
+                splitReport = { source: split.run };
+                return split.result;
+              }
+              splitReport = split;
             }
             const reader = replay?.failures
               ? new Caller({ ...options, replayFailures: true })
@@ -743,6 +765,7 @@ export const puppetCommand = defineCommand<Args>({
           warnings,
           reviewNotes,
           matches,
+          ...(splitReport && { split: splitReport }),
           profile: profile.value,
           profilePath: resolve(args.profile),
           provenance,
