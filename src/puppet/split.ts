@@ -53,8 +53,9 @@ export async function splitHistory(dir: string, subject: string, side: string) {
     return { path, pinned: value };
   }
   // Preserve journal replay for interrupted runs that predate split.json.
-  if (journalEntries(join(dir, CALLS_DIR)).some((entry) => entry.operation === "puppet-joints"))
-    return { path, resume: true };
+  for (const entry of journalEntries(join(dir, CALLS_DIR))) {
+    if (entry.operation === "puppet-joints") return { path, resume: true };
+  }
 
   const runs = (await readdir(root, { withFileTypes: true }))
     .filter((d) => d.isDirectory() && /^r-[a-f0-9]{16}$/.test(d.name) && d.name !== basename(dir))
