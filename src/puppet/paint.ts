@@ -186,6 +186,7 @@ function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
 
 export const paintPrompt = `Paint just the listed parts of one cut-out puppet of the figure in picture 1 on a fully transparent background.
 Leave wide gaps between parts.
+The list's numbers and names only tell you which part is meant. Paint no captions, labels or numbers beside the parts. Keep writing that is on the figure itself.
 Copy the figure's build, colours, clothes, line, light and way of painting.
 Use one scale so the pieces together give the figure back.
 Hang each limb straight down.

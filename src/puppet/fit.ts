@@ -1,6 +1,8 @@
 import type { Raster } from "../image/raster.ts";
 import { attachmentWarnings, covered, paintedPixel } from "./attachments.ts";
 import { finished } from "./finish.ts";
+import type { Picture } from "./paint.ts";
+import { isFar } from "./pairs.ts";
 import { silhouette } from "./review.ts";
 import { joint, pose, type Part, type Parts, type Rig } from "./runtime.ts";
 import { type AuthoredPose, carryStance, paintBounds } from "./stance.ts";
@@ -35,6 +37,55 @@ function layers(rig: Rig, sizes: Sizes) {
       bottom: y + Math.max(0, s * width) + Math.max(0, c * height),
     };
   });
+}
+
+export type PartEdges = Record<string, Picture["box"]>;
+
+// When the ground obscures the outline, estimate the figure from its planned parts.
+function plannedExtent(side: Raster, pictures: Picture[]) {
+  const x = Math.min(...pictures.map((p) => p.box.left)) * side.width;
+  const y = Math.min(...pictures.map((p) => p.box.top)) * side.height;
+  return {
+    x,
+    y,
+    width: Math.max(...pictures.map((p) => p.box.right)) * side.width - x,
+    height: Math.max(...pictures.map((p) => p.box.bottom)) * side.height - y,
+  };
+}
+
+export function partEdges(
+  rig: Rig,
+  images: Parts<Raster>,
+  pictures: Picture[],
+  side: Raster,
+  figure: ReturnType<typeof silhouette>,
+  ratio?: number,
+): PartEdges | undefined {
+  const near = pictures.filter((p) => p.side !== "far");
+  if (!near.length) return;
+  const planned = new Map(near.map((p) => [p.id, p]));
+  const far = new Set(rig.parts.filter(isFar).map((p) => p.name));
+  const bounds = paintBounds(rig, images);
+  if (!(bounds.bottom > bounds.top)) return;
+  const target = figure?.box ?? plannedExtent(side, near);
+  // Register like the silhouette score, before its downsampling to a pixel grid.
+  const scale = ratio ?? target.height / (bounds.bottom - bounds.top);
+  const x = target.x + target.width / 2 - (scale * (bounds.left + bounds.right)) / 2;
+  const y = target.y + target.height - scale * bounds.bottom;
+  const delta = (pixels: number) => Math.round((1000 * pixels) / target.height) / 1000;
+  const result: PartEdges = Object.create(null);
+  for (const { layer, top, bottom, left, right } of bounds.layers) {
+    const picture = planned.get(layer.picture);
+    if (picture?.part !== layer.name || far.has(layer.name)) continue;
+    const { box } = picture;
+    result[layer.name] = {
+      top: delta(y + scale * top - box.top * side.height),
+      bottom: delta(y + scale * bottom - box.bottom * side.height),
+      left: delta(x + scale * left - box.left * side.width),
+      right: delta(x + scale * right - box.right * side.width),
+    };
+  }
+  return Object.keys(result).length ? result : undefined;
 }
 
 // Draw only the area each picture covers. Reuse the buffers and visit only
