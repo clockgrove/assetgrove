@@ -158,3 +158,20 @@ test("moving soft siblings keeps tucked descendants and sibling layers in order"
     "far_foot",
   ]);
 });
+test("a far paw goes in front of its far leg, which stays behind the body", () => {
+  const limbs = [
+    part("far_paw", "far_leg", true, true),
+    part("far_leg", "body", true, true),
+    part("body", null),
+    part("leg", "body", true),
+  ];
+  const images = Object.fromEntries(limbs.map((p) => [p.name, p.name + ".png"]));
+  const pictures = Object.fromEntries(limbs.map((p) => [p.name, side]));
+  const source = { ...rig, images, parts: limbs };
+  assert.deepEqual(names(correct(source, pictures, fit.parse({})).rig), [
+    "far_leg",
+    "far_paw",
+    "body",
+    "leg",
+  ]);
+});
