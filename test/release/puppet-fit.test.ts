@@ -283,18 +283,19 @@ test("a held copy prevents a partial joint resize", () => {
   }
 });
 
-test("a shared resize from either unfitted copy must preserve the fitted outline", () => {
+test("a shared resize from either unfitted copy reaches both copies", () => {
   for (const name of ["leg0", "leg1"]) {
     const { review } = drawing(2);
     const other = name === "leg0" ? "leg1" : "leg0";
     const parts = { [name]: { jointFault: "gap" }, [other]: { jointFault: "gap", size: 1.6 } };
     const { next, refused } = review([name], { parts }, 1);
-    assert.ok(refused.some((line) => line.includes(name) && line.includes("gap")));
-    for (const part of next.parts) assert.equal(part.size ?? 1, 1);
+    assert.deepEqual(refused, []);
+    for (const part of next.parts.filter((p) => p.pictures[0] === "upper"))
+      assert.equal(part.size, 1.6);
   }
 });
 
-test("an independent shading change cannot hide a worse fitted head or veto a better one", () => {
+test("a named bend survives either direction of a shading change", () => {
   for (const improve of [false, true]) {
     const { body, head, review } = drawing(0);
     body.far = !improve;
@@ -302,8 +303,8 @@ test("an independent shading change cannot hide a worse fitted head or veto a be
     const edit = { rest: improve ? 0 : 2, jointFault: "bend" };
     const edits = { head: edit, body: { far: improve } };
     const { next, refused } = review(["head"], { parts: edits }, 1);
-    assert.equal(refused.length, improve ? 0 : 1);
-    assert.equal(next.parts[1]!.rest, 0);
+    assert.deepEqual(refused, []);
+    assert.equal(next.parts[1]!.rest, edit.rest);
     assert.equal(next.parts[0]!.far, improve);
   }
 });
@@ -334,9 +335,11 @@ test("a rollback that misses alternate paint restores the previous assembly", ()
   body.pictures.push("turn");
   rig.images.turn = "turn.png";
   parts.turn = parts.body!;
-  const fitted = new Set(["head"]);
+  // Shrinking the trunk would lower the root below ground.
+  rig.height = 10;
+  const fitted = new Set(["head", "body"]);
   const edits = {
-    body: { offsets: { turn: [80, 0] as [number, number] } },
+    body: { size: 0.5, jointFault: "too long", offsets: { turn: [80, 0] as [number, number] } },
     head: { attach: [0.8, 12 / 156] as [number, number], jointFault: "gap" },
   };
   const changes = jointChanges(rig, fitted, edits);
@@ -351,6 +354,66 @@ test("a rollback that misses alternate paint restores the previous assembly", ()
   assert.deepEqual(next.parts, rig.parts);
 });
 
+test("conflicting shared sizes leave both fitted legs alone", () => {
+  const { review, legParts } = drawing(2);
+  const { next, refused } = review(["leg0", "leg1"], {
+    parts: {
+      leg0: { jointFault: "long", size: 0.8 },
+      leg1: { jointFault: "short", size: 1.2 },
+    },
+  });
+  assert.equal(refused.length, 2);
+  assert.deepEqual(
+    next.parts.filter((p) => p.pictures[0] === "upper"),
+    legParts,
+  );
+});
+
+test("an unfitted inset keeps its correction with or without a fault description", () => {
+  for (const jointFault of ["off seam", ""]) {
+    const { side, rig, parts, block } = drawing(0);
+    block("badge", "body", 128, 174, 24, 24, [255, 0, 0]);
+    const painted = Object.keys(parts);
+    const state = { fitted: new Set<string>() };
+    fitStanding(rig, parts, painted, side, state);
+    assert.equal(state.fitted.size, 0);
+    const edits = { badge: { attach: [0.56, 0.5] as [number, number], jointFault } };
+    const changes = jointChanges(rig, state.fitted, edits);
+    const next = corrected(rig, { parts: edits }, [], false);
+    const refused: string[] = [];
+    fitStanding(next, parts, painted, side, state, { ...changes, refused });
+    assert.deepEqual(refused, []);
+    assert.deepEqual(next.parts.at(-1)!.attach, [0.56, 0.5]);
+    fitStanding(next, parts, painted, side, state);
+    assert.deepEqual(next.parts.at(-1)!.attach, [0.56, 0.5]);
+  }
+});
+
+test("a placed inset stays put through two more fits of other joints", () => {
+  const { side, rig, parts, block } = drawing(0);
+  const badge = block("badge", "body", 128, 174, 24, 24, [255, 0, 0]);
+  badge.attach[0] += 0.06;
+  const painted = Object.keys(parts);
+  const state = { fitted: new Set<string>() };
+  fitStanding(rig, parts, painted, side, state);
+  assert.ok(state.fitted.has("badge"));
+  const edits = { badge: { attach: [0.56, 0.5] as [number, number], jointFault: "off seam" } };
+  const changes = jointChanges(rig, state.fitted, edits);
+  const next = corrected(rig, { parts: edits }, [], false);
+  const placed = structuredClone(next.parts.at(-1));
+  const refused: string[] = [];
+  fitStanding(next, parts, painted, side, state, { ...changes, refused });
+  assert.deepEqual(refused, []);
+  assert.deepEqual(next.parts.at(-1), placed);
+  for (const rest of [16, -16]) {
+    next.parts[1]!.rest = rest;
+    const match = fitStanding(next, parts, painted, side, state);
+    assert.ok("after" in match && match.after > match.before);
+    assert.notEqual(next.parts[1]!.rest, rest);
+    assert.deepEqual(next.parts.at(-1), placed);
+  }
+});
+
 test("a clean second fit retains a foot correction as the attachment improves", () => {
   const { rig, parts, side } = drawing(2);
   const shin = rig.parts.find((p) => p.name === "shin0")!;
@@ -363,20 +426,25 @@ test("a clean second fit retains a foot correction as the attachment improves", 
       contact: { part: "shin0", pin: [0.5, 1] },
     })),
   };
-  const state = { fitted: new Set(["shin0"]), ratio: 1 };
-  const change = {
-    shin0: { jointFault: "misaligned", attach: [0.65, shin.attach[1]] as Part["pin"] },
-  };
+  // Correct the upper joint, leaving the foot attachment free to improve.
+  const upper = rig.parts.find((p) => p.name === "leg0")!;
+  const change = { leg0: { jointFault: "misaligned", attach: [...upper.attach] as Part["pin"] } };
+  upper.attach[0] += 0.05;
+  const state = { fitted: new Set(["leg0"]), ratio: 1 };
   const edits = jointChanges(rig, state.fitted, change, {
     moment: () => ({ angles: { shin0: 9 } }),
   });
   const next = structuredClone(rig);
-  next.parts.find((p) => p.name === "shin0")!.attach = change.shin0.attach;
+  next.parts.find((p) => p.name === "leg0")!.attach = change.leg0.attach;
   for (const m of next.cycles.walk!.moments) m.angles.shin0 = 9;
   const refused: string[] = [];
   fitStanding(next, parts, Object.keys(parts), side, state, { ...edits, refused });
   assert.deepEqual(refused, []);
+  const attachment = () => next.parts.find((p) => p.name === "shin0")!.attach[0];
+  const before = attachment();
   const match = fitStanding(next, parts, Object.keys(parts), side, state);
   assert.ok("after" in match && match.after > match.before);
+  assert.ok(Math.abs(attachment() - 0.5) < Math.abs(before - 0.5));
+  assert.deepEqual(next.parts.find((p) => p.name === "leg0")!.attach, change.leg0.attach);
   assert.equal(next.cycles.walk!.moments[0]!.angles.shin0, 9);
 });

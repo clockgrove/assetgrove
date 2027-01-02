@@ -14,6 +14,7 @@ export type Match = { before: number; after: number; overlap: number } | { skipp
 interface FitState {
   ratio?: number;
   fitted?: Set<string>;
+  placed?: Set<string>;
   feet?: Map<string, Record<string, number>[]>;
 }
 
@@ -275,21 +276,10 @@ export function jointChanges(
   for (const group of copies(rig).values()) {
     const held = group.find((p) => fitted.has(p.name) && !edits[p.name]?.jointFault);
     const dimensions = ["size", "wide"] as const;
-    const shared =
-      !held &&
-      group.length > 1 &&
-      group.some((p) => fitted.has(p.name) && edits[p.name]?.jointFault);
+    const shared = !held && group.length > 1;
     const values = (key: (typeof dimensions)[number]) =>
       new Set(group.map((p) => edits[p.name]?.[key]).filter((v) => v !== undefined));
     const contradictory = shared && dimensions.some((key) => values(key).size > 1);
-    // A far copy may be the one showing the fault. Apply a shared
-    // resize from either side, or refuse contradictory dimensions.
-    if (shared && !contradictory) {
-      for (const key of dimensions) {
-        const [value] = values(key);
-        if (value !== undefined) for (const p of group) (edits[p.name] ??= {})[key] = value;
-      }
-    }
     for (const old of group) {
       const edit = edits[old.name];
       if (!edit) continue;
@@ -298,17 +288,19 @@ export function jointChanges(
         delete edit.size;
         delete edit.wide;
       }
-      if (resize && edit.jointFault && (held || contradictory)) {
+      const fittedPart = fitted.has(old.name);
+      const fault = edit.jointFault || "geometry correction";
+      if (resize && (edit.jointFault || !fittedPart) && (held || contradictory)) {
         const reason = held
           ? "dimensions are shared with held part " + held.name
           : "copies requested different dimensions";
         changes.conflicts.set(
           old.name,
-          "Kept joint " + old.name + " because " + reason + ": " + edit.jointFault,
+          "Kept joint " + old.name + " because " + reason + ": " + fault,
         );
-      } else if (!fitted.has(old.name)) continue;
-      delete edit.parent;
-      if (!edit.jointFault || changes.conflicts.has(old.name)) {
+      }
+      if (fittedPart || changes.conflicts.has(old.name)) delete edit.parent;
+      if ((fittedPart && !edit.jointFault) || changes.conflicts.has(old.name)) {
         delete edit.pin;
         delete edit.attach;
         delete edit.rest;
@@ -316,11 +308,25 @@ export function jointChanges(
       }
       if (
         resize ||
+        (edit.parent !== undefined && edit.parent !== old.parent) ||
         edit.pin?.some((v, i) => v !== old.pin[i]) ||
         edit.attach?.some((v, i) => v !== old.attach[i]) ||
         (edit.rest ?? old.rest) !== old.rest
       )
-        changes.faults.set(old.name, edit.jointFault);
+        changes.faults.set(old.name, fault);
+    }
+    // Propagate after recording explicit edits so unnamed copies stay free to move.
+    if (shared && !contradictory) {
+      for (const key of dimensions) {
+        const [value] = values(key);
+        if (value === undefined) continue;
+        for (const part of group) {
+          const edit = (edits[part.name] ??= {});
+          edit[key] = value;
+          if (edit.jointFault && value !== (part[key] ?? 1))
+            changes.faults.set(part.name, edit.jointFault);
+        }
+      }
     }
   }
   return changes;
@@ -391,8 +397,6 @@ export function fitStanding(
         : 1;
   }
   const score = measure(side, figure, state.ratio);
-  let visible = new Set<string>();
-  let start = score(rig, original, original, visible);
   // Discarded pose edits must not override adjustments for surviving joints.
   const edit = review?.conflicts.size ? undefined : review?.authored;
   const priorFeet = state.feet;
@@ -405,7 +409,7 @@ export function fitStanding(
   };
   let accepted = !!edit;
   if (review?.faults.size) {
-    // Keep drawing order, fades and unrelated part edits identical on both sides.
+    // Reconstruct the prior stance with unrelated review edits intact for movement and rollback.
     const baseline = structuredClone({
       ...rig,
       height: review.before.height,
@@ -416,6 +420,7 @@ export function fitStanding(
     for (const name of review.faults.keys()) {
       const old = prior.get(name)!;
       const part = baseline.parts.find((p) => p.name === name)!;
+      part.parent = old.parent;
       part.pin = old.pin;
       part.attach = old.attach;
       part.rest = old.rest;
@@ -428,14 +433,10 @@ export function fitStanding(
         part.wide = old.wide;
       }
     const previous = finished(baseline, parts, painted);
-    const priorVisible = new Set<string>();
-    const held = score(baseline, previous, previous, priorVisible);
-    let reason: string | undefined;
-    if (start.score < held.score || start.overlap < held.overlap)
-      reason = "the standing match worsened";
-    if (!reason && !carryStance(baseline, rig, original, previous, authored))
-      reason = "the movement could not follow the joint";
-    if (reason) {
+    if (carryStance(baseline, rig, original, previous, authored)) {
+      const placed = (state.placed ??= new Set());
+      for (const name of review.faults.keys()) placed.add(name);
+    } else {
       accepted = false;
       // A retained picture offset can put the restored attachment off paint.
       const misses = attachmentWarnings(baseline, previous);
@@ -443,19 +444,19 @@ export function fitStanding(
         review.refused.push("Restored the previous assembly: " + misses.join(", "));
         Object.assign(rig, structuredClone(review.before));
         original = fitPictures(rig, parts, painted);
-        visible = new Set();
-        start = score(rig, original, original, visible);
       } else {
         Object.assign(rig, baseline);
         original = previous;
-        visible = priorVisible;
-        start = held;
       }
       if (prepared) prepared.images = original;
       for (const [name, fault] of review.faults)
-        review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
+        review.refused.push(
+          "Kept joint " + name + " because the movement could not follow the joint: " + fault,
+        );
     }
   }
+  const visible = new Set<string>();
+  const start = score(rig, original, original, visible);
   // Both assembly paths reuse state even on a clean second look. Snapshot
   // only accepted foot angles, since cast replies can refer to a mutable rig.
   if (accepted) {
@@ -477,7 +478,10 @@ export function fitStanding(
     moment: (name, i) => ({ angles: state.feet?.get(name)?.[i] }),
   };
   const fixed = (p: Part) =>
-    supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);
+    supplied(p) ||
+    state.placed?.has(p.name) ||
+    review?.faults.has(p.name) ||
+    review?.conflicts.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
   // both orders from the same pose, comparing the finished drawings.
   let winner = rig;

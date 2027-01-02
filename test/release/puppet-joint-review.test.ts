@@ -1,8 +1,8 @@
 import "../fixtures/command-directory.ts";
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
@@ -12,7 +12,11 @@ import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
-test("a review tucks a limb end behind a smaller paw only while preserving the fitted outline", async (t) => {
+test("a scripted correction improves the fitted paw", (t) => reviewPaw(t, "improve"));
+test("a scripted correction keeps the paw despite a score drop", (t) => reviewPaw(t, "drop"));
+test("a scripted correction moves a small paw inside the outline", (t) => reviewPaw(t, "inset"));
+
+async function reviewPaw(t: TestContext, scenario: "improve" | "drop" | "inset") {
   const w = await syntheticWorld();
   const side = createRaster(64, 96);
   const sheet = createRaster(128, 96);
@@ -45,10 +49,12 @@ test("a review tucks a limb end behind a smaller paw only while preserving the f
     requestId: "paint",
     images: [{ mediaType: "image/png", bytes: encodePng(sheet) }],
   }));
-  let lose = false;
   let fitted!: Rig;
   const fault = "Shin end sticks out beside the smaller paw";
   const fix = { pin: [0.5, 0.25], attach: [0.5, 0.99], size: 1.05, rest: 0 };
+  const inset = { ...fix, attach: [0.5, 0.5], size: 0.5 };
+  const drop = { ...fix, size: 4 };
+  const placements = { improve: fix, drop, inset };
   const read = ScriptedProvider.prototype.analyzeImages;
   const calls = t.mock.method(
     ScriptedProvider.prototype,
@@ -81,55 +87,58 @@ test("a review tucks a limb end behind a smaller paw only while preserving the f
       } else if (data.change) {
         const input = JSON.parse(request.prompt.split("<data>")[1]!.split("</data>")[0]!);
         assert.deepEqual(input.holdGeometry, ["leg", "paw"]);
-        if (input.round === 2)
-          assert.ok(input.concerns.some((note: string) => note.includes(fault)));
-        fitted = input.rig;
-        for (const part of input.rig.parts) delete part.wide;
-        data.faults = [];
-        data.change = {
-          ...(lose && { height: 22 }),
-          cycles: { wave: { moments: { 0: { angles: { paw: 66 } } } } },
-          parts: {
-            leg: { rest: 60 },
-            paw: {
-              jointFault: fault,
-              ...fix,
-              size: lose ? 4 : fix.size,
+        if (input.round === 2) {
+          assert.ok(input.concerns.includes(fault));
+          assert.deepEqual(input.rig.parts[1], { ...fitted.parts[1], ...drop });
+          data.faults = [];
+          data.change = {};
+        } else {
+          fitted = input.rig;
+          data.faults = scenario === "drop" ? [fault] : [];
+          data.change = {
+            ...(scenario === "drop" && { height: 22 }),
+            cycles: { wave: { moments: { 0: { angles: { paw: 66 } } } } },
+            parts: {
+              leg: { rest: 60 },
+              paw: { jointFault: fault, ...placements[scenario] },
             },
-          },
-        };
+          };
+        }
       }
       return { ...result, text: JSON.stringify(data) };
     },
   );
   const command = ["puppet", "--subject", "fern", "--profile", profile, "--bible", bible];
   const options = ["--cycles", "walk,wave", "--provider-script", script, "--json"];
-  for (lose of [false, true]) {
-    const runs = join(w.runsDir, String(lose));
-    const answer = await cli([...command, ...options, "--runs", runs]);
-    assert.equal(answer.code, 0, answer.stderr + answer.stdout.slice(0, 500));
-    const { matches, rig, warnings } = JSON.parse(answer.stdout);
-    assert.equal(calls.mock.callCount(), lose ? 11 : 5);
-    assert.equal(paint.mock.callCount(), lose ? 2 : 1);
-    assert.equal(matches.length, lose ? 3 : 2);
-    assert.deepEqual(rig.parts[0], { ...fitted.parts[0], rest: lose ? 4 : 0 });
-    if (lose) {
-      assert.deepEqual(rig.parts[1], fitted.parts[1]);
-      assert.equal(matches[1].before, matches[0].after);
-      assert.ok(matches[1].after > matches[1].before);
-      assert.equal(matches[2].overlap, matches[1].overlap);
-      assert.equal(rig.height, fitted.height);
-      assert.deepEqual(rig.cycles, fitted.cycles);
-      assert.equal(rig.cycles.wave.moments[0].angles.paw, 29);
-      assert.equal(warnings.length, 5);
-      assert.ok(warnings.at(-1).includes(fault));
-    } else {
-      assert.deepEqual(rig.parts[1], { ...fitted.parts[1], ...fix });
-      assert.ok(rig.height > fitted.height);
-      assert.equal(rig.cycles.walk.moments[0].angles.paw, 0);
-      assert.equal(rig.cycles.wave.moments[0].angles.paw, 66);
-      assert.ok(matches[1].overlap > matches[0].overlap);
-      assert.equal(warnings.length, 2);
-    }
+  const runs = join(w.runsDir, scenario);
+  const answer = await cli([...command, ...options, "--runs", runs]);
+  assert.equal(answer.code, 0, answer.stderr + answer.stdout.slice(0, 500));
+  const { matches, rig, warnings, runDir } = JSON.parse(answer.stdout);
+  assert.deepEqual(
+    JSON.parse(await readFile(join(runDir, "puppet.json"), "utf8")).matches,
+    matches,
+  );
+  for (const part of fitted.parts) delete part.wide;
+  const followUp = scenario === "drop";
+  assert.equal(calls.mock.callCount(), followUp ? 6 : 5);
+  assert.equal(paint.mock.callCount(), 1);
+  assert.equal(matches.length, followUp ? 3 : 2);
+  assert.deepEqual(rig.parts[1], { ...fitted.parts[1], ...placements[scenario] });
+  assert.equal(rig.cycles.wave.moments[0].angles.paw, 66);
+  assert.equal(warnings.length, 2);
+  if (scenario === "inset") {
+    assert.ok(matches[1].before < matches[0].after);
+    assert.ok(matches[1].after > matches[1].before);
+  } else if (followUp) {
+    assert.ok(matches[1].before < matches[0].after);
+    assert.ok(matches[1].after < matches[0].after);
+    assert.equal(matches[2].before, matches[1].after);
+    assert.ok(matches[2].after > matches[2].before);
+    assert.ok(rig.height < fitted.height);
+  } else {
+    assert.deepEqual(rig.parts[0], { ...fitted.parts[0], rest: 0 });
+    assert.ok(rig.height > fitted.height);
+    assert.equal(rig.cycles.walk.moments[0].angles.paw, 0);
+    assert.ok(matches[1].overlap > matches[0].overlap);
   }
-});
+}
