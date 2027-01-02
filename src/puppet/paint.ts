@@ -8,7 +8,7 @@ import { crop } from "../image/region.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
-import { components, hasTransparency } from "../sheet/slice.ts";
+import { components, hasTransparency, unionBox } from "../sheet/slice.ts";
 import { combine, numbered, shapes, type Shape } from "./cut.ts";
 import { silhouette } from "./review.ts";
 import { reading, labelPrompt } from "./prompts.ts";
@@ -85,6 +85,7 @@ export async function restoreWriting(
   expected: string[],
   paint: Paint,
   vision: Vision,
+  pictures: Picture[],
 ) {
   const target = writingOutline(side) ?? gradientOutline(side);
   if (!target && hasTransparency(side))
@@ -100,7 +101,15 @@ export async function restoreWriting(
       fault = "The returned picture did not match the requested canvas settings.";
       continue;
     }
-    const raster = restoreFrame(decodeImage(bytes), side, target);
+    const edited = decodeImage(bytes);
+    const outline = writingOutline(edited);
+    let raster = outline && restoreFrame(edited, side, outline, target, pictures);
+    // A cast shadow can connect to the feet on both flat and shaded grounds.
+    // Try excluding low contrast pixels, still requiring the same outline match.
+    if (!raster && outline && target && !hasTransparency(side)) {
+      const unshaded = gradientOutline(side, 60);
+      if (unshaded) raster = restoreFrame(edited, side, outline, unshaded, pictures);
+    }
     if (!raster) {
       fault = "The figure's outline does not match picture 1.";
       continue;
@@ -122,7 +131,7 @@ export async function restoreWriting(
 // A colour close to the ground can be the jersey or its lettering. Only
 // background reachable from the border lies outside the figure's outline.
 function writingOutline(raster: Raster) {
-  const outline = silhouette(raster);
+  const outline = silhouette(raster, true);
   if (!outline) return;
   const { width, height, data } = outline.shape;
   const ground = new Uint8Array(width * height);
@@ -182,7 +191,7 @@ function* figures(target: Raster, edited: Raster) {
 
 // A smooth ground can vary too much for a single colour key. Only use
 // the corner gradient if it also explains the entire border.
-function gradientOutline(side: Raster) {
+function gradientOutline(side: Raster, tolerance = 1) {
   const { width, height, data } = side;
   if (width < 2 || height < 2 || hasTransparency(side)) return;
   const mask = { ...side, data: data.slice() };
@@ -199,48 +208,70 @@ function gradientOutline(side: Raster) {
         const base = data[bottom + c]! * (1 - u) + data[bottom + last + c]! * u;
         difference = Math.max(difference, Math.abs(data[i + c]! - (top * (1 - v) + base * v)));
       }
-      if (difference <= 1) mask.data[i + 3] = 0;
+      if (difference <= tolerance) mask.data[i + 3] = 0;
       else if (!x || !y || x === width - 1 || y === height - 1) return;
     }
   }
   return writingOutline(mask);
 }
 
-function restoreFrame(edited: Raster, side: Raster, target: ReturnType<typeof writingOutline>) {
-  if (!target) {
-    // With no source mask, compositing would leave the old figure visible.
-    if (!hasTransparency(edited)) return;
-    const figure = shapes(edited).sort(byArea)[0]?.image;
-    if (!figure) return;
-    const scale = fitScale(figure, side);
-    return resampleTo(
-      figure,
-      scale,
-      { x: (side.width - figure.width * scale) / 2, y: (side.height - figure.height * scale) / 2 },
-      side,
-      "antialiased",
+type Outline = NonNullable<ReturnType<typeof writingOutline>>;
+
+// Without a source mask, keep detached pieces with the closest copy of the
+// main figure. A second full-size copy must not widen the fitted bounds.
+function unmaskedFigure(mask: Raster) {
+  const pieces = shapes(mask).sort(byArea);
+  const main = pieces[0];
+  if (!main) return;
+  const copies = pieces.filter(
+    ({ image }) => image.height >= main.image.height * 0.8 && image.width >= main.image.width * 0.8,
+  );
+  const distance = (a: Shape, b: Shape) =>
+    Math.hypot(
+      a.x + a.image.width / 2 - b.x - b.image.width / 2,
+      a.y + a.image.height / 2 - b.y - b.image.height / 2,
     );
-  }
-  const outline = writingOutline(edited);
-  if (!outline) return;
-  const to = target.box;
-  for (const figure of figures(target.shape, outline.shape)) {
+  const group = pieces.filter((piece) =>
+    copies.every((copy) => distance(piece, main) <= distance(piece, copy)),
+  );
+  return {
+    image: combine(group),
+    x: Math.min(...group.map((p) => p.x)),
+    y: Math.min(...group.map((p) => p.y)),
+  };
+}
+
+function restoreFrame(
+  edited: Raster,
+  side: Raster,
+  outline: Outline,
+  target: Outline | undefined,
+  pictures: Picture[],
+) {
+  const to = target?.box ?? unionBox(pictures.map((p) => pictureBox(side, p.box)));
+  const candidates = target
+    ? figures(target.shape, outline.shape)
+    : [unmaskedFigure(outline.shape)];
+  for (const figure of candidates) {
+    if (!figure) continue;
     const from = figure.image;
     const scale = fitScale(from, to);
     const offset = {
       x: to.x + (to.width - from.width * scale) / 2,
       y: to.y + (to.height - from.height * scale) / 2,
     };
-    const fitted = resampleTo(from, scale, offset, side, "antialiased");
-    let intersection = 0,
-      union = 0;
-    for (let i = 3; i < fitted.data.length; i += 4) {
-      const a = fitted.data[i]! >= 32;
-      const b = target.shape.data[i]! > 0;
-      if (a || b) union++;
-      if (a && b) intersection++;
+    if (target) {
+      const fitted = resampleTo(from, scale, offset, side, "antialiased");
+      let intersection = 0,
+        union = 0;
+      for (let i = 3; i < fitted.data.length; i += 4) {
+        const a = fitted.data[i]! >= 32;
+        const b = target.shape.data[i]! > 0;
+        if (a || b) union++;
+        if (a && b) intersection++;
+      }
+      if (intersection < 0.85 * union) continue;
     }
-    if (intersection < 0.85 * union) continue;
     for (let y = 0; y < from.height; y++) {
       for (let x = 0; x < from.width; x++) {
         const i = 4 * (y * from.width + x);
@@ -250,6 +281,8 @@ function restoreFrame(edited: Raster, side: Raster, target: ReturnType<typeof wr
       }
     }
     const result = resampleTo(from, scale, offset, side, "antialiased");
+    // Without a verified mask, stamping the original would leave a second figure.
+    if (!target) return result;
     for (let i = 3; i < result.data.length; i += 4) {
       // Retain the approved background and any unpainted edge pixels.
       if (!result.data[i] || !target.shape.data[i])
@@ -322,22 +355,19 @@ export type Picture = {
   box: z.output<typeof box>;
 };
 
+function pictureBox(side: Raster, b: Picture["box"]) {
+  const x = Math.floor(b.left * side.width),
+    y = Math.floor(b.top * side.height);
+  return {
+    x,
+    y,
+    width: Math.ceil(b.right * side.width) - x,
+    height: Math.ceil(b.bottom * side.height) - y,
+  };
+}
+
 function board(side: Raster, pictures: Picture[]) {
-  return image(
-    numbered(
-      pictures.map(({ box: b }) => {
-        const x = Math.floor(b.left * side.width),
-          y = Math.floor(b.top * side.height);
-        return crop(side, {
-          x,
-          y,
-          width: Math.ceil(b.right * side.width) - x,
-          height: Math.ceil(b.bottom * side.height) - y,
-        });
-      }),
-    ),
-    "details",
-  );
+  return image(numbered(pictures.map(({ box }) => crop(side, pictureBox(side, box)))), "details");
 }
 
 export async function paintParts(

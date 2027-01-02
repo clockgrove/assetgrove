@@ -257,7 +257,7 @@ export function components(mask: Uint8Array, box: Box, sheetWidth: number): Comp
   return out;
 }
 
-function unionBox(boxes: Box[]): Box {
+export function unionBox(boxes: Box[]): Box {
   const x0 = Math.min(...boxes.map((b) => b.x));
   const y0 = Math.min(...boxes.map((b) => b.y));
   const x1 = Math.max(...boxes.map((b) => b.x + b.width));

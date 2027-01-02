@@ -428,7 +428,14 @@ export async function makePuppet(
   warnings.push(...reviewNotes);
   const { raster, reference } =
     original && planned?.writing.length
-      ? await restoreWriting(side, [aligned, ...originals], planned.writing, paint, vision)
+      ? await restoreWriting(
+          side,
+          [aligned, ...originals],
+          planned.writing,
+          paint,
+          vision,
+          planned.pictures,
+        )
       : { raster: side, reference: aligned };
   const outline = silhouette(raster) ? [outlineNote] : [];
   const gait = planned?.biped ? gaitNote : "";

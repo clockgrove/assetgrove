@@ -35,6 +35,11 @@ for (const scenario of [
   "detached ball",
   "gradient",
   "texture",
+  "texture noise",
+  "texture opaque",
+  "texture offset",
+  "gradient shadow",
+  "white shadow",
   "wrong part digits",
   "quadruped",
 ]) {
@@ -46,8 +51,11 @@ for (const scenario of [
     const retry = scenario === "digit retry";
     const opaque = scenario === "white jersey";
     const whiteEdit = scenario === "white edit ground";
-    const texture = scenario === "texture";
-    const gradient = scenario === "gradient" || texture;
+    const offset = scenario === "texture offset";
+    const detached = scenario === "texture noise" || scenario === "texture opaque";
+    const texture = scenario === "texture" || detached || offset;
+    const shadow = scenario === "gradient shadow" || scenario === "white shadow";
+    const gradient = scenario === "gradient" || texture || shadow;
     const digits =
       opaque ||
       whiteEdit ||
@@ -63,13 +71,22 @@ for (const scenario of [
     const red = [255, 0, 0, 255];
     if (opaque) fill(original, 0, 0, 96, 192, white);
     if (gradient) for (let y = 0; y < 192; y++) fill(original, 0, y, 96, 1, [y, y, y, 255]);
+    if (shadow) {
+      if (scenario === "white shadow") fill(original, 0, 0, 96, 192, white);
+      for (let y = 120; y < 190; y++) {
+        const shade = scenario === "white shadow" ? 205 : y - 10;
+        fill(original, 60, y, 35, 1, [shade, shade, shade, 255]);
+      }
+    }
     if (texture) for (let x = 0; x < 96; x += 2) fill(original, x, 0, 1, 192, white);
     if (scenario === "detached ball") fill(original, 75, 60, 18, 18, red);
     if (writing && !texture)
       for (let y = 5; y < 185; y++)
         for (let x = 3; x < (y < 80 ? 30 : 60); x++) setPixel(original, x, y, [255, 0, 0, 255]);
     if (opaque || whiteEdit) fill(original, 6, 85, 48, 80, white);
-    if (texture) fill(original, 24, 0, 48, 192, red);
+    if (offset) fill(original, 48, 24, 36, 120, red);
+    else if (texture) fill(original, 24, 0, 48, 192, red);
+    if (detached) fill(original, 6, 48, 12, 12, red);
     await writeFile(join(w.bibleDir, path), encodePng(original));
     const bible = await syntheticBibleMd(w, (b) => {
       b.identities.fern = {
@@ -111,8 +128,10 @@ for (const scenario of [
     if (whiteEdit) fill(approved, 48, 90, 32, 65, white);
     if (texture) {
       approved.data.fill(0);
-      fill(approved, 24, 0, 48, 192, red);
-      setPixel(approved, 46, 9, [0, 0, 0, 255]);
+      if (offset) fill(approved, 12, 24, 36, 120, red);
+      else fill(approved, 24, 0, 48, 192, red);
+      if (detached) fill(approved, 78, 48, 12, 12, red);
+      setPixel(approved, 46, offset ? 36 : 9, [0, 0, 0, 255]);
     }
     const edited = decodePng(encodePng(approved));
     if (opaque || (gradient && !texture))
@@ -140,11 +159,26 @@ for (const scenario of [
     for (let y = 5; y < 185; y++)
       for (let x = 36; x < 93; x++) setPixel(wrong, x, y, [255, 0, 0, 255]);
     if (writing && !gradient) blit(padded, wrong, 0, 0);
-    if (whiteEdit)
+    if (scenario === "texture noise")
+      for (let i = 3; i < padded.data.length; i += 4) padded.data[i] ||= 2;
+    if (whiteEdit || scenario === "texture opaque")
       for (let i = 0; i < padded.data.length; i += 4)
         if (!padded.data[i + 3]) padded.data.set(white, i);
     const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
-    const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
+    const body = offset
+      ? { x: 12, y: 24, width: 36, height: 120 }
+      : { x: 24, y: 0, width: 48, height: 192 };
+    const detail = detached
+      ? { x: 78, y: 48, width: 12, height: 12 }
+      : texture
+        ? { x: 36, y: 30, width: 12, height: 24 }
+        : { x: 48, y: 0, width: 48, height: approved.height / 2 };
+    const bounds = ({ x, y, width, height }: typeof body) => ({
+      left: x / 96,
+      top: y / approved.height,
+      right: (x + width) / 96,
+      bottom: (y + height) / approved.height,
+    });
     const calls: ImageRequest[] = [];
     let editChecks = 0,
       checks = 0,
@@ -163,10 +197,7 @@ for (const scenario of [
       assert.equal(req.references.length, edit || far || repair ? 2 : 1);
       if (edit) samePixels(req.references[1]!.bytes, original);
       else if (req.references.length === 2)
-        samePixels(
-          req.references[1]!.bytes,
-          numbered([crop(approved, { x: 48, y: 0, width: 48, height: approved.height / 2 })]),
-        );
+        samePixels(req.references[1]!.bytes, numbered([crop(approved, detail)]));
       if (repair) {
         assert.ok(req.prompt.includes(names[both && calls.length === 2 ? 0 : 1]!));
         assert.ok(!req.prompt.includes("body / body"));
@@ -284,7 +315,7 @@ for (const scenario of [
             parts: names.map((name, i) => ({
               name,
               side: i && far ? "far" : both || (flip && !i) ? "near" : "single",
-              pictures: [{ name, value: name, box }],
+              pictures: [{ name, value: name, box: bounds(texture && !i ? body : detail) }],
             })),
           });
         }
