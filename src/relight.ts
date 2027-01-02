@@ -20,8 +20,11 @@ function lightingPrompt({ spec, bible, note }: GeneratorContext) {
   const inks = bible.inkNames?.map((name, i) => `${name} ${bible.palette[i]}`).join(", ");
   const limit = inks
     ? `
-Use only these inks for light and shadow: ${inks}. For shadow use a darker ink from this set, never a darker tint. For highlights use a lighter ink from this set.`
+Use only these inks for light and shadow: ${inks}. For shadow use a darker ink from this set, never a darker tint. On lit sides use a lighter ink from this set.`
     : "";
+  const falloff = inks
+    ? "step from a lighter ink near the source to a darker ink from the set farther away, in corners, hollows and under things. Do not mix intermediate tones."
+    : "brightest near the source, darkest far from it, in corners, hollows and under things.";
   return `Image 1 is a finished picture whose light is flat. Paint the same picture again and change only its light and shadow.
 <look>${look}</look>
 <scene>${scene}</scene>
@@ -31,7 +34,7 @@ Work the light out from the scene like a cinematographer, then paint it:
 - Lit and dark sides: each person and thing is bright on the side that faces a source and dark on the side away from it.
 - Cast shadows: each one in the light throws a shadow away from the source, along the ground and up what it meets. The shadow starts where the thing touches the ground.
 - Shaped light: bars, frames, leaves and doorways break the light that comes through them.
-- Falloff: brightest near the source, darkest far from it, in corners, hollows and under things.
+- Falloff: ${falloff}
 - Edges: light against dark parts a figure from what is behind it, with no pale outline drawn round it.
 Draw light and shadow only with the shading, colours and marks the look allows. Where it rules out greys, blends or soft edges, every shadow is a hard shape.${limit}
 Keep everything in the picture, its place, size, pose, face and line work, the camera, the border, and the picture's own colours and way of shading. What the scene rules out stays out.`;

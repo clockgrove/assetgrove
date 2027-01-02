@@ -29,13 +29,17 @@ async function paint(t: TestContext, shadows: number[], colorRule: "palette" | "
     drawFrame: () => {
       const width = shadows[round++]!;
       const frame = createRaster(32, 32);
+      const edge = round === 1 ? 16 : 17;
       for (let y = 0; y < 32; y++)
         for (let x = 0; x < 32; x++) {
-          // A soft edge and textured paper persist unless the edit replaces them with ink.
+          // Repaint the paper grain and shift the soft boundary by a pixel.
           let rgb = [38, 36, 44];
           if (x < width) rgb = [78, 50, 45];
-          else if (width === 0 && x === 16) rgb = [117, 123, 135];
-          else if (width === 0 && x > 16) rgb = [196 - (y % 2) * 19, 201, 210];
+          else if (width === 0 && x === edge) rgb = [117, 119, 127];
+          else if (width === 0 && x > edge) rgb = [196 - ((y + round) % 2) * 19, 201, 210];
+          // A new ink shadow with antialiased edges.
+          else if (width === 0 && round > 1 && x >= 5 && x <= 9)
+            rgb = x === 5 || x === 9 ? [90, 92, 101] : [141, 147, 158];
           else if (round > 1 && x === 15) rgb = [95, 100, 112];
           setPixel(frame, x, y, [...rgb, 255]);
         }
@@ -98,6 +102,10 @@ async function paint(t: TestContext, shadows: number[], colorRule: "palette" | "
 
 test("request names every ink for lighting", async (t) => {
   const { prompts, bible } = await paint(t, [0, 0]);
+  assert.ok(
+    prompts[1]!.includes("Falloff: step from a lighter ink near the source to a darker ink"),
+  );
+  assert.ok(!prompts[1]!.includes("brightest near the source"));
   bible.palette.forEach((hex, i) => assert.ok(prompts[1]!.includes(`swatch-${i} ${hex}`)));
 });
 
@@ -133,6 +141,7 @@ test("closest picture survives repeated shade faults with a review reason", asyn
 test("full colour keeps the usual request and cost even with new shades", async (t) => {
   const { calls, cost, prompts, record } = await paint(t, [0, 10], "full");
   assert.ok(!prompts[1]!.includes("swatch-0"));
+  assert.ok(prompts[1]!.includes("Falloff: brightest near the source"));
   assert.equal(record.selected, 1);
   assert.deepEqual(calls, ["image", "vision", "image", "vision"]);
   assert.equal(cost, 0.01 + 0.005 + 0.01 + 0.005);
