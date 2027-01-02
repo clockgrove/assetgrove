@@ -60,6 +60,7 @@ import {
   referenceImageProblem,
   sha256,
   sniffMediaType,
+  paletteLine,
   styleNotes,
 } from "./request.ts";
 import { languageImageSettings } from "./image-model.ts";
@@ -73,7 +74,7 @@ import { isCutOut } from "./postprocess.ts";
 import { sliceSheet } from "./sheet/slice.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
-import { resolveStyle } from "./style.ts";
+import { appliedColors, resolveStyle } from "./style.ts";
 import type { ResolvedStyle } from "./style.ts";
 import type {
   CallRecord,
@@ -287,12 +288,15 @@ const SLICE_TOLERANCE = 40;
 const GROUND_DRIFT = 24;
 
 async function turnaroundGround(bible: StyleBible, photos: LoadedReference[]) {
-  const choices = turnaroundKeys(bible.palette);
+  const choices = turnaroundKeys(bible.palette, bible.colorRule === "full");
   if (choices.length > 1) {
     for (const photo of photos)
       countPhotoPixels(choices, await decodeAs(photo.bytes, photo.mediaType, photo.path));
   }
-  return choices.reduce((best, c) => (c.pixels < best.pixels ? c : best)).colour;
+  // Avoid a key indistinguishable from declared paint even if the photos lack it.
+  const safe = choices.filter((c) => c.limit < 255 - GROUND_DRIFT);
+  return (safe.length ? safe : choices).sort((a, b) => a.pixels - b.pixels || a.limit - b.limit)[0]!
+    .colour;
 }
 
 /** The sheet request, composed from the bible and the subject, never typed freehand. */
@@ -339,7 +343,7 @@ export function turnaroundPrompt(
           "It stands as a real body of its build stands. If it carries a load, its body takes the weight: it leans to balance it, the loaded shoulder gives and the knees soften.",
         ]
       : []),
-    `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
+    `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. ${paletteLine(bible)}`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
     ...styleNotes({ kind: "turnaround", assetId: subject }, bible)
       .filter((note) => !characterNotes.has(note))
@@ -722,9 +726,10 @@ export interface RunTurnaroundOptions {
 }
 
 export async function runTurnaround(options: RunTurnaroundOptions): Promise<TurnaroundRecord> {
-  const { subject, photos, bible, profile, routes, runDir, candidates } = options;
+  const { subject, photos, profile, routes, runDir, candidates } = options;
   requireSubject(subject);
-  const style = resolveStyle(profile.style, bible.palette);
+  const style = resolveStyle(profile.style, options.bible.palette);
+  const bible = appliedColors(options.bible, style.color);
   const entry = bible.subjects?.[subject];
   const route = routes[TURNAROUND_OPERATION];
   const layout = turnaroundLayout(entry?.bounds, route);

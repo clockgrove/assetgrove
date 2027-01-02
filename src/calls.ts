@@ -1077,7 +1077,7 @@ export class Caller {
       const last = references.length + styleSent.length;
       const which =
         first === last ? `Reference image ${first} is` : `Reference images ${first} to ${last} are`;
-      prompt = `${prompt}\n${which} the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.`;
+      prompt = `${prompt}\n${which} the game's approved art: match their style (rendering, line, shading and detail), never their subjects.`;
       references = [...references, ...styleSent];
     }
     // A model that takes a mask is sent it after one more text part, its label: the prompt

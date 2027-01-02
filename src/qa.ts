@@ -1,6 +1,6 @@
 import { getPixel, toHex } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
-import { pictureDirection } from "./request.ts";
+import { FULL_COLOUR_CHECK, pictureDirection } from "./request.ts";
 import { SUMMARY_REQUEST } from "./library/summary.ts";
 import type { AssetSpec, QaResult, Reason, Size } from "./types.ts";
 
@@ -125,6 +125,7 @@ export const CONCEPT_IDENTITY =
   "Is the candidate recognisably the same subject with its named features? It may be a different drawing with a new composition and pose.";
 
 export interface VisionPromptInput {
+  colorRule?: "full" | "palette";
   likeness?: AssetSpec["likeness"];
   subject: string;
   subjectDescription?: string;
@@ -195,6 +196,15 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
     input.likeness === "concept"
       ? `- identity: ${CONCEPT_IDENTITY}`
       : "- identity: the candidate shows the same character or object as the references.",
+    ...(input.colorRule === "full"
+      ? [
+          `${FULL_COLOUR_CHECK} Fail identity for a wrong named colour, even if the references use that hue. Ordinary shading is fine.`,
+        ]
+      : input.colorRule === "palette"
+        ? [
+            "The palette takes priority over named colours. Allow substitutions needed to use only its colours.",
+          ]
+        : []),
     input.perspectiveDescription
       ? `- perspective: the candidate matches the perspective of the perspective sample (${input.perspectiveDescription}).`
       : "- perspective: the candidate matches the perspective of the perspective sample.",

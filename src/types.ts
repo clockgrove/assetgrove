@@ -210,6 +210,8 @@ export interface StyleBible {
   /** The licence of the listed references (SPDX, `LicenseRef-*` or `NOASSERTION`); required when it lists any. */
   referenceLicense?: string;
   palette: string[];
+  /** How picture requests use the palette. Older hand-built views default to palette. */
+  colorRule?: "full" | "palette";
   /** Token names in palette order, only for a bible with the palette colour rule. */
   inkNames?: string[];
   references: BibleReference[];

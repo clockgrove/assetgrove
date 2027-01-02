@@ -1,5 +1,5 @@
 import { currentPromptPolicy } from "../runs/journal.ts";
-import { resolveStyle } from "../style.ts";
+import { appliedColors, resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
 import { pieceLayout } from "../sheet/piece-layout.ts";
 import { pieceInputs, type PieceInputs, type Picture } from "../sheet/piece-inputs.ts";
@@ -172,6 +172,7 @@ async function prepare(args: Args, ctx: RunContext) {
   for (const piece of pieces) checkLayout(profile.value, piece, "ai-generated");
   const { frame } = frameGrid(pieces[0]!, profile.value, 1);
   const bible = await loadStyleBible(args.bible);
+  bible.value = appliedColors(bible.value, profile.value.style?.color);
   const style = styleText(pieces[0]!, bible.value, [], "pieces");
   if (args.palette !== undefined && !args.restyle)
     throw new InputError("--palette requires --restyle");

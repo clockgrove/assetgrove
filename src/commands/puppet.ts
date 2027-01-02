@@ -6,6 +6,7 @@ import { Pairing } from "../puppet/pairs.ts";
 import { copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
+import { appliedColors } from "../style.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import { provenanceOf } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
@@ -41,7 +42,7 @@ import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
 import { localMarkOf } from "../local-use.ts";
-import { loadReference } from "../request.ts";
+import { loadReference, paletteLine } from "../request.ts";
 import { imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import {
@@ -86,7 +87,7 @@ async function prepare(args: Args, ctx: RunContext) {
     loadProfile(args.profile),
     providerSet(args.providerScript, ctx),
   ]);
-  const bible = styleBibleOf(doc);
+  const bible = appliedColors(styleBibleOf(doc), profile.value.style?.color);
 
   const subjects =
     args.like !== undefined ? args.subject.split(",").map((s) => s.trim()) : [args.subject];
@@ -314,7 +315,7 @@ async function prepare(args: Args, ctx: RunContext) {
           : input.paint || input.joint
             ? [supplied]
             : []),
-      ...(input.paint ? [paintPrompt, labelPrompt, checkPrompt] : []),
+      ...(input.paint ? [paintPrompt, paletteLine(bible), labelPrompt, checkPrompt] : []),
       ...((input.paint || input.joint) && ready.some((m) => hasTransparency(m.raster))
         ? [writingEdit, writingCheck]
         : []),
@@ -631,6 +632,7 @@ export const puppetCommand = defineCommand<Args>({
                   routes: { ...options.routes, "puppet-paint": shapedImageRoute(route, aligned) },
                 })
               : caller;
+            if (!writing) prompt = `${prompt}\n${paletteLine(bible)}`;
             prompts.push(prompt);
             return (
               await painter.image("puppet-paint", prompt, references, undefined, {

@@ -278,7 +278,7 @@ export async function paintParts(
   const background = key
     ? paintPrompt.replace(
         "fully transparent background",
-        "solid flat " + key.colour + " background",
+        "solid flat " + key.colour + " background (exempt from the palette)",
       )
     : paintPrompt;
   function painter(list: Picture[], details: Picture[], corrections?: Map<string, Set<string>>) {

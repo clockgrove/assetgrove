@@ -45,6 +45,7 @@ import {
   loadBibleInputs,
   loadReference,
   sha256,
+  paletteLine,
   styleNotes,
   subjectLine,
   withNote,
@@ -59,7 +60,7 @@ import {
 } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import { ledgerFor } from "../spend.ts";
-import { resolveStyle } from "../style.ts";
+import { appliedColors, resolveStyle } from "../style.ts";
 import type {
   AssetSpec,
   CallRecord,
@@ -157,7 +158,7 @@ export function buildVideoPrompt(
     ...motion,
     `Frames will be cut into ${grid.count}-frame game sprites of ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette readable.`,
     "Static camera: no camera motion, pan, zoom or cut.",
-    `Palette: ${bible.palette.join(", ")}.`,
+    paletteLine(bible),
     ...styleNotes(spec, bible).map((note) => `Style note: ${note}`),
     "Plain flat uniform light background, no scenery, no shadow on the ground, no text.",
   ].join("\n");
@@ -381,7 +382,8 @@ async function keepRefusedClip(
 export async function generateVideoCycle(
   options: GenerateVideoCycleOptions,
 ): Promise<Awaited<ReturnType<typeof importGenerated>>> {
-  const { spec, bible, profile, routes } = options;
+  const { spec, profile, routes } = options;
+  const bible = appliedColors(options.bible, profile.style?.color);
   const plan = planVideoCycle(spec, profile, routes, options.lastFrame);
   const model = routes[VIDEO_OPERATION]!.model;
   const grid = frameGrid(spec, profile, 1);

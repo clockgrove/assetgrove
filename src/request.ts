@@ -14,13 +14,14 @@ import { lfsPullCommand } from "./library/lfs.ts";
 import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
 import type { LoadedComposition } from "./composition.ts";
-import { pixelRendering } from "./style.ts";
+import { appliedColors, pixelRendering } from "./style.ts";
 import type {
   AssetSpec,
   BibleLook,
   LoadedReference,
   Size,
   StyleBible,
+  StyleProfile,
   TargetProfile,
 } from "./types.ts";
 import type { LocalImage } from "./local-use.ts";
@@ -351,8 +352,25 @@ export function styleNotes(
   return scoped.map((note, i) => (isFigureNote(notes[i]!) ? `${FIGURES_ONLY} ${note}` : note));
 }
 
+const FULL_COLOUR =
+  "the world's leading colours. Paint each colour named in a description as named, even outside this palette.";
+
+export const FULL_COLOUR_CHECK =
+  "The palette sets the mood. A named colour outside it is correct. A different hue in its place, such as grey or brown instead of yellow-green, is a fault.";
+
+export function paletteLine(
+  source: Pick<StyleBible, "palette" | "colorRule">,
+  color?: StyleProfile["color"],
+): string {
+  const bible = appliedColors(source, color);
+  const colours = bible.palette.join(", ");
+  return bible.colorRule === "full"
+    ? `Palette (${colours}): ${FULL_COLOUR}`
+    : `Palette, use only these colours: ${colours}.`;
+}
+
 function styleLines(spec: AssetSpec, bible: StyleBible, context?: "frame" | "pieces"): string[] {
-  const lines = [`Palette, use only these colours: ${bible.palette.join(", ")}.`];
+  const lines = [paletteLine(bible)];
   if (bible.mood?.length) lines.push(`Mood: ${bible.mood.join(", ")}.`);
   for (const note of styleNotes(spec, bible, context)) lines.push(`Style note: ${note}`);
   return lines;
@@ -458,7 +476,7 @@ export type LayoutLabel = string | { styled: string; plain: string };
 
 /** Sent before each style reference image on the labelled layout. */
 export const STYLE_REFERENCE_LABEL =
-  "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject.";
+  "Style reference, the game's approved art: copy its rendering, line, shading and texture exactly. Do not copy its subject.";
 
 /** Added to the style text on the labelled layout when the call sends style references. */
 export const STYLE_REFERENCE_LEAD =
@@ -469,7 +487,7 @@ export const STYLE_REFERENCE_LEAD =
  * comes from the style references alone, whatever the other references look like.
  */
 export const STYLE_REFERENCE_CLOSE =
-  "Draw it exactly as the style reference images are drawn: their line weight, fills, shading, palette use and texture. The other reference images give only shape, identity, camera angle or colours, never the rendering.";
+  "Draw it exactly as the style reference images are drawn: their line weight, fills, shading and texture. The other reference images give only shape, identity, camera angle or colours, never the rendering.";
 
 /** `STYLE_REFERENCE_LEAD` for a layout with no style text of its own (`plainLayout`). */
 export const STYLE_REFERENCE_PLAIN_LEAD =
@@ -483,6 +501,10 @@ export function referenceLabel(
 ): LayoutLabel {
   if (ref.role === "perspective")
     return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else. ${PERSPECTIVE_ONLY}`;
+  if (ref.role === "palette" && bible.colorRule === "full") {
+    const plain = `Palette swatch: ${FULL_COLOUR}`;
+    return { plain, styled: `${plain} Follow the rendering of the style references.` };
+  }
   if (ref.role === "palette")
     return {
       styled: "Palette swatch: use only these colours, in the style the style references show.",
@@ -580,7 +602,9 @@ export function stillLayout(
             : pixelAskLines(grid)),
         // The palette restated beside the subject: Nano Banana 3 drew the subject's own
         // colours when the palette was named only in the look text before the images.
-        `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
+        bible.colorRule === "full"
+          ? paletteLine(bible)
+          : `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
         ...(refs.ground ? [groundLine(refs.ground)] : []),
       ].join("\n"),
       note,

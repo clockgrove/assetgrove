@@ -607,8 +607,8 @@ export function rasterOf(bytes: Uint8Array): Raster | undefined {
 
 /**
  * The free QA checks of an edited raster (src/qa.ts): transparency, the frame count of the
- * provenance's `frame` and `frameCount` (else one frame of the whole image) and the resolved edit
- * palette when supplied, otherwise the bible's palette when available. Media that is not a raster gets no checks. With `asset`, the transparency check follows
+ * provenance's `frame` and `frameCount` (else one frame of the whole image) and the profile or
+ * bible palette when its rule requires one. Media that is not a raster gets no checks. With `asset`, the transparency check follows
  * the asset: partial alpha fails only when its style's alpha mode is binary (the pixel default), and a
  * transparent pixel is required only when `original` (the version replaced) has one.
  */
@@ -616,7 +616,7 @@ export async function freeChecks(
   bytes: Uint8Array,
   provenance: Provenance,
   biblePath: string | undefined,
-  asset?: { style?: StyleProfile; original?: Uint8Array; palette?: string[] },
+  asset?: { style?: StyleProfile; original?: Uint8Array },
 ): Promise<Reason[]> {
   const raster = rasterOf(bytes);
   if (raster === undefined) return [];
@@ -640,9 +640,13 @@ export async function freeChecks(
     };
   }
   const frame = frameLayoutOf(provenance.parameters);
+  const color = asset?.style?.color;
+  const profilePalette = color?.rule === "palette" ? color.palette : undefined;
+  const bible =
+    profilePalette || biblePath === undefined ? undefined : (await loadStyleBible(biblePath)).value;
   const palette =
-    asset?.palette ??
-    (biblePath === undefined ? undefined : (await loadStyleBible(biblePath)).value.palette);
+    profilePalette ??
+    (color?.rule === "palette" || bible?.colorRule === "palette" ? bible?.palette : undefined);
   const reasons = deterministicChecks(raster, {
     frame: frame ?? { width: raster.width, height: raster.height },
     frameCount: frame?.count ?? 1,
