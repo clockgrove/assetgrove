@@ -908,7 +908,7 @@ export async function makePuppet(
                 : [];
             return {
               ...placement(next),
-              changes: changes.faults.size || changes.conflicts.size ? changes : undefined,
+              changes,
               assessments: assessments ?? [],
               notes: faults,
               report,

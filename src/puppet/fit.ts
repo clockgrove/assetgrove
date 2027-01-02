@@ -341,6 +341,8 @@ export function fitStanding(
   const score = measure(side, figure, state.ratio);
   let visible = new Set<string>();
   let start = score(rig, original, original, visible);
+  // Discarded pose edits must not override adjustments for surviving joints.
+  let authored = review?.conflicts.size ? undefined : review?.authored;
   if (review?.faults.size) {
     // Keep drawing order, fades and unrelated part edits identical on both sides.
     const baseline = structuredClone({
@@ -370,11 +372,10 @@ export function fitStanding(
     let reason: string | undefined;
     if (start.score < held.score || start.overlap < held.overlap)
       reason = "the standing match worsened";
-    // Discarded pose edits must not override stance adjustments for surviving joints.
-    const authored = review.conflicts.size ? undefined : review.authored;
     if (!reason && !carryStance(baseline, rig, original, previous, authored))
       reason = "the movement could not follow the joint";
     if (reason) {
+      authored = undefined;
       // A retained picture offset can put the restored attachment off paint.
       const misses = attachmentWarnings(baseline, previous);
       if (misses.length) {
@@ -394,6 +395,21 @@ export function fitStanding(
         review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
     }
   }
+  // Local refinement may move a pin again. Hold named foot angles, but
+  // still let the body and the rest of the chain follow the new geometry.
+  const feet = new Set<string>();
+  if (authored)
+    for (const { moments } of Object.values(rig.cycles))
+      for (const { contact } of moments) if (contact) feet.add(contact.part);
+  const corrections: AuthoredPose = {
+    moment(name, i) {
+      const angles = authored?.moment(name, i)?.angles;
+      if (angles)
+        return {
+          angles: Object.fromEntries(Object.entries(angles).filter(([part]) => feet.has(part))),
+        };
+    },
+  };
   const fixed = (p: Part) =>
     supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
@@ -512,7 +528,7 @@ export function fitStanding(
       joined &&
       end.score > result.score &&
       end.overlap >= start.overlap &&
-      carryStance(rig, next, final, original)
+      carryStance(rig, next, final, original, corrections)
     ) {
       result = end;
       winner = next;

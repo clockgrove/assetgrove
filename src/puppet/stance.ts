@@ -102,10 +102,11 @@ export function carryStance(
       if (part === null) return 0;
       return world.get(part) ?? shifts.get(part)! + rotation(nodes.get(part)!.parent);
     }
+    const named = moments.map((_, i) => authored?.moment(name, i)?.angles);
     for (const p of after.parts) {
       const change = rotation(p.name) - rotation(p.parent);
       for (const [i, m] of moments.entries())
-        if (authored?.moment(name, i)?.angles?.[p.name] === undefined) m.angles[p.name]! += change;
+        if (named[i]?.[p.name] === undefined) m.angles[p.name]! += change;
     }
     const jump = (rig: Rig, images: Parts<Raster>, i: number) => {
       const y = (t: number) => pose(rig, images, name, t / moments.length)[root]!.y;
@@ -128,10 +129,8 @@ export function carryStance(
         scale = span(nodes.get(part)!, parts) / span(old.get(part)!, previousParts);
       }
       const limit = Math.max(0.5, jump(before, previousParts, i) * scale + 1e-6);
-      if (jump(after, parts, i) > limit) {
-        settle(after, parts, moment, previous, before.cycles[name]!.moments, old);
-        if (jump(after, parts, i) > limit) return false;
-      }
+      settle(after, parts, moment, previous, before.cycles[name]!.moments, old, named[i], limit);
+      if (jump(after, parts, i) > limit) return false;
     }
     if (cycle.travels && !(stride(after, parts, name) > 0)) return false;
   }

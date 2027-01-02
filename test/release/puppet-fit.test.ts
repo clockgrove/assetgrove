@@ -211,8 +211,11 @@ for (const legs of ["two-link", "mixed", "offset", "reverse", "rolling"])
       assert.ok(Math.abs(y(0.25 - 1e-8) - y(0.25) - roll) < 1e-5);
     }
     // A pre-existing handover error must not veto an unrelated head correction.
-    rig.cycles.walk!.moments[0]!.angles.body = 5;
-    assert.ok(Math.abs(y(0) - y(-1e-8)) > 0.5);
+    // Roll on one foot, since a change of support now absorbs a lean.
+    rig.cycles.walk!.moments[2]!.contact!.pin = [0.2, 1];
+    rig.cycles.walk!.moments[3]!.contact!.pin = [0.8, 1];
+    rig.cycles.walk!.moments[3]!.angles.body = 5;
+    assert.ok(Math.abs(y(0.75) - y(0.75 - 1e-8)) > 0.5);
     rig.parts[1]!.rest = 8;
     const corrected = fitStanding(rig, parts, painted, side);
     assert.ok("after" in corrected && corrected.after > corrected.before);
