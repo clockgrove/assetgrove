@@ -1,6 +1,7 @@
 import { currentPromptPolicy } from "../runs/journal.ts";
 import { resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
+import { pieceLayout } from "../sheet/piece-layout.ts";
 import { pieceInputs, type PieceInputs, type Picture } from "../sheet/piece-inputs.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
@@ -74,15 +75,19 @@ function planSheets(
   const size =
     sheet.imageModel && settings ? minimumImageSize(sheet.imageModel, settings) : sheet.size;
   const grid = gridFor(size, frame, pieces.length);
-  const sheets = Math.ceil(pieces.length / grid.capacity);
+  const layout = pieceLayout(pieces, grid.capacity);
+  const sheets = layout.length;
+  const subjects = Map.groupBy(pieces, (p) => p.subject);
+  const hasStates = subjects.size < pieces.length;
   const job = (
     wanted: AssetSpec[],
     reference: boolean,
     count: number,
     pictures: Picture[],
-    extraBytes = 0,
+    repairing = false,
   ) => {
     const result = jobOf("sheet", sheet, count);
+    const extraBytes = repairing ? wanted.length * correctionBytes : 0;
     // A repair subset is unknown until recognition, but every ground hex costs seven bytes.
     const ground = nativeAlphaRoute(sheet) ? undefined : "#000000";
     const { prompt, layout } = sheetPrompt(
@@ -95,6 +100,17 @@ function planSheets(
       reference,
       picked,
       ground,
+      undefined,
+      // Even an unexpected match can supply a sibling on a later sheet.
+      reference
+        ? wanted.map((p) => ({
+            ...(repairing && { own: pieces.length }),
+            ...((repairing ? hasStates : subjects.get(p.subject!)!.length > 1) && {
+              sibling: pieces.length,
+            }),
+          }))
+        : [],
+      combined,
     );
     const references = layout.labels.length;
     if (sheet.imageModel && settings) {
@@ -116,17 +132,18 @@ function planSheets(
     return result;
   };
   const repair = repairPictures(grid.capacity);
-  const maxReferences = repair.length + 1 + Number(!!picked) + Number(!!picked?.palette);
+  const baseReferences = repair.length + 1 + Number(!!picked) + Number(!!picked?.palette);
   const limit = Math.min(
     sheet.imageModel?.maxReferences ?? Infinity,
     sheet.imagePricing?.maxReferences ?? Infinity,
   );
-  if (maxReferences > limit)
+  if (baseReferences > limit)
     throw new InputError(
-      `The sheet route takes at most ${limit} reference images. A repair could need ${maxReferences}.`,
+      `The sheet route takes at most ${limit} reference images. A repair could need ${baseReferences}.`,
     );
-  const jobs = Array.from({ length: sheets }, (_, i) => {
-    const wanted = pieces.slice(i * grid.capacity, (i + 1) * grid.capacity);
+  const combined = baseReferences === limit;
+  const maxReferences = baseReferences + Number(!combined);
+  const jobs = layout.map((wanted, i) => {
     return job(wanted, i > 0, 1, picturesFor(wanted));
   });
   // Any missing subset can fill a repair sheet, regardless of the initial grouping.
@@ -135,8 +152,8 @@ function planSheets(
     .sort((a, b) => b.bytes - a.bytes)
     .slice(0, grid.capacity)
     .map((x) => x.piece);
-  jobs.push(job(longest, true, sheets, repair, longest.length * correctionBytes));
-  return { grid, sheets, jobs, maxReferences };
+  jobs.push(job(longest, true, sheets, repair, true));
+  return { grid, sheets, layout, combined, jobs, maxReferences, hasStates };
 }
 
 async function prepare(args: Args, ctx: RunContext) {
@@ -157,7 +174,10 @@ async function prepare(args: Args, ctx: RunContext) {
   const { sheet, vision } = providers.routes;
   const {
     grid,
+    layout,
+    combined,
     sheets,
+    hasStates,
     jobs: sheetJobs,
     maxReferences,
   } = planSheets(sheet, frame, inputs, style, bible.value, picked);
@@ -172,7 +192,7 @@ async function prepare(args: Args, ctx: RunContext) {
       estimatedCostUsd:
         visionForecastUsd(vision, {
           promptBytes: Buffer.byteLength(recognition),
-          images: 1,
+          images: hasStates ? 2 : 1,
           maxOutputTokens,
         }) ?? vision.estimatedCostUsd,
     },
@@ -220,6 +240,8 @@ async function prepare(args: Args, ctx: RunContext) {
     style,
     providers,
     grid,
+    layout,
+    combined,
     sheets,
     recognition,
     sizing,
@@ -236,14 +258,14 @@ export const generatePiecesCommand = defineCommand<Args>({
   tool: "generate_pieces",
   summary: "make a set of pieces, or redraw a set in a new look with --restyle",
   details:
-    "Draws a uniform grid per sheet, identifies its contents and retries missing or mismatched pieces once. The forecast includes both passes. Review the pieces before pick --batch.",
+    'Draws a uniform grid per sheet, identifies its contents and retries missing or mismatched pieces once. Set "kind": "character" on a subjects entry to give its states figure proportions. Bible characters already get them. The forecast includes both passes. Review the pieces before pick --batch.',
   input: {
     type: "object",
     properties: {
       spec: {
         type: "string",
         description:
-          "JSON subjects with name and states, optional shows, height, references and set scale",
+          'JSON subjects with name and states, optional kind ("character"), shows, height, references and set scale',
       },
       restyle: {
         type: "boolean",
@@ -278,7 +300,7 @@ export const generatePiecesCommand = defineCommand<Args>({
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) {
       const firstPass = await previewSheets(request, providers.routes.sheet);
-      const repair = `Repair adds up to ${sheets} sheet(s) with recognition. Missing pieces and those with reported differences are requested, with their references, the first sheet for style and scale${request.picked ? " and a rebuilt grid of picks" : ""} (up to ${request.maxReferences} images per sheet).`;
+      const repair = `Repair adds up to ${sheets} sheet(s) with recognition. Missing pieces and those with reported differences are requested, with their references, numbered originals and matching states when available, the first sheet for style and scale${request.picked ? " and a rebuilt grid of picks" : ""} (up to ${request.maxReferences} images per sheet).`;
       const preview = firstPass.map(
         ({ prompt, references }, i) =>
           `Sheet ${i + 1}\n${prompt}\nReferences: ${references.map(({ role, path }) => role + " " + path).join(", ") || "none"}`,
@@ -329,6 +351,9 @@ export const generatePiecesCommand = defineCommand<Args>({
           ]
         : []),
       ...("batch" in result ? [`Review the stills, then pick --batch "${result.batch}"`] : []),
+      ...Object.entries(result.differences).map(
+        ([id, notes]) => `Remaining differences for ${id}: ${notes.join(", ")}`,
+      ),
       `Spent ${usd(budget.spentUsd)}`,
     ].join("\n");
     return result.complete

@@ -185,7 +185,12 @@ export default {
     "stage",
     {
       spec: write("spec.json", JSON.stringify(spec)),
-      bible: write("BIBLE.md", bibleMarkdown()),
+      bible: write(
+        "BIBLE.md",
+        bibleMarkdown(undefined, (b) => {
+          b.axes.proportions = "six heads tall";
+        }),
+      ),
       profile: write(`profile-${runs}.json`, JSON.stringify(profileOf(tile, style))),
       runs: join(project.dir, runs),
       providerScript,
@@ -222,6 +227,7 @@ test("a staged set is composed from two texture calls, passes every exact check 
 
   const runDir = outcome.fields["runDir"] as string;
   const { provenance } = JSON.parse(readFileSync(join(runDir, "run.json"), "utf8")).candidates[0];
+  for (const call of provenance.calls) assert.ok(!call.prompt.includes("six heads tall"));
   assert.deepEqual(provenance.calls.map((c: { operation: string }) => c.operation).slice(0, 2), [
     "tiles:texture",
     "tiles:texture",

@@ -43,12 +43,14 @@ test("piece sheets scope defaults per subject in either order", async () => {
     await loadBible(
       await syntheticBibleMd(world, (b) => {
         b.axes.proportions = axis;
-        b.subjects = { fern: { description: "a loose shirt with short sleeves" } };
+        b.subjects = {
+          fern: { kind: "character", description: "a loose shirt with short sleeves" },
+        };
       }),
     ),
   );
   const fern = { assetId: "fern", kind: "still", subject: "fern" } as const;
-  const moss = { ...fern, subject: "moss", assetId: "moss" };
+  const moss = { ...fern, subject: "moss", assetId: "moss", fields: { kind: "character" } };
   for (const first of [fern, moss])
     assert.ok(!styleText(first, bible, [], "pieces").includes("shoulder pads"));
   assert.ok(pieceLine(moss, bible).includes(axis));

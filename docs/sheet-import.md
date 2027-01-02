@@ -276,6 +276,8 @@ A card whose origin does not parse fails `origin-terms`. Provider output grants 
 
 Leave space between pieces. A shape may cross a grid line. The cell containing most of the shape keeps it, including detached details. Pieces touching one another or the sheet edge go to repair. Look under `unrecognised` for the cell, sides and saved sheet.
 
+A subject marked as a character in the bible gets the style’s figure proportions in every state. To mark one here, use `{ "name": "gardener", "kind": "character", "states": ["idle"] }` in `subjects`. Other pieces get no figure proportions.
+
 Give `pieces.json` distinct subjects and states. Use lowercase letters, digits and single hyphens, up to 48 characters per name and 256 pieces total.
 
 ```json
@@ -307,11 +309,13 @@ Set the profile's `frames.width` and `frames.height`, use a still layout keyed b
 pnpm assetgrove generate-pieces --spec pieces.json --bible BIBLE.md --profile profile.json --target ../game --dry-run
 ```
 
-Check each sheet’s prompt, references and the repair allowance before removing `--dry-run`. Later sheets use the first for style and scale. Even the fullest repair must fit the route’s picture limit, including the old set and palette when supplied. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
+Check each sheet’s prompt, references and the repair allowance before removing `--dry-run`. The command keeps as many subjects together as possible within the minimum sheet count. Later sheets use the first for style and scale. When a subject spans sheets, the painter also gets a numbered drawing of an earlier state if one was found. The preview assumes the requested states were found. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
 
-As it identifies each drawing, vision checks the description and compares states of a subject as one object. Spell out what matters in `shows`, such as “three seeds, no soil”. An unspecified handle shape is a matter of taste. Missing pieces and pieces with explicit differences share one budgeted repair pass.
+Vision compares states on the sheet and against earlier drawings, including during repair. It flags changes in shape, viewpoint or fittings and amounts in the wrong order. Spell out what matters in `shows`, such as “half full, no tap”.
 
-Among usable copies, including duplicates, the first with the fewest differences wins. If a repair call fails after all pieces were found, you keep the set including completed corrections. The report marks `repairFailed` and gives the reason in `repairError`. Repeat the same command to retry the failed step using the saved sheets and valid readings. Check the last report’s `differences` by asset ID and open `display.review` to see them beside the drawings, even without a display profile. A set with all pieces present is complete and ready for human review even if differences remain.
+Missing and differing pieces share one repair pass. The painter gets a state of the same subject with no reported differences when available. For a correction it also gets the original drawing and instructions to change only the reported details. The forecast includes the reference pictures. Each sheet still takes one draw and one reading.
+
+Among usable copies, including duplicates, the first with the fewest differences wins. If a repair call fails after all pieces were found, you keep the set including completed corrections. The report marks `repairFailed` and gives the reason in `repairError`. Repeat the same command to retry the failed step using the saved sheets and valid readings. The closing summary names remaining differences by asset ID. In `--json`, read the top-level `differences` map. Open `display.review` to see them beside the drawings. A set with all pieces present is complete and ready for human review even if differences remain.
 
 In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined. For set scale it also returns `drawHeight`. Choose one pixels-per-unit value for the scene. Draw the atlas rectangle at height `drawHeight * pixelsPerUnit` and width `height * frame.w / frame.h`, with its bottom centre on the ground. The PNG keeps its registered resolution.
 

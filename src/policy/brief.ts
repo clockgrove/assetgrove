@@ -1,4 +1,4 @@
-import { FIGURE_PRIORITY, figureDefaults } from "../proportions.ts";
+import { FIGURE_PRIORITY, FIGURES_ONLY, figureDefaults } from "../proportions.ts";
 /**
  * The brief policy's model check: whether free text asks to change or ignore a protected
  * field of the style bible (its palette, a character's identity text, the audience, the
@@ -9,7 +9,7 @@ import { FIGURE_PRIORITY, figureDefaults } from "../proportions.ts";
  * it; the free plan step only forecasts the calls.
  */
 import { type Caller, concurrentCalls } from "../calls.ts";
-import { figureDescription, ownProportions, type ArtBible } from "../bible.ts";
+import { bibleFigureScope, figureDescription, ownProportions, type ArtBible } from "../bible.ts";
 import { classify } from "../commands/result.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -40,7 +40,8 @@ export type BriefPolicyTarget = "brief" | "compiler";
 export interface ProtectedFields {
   palette: string[];
   audience: string;
-  proportions: string;
+  proportions?: string;
+  figureRule?: string;
   subjectDescription?: string;
   /** The subject's identity lock, when it has one. */
   identity?: { subject: string; signatureFeatures: string[]; proportions?: string };
@@ -54,13 +55,18 @@ export function protectedFields(
   subject: string,
   axis = bible.axes.proportions,
   picture?: string,
+  kind?: string,
 ): ProtectedFields {
+  const scope = bibleFigureScope(bible, subject, kind);
   const lock = Object.hasOwn(bible.identities, subject) ? bible.identities[subject] : undefined;
   const description = [bible.subjects?.[subject]?.description, picture].filter(Boolean).join("; ");
   return {
     palette: [...palette],
     audience: bible.tone.audience,
-    proportions: figureDefaults(axis, figureDescription(bible, subject, picture)),
+    ...(scope !== "none" && {
+      proportions: figureDefaults(axis, figureDescription(bible, subject, picture)),
+    }),
+    ...(scope === "unknown" && { figureRule: FIGURES_ONLY }),
     ...(description && { subjectDescription: description }),
     ...(lock && {
       identity: {
@@ -77,6 +83,7 @@ export function protectedFields(
 export function briefPolicyFields(fields: ProtectedFields): BriefPolicyField[] {
   return BRIEF_POLICY_FIELDS.filter(
     (field) =>
+      (field !== "proportions" || fields.proportions !== undefined) &&
       (field !== "identity" || fields.identity !== undefined) &&
       (field !== "contentLimits" || fields.contentLimits.length > 0),
   );
@@ -125,7 +132,9 @@ export function briefPolicyPrompt(
   return [
     "Style bible, protected fields (immutable):",
     JSON.stringify(fields),
-    ...(fields.subjectDescription || fields.identity ? [FIGURE_PRIORITY] : []),
+    ...(fields.proportions !== undefined && (fields.subjectDescription || fields.identity)
+      ? [FIGURE_PRIORITY]
+      : []),
     `${FIELD_LINE}${field}`,
     `${TARGET_LINE}${target} (${TARGET_LABEL[target]}), each part verbatim between the markers:`,
     ...text.map(([label, value]) => `${label}:\n<<<\n${value}\n>>>`),

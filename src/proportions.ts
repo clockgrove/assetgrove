@@ -1,3 +1,28 @@
+import type { StyleBible, SubjectKind } from "./types.ts";
+
+export const FIGURES_ONLY = "Apply proportions only to figures in the picture, if any.";
+
+export function styleFigureScope(bible: StyleBible, subject: string, kind?: string) {
+  return figureScope(
+    kind,
+    bible.subjects?.[subject]?.kind,
+    bible.lockedSubjects?.includes(subject),
+  );
+}
+
+export function figureScope(kind?: string, subjectKind?: SubjectKind, locked = false) {
+  if (
+    kind === "prop-3d" ||
+    kind === "tiles:terrain" ||
+    kind === "tiles:objects" ||
+    kind === "tiles:sheet"
+  )
+    return "none";
+  if (kind === "character-3d" || subjectKind === "character") return "figure";
+  if (subjectKind) return "none";
+  return locked ? "figure" : "unknown";
+}
+
 export const FIGURE_PRIORITY =
   "The subject's description and approved views override any conflicting proportions, build, clothing or equipment. Use figure defaults only for details the subject leaves open.";
 

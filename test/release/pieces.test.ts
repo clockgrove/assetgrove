@@ -44,6 +44,7 @@ async function setup(
   answers?: unknown[],
   repairSize = 128,
   initial = sheet([16, 32, 32, 24]),
+  counts = [0, 1],
 ) {
   await useSigning(
     split
@@ -87,7 +88,7 @@ async function setup(
     script,
     `export default {paid:true,
  image:({references},i)=>{
- if(references.length!==Math.min(i,1)) throw Error("unexpected reference count");
+ if(references.length!==${JSON.stringify(counts)}[i]) throw Error("unexpected reference count");
  return {images:[{mediaType:"image/png",bytes:Buffer.from(${split}?"${sheet([16, 32])}":i?"${sheet(repair ? [24, 24] : [24], repairSize)}":"${initial}","base64")}]};},
  vision:(_,i)=>({text:JSON.stringify(${JSON.stringify(answers)}?.[i]) ?? (${split}?(i?'[3,4]':'[1,2]'):i?'[3,4,null,null]':'[1,2,2,"stone"]')})
  }`,
@@ -196,7 +197,7 @@ test("recognition repairs only gaps and one batch picks registered stills into a
 
 test("a piece touching the top needs repair while one a pixel away is kept", async () => {
   const initial = sheet([51, 50, 32, 24]);
-  const { args } = await setup(true, false, [[1, 2, 3, 4]], 128, initial);
+  const { args } = await setup(true, false, [[1, 2, 3, 4]], 128, initial, [0, 2]);
   const result = await cli(args);
   const { reports } = JSON.parse(result.stdout);
   assert.deepEqual(reports[0].missing, ["bean--young"]);
@@ -261,12 +262,19 @@ test("tier capacity uses guaranteed profile dimensions at the default 3:2 ratio"
 });
 
 test("repair drift replaces an already recovered name on the next sheet", async () => {
-  const { args } = await setup(true, true, [
-    [null, null],
-    [null, null],
-    [1, 3],
-    [2, 4],
-  ]);
+  const { args } = await setup(
+    true,
+    true,
+    [
+      [null, null],
+      [null, null],
+      [1, 3],
+      [2, 4],
+    ],
+    128,
+    undefined,
+    [0, 1, 1, 2],
+  );
   const result = await cli(args);
   assert.equal(result.code, 0, result.stdout);
   const batch = JSON.parse(await readFile(JSON.parse(result.stdout).batch, "utf8"));
@@ -297,6 +305,8 @@ test("registration keeps equal pixel widths across different repair dimensions",
       [2, null, null, null],
     ],
     160,
+    undefined,
+    [0, 2],
   );
   const result = await cli(args);
   assert.equal(result.code, 0, result.stdout);
@@ -457,7 +467,7 @@ test("restylePicked keeps the inventory and registration through repair until ba
     const { prompt, images } = JSON.parse(
       await readFile(join(world.dir, "sent" + i + ".json"), "utf8"),
     );
-    assert.equal(images.length, 2 + i);
+    assert.equal(images.length, 2 + 2 * i);
     assert.ok(prompt.includes("cut paper"));
     assert.deepEqual(
       decodePng(Buffer.from(images[1], "base64")),
@@ -484,7 +494,7 @@ test("restylePicked keeps the inventory and registration through repair until ba
     const refs = draw.parameters["references"] as { role: string }[];
     assert.deepEqual(
       refs.map((r) => r.role),
-      ["piece identity only", "palette only", ...(i === 1 ? ["piece sheet"] : [])],
+      ["piece identity only", "palette only", ...(i === 1 ? ["piece states", "piece sheet"] : [])],
     );
 
     assert.deepEqual(run.candidates[0]!.fields?.["anchor"], { x: 16, y: 31 });

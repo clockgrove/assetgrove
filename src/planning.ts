@@ -1,4 +1,4 @@
-import { FIGURE_PRIORITY, figureDefaults } from "./proportions.ts";
+import { FIGURE_PRIORITY } from "./proportions.ts";
 import { EmptyImageError } from "./gateway/empty-image.ts";
 import { protectInputs } from "./file-identity.ts";
 import { sourceRecord } from "./image/region.ts";
@@ -661,7 +661,15 @@ async function prepare(
   const named = picture !== undefined || concept || !(lock || loaded.pictured);
   const description = named ? doc.data.subjects?.[subject]?.description : undefined;
   const traits = figureDescription(doc.data, subject, picture);
-  const proportions = figureDefaults(axes.proportions, traits);
+  const protectedValues = protectedFields(
+    doc.data,
+    effectivePalette,
+    subject,
+    axes.proportions,
+    picture,
+    spec.kind,
+  );
+  const { proportions, figureRule } = protectedValues;
   const part = (label: PromptPartLabel) => (text: string) => ({ label, text });
   enforcePromptPolicy(
     [
@@ -683,7 +691,10 @@ async function prepare(
     ...((concept || description) && { subject: { name: subject, description } }),
     dosAndDonts: doDontSection(doc.prose),
     axes: { ...axes, proportions },
-    ...(traits && { figureRule: FIGURE_PRIORITY }),
+    ...(proportions !== undefined &&
+      (figureRule || traits) && {
+        figureRule: [figureRule, traits && FIGURE_PRIORITY].filter(Boolean).join(" "),
+      }),
     tone: doc.data.tone,
     colorRule,
     palette: effectivePalette,
@@ -872,13 +883,7 @@ async function prepare(
     qaPrompt,
     routes: { generation: generationRoute, compiler: compilerRoute, qa: verdictRoute },
     allRoutes: routes,
-    protectedFields: protectedFields(
-      doc.data,
-      effectivePalette,
-      subject,
-      axes.proportions,
-      picture,
-    ),
+    protectedFields: protectedValues,
     briefText,
     operations,
     operationRoutes,
