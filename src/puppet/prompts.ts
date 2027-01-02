@@ -24,19 +24,19 @@ ${edges}
 Use null for other parts and tops hidden behind clothes or hair. Include visible edges in the limb painting description.
 Say in each description which piece it joins and whether it tucks behind that piece or lies over it. One that tucks behind has a firm, complete root and never a soft or faded one. One that lies over has no outline across its top and thins softly there wherever the approved figure shows no edge.
 Describe only paint belonging to this piece. Never ask for a detail that this same piece conceals. Put details at a boundary in details, marked hidden if covered by this piece.
-If the body ends at a coat hem, assign clothing under it to the legs alone.
+If the body ends at the hem of a coat, jumper or other top worn over the trousers, it stops at that hem. The waistband, hips and seat below it belong to the legs alone, never to the body as well.
 End the body before the sleeves, shoulders or haunches that belong to moving limbs.
 Keep a grip and its object together if they always move together.
 Give a load that sways independently its own part.
 Use unique ASCII letters, digits, underscores or hyphens for IDs.
 Group alternatives under one part.`;
 
-export const planParts = `Cut a limb at each visible bend in the requested movements.
+export const planParts = `Cut a limb at each bend whose outline shows on both sides in the approved figure.
 Include a person's thigh, lower leg and foot even under clothes.
-Keep a joint buried in the animal's own mass within one piece.
+An animal's knee or elbow that lies inside the fur or bulk of its haunch, shoulder or belly is no such bend, even though the leg bends there. Paint that leg as one piece from hip or shoulder to hock or wrist, and the paw or foot as the next.
 Leave hanging clothes and hair on the body unless a covered waist lets a long skirt swing independently.
 List the pair once as near. Code adds far_ pictures for different surfaces. List far_ separately only for independent states.
-Include open and closed alternatives for a mouth.
+Give every figure with a mouth a head part with two whole pictures of that head, the mouth closed in one and open as in speech in the other, alike in all else. Never cut a mouth or a patch of face as its own part.
 ${boundaries}`;
 export const supplied = `Keep exactly the supplied part and picture IDs and their grouping.
 ${boundaries}`;
