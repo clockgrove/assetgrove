@@ -491,7 +491,9 @@ const motion = z.strictObject({
       travels: z.boolean().describe("Ground contact slides back relative to root during travel"),
       moments: z.array(
         z.strictObject({
-          angles: named(z.number()).describe("Local clockwise degrees by part"),
+          angles: named(z.number()).describe(
+            "Local clockwise degrees by part. A part left out keeps its rest angle.",
+          ),
           contact: nullable(z.strictObject({ part: id, pin: pair })).describe(
             "Grounded part and fractional pin until next moment, null in flight",
           ),
@@ -737,7 +739,15 @@ export async function makePuppet(
         return { ...info, parts };
       });
   const readingSchema = reply.transform((info) => {
-    const cycles = Object.fromEntries(Object.keys(requested).map((k) => [k, info.cycles[k]!]));
+    const rest = Object.fromEntries(info.parts.map((p) => [p.name, p.rest]));
+    const cycles = Object.fromEntries(
+      Object.keys(requested).map((k) => {
+        const cycle = info.cycles[k];
+        if (!cycle) throw new InputError("Missing cycle " + k);
+        const moments = cycle.moments.map((m) => ({ ...m, angles: { ...rest, ...m.angles } }));
+        return [k, { ...cycle, moments }];
+      }),
+    );
     const next: Rig = {
       images,
       ...(fixed?.liveSoft && { liveSoft: fixed.liveSoft }),
