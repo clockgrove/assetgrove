@@ -11,12 +11,17 @@ function direction(part: Part, child: Part, parts: Parts<Raster>) {
 // Project opaque pixel edges, excluding transparent margins and empty
 // corners that become the lowest point of a rotated rectangular frame.
 export function paintBounds(rig: Rig, parts: Parts<Raster>) {
+  const layers = [];
   let left = Infinity,
     right = -Infinity,
     top = Infinity,
     bottom = -Infinity;
   for (const layer of pose(rig, parts, null, 0)) {
     const image = parts[layer.picture]!;
+    let l = Infinity,
+      r = -Infinity,
+      t = Infinity,
+      b = -Infinity;
     const angle = (layer.angle * Math.PI) / 180;
     const c = Math.cos(angle) * layer.size,
       s = Math.sin(angle) * layer.size;
@@ -28,13 +33,19 @@ export function paintBounds(rig: Rig, parts: Parts<Raster>) {
           v = layer.top + y + 0.5;
         const px = layer.x + c * u - s * v,
           py = rig.height + layer.y + s * u + c * v;
-        left = Math.min(left, px - radius);
-        right = Math.max(right, px + radius);
-        top = Math.min(top, py - radius);
-        bottom = Math.max(bottom, py + radius);
+        l = Math.min(l, px - radius);
+        r = Math.max(r, px + radius);
+        t = Math.min(t, py - radius);
+        b = Math.max(b, py + radius);
       }
+    if (b <= t) continue;
+    layers.push({ layer, left: l, right: r, top: t, bottom: b });
+    left = Math.min(left, l);
+    right = Math.max(right, r);
+    top = Math.min(top, t);
+    bottom = Math.max(bottom, b);
   }
-  return { left, right, top, bottom };
+  return { left, right, top, bottom, layers };
 }
 
 export interface AuthoredPose {
