@@ -42,6 +42,7 @@ The paid ones take the same second argument as above: key, cap, signal and clock
 | Several characters talking | `speakConversation`, up to 32 turns. Each clip has its speaker, words and times, for captions. |
 | To be sure a name or number was said right | `checkSpeech` on the WAV, English and with a Vercel key. Play the line only on `pass`; else make it again once or show the text. |
 | A picture | `make` with `kind: "image"`, a `size`, and `references` by role: `piece` for who or what it is, `style` for the look, `layout` for positions. |
+| A picture sooner, while a player waits | On an OpenAI route through Vercel, `quality: "medium"` and `complexity: "low"`, with `outputFormat: "webp"` for a smaller file. Compare a few with the defaults first: fine detail can suffer. |
 | To check what a picture shows | `readPicture`, with another model than the one that painted it. |
 | An effect, ambience or music | `make` with `kind` `"sound-effect"`, `"ambience"` or `"music"`. |
 | Lines, effects and beds as one clip | `mixScene`, which runs locally for free. |
