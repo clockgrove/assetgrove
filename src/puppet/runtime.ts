@@ -9,8 +9,9 @@ export interface Part {
   size?: number;
   offsets?: Parts<Pin>;
   far: boolean;
-  /** Its top is faded into the parent: a furry haunch, which has no edge of its own. */
+  /** Blend the top into its parent except along the selected painted edges. */
   soft?: boolean;
+  keepEdges?: ("left" | "top" | "right" | "bottom")[];
   /** While the run corrects it: how much to stretch its painted picture across. */
   wide?: number;
   /** It bends where it meets its parent: a knee or an elbow. Both pieces end round there. */
@@ -102,6 +103,9 @@ function player() {
         !validPin(attach) ||
         !Number.isFinite(rest) ||
         (part.size !== undefined && (!Number.isFinite(part.size) || part.size <= 0)) ||
+        (part.keepEdges !== undefined &&
+          (!Array.isArray(part.keepEdges) ||
+            part.keepEdges.some((edge) => !["left", "top", "right", "bottom"].includes(edge)))) ||
         typeof far !== "boolean" ||
         !Array.isArray(pictures) ||
         !pictures.length ||
@@ -565,6 +569,7 @@ function player() {
   function joint(rig: Rig, parts: Parts<Size>, placed: Layers, limb: Layers[number]) {
     const part = rig.parts.find((p) => p.name === limb.name);
     if (!part?.soft || part.parent === null || !rig.liveSoft?.includes(limb.picture)) return;
+    const edges = part.keepEdges;
     const parent = placed.find((p) => p.name === part.parent);
     if (!parent) return;
     const { depth, middle } = inside(parts[limb.picture]!);
@@ -582,6 +587,23 @@ function player() {
     // Leave room for the rotated texel and bilinear filtering at the silhouette.
     const inset = Math.SQRT2 * (ratio + 1);
     const span = Math.max(1, middle * ratio - inset);
+    // The outward normal of the paint stays in picture coordinates through the swing.
+    // Blend between adjacent sides on rounded corners.
+    function keep(x: number, y: number) {
+      if (!edges?.length) return 0;
+      let dx = depth(x - 2, y) - depth(x + 2, y);
+      let dy = depth(x, y - 2) - depth(x, y + 2);
+      // Thin tips can have no depth gradient. Use their direction from the pin.
+      if (!dx && !dy) {
+        dx = x + 0.5 + limb.left;
+        dy = y + 0.5 + limb.top;
+      }
+      const horizontal = edges.includes(dx < 0 ? "left" : "right");
+      const vertical = edges.includes(dy < 0 ? "top" : "bottom");
+      if (horizontal === vertical) return Number(horizontal);
+      const weight = smooth(Math.abs(dx) / (Math.abs(dx) + Math.abs(dy) || 1));
+      return horizontal ? weight : 1 - weight;
+    }
     function alpha(x: number, y: number, paint: number) {
       const u = x + 0.5 + limb.left,
         v = y + 0.5 + limb.top;
@@ -590,7 +612,10 @@ function player() {
       if (over <= inset) return paint;
       const down = smooth(Math.hypot(u, v) / middle - 2);
       const hidden =
-        smooth((over - inset) / span) * (1 - smooth(depth(x, y) / middle)) * (1 - down);
+        smooth((over - inset) / span) *
+        (1 - smooth(depth(x, y) / middle)) *
+        (1 - down) *
+        (1 - keep(x, y));
       return Math.round(paint * (1 - hidden));
     }
     return { alpha, radius };

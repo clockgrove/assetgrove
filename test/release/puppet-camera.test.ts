@@ -257,6 +257,7 @@ for (const scenario of [
             parts: names.map((name, i) => ({
               name,
               side: i && (far || flip) ? "far" : (both || flip) && !i ? "near" : "single",
+              keepEdges: null,
               comparison:
                 (both || flip) && !i
                   ? { appearance: "different", outer: "back", inner: "palm" }

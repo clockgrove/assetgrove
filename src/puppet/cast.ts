@@ -17,13 +17,20 @@ const pair = z
   .transform(([x, y]): [number, number] => [x!, y!]);
 /** How much a painted picture may be stretched across. More than this is another limb. */
 export const stretch = z.number().min(0.25).max(4);
+export const keepEdges = z
+  .array(z.enum(["left", "top", "right", "bottom"]))
+  .max(4)
+  .describe(
+    "Sides of the hanging limb top with a visible outline, rim or shading against the parent. Empty for a seamless join.",
+  );
 export const soft = z
   .boolean()
   .describe(
-    "Fade the top wherever the same surface continues across the joint, such as bare skin at an elbow, fur at a haunch or trousers continuing from waist to thigh. Set false where a cuff, sleeve, pad or hem ends or a leg emerges from under a coat, skirt or loose shirt.",
+    "Blend a continuous surface such as fur or trousers except along keepEdges. Set false where a cuff, sleeve, pad or hem ends or a leg emerges from under a coat, skirt or loose shirt.",
   );
 const adjustment = z.object({
   soft: soft.optional(),
+  keepEdges: keepEdges.optional(),
   pin: pair.optional().describe("Joint fractions on the part"),
   attach: pair.optional().describe("Joint fractions on its parent"),
   size: z.number().positive().optional().describe("Scale only this picture"),
@@ -127,9 +134,22 @@ export function partPictures(lists: Map<string, string[]>, part: { name: string;
   return pictures;
 }
 
+type PlannedTop = { name: string; keepEdges: z.output<typeof keepEdges> | null };
+
+export function classifyTops(parts: Part[], plan: PlannedTop[]) {
+  for (const part of parts) {
+    if (!part.parent || isFar(part)) continue;
+    const edges = plan.find((p) => p.name === part.name)?.keepEdges;
+    if (edges) {
+      part.soft = true;
+      part.keepEdges = edges;
+    } else delete part.keepEdges;
+  }
+}
+
 export function adapt(
   source: Rig,
-  value: z.output<typeof delta>,
+  value: z.output<typeof delta> & { parts?: PlannedTop[] },
   pictures: Picture[],
   pairs = new Pairing([], source),
 ) {
@@ -192,6 +212,7 @@ export function adapt(
     { ...rig, cycles: {} },
     Object.fromEntries(ids.map((id) => [id, { width: 1, height: 1 }])),
   );
+  if (value.parts) classifyTops(rig.parts, value.parts);
   orderSoftLimbs(rig);
   return {
     rig,
