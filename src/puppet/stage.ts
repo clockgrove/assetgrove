@@ -53,6 +53,7 @@ import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
 import { review, silhouette } from "./review.ts";
 import { attachmentWarnings } from "./attachments.ts";
+import { rootWarnings } from "./roots.ts";
 import { fitStanding, jointChanges, type JointChanges, prepareFit, type Match } from "./fit.ts";
 import { paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
@@ -1017,7 +1018,7 @@ export async function makePuppet(
   }
   const { rig, images, matches, remaining, faults } = best;
   const unresolved = [...faults].map(([id, lines]) => id + ": " + [...lines].join("; "));
-  warnings.push(...best.warnings, ...unresolved);
+  warnings.push(...best.warnings, ...unresolved, ...rootWarnings(rig, images));
   for (const [key, raster] of Object.entries(images)) {
     if (raster === parts[key]) continue;
     parts[key] = raster;
