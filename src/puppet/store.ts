@@ -19,6 +19,7 @@ import {
   type DigitalSourceType,
 } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
+import { attachmentPrefix, attachmentWarnings } from "./attachments.ts";
 import type { Match } from "./fit.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
@@ -44,6 +45,16 @@ type State = Omit<Puppet, "rig"> & { images: string[]; digest: string };
 export const PUPPET_FILE = "puppet.json";
 export const isPuppetRun = (dir: string) => existsSync(join(dir, PUPPET_FILE));
 
+function checkPictures(rig: Rig, parts: Parts<Raster>) {
+  try {
+    validate(rig, parts);
+  } catch (error) {
+    throw new InputError("Invalid puppet rig: " + (error as Error).message);
+  }
+  if (Object.keys(parts).some((id) => !Object.hasOwn(rig.images, id)))
+    throw new InputError("Expected the staged picture IDs in the rig");
+}
+
 function inspect(
   dir: string,
   rig: Rig,
@@ -55,13 +66,6 @@ function inspect(
     matches = [],
   }: Pick<Puppet, "warnings" | "reviewNotes" | "matches">,
 ) {
-  try {
-    validate(rig, parts);
-  } catch (error) {
-    throw new InputError("Invalid puppet rig: " + (error as Error).message);
-  }
-  if (Object.keys(parts).some((id) => !Object.hasOwn(rig.images, id)))
-    throw new InputError("Expected the staged picture IDs in the rig");
   const labels = [...reviewNotes];
   if (matches.length) {
     const rounds = matches.map((m) =>
@@ -97,7 +101,13 @@ export async function stagePuppet(
   { rig, ...state }: Puppet,
   parts: Parts<Raster>,
   side: Raster,
+  edited = false,
 ) {
+  checkPictures(rig, parts);
+  if (edited) {
+    state.warnings = state.warnings.filter((line) => !line.startsWith(attachmentPrefix));
+    state.warnings.push(...attachmentWarnings(rig, parts));
+  }
   const { picture, page, digest, result } = inspect(dir, rig, parts, side, state);
   const images = Object.keys(parts);
   const folder = join(dir, "parts");
@@ -145,7 +155,7 @@ export async function editPuppet(dir: string, change: Rig | ((rig: Rig) => void)
       typeof change === "function" ? undefined : change,
     );
     if (typeof change === "function") change(rig);
-    return await stagePuppet(dir, { ...state, matches: [], rig }, parts, side);
+    return await stagePuppet(dir, { ...state, matches: [], rig }, parts, side, true);
   } finally {
     lock.release();
   }
@@ -153,6 +163,7 @@ export async function editPuppet(dir: string, change: Rig | ((rig: Rig) => void)
 
 async function checked(run: string) {
   const { state, rig, side, parts, bytes } = await load(run);
+  checkPictures(rig, parts);
   const { result, digest, picture, page } = inspect(run, rig, parts, side, state);
   const [preview, html] = await Promise.all([
     readFile(result.review).catch(() => undefined),

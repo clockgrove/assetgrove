@@ -51,8 +51,9 @@ import { isFar, Pairing } from "./pairs.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
-import { review } from "./review.ts";
-import { fitStanding, type Match } from "./fit.ts";
+import { review, silhouette } from "./review.ts";
+import { attachmentWarnings } from "./attachments.ts";
+import { fitStanding, prepareFit, type Match } from "./fit.ts";
 import { paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
@@ -274,6 +275,7 @@ function bodyHeights(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, n
 }
 
 export class InvalidReading extends InputError {}
+export class AttachmentMiss extends InvalidReading {}
 // Native structured output needs closed objects. Keep arbitrary names in
 // arrays on the wire, then restore the maps used by the project and player.
 function named<T>(value: z.ZodType<T>) {
@@ -674,6 +676,7 @@ export async function makePuppet(
     pairs.replacePictures(paintedRig.parts);
     for (const id of ids) paintedRig.images[id] = id + ".png";
   }
+  const figure = !input.rig && missing.length ? silhouette(raster) : undefined;
   async function assemble(
     parts: Parts<Raster>,
     requests: Assessment[],
@@ -682,21 +685,31 @@ export async function makePuppet(
   ) {
     const warnings: string[] = [];
     const matches: Match[] = [];
+    let assembled = parts;
     function candidate(rig: Rig, notes: string[]) {
       pairs.save(rig);
       const faults = paintFaults(requests);
       const remaining = [...notes, ...reviewNotes];
       const last = matches.at(-1);
       const score = last && "after" in last ? last.after : 0;
-      const images = finished(rig, parts, missing);
+      const images = input.rig ? finished(rig, parts, missing) : assembled;
+      if (input.rig) warnings.push(...attachmentWarnings(rig, images));
       for (const part of rig.parts) delete part.wide;
       return { rig, images, warnings, matches, remaining, faults, score };
     }
 
     const fitState = { fitted: new Set<string>() };
-    function measure(rig: Rig) {
+    function checkedPictures(rig: Rig) {
+      if (input.rig) return { images: parts, figure };
+      const prepared = prepareFit(rig, parts, missing, figure);
+      const faults = attachmentWarnings(rig, prepared.images);
+      if (faults.length) throw new AttachmentMiss(faults.join("\n"));
+      return prepared;
+    }
+    function measure(rig: Rig, prepared: ReturnType<typeof prepareFit>) {
       if (input.rig || !missing.length) return false;
-      const match = fitStanding(rig, parts, missing, raster, fitState);
+      const match = fitStanding(rig, parts, missing, raster, fitState, prepared);
+      assembled = prepared.images;
       matches.push(match);
       const close =
         !retryPaint &&
@@ -714,7 +727,7 @@ export async function makePuppet(
       // A cast may have lost a planted part. Even an exact standing
       // silhouette cannot settle that movement correction.
       try {
-        validate(rig, finished(rig, parts, missing));
+        validate(rig, assembled);
         return true;
       } catch {
         return false;
@@ -728,15 +741,21 @@ export async function makePuppet(
     const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
     if (inherited) {
       let rig = structuredClone(inherited.rig);
-      let faults: string[] = [];
+      // The inherited joints first meet the new paint here. A bad starting
+      // pose needs the first fit even when its silhouette looks right.
+      const initial = prepareFit(rig, parts, missing, figure);
+      assembled = initial.images;
+      let faults = attachmentWarnings(rig, assembled);
       const dimensions = ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]);
-      const close = measure(rig);
+      let retry = "";
+      let valid = !faults.length;
+      const close = valid && measure(rig, initial);
       for (let look = 0; !close && look < 2; look++) {
         const assembly = partReference(
           {
             role: "assembly",
             path: "review.png",
-            bytes: review(rig, finished(rig, parts, missing), raster, []),
+            bytes: review(rig, assembled, raster, []),
           },
           {},
         );
@@ -745,15 +764,24 @@ export async function makePuppet(
             ...correctionScope(rig, fitState.fitted),
             rig,
             dimensions,
-            faults: [...faults, ...reviewNotes],
+            faults: retry ? [...faults, ...reviewNotes, retry] : [...faults, ...reviewNotes],
           }) + gait,
           [reference, pictures, assembly],
-          fit.transform((value) => correct(rig, parts, value)),
+          fit.transform((value) => {
+            const result = correct(rig, parts, value);
+            return { ...result, prepared: checkedPictures(result.rig) };
+          }),
           "correction",
-          { rejected: look > 0 },
+          { rejected: look > 0 && valid, attachmentMiss: !look },
         ).catch((error: unknown) => {
+          if (!look && error instanceof AttachmentMiss) {
+            retry = "Rejected first fit: " + error.message;
+            warnings.push(retry);
+            return;
+          }
           if (
             !look ||
+            !valid ||
             !(
               error instanceof InvalidReading ||
               (error instanceof ProviderError && error.providerCode === "length")
@@ -762,10 +790,11 @@ export async function makePuppet(
             throw error;
           warnings.push("Rejected second fit: " + error.message);
         });
-        if (!result) break;
+        if (!result) continue;
+        valid = true;
         requests.push(...resolve(result.assessments, result.rig));
         rig = result.rig;
-        measure(rig);
+        measure(rig, result.prepared);
         if (result.reason) warnings.push(result.reason);
         faults = result.faults;
         if (!faults.length) break;
@@ -807,6 +836,11 @@ export async function makePuppet(
           pairs.replacePictures(parts);
           return { ...info, parts };
         });
+    function placement(next: Rig) {
+      checkRig(next, parts);
+      if (!fixed) orderSoftLimbs(next);
+      return { next, prepared: checkedPictures(next) };
+    }
     const readingSchema = reply.transform((info) => {
       const rest = Object.fromEntries(info.parts.map((p) => [p.name, p.rest]));
       const cycles = Object.fromEntries(
@@ -824,8 +858,13 @@ export async function makePuppet(
         parts: info.parts,
         cycles: { ...input.rig?.cycles, ...cycles },
       };
-      checkRig(next, parts);
-      return { next, assessments: [], notes: info.warnings, report: info.warnings, clean: false };
+      return {
+        ...placement(next),
+        assessments: [],
+        notes: info.warnings,
+        report: info.warnings,
+        clean: false,
+      };
     });
     let rig: Rig | undefined;
     let reviewed = false;
@@ -836,13 +875,12 @@ export async function makePuppet(
       const schema = current
         ? correction.transform(({ faults, change, assessments }) => {
             const next = corrected(current, change, Object.keys(requested), !!fixed);
-            checkRig(next, parts);
             const report =
               faults.length || Object.keys(change).length
                 ? [`Correction ${round}: ${faults.join(", ")} ${JSON.stringify(change)}`]
                 : [];
             return {
-              next,
+              ...placement(next),
               assessments: assessments ?? [],
               notes: faults,
               report,
@@ -850,14 +888,14 @@ export async function makePuppet(
             };
           })
         : readingSchema;
-      const assembled = current && finished(current, parts, missing);
+      if (current && fixed) assembled = finished(current, parts, missing);
       const reading = await vision(
         (current
           ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
               ...correctionScope(current, fitState.fitted),
               ...context,
               round,
-              rootHeights: bodyHeights(current, assembled!, Object.keys(requested)),
+              rootHeights: bodyHeights(current, assembled, Object.keys(requested)),
               rig: current,
               concerns: [...concerns, ...reviewNotes],
               retry,
@@ -874,7 +912,7 @@ export async function makePuppet(
                 {
                   role: "assembly",
                   path: "review.png",
-                  bytes: review(current, assembled!, raster, []),
+                  bytes: review(current, assembled, raster, []),
                 },
                 {},
               ),
@@ -904,8 +942,7 @@ export async function makePuppet(
       warnings.push(...reading.report);
       concerns = reading.notes;
       rig = reading.next;
-      if (!fixed) orderSoftLimbs(rig);
-      const close = measure(rig);
+      const close = measure(rig, reading.prepared);
       if (reading.clean || (close && !concerns.length)) break;
     }
     if (retryPaint && !reviewed) throw new InputError("No valid review of replacement");

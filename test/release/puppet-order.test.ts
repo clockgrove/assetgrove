@@ -17,7 +17,7 @@ function part(name: string, parent: string | null, soft = false, far = false): P
     far,
     pictures: [name],
     pin: [0.5, 0],
-    attach: [0.5, 1],
+    attach: [0.1, 0.2],
     rest: 0,
     bends: false,
   };
