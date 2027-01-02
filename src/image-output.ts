@@ -32,6 +32,7 @@ export interface RequestedOutput {
   aspectRatio?: string;
   imageSize?: string;
   quality?: string;
+  complexity?: string;
   background?: string;
   outputFormat?: string;
   /** The thinking level the call asks of its model, checked as its size is. */
@@ -164,6 +165,8 @@ export function requestedOutput(
         options?.[key] ?? (key === "outputFormat" ? options?.["output_format"] : undefined);
       if (typeof value === "string" && asked[key] === undefined) asked[key] = value;
     }
+  const complexity = route.providerOptions?.["openai"]?.["complexity"];
+  if (typeof complexity === "string") asked.complexity = complexity;
   return asked;
 }
 

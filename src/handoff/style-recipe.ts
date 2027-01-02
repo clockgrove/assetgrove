@@ -27,6 +27,7 @@ const settings = z.object({
   aspectRatio: token.optional(),
   imageSize: token.optional(),
   quality: token.optional(),
+  complexity: token.optional(),
   background: token.optional(),
   outputFormat: token.optional(),
   thinkingLevel: token.optional(),

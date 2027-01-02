@@ -28,6 +28,7 @@ import { directedModel, stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
 import type { ImageModel } from "./image-model.ts";
 import {
+  acceptsComplexity,
   DEFAULT_OPENAI_IMAGE,
   isOpenAIImage,
   OPENAI_IMAGE_OUTPUT,
@@ -1839,6 +1840,16 @@ export function resolveRoute(
       ownImageOption(route.model, route.providerOptions, "imageSize") !== undefined)
   )
     delete route.size;
+  const complexity = route.providerOptions?.["openai"]?.["complexity"];
+  if (
+    complexity !== undefined &&
+    isOpenAIImage(route.model) &&
+    !acceptsComplexity(route.model, complexity)
+  )
+    throw new RouteUnavailableError(
+      operation,
+      `route unavailable: providerOptions.openai.complexity requires low, medium or high on GPT Image 2.6 for ${what}`,
+    );
   withModelOutput(route, role);
   // A background named in settings takes precedence over the cut-out default.
   const background = override?.providerOptions?.["openai"]?.["background"];
