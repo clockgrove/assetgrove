@@ -1,3 +1,4 @@
+import { figureNotes } from "./proportions.ts";
 import { isLfsPointer } from "./library/lfs.ts";
 import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
@@ -327,7 +328,10 @@ function lookOf(spec: AssetSpec, bible: StyleBible): BibleLook | undefined {
 
 /** The bible's shared style notes, then the notes of the spec's look, if it has one. */
 export function styleNotes(spec: AssetSpec, bible: StyleBible): string[] {
-  return [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])];
+  return figureNotes(
+    [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])],
+    Boolean(spec.description || bible.subjects?.[subjectOf(spec)]?.description),
+  );
 }
 
 function styleLines(spec: AssetSpec, bible: StyleBible): string[] {

@@ -1,5 +1,13 @@
 # Identity checks
 
+## A character’s build
+
+A pick records the subject description in the signature features and the approved views as visual evidence of build. It makes no separate written claim about proportions. A free pick cannot infer anatomy from a silhouette, and a world default is no evidence about an individual. Readers still honour independently written proportions. They disregard a verbatim copy of the world axis as identity evidence. Editing the description clears an old verbatim copy of the world axis.
+
+Painting and brief policy treat the proportions axis as a fallback. For a described character, a list of traits supplies only shared rules and scale conventions, so a stray item of equipment cannot become a requirement. A single world rule remains a default.
+
+`bible check` asks the vision model to distinguish individual traits from shared conventions in context. It quotes only verified spans. This is a separate paid action so reading and editing a bible remain free.
+
 ## Identity lock scoring
 
 Every candidate of a character with an identity lock is scored against its identity record on the `identity` route. The scorer is a typed decision model asked a five-level Score question. The default model is `perplexity/pplx-decider-v1.2`, the more accurate and cheaper of the two measured. `openai/gpt-6-luna-decisions` is the alternate.

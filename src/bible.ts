@@ -29,7 +29,8 @@ export interface IdentityLock {
   /** Further approved references of the character (paths relative to the bible), if any. */
   references?: string[];
   signatureFeatures: string[];
-  proportions: string;
+  /** An explicit written claim. A pick records build in the description and the views. */
+  proportions?: string;
   palette: string[];
   /** What the subject is; unset: a character (`subjects.<subject>.kind` wins where both are set). */
   kind?: SubjectKind;
@@ -66,6 +67,14 @@ export function lockVersion(version: string, features: readonly string[]): strin
   const base = version.replace(/\+features-[0-9a-f]{8}$/, "");
   const hash = createHash("sha256").update(JSON.stringify(features)).digest("hex");
   return `${base}+features-${hash.slice(0, 8)}`;
+}
+
+/** Older picks copied the whole axis. Keep the stored words until a write, but never
+ * present that copy as independent evidence of this character's identity. */
+export function ownProportions(bible: ArtBible, lock: IdentityLock) {
+  return lock.proportions && lock.proportions !== bible.axes.proportions
+    ? { proportions: lock.proportions }
+    : {};
 }
 
 export interface ArtBible {
@@ -595,8 +604,9 @@ export function validateBible(input: unknown): ArtBible {
     const lock = object(value, `identity ${name}`);
     if (lock["approved"] !== true)
       throw new InputError(`identity ${name} needs an approved turnaround`);
-    for (const key of ["version", "turnaround", "proportions"])
-      text(lock[key], `identity.${name}.${key}`);
+    if (lock["proportions"] !== undefined)
+      text(lock["proportions"], `identity.${name}.proportions`);
+    for (const key of ["version", "turnaround"]) text(lock[key], `identity.${name}.${key}`);
     strings(lock["signatureFeatures"], `identity.${name}.signatureFeatures`);
     strings(lock["palette"], `identity.${name}.palette`);
     if (lock["references"] !== undefined)

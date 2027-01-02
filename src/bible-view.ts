@@ -6,7 +6,7 @@
  */
 import { resolve } from "node:path";
 import type { ArtBible, BibleDocument } from "./bible.ts";
-import { biblePalette } from "./bible.ts";
+import { biblePalette, ownProportions } from "./bible.ts";
 import { realIfExists } from "./real-path.ts";
 import type { BibleReference, StyleBible, StyleReference, StyleSubject } from "./types.ts";
 
@@ -123,7 +123,9 @@ function subjectsOf(bible: ArtBible): StyleBible["subjects"] {
   const subjects: Record<string, StyleSubject> = {};
   for (const [name, lock] of Object.entries(bible.identities))
     subjects[name] = {
-      description: [lock.proportions, ...lock.signatureFeatures].filter(Boolean).join("; "),
+      description: [ownProportions(bible, lock).proportions, ...lock.signatureFeatures]
+        .filter(Boolean)
+        .join("; "),
       ...(lock.kind !== undefined && { kind: lock.kind }),
       ...(lock.bounds !== undefined && { bounds: { ...lock.bounds } }),
     };

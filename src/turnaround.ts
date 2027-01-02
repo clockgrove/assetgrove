@@ -1,3 +1,4 @@
+import { figureNotes } from "./proportions.ts";
 /**
  * Turnaround: from photos of a subject, which may show it in a scene, one call per candidate on the
  * `turnaround` route asks for a single sheet of four views (front, three-quarter, side, back) of the
@@ -324,7 +325,7 @@ export function turnaroundPrompt(
       : []),
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
-    ...(bible.notes ?? [])
+    ...figureNotes(bible.notes ?? [], kind === "character" && Boolean(description))
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
     `${options.ground ? groundLine(options.ground) : "Use a transparent background."} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
@@ -1015,7 +1016,8 @@ async function commitTurnaroundPick(
     existing !== undefined && lockVersion(existing.version, []) === lockVersion(picked, []);
   const version = !repeat
     ? picked
-    : JSON.stringify(existing.signatureFeatures) === JSON.stringify(features)
+    : existing.proportions === undefined &&
+        JSON.stringify(existing.signatureFeatures) === JSON.stringify(features)
       ? existing.version
       : lockVersion(picked, features);
   const lock: IdentityLock = {
@@ -1024,7 +1026,6 @@ async function commitTurnaroundPick(
     turnaround: `${folder}/three-quarter.png`,
     references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
     signatureFeatures: features,
-    proportions: existing?.proportions ?? data.axes.proportions,
     palette: existing?.palette ?? biblePalette(data),
     ...(existing?.kind !== undefined && { kind: existing.kind }),
     ...(existing?.bounds !== undefined && { bounds: existing.bounds }),

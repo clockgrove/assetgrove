@@ -583,8 +583,10 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
         change.description,
         doc0.subjects?.[subject]?.description,
       );
+    const inherited = lock?.proportions === doc0.axes.proportions;
     const relocked =
-      lock !== undefined && JSON.stringify(features) !== JSON.stringify(lock.signatureFeatures);
+      lock !== undefined &&
+      (inherited || JSON.stringify(features) !== JSON.stringify(lock.signatureFeatures));
     return {
       field: "description",
       paths: [
@@ -592,6 +594,7 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
         ...(relocked
           ? [
               ["identities", subject, "signatureFeatures"],
+              ["identities", subject, "proportions"],
               ["identities", subject, "version"],
             ]
           : []),
@@ -599,6 +602,7 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
       apply: (doc: Document.Parsed) => {
         doc.setIn(["subjects", subject, "description"], change.description);
         if (!relocked) return;
+        if (inherited) doc.deleteIn(["identities", subject, "proportions"]);
         doc.setIn(["identities", subject, "signatureFeatures"], doc.createNode(features));
         // A changed fingerprint is a new lock version (docs/generation-knobs.md, identity lock scoring).
         doc.setIn(["identities", subject, "version"], lockVersion(lock.version, features ?? []));
