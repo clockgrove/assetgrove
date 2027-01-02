@@ -3,6 +3,7 @@ import { BudgetExceededError } from "./budget.ts";
 import { CandidateStepError } from "./candidate-error.ts";
 import { ProviderError } from "./errors.ts";
 import { PromptRefusedError } from "./policy/text.ts";
+import { lightingInks } from "./relight-inks.ts";
 import { redact } from "./redact.ts";
 import type { ImageInput } from "./gateway/provider.ts";
 import type { GeneratedCandidate, GeneratorContext } from "./generators/generator.ts";
@@ -16,6 +17,11 @@ export const RELIGHT_ROUNDS = 2;
 function lightingPrompt({ spec, bible, note }: GeneratorContext) {
   const look = styleText(spec, bible);
   const scene = withNote(subjectLine(spec, bible), note);
+  const inks = bible.inkNames?.map((name, i) => `${name} ${bible.palette[i]}`).join(", ");
+  const limit = inks
+    ? `
+Use only these inks for light and shadow: ${inks}. For shadow use a darker ink from this set, never a darker tint. For highlights use a lighter ink from this set.`
+    : "";
   return `Image 1 is a finished picture whose light is flat. Paint the same picture again and change only its light and shadow.
 <look>${look}</look>
 <scene>${scene}</scene>
@@ -27,7 +33,7 @@ Work the light out from the scene like a cinematographer, then paint it:
 - Shaped light: bars, frames, leaves and doorways break the light that comes through them.
 - Falloff: brightest near the source, darkest far from it, in corners, hollows and under things.
 - Edges: light against dark parts a figure from what is behind it, with no pale outline drawn round it.
-Draw light and shadow only with the shading, colours and marks the look allows. Where it rules out greys, blends or soft edges, every shadow is a hard shape.
+Draw light and shadow only with the shading, colours and marks the look allows. Where it rules out greys, blends or soft edges, every shadow is a hard shape.${limit}
 Keep everything in the picture, its place, size, pose, face and line work, the camera, the border, and the picture's own colours and way of shading. What the scene rules out stays out.`;
 }
 
@@ -65,6 +71,8 @@ export async function relight(
   const base = lightingPrompt(ctx);
   let prompt = base;
   const pictures = [{ picture: first, reasons: initial.reasons }];
+  const inks = ctx.bible.inkNames && lightingInks(bytes, ctx.bible.palette);
+  let closest: { round: number; distance: number } | undefined;
   let selected = 0;
   for (let round = 1; round <= RELIGHT_ROUNDS; round++) {
     try {
@@ -79,9 +87,22 @@ export async function relight(
       const failed = outputSettingsReason(mismatches);
       if (failed) picture.qa.reasons.push(failed);
       const { passed, reasons } = verdict(picture);
+      // Keep the comparison on the attempt. It must never reject the fallback at staging.
+      const comparison = inks?.compare(picture.output.bytes);
+      if (comparison) reasons.push(comparison.reason);
       pictures.push({ picture, reasons });
       if (reasons.some((reason) => reason.notMade)) break;
-      if (passed) {
+      if (comparison && !comparison.reason.passed) {
+        if (passed && (!closest || comparison.distance < closest.distance))
+          closest = { round, distance: comparison.distance };
+        if (
+          round === RELIGHT_ROUNDS &&
+          closest &&
+          inks &&
+          closest.distance < inks.originalDistance()
+        )
+          selected = closest.round;
+      } else if (passed) {
         selected = round;
         break;
       }
@@ -127,8 +148,11 @@ function recordLighting(
   });
   const failures = steps.slice(1).map((s, i) => `${i + 1}: ${faults(s.reasons).join(", ")}`);
   if (interruption) failures.push(`${steps.length}: ${interruption}`);
+  const warning = faults(steps[selected]!.reasons).length
+    ? ` Closest to the inks. ${failures.join(". ")}`
+    : "";
   const reason = selected
-    ? `Kept lighting attempt ${selected}.`
+    ? `Kept lighting attempt ${selected}.${warning}`
     : `Kept the original. Lighting failed. ${failures.join(". ")}`;
   const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   const page = `<!doctype html><meta charset="utf-8"><title>Lighting review</title>
