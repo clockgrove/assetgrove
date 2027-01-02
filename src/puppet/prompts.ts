@@ -17,7 +17,7 @@ End the body before the sleeves, shoulders or haunches that belong to moving lim
 Keep a grip and its object together if they always move together.
 Give a load that sways independently its own part.
 Use unique ASCII letters, digits, underscores or hyphens for IDs.
-Group alternatives under one part, the one the approved picture shows first.`;
+Group alternatives under one part.`;
 
 export const planParts = `Cut a limb at each visible bend in the requested movements.
 Include a person's thigh, lower leg and foot even under clothes.

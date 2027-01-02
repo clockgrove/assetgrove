@@ -256,7 +256,7 @@ for (const scenario of [
             parts: names.map((name, i) => ({
               name,
               side: i && far ? "far" : both || (flip && !i) ? "near" : "single",
-              pictures: [{ name, value: name, box }],
+              pictures: [{ name, value: name, shown: true, box }],
             })),
           });
         }
