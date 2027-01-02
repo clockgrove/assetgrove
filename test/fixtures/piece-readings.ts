@@ -9,7 +9,12 @@ import { sampleProfile } from "../../src/testing/samples.ts";
 import { useSigning } from "./signing.ts";
 import { syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
 
-export async function drawReadings(answers: unknown[], size = 6, repairCells = 6) {
+export async function drawReadings(
+  answers: unknown[],
+  size = 6,
+  repairCells = 6,
+  partialFirst = false,
+) {
   const sheetRoute = {
     provider: "scripted" as const,
     model: "test-grid",
@@ -32,7 +37,7 @@ export async function drawReadings(answers: unknown[], size = 6, repairCells = 6
     const image = createRaster(96, 64);
     for (let i = 0; i < count; i++)
       for (let y = 8; y < 24; y++)
-        for (let x = 8; x < 24; x++) {
+        for (let x = 8; x < (count === 2 && i === 1 ? 35 : 24); x++) {
           const column = (i % 3) * 32 + x;
           setPixel(image, column, Math.floor(i / 3) * 32 + y, [40 + column, 80, 120, 255]);
         }
@@ -66,13 +71,13 @@ export async function drawReadings(answers: unknown[], size = 6, repairCells = 6
     const result = await cli(args);
     assert.equal(result.code, code, result.stdout + result.stderr);
     const draws = await readFile(join(dir, "draws"), "utf8");
-    initial ??= draws;
-    assert.equal(draws, initial);
+    initial ??= partialFirst ? "x" : draws;
+    assert.equal(draws, partialFirst && code === 0 ? "xx" : initial);
     return JSON.parse(result.stdout);
   }
-  const result = await run();
+  const result = await run(partialFirst ? 5 : 0);
   assert.ok(result.spentUsd <= forecast);
-  assert.equal(result.complete, true);
+  assert.equal(result.complete, !partialFirst);
   const readings = (await readFile(join(dir, "readings"), "utf8"))
     .trim()
     .split(/\r?\n/)

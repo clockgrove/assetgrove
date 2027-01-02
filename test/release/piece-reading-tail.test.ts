@@ -4,10 +4,7 @@ import { drawReadings } from "../fixtures/piece-readings.ts";
 
 test("a repair cut off in empty padding keeps every corrected piece", async () => {
   const { reports } = await drawReadings(
-    [
-      [{ id: 1, differences: ["bud"] }, { id: 2, differences: ["leaf"] }, 3, 4, 5, 6],
-      "[2,1,null,null,null,nu",
-    ],
+    [[{ id: 1, differences: ["bud"] }, { id: 2, differences: ["leaf"] }, 3, 4, 5, 6], "[2,1,nu"],
     6,
     2,
   );

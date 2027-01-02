@@ -119,7 +119,7 @@ test("split and repaired states use the selected drawings and report the remaini
     visionForecastUsd(defaultRoutes.vision, {
       promptBytes: Buffer.byteLength(calls[3].prompt),
       images: 2,
-      maxOutputTokens: 4096 + 2 * 80,
+      maxOutputTokens: 16384 + 2 * 128,
     }),
   );
   assert.equal(calls[2].prompt, plan.plan.firstPass[1].prompt);

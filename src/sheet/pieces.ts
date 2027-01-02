@@ -553,22 +553,48 @@ export async function drawPieces(request: Request) {
           if (!parsed) return null;
           const { readings, truncated } = parsed;
           const ids = readings.map(({ id }) => id);
-          const shapes = pieceShapes(sheet, sourceAlpha, grid, style, ids);
+          // An overhang into an omitted blank cell belongs to its neighbour.
+          // pieceShapes still detects any independent shapes in the suffix.
+          const labels = truncated
+            ? Array.from({ length: rows * columns }, (_, i) => ids[i] ?? null)
+            : ids;
+          const shapes = pieceShapes(sheet, sourceAlpha, grid, style, labels);
           const incomplete = truncated && shapes.slice(ids.length).some(Boolean);
           return { readings, ids, shapes, truncated, incomplete };
         }
         let replay: ReturnType<typeof inspect> = null;
-        const answer = await caller.vision("vision", request.recognition, images, {
-          maxOutputTokens: request.maxOutputTokens,
-          retryTokens: (previous) => Math.min(request.retryLimit, previous + 4096),
-          accept(text) {
-            const prior = inspect(text);
-            if (!prior || prior.incomplete) return false;
-            replay = prior;
-            return true;
-          },
-        });
-        const inspected = replay ?? inspect(answer);
+        let fallback:
+          | { reading: NonNullable<ReturnType<typeof inspect>>; record: CallRecord }
+          | undefined;
+        let retryFailure: { error: unknown; record: CallRecord } | undefined;
+        const inspected = await caller
+          .vision("vision", request.recognition, images, {
+            maxOutputTokens: request.maxOutputTokens,
+            retryTokens: (previous) => Math.min(request.retryLimit, previous + 4096),
+            accept(text, record) {
+              const prior = inspect(text);
+              if (prior?.incomplete) {
+                fallback = { reading: prior, record };
+                return false;
+              }
+              replay = prior;
+              return !!prior;
+            },
+          })
+          .then(
+            (answer) => replay ?? inspect(answer),
+            (error: unknown) => {
+              if (
+                !fallback ||
+                error instanceof JobStoppedError ||
+                error instanceof ConcurrentStopError
+              )
+                throw error;
+              // Apply the journaled corrections before reporting the failed retry.
+              retryFailure = { error, record: fallback.record };
+              return fallback.reading;
+            },
+          );
         if (!inspected)
           throw new ProviderError(
             "The recognition answer is not a complete JSON array. Rerun to retry the reading and reuse the sheets.",
@@ -579,6 +605,7 @@ export async function drawPieces(request: Request) {
           if (scope) scope.incompleteChecks = true;
         }
         const calls = caller.records.slice(first);
+        if (retryFailure) calls.push(retryFailure.record);
         const width = Math.floor(sheet.width / columns),
           height = Math.floor(sheet.height / rows);
         let retained: string | undefined;
@@ -650,6 +677,9 @@ export async function drawPieces(request: Request) {
           });
           scales.set(scaleGroup(spec), Math.min(scales.get(scaleGroup(spec)) ?? 1, cut.scale));
         }
+        if (retryFailure) throw retryFailure.error;
+        // Later prompts depend on which pieces this sheet supplied.
+        if (incomplete) break;
       }
     } catch (error) {
       if (
@@ -689,6 +719,17 @@ export async function drawPieces(request: Request) {
     differences = Object.fromEntries(
       [...found].filter(([, f]) => f.differences.length).map(([id, f]) => [id, f.differences]),
     );
+    if (unchecked.length && pass === 1) {
+      reports.push({
+        pass,
+        differences,
+        missing: [],
+        duplicates: [...duplicates],
+        unrecognised,
+        unchecked,
+      });
+      return { complete: false, reports, differences, paths: [] };
+    }
     const missing = pieces.filter((p) => !found.has(p.assetId));
     pending = pass === 1 ? [...missing, ...pieces.filter((p) => differences[p.assetId])] : missing;
     if (pass === 2 || !pending.length) {

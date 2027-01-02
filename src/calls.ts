@@ -1526,7 +1526,7 @@ export class Caller {
       responseSchema?: Record<string, unknown>;
       reading?: "short" | "correction" | "joints";
       sparseResponse?: boolean;
-      accept?: (text: string) => boolean;
+      accept?: (text: string, previous: CallRecord) => boolean;
       /** Increase a rejected journaled reading's allowance within the confirmed forecast. */
       retryTokens?: (previous: number) => number;
       requireComplete?: boolean;
@@ -1596,7 +1596,7 @@ export class Caller {
         ? (answer, previous) => {
             if (
               !(options.requireComplete && answer.finishReason === "length") &&
-              (options.accept?.(answer.text) ?? true)
+              (options.accept?.(answer.text, previous) ?? true)
             )
               return true;
             if (!options.retryTokens || maxOutputTokens === undefined) return false;

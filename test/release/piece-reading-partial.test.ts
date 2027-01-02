@@ -21,5 +21,5 @@ test("a partial repair reports unchecked cells and resumes only their sheet with
   );
   assert.deepEqual(reports[1].unrecognised, []);
   assert.deepEqual((await resume()).reports[1].differences, {});
-  assert.deepEqual(await limits(), [8960, 8960, 13056]);
+  assert.deepEqual(await limits(), [13056, 13056, 17152]);
 });

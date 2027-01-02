@@ -183,9 +183,10 @@ async function prepare(args: Args, ctx: RunContext) {
   } = planSheets(sheet, frame, inputs, style, bible.value, picked);
   const recognition = recognitionPrompt(grid, pieces, bible.value, !!picked);
   // At 4,736 tokens, 9 of 21 readings spent 4,542–4,549 thinking. At 17,024,
-  // six spent 1,686–6,717 thinking and all finished. Leave room for differences too.
+  // six spent 1,686–6,717 thinking and six more spent 3,075–9,416. All twelve
+  // finished. Reserve room for differences in every cell after thinking.
   const answerTokens = grid.rows * grid.columns * 128;
-  const maxOutputTokens = 8192 + answerTokens;
+  const maxOutputTokens = 12288 + answerTokens;
   const retryLimit = 16384 + answerTokens;
   // The forecast is part of the run digest. Price the largest retry from the start.
   const readingCost = (limit: number) =>
