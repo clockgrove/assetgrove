@@ -83,7 +83,7 @@ MCP tool: `look_segment`, arguments `image`, `exclude`, `include`, `out`, `previ
 bible check --bible <BIBLE.md> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-One paid model call checks the axes and look overrides for individual traits. Each warning quotes the words to move. The file stays unchanged.
+One paid model call checks the axes and look overrides for individual traits. Each warning quotes the words to move. The check reports unverifiable quotes separately. The file stays unchanged.
 
 MCP tool: `bible_check`, arguments `bible`, `cap`, `workItem`, `runs`, `round`.
 

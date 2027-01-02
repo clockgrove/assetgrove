@@ -140,7 +140,7 @@ async function prepare(args: Args, ctx: RunContext) {
   for (const piece of pieces) checkLayout(profile.value, piece, "ai-generated");
   const { frame } = frameGrid(pieces[0]!, profile.value, 1);
   const bible = await loadStyleBible(args.bible);
-  const style = styleText(pieces[0]!, bible.value);
+  const style = styleText(pieces[0]!, bible.value, [], "pieces");
   if (args.palette !== undefined && !args.restyle)
     throw new InputError("--palette requires --restyle");
   const picked = args.restyle

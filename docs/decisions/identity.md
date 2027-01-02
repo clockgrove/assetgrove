@@ -2,11 +2,13 @@
 
 ## A character’s build
 
-A pick records the subject description in the signature features and the approved views as visual evidence of build. It makes no separate written claim about proportions. A free pick cannot infer anatomy from a silhouette, and a world default is no evidence about an individual. Readers still honour independently written proportions. They disregard a verbatim copy of the world axis as identity evidence. Editing the description clears an old verbatim copy of the world axis.
+A free pick quotes explicit build details from the description in `proportions` and keeps independently written measurements. The approved views supply visual evidence without guessing measurements from pixels. A description edit updates the quoted build.
 
-Painting and brief policy treat the proportions axis as a fallback. For a described character, a list of traits supplies only shared rules and scale conventions, so a stray item of equipment cannot become a requirement. A single world rule remains a default.
+Older picks copied the world axis. Readers ignore a matching copy unless the subject independently supplies it. A preset marks the old value in `inheritedProportions` so it stays identifiable until the next pick or subject edit. After manual deletions from an axis, treat a conflicting lock containing all remaining clauses as an old copy.
 
-`bible check` asks the vision model to distinguish individual traits from shared conventions in context. It quotes only verified spans. This is a separate paid action so reading and editing a bible remain free.
+Painting and brief policy retain defaults for traits the subject leaves open. Free prompt construction omits competing details it recognises and instructs the model to resolve ambiguous language in favour of the description and approved views. Keep the look qualifier separate from the axis text. Each piece on a sheet gets its own defaults because a shared style can cover different subjects.
+
+`bible check` asks the vision model to distinguish individual traits from shared conventions in context. It quotes verified spans and reports unverifiable findings separately to preserve the rest of a paid answer. This separate action keeps reading and editing free.
 
 ## Identity lock scoring
 

@@ -32,6 +32,7 @@ import { readFormat } from "./formats.ts";
 import { licenseFields, requireGrant } from "./license.ts";
 import {
   ownProportions,
+  figureDescription,
   bibleReferences,
   biblePalette,
   doDontSection,
@@ -658,8 +659,8 @@ async function prepare(
   const picture = kind?.specSchema === IMAGE_SPEC_SCHEMA ? spec.description : undefined;
   const named = picture !== undefined || concept || !(lock || loaded.pictured);
   const description = named ? doc.data.subjects?.[subject]?.description : undefined;
-  const described = Boolean(picture || doc.data.subjects?.[subject]?.description || lock);
-  const proportions = figureDefaults(axes.proportions, described);
+  const traits = figureDescription(doc.data, subject, picture);
+  const proportions = figureDefaults(axes.proportions, traits);
   const part = (label: PromptPartLabel) => (text: string) => ({ label, text });
   enforcePromptPolicy(
     [
@@ -681,7 +682,7 @@ async function prepare(
     ...((concept || description) && { subject: { name: subject, description } }),
     dosAndDonts: doDontSection(doc.prose),
     axes: { ...axes, proportions },
-    ...(described && { figureRule: FIGURE_PRIORITY }),
+    ...(traits && { figureRule: FIGURE_PRIORITY }),
     tone: doc.data.tone,
     colorRule,
     palette: effectivePalette,
@@ -690,7 +691,7 @@ async function prepare(
       ? {
           subject,
           signatureFeatures: lock.signatureFeatures,
-          ...ownProportions(doc.data, lock),
+          ...ownProportions(doc.data, subject),
           palette: lock.palette,
         }
       : null,

@@ -1,3 +1,4 @@
+import { figureDefaults, writtenBuild } from "./proportions.ts";
 import { isGitMarker } from "./git-marker.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
@@ -29,8 +30,10 @@ export interface IdentityLock {
   /** Further approved references of the character (paths relative to the bible), if any. */
   references?: string[];
   signatureFeatures: string[];
-  /** An explicit written claim. A pick records build in the description and the views. */
+  /** A written build, independent of the approved visual references. */
   proportions?: string;
+  /** A preset replaced this inherited value. Keep the original words until a subject edit. */
+  inheritedProportions?: string;
   palette: string[];
   /** What the subject is; unset: a character (`subjects.<subject>.kind` wins where both are set). */
   kind?: SubjectKind;
@@ -71,10 +74,38 @@ export function lockVersion(version: string, features: readonly string[]): strin
 
 /** Older picks copied the whole axis. Keep the stored words until a write, but never
  * present that copy as independent evidence of this character's identity. */
-export function ownProportions(bible: ArtBible, lock: IdentityLock) {
-  return lock.proportions && lock.proportions !== bible.axes.proportions
-    ? { proportions: lock.proportions }
-    : {};
+export function ownProportions(bible: ArtBible, subject: string) {
+  const lock = bible.identities[subject];
+  const value = lock?.proportions;
+  if (!value || value === lock.inheritedProportions) return {};
+  const description = bible.subjects?.[subject]?.description ?? lock.signatureFeatures.join("; ");
+  if (value === writtenBuild(description)) return { proportions: value };
+  const axis = bible.axes.proportions;
+  if (value === axis) return {};
+  // An author can shorten the axis directly in Markdown, bypassing presetChange.
+  // Only infer a legacy copy when it contains the remaining rule in full and
+  // also contradicts the subject. Unrelated hand-written measurements survive.
+  const clauses = value.split(/\s*[,;\n]\s*/);
+  if (
+    axis.split(/\s*[,;\n]\s*/).every((part) => clauses.includes(part)) &&
+    figureDefaults(value, description) !== value
+  )
+    return {};
+  return { proportions: value };
+}
+
+export function figureDescription(bible: ArtBible, subject: string, picture?: string): string {
+  const lock = bible.identities[subject];
+  const entry = bible.subjects?.[subject];
+  if ((entry?.kind ?? lock?.kind ?? "character") !== "character") return "";
+  return [
+    entry?.description,
+    picture,
+    ...(lock?.signatureFeatures ?? []).filter((f) => f !== subject),
+    lock && ownProportions(bible, subject).proportions,
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
 
 export interface ArtBible {
@@ -604,6 +635,8 @@ export function validateBible(input: unknown): ArtBible {
     const lock = object(value, `identity ${name}`);
     if (lock["approved"] !== true)
       throw new InputError(`identity ${name} needs an approved turnaround`);
+    if (lock["inheritedProportions"] !== undefined)
+      text(lock["inheritedProportions"], `identity.${name}.inheritedProportions`);
     if (lock["proportions"] !== undefined)
       text(lock["proportions"], `identity.${name}.proportions`);
     for (const key of ["version", "turnaround"]) text(lock[key], `identity.${name}.${key}`);

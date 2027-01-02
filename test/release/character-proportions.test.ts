@@ -20,11 +20,20 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 const axis = "athletic adult build, large shoulder pads, normal head size, strong thighs";
 const description = "a lean, wiry adult in a loose shirt with short sleeves";
 
-async function savedRun(own?: string) {
+async function savedRun(own?: string, proportions?: string) {
   const world = await syntheticWorld();
   const runDir = world.bibleDir;
   const path = await syntheticBibleMd(world, (b) => {
     b.axes.proportions = axis;
+    if (proportions)
+      b.identities["fern"] = {
+        version: "1",
+        approved: true,
+        turnaround: "refs/fern-turnaround.png",
+        signatureFeatures: ["fern"],
+        palette: ["#000000"],
+        proportions,
+      };
     b.subjects = own ? { fern: { description: own } } : {};
   });
   const file = "refs/fern-turnaround.png";
@@ -74,6 +83,7 @@ test("the second character keeps its own build through prompt, pick and identity
     assert.ok(text.includes(description), text);
     assert.ok(!text.includes("shoulder pads"), text);
   }
+  assert.equal(lock.proportions, "a lean, wiry adult");
   assert.deepEqual(lock.signatureFeatures, [description]);
 });
 
@@ -94,4 +104,13 @@ test("shared scale survives in the prompt and brief policy, and an open subject 
     assert.ok(text.includes(description));
   }
   assert.equal(protectedFields(doc.data, [], "other").proportions, doc.data.axes.proportions);
+});
+
+test("a repeat pick preserves independently written proportions and version", async () => {
+  const proportions = "two heads tall, very long arms";
+  const { runDir } = await savedRun("a baker in a red scarf", proportions);
+  const first = await pickTurnaround({ runDir, candidate: "c1" });
+  const second = await pickTurnaround({ runDir, candidate: "c1" });
+  assert.equal(first.lock.proportions, proportions);
+  assert.deepEqual(second.lock, first.lock);
 });

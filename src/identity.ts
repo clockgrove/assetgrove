@@ -276,7 +276,7 @@ export async function loadIdentity(
         signatureFeatures: description
           ? describedFeatures(lock.signatureFeatures, description)
           : lock.signatureFeatures,
-        ...ownProportions(doc.data, lock),
+        ...ownProportions(doc.data, subject),
         palette: lock.palette,
       },
       references: references.map(referenceRecord),

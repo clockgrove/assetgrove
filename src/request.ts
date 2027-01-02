@@ -1,4 +1,4 @@
-import { figureNotes } from "./proportions.ts";
+import { figureNotes, isFigureNote } from "./proportions.ts";
 import { isLfsPointer } from "./library/lfs.ts";
 import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
@@ -327,15 +327,23 @@ function lookOf(spec: AssetSpec, bible: StyleBible): BibleLook | undefined {
 }
 
 /** The bible's shared style notes, then the notes of the spec's look, if it has one. */
-export function styleNotes(spec: AssetSpec, bible: StyleBible, context?: "frame"): string[] {
+export function styleNotes(
+  spec: AssetSpec,
+  bible: StyleBible,
+  context?: "frame" | "pieces",
+): string[] {
+  const notes = [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])];
+  if (context === "pieces") return notes.filter((note) => !isFigureNote(note));
+  const entry = bible.subjects?.[subjectOf(spec)];
+  if (entry?.kind && entry.kind !== "character") return notes;
   return figureNotes(
-    [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])],
-    Boolean(spec.description || bible.subjects?.[subjectOf(spec)]?.description),
+    notes,
+    [entry?.description, spec.description].filter(Boolean).join("; "),
     context === "frame",
   );
 }
 
-function styleLines(spec: AssetSpec, bible: StyleBible, context?: "frame"): string[] {
+function styleLines(spec: AssetSpec, bible: StyleBible, context?: "frame" | "pieces"): string[] {
   const lines = [`Palette, use only these colours: ${bible.palette.join(", ")}.`];
   if (bible.mood?.length) lines.push(`Mood: ${bible.mood.join(", ")}.`);
   for (const note of styleNotes(spec, bible, context)) lines.push(`Style note: ${note}`);
@@ -496,7 +504,7 @@ export function styleText(
   spec: AssetSpec,
   bible: StyleBible,
   extra: string[] = [],
-  context?: "frame",
+  context?: "frame" | "pieces",
 ): string {
   return ["Look and style of the image:", ...styleLines(spec, bible, context), ...extra].join("\n");
 }

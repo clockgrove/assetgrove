@@ -9,7 +9,7 @@ import { FIGURE_PRIORITY, figureDefaults } from "../proportions.ts";
  * it; the free plan step only forecasts the calls.
  */
 import { type Caller, concurrentCalls } from "../calls.ts";
-import { ownProportions, type ArtBible } from "../bible.ts";
+import { figureDescription, ownProportions, type ArtBible } from "../bible.ts";
 import { classify } from "../commands/result.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -60,13 +60,13 @@ export function protectedFields(
   return {
     palette: [...palette],
     audience: bible.tone.audience,
-    proportions: figureDefaults(axis, Boolean(description || lock)),
+    proportions: figureDefaults(axis, figureDescription(bible, subject, picture)),
     ...(description && { subjectDescription: description }),
     ...(lock && {
       identity: {
         subject,
         signatureFeatures: [...lock.signatureFeatures],
-        ...ownProportions(bible, lock),
+        ...ownProportions(bible, subject),
       },
     }),
     contentLimits: [...bible.tone.contentLimits],

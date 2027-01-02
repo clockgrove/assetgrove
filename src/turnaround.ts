@@ -1,4 +1,4 @@
-import { figureNotes } from "./proportions.ts";
+import { figureNotes, writtenBuild } from "./proportions.ts";
 /**
  * Turnaround: from photos of a subject, which may show it in a scene, one call per candidate on the
  * `turnaround` route asks for a single sheet of four views (front, three-quarter, side, back) of the
@@ -14,7 +14,14 @@ import { existsSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
-import { biblePalette, describedFeatures, loadBible, lockVersion, parseBible } from "./bible.ts";
+import {
+  biblePalette,
+  describedFeatures,
+  loadBible,
+  lockVersion,
+  ownProportions,
+  parseBible,
+} from "./bible.ts";
 import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
@@ -325,7 +332,7 @@ export function turnaroundPrompt(
       : []),
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
-    ...figureNotes(bible.notes ?? [], kind === "character" && Boolean(description))
+    ...figureNotes(bible.notes ?? [], kind === "character" ? (description ?? "") : "")
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
     `${options.ground ? groundLine(options.ground) : "Use a transparent background."} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
@@ -1012,20 +1019,26 @@ async function commitTurnaroundPick(
   // A repeat pick of the same candidate keeps the version of a fingerprint it leaves as it is, and
   // gives a changed one its own (lockVersion), so a version never names two fingerprints.
   const picked = `${record.runId}/${chosen.id}`;
+  const proportions =
+    ownProportions(data, subject).proportions ??
+    ((data.subjects?.[subject]?.kind ?? existing?.kind ?? "character") === "character"
+      ? writtenBuild(description)
+      : undefined);
   const repeat =
     existing !== undefined && lockVersion(existing.version, []) === lockVersion(picked, []);
   const version = !repeat
     ? picked
-    : existing.proportions === undefined &&
+    : existing.proportions === proportions &&
         JSON.stringify(existing.signatureFeatures) === JSON.stringify(features)
       ? existing.version
-      : lockVersion(picked, features);
+      : lockVersion(picked, proportions ? [...features, proportions] : features);
   const lock: IdentityLock = {
     version,
     approved: true,
     turnaround: `${folder}/three-quarter.png`,
     references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
     signatureFeatures: features,
+    ...(proportions && { proportions }),
     palette: existing?.palette ?? biblePalette(data),
     ...(existing?.kind !== undefined && { kind: existing.kind }),
     ...(existing?.bounds !== undefined && { bounds: existing.bounds }),

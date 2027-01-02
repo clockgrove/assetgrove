@@ -39,8 +39,10 @@ function axisLines(bible: ArtBible) {
 }
 
 const answer = z.object({
-  findings: z.array(z.object({ axis: z.string(), words: z.string().trim().min(1) })),
+  findings: z.array(z.unknown()),
 });
+
+const finding = z.object({ axis: z.string(), words: z.string().trim().min(1) });
 
 async function prepare(args: Args, ctx: RunContext) {
   const { data } = await loadBible(args.bible);
@@ -104,21 +106,38 @@ export const bibleCheckCommand = defineCommand<Args>({
     } catch (cause) {
       throw new ProviderError("The axis check returned invalid findings", { cause });
     }
-    const warnings = result.findings.map(({ axis, words }) => {
-      if (!Object.hasOwn(lines, axis) || !lines[axis]?.includes(words))
-        throw new ProviderError("The axis check quoted words missing from the named axis");
-      return {
-        axis,
-        words,
-        message: `${axis} — “${words}” describes one character. Move those words to that character’s description under subjects.`,
-      };
+    const unverified: string[] = [];
+    const warnings = result.findings.flatMap((item, index) => {
+      const parsed = finding.safeParse(item);
+      if (!parsed.success) {
+        unverified.push(`Finding ${index + 1} has no valid axis and quote.`);
+        return [];
+      }
+      const { words } = parsed.data;
+      const axis = Object.hasOwn(lines, parsed.data.axis)
+        ? parsed.data.axis
+        : `axes.${parsed.data.axis}`;
+      if (!Object.hasOwn(lines, axis) || !lines[axis]?.includes(words)) {
+        unverified.push(
+          `Finding ${index + 1} could not be verified against ${parsed.data.axis}: “${words}”.`,
+        );
+        return [];
+      }
+      return [
+        {
+          axis,
+          words,
+          message: `${axis} — “${words}” describes one character. Move those words to that character’s description under subjects.`,
+        },
+      ];
     });
     return {
       exitCode: 0,
-      fields: { warnings, spentUsd: budget.spentUsd },
-      human: warnings.length
-        ? warnings.map((w) => w.message).join("\n")
-        : "No individual traits found in the style axes.",
+      fields: { warnings, unverified, spentUsd: budget.spentUsd },
+      human:
+        warnings.length || unverified.length
+          ? [...warnings.map((w) => w.message), ...unverified].join("\n")
+          : "No individual traits found in the style axes.",
     };
   },
 });
