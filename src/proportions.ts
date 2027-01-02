@@ -1,8 +1,16 @@
-import type { SubjectKind } from "./types.ts";
+import type { StyleBible, SubjectKind } from "./types.ts";
 
 export const FIGURES_ONLY = "Apply proportions only to figures in the picture, if any.";
 
-export function figureScope(kind?: string, subjectKind?: SubjectKind) {
+export function styleFigureScope(bible: StyleBible, subject: string, kind?: string) {
+  return figureScope(
+    kind,
+    bible.subjects?.[subject]?.kind,
+    bible.lockedSubjects?.includes(subject),
+  );
+}
+
+export function figureScope(kind?: string, subjectKind?: SubjectKind, locked = false) {
   if (
     kind === "prop-3d" ||
     kind === "tiles:terrain" ||
@@ -11,7 +19,8 @@ export function figureScope(kind?: string, subjectKind?: SubjectKind) {
   )
     return "none";
   if (kind === "character-3d" || subjectKind === "character") return "figure";
-  return subjectKind ? "none" : "unknown";
+  if (subjectKind) return "none";
+  return locked ? "figure" : "unknown";
 }
 
 export const FIGURE_PRIORITY =

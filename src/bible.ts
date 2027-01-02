@@ -101,6 +101,7 @@ export function bibleFigureScope(bible: ArtBible, subject?: string, kind?: strin
     subject === undefined
       ? undefined
       : (bible.subjects?.[subject]?.kind ?? bible.identities[subject]?.kind),
+    subject !== undefined && Object.hasOwn(bible.identities, subject),
   );
 }
 

@@ -1,4 +1,4 @@
-import { FIGURES_ONLY, figureNotes, figureScope, isFigureNote } from "./proportions.ts";
+import { FIGURES_ONLY, figureNotes, isFigureNote, styleFigureScope } from "./proportions.ts";
 import { isLfsPointer } from "./library/lfs.ts";
 import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
@@ -334,11 +334,12 @@ export function styleNotes(
 ): string[] {
   const notes = [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])];
   if (context === "pieces") return notes.filter((note) => !isFigureNote(note));
-  const entry = bible.subjects?.[subjectOf(spec)];
-  const scope = figureScope(
-    spec.kind,
-    context === "piece" && spec.fields?.["kind"] === "character" ? "character" : entry?.kind,
-  );
+  const subject = subjectOf(spec);
+  const entry = bible.subjects?.[subject];
+  const scope =
+    context === "piece" && spec.fields?.["kind"] === "character"
+      ? "figure"
+      : styleFigureScope(bible, subject, spec.kind);
   if (scope === "none" || (context === "piece" && scope === "unknown"))
     return notes.filter((note) => !isFigureNote(note));
   const scoped = figureNotes(

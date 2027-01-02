@@ -1,4 +1,4 @@
-import { figureNotes, writtenBuild } from "./proportions.ts";
+import { styleFigureScope, writtenBuild } from "./proportions.ts";
 /**
  * Turnaround: from photos of a subject, which may show it in a scene, one call per candidate on the
  * `turnaround` route asks for a single sheet of four views (front, three-quarter, side, back) of the
@@ -55,7 +55,13 @@ import {
 import type { Raster } from "./image/raster.ts";
 import { writeAtomic } from "./library/write.ts";
 import type { ReferenceView } from "./model3d/views.ts";
-import { groundLine, referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
+import {
+  groundLine,
+  referenceImageProblem,
+  sha256,
+  sniffMediaType,
+  styleNotes,
+} from "./request.ts";
 import { languageImageSettings } from "./image-model.ts";
 import { TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION } from "./routes.ts";
 import { currentRunScope } from "./runs/journal.ts";
@@ -306,6 +312,7 @@ export function turnaroundPrompt(
   const entry = bible.subjects?.[subject];
   const description = entry?.description;
   const kind = subjectKind(bible, subject);
+  const figure = styleFigureScope(bible, subject) === "figure";
   const layout = options.layout ?? turnaroundLayout(entry?.bounds);
   const views = layoutViews(layout);
   const shape = cellShape(layout, options.routeSize);
@@ -327,14 +334,14 @@ export function turnaroundPrompt(
     ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
     ...(geometry ? [geometry] : []),
     `The same subject in every cell: identical design, colours, proportions and scale. ${FIGURE_ROOM}`,
-    ...(kind === "character"
+    ...(figure
       ? [
           "It stands as a real body of its build stands. If it carries a load, its body takes the weight: it leans to balance it, the loaded shoulder gives and the knees soften.",
         ]
       : []),
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
-    ...figureNotes(bible.notes ?? [], kind === "character" ? (description ?? "") : "")
+    ...styleNotes({ kind: "turnaround", assetId: subject }, bible)
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
     `${options.ground ? groundLine(options.ground) : "Use a transparent background."} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`,
