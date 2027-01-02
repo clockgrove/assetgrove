@@ -477,7 +477,9 @@ function identify(text: string, pieceCount: number) {
   const readings = cells.map((cell) => {
     const parsed = label.safeParse(cell);
     const value = parsed.success ? parsed.data : JSON.stringify(cell).slice(0, 160);
-    return value !== null && typeof value === "object" ? value : { id: value, differences: [] };
+    return value !== null && typeof value === "object"
+      ? value
+      : { id: value, differences: [], omit: undefined };
   });
   return { readings, truncated };
 }
