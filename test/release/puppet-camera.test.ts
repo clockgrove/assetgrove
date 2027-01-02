@@ -113,7 +113,7 @@ for (const scenario of [
     );
     const copies = structuredClone(padded);
     if (outline) blit(copies, edited, 0, 0);
-    const names = [both ? "arm" : "body", far ? "far_arm" : "head"];
+    const names = [both ? "arm" : "body", far ? "far_arm" : flip ? "far_body" : "head"];
     const detail = { x: 48, y: 0, width: 48, height: approved.height / 2 };
     const box = { left: 0.5, top: 0, right: 1, bottom: 0.5 };
     const edits = badEdit || outline || retry ? 2 : Number(writing && !gradient);
@@ -132,7 +132,7 @@ for (const scenario of [
       }
       if (failedEdit && calls.length === 1) throw new ProviderError("busy", { status: 503 });
       samePixels(req.references[0]!.bytes, edit ? aligned : approved);
-      const board = !edit && (far || repair);
+      const board = !edit && (far || flip || repair);
       assert.equal(req.references.length, 1 + Number(board) + Number(edit || fallback));
       if (edit || fallback) samePixels(req.references.at(-1)!.bytes, original);
       if (board) samePixels(req.references[1]!.bytes, numbered([crop(approved, detail)]));
@@ -197,6 +197,7 @@ for (const scenario of [
           );
           const single = {
             what: "head",
+            surface: "unsure",
             points: "none",
             pair: false,
             shows: "",
@@ -255,8 +256,12 @@ for (const scenario of [
             writing: scenario === "wrong part digits" ? ["27", "28"] : writing ? [inscription] : [],
             parts: names.map((name, i) => ({
               name,
-              side: i && far ? "far" : both || (flip && !i) ? "near" : "single",
-              pictures: [{ name, value: name, shown: true, box }],
+              side: i && (far || flip) ? "far" : (both || flip) && !i ? "near" : "single",
+              comparison:
+                (both || flip) && !i
+                  ? { appearance: "different", outer: "back", inner: "palm" }
+                  : null,
+              pictures: [{ name, value: name, nearPicture: null, shown: true, box }],
             })),
           });
         }
@@ -314,7 +319,8 @@ for (const scenario of [
       (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
       0,
     );
-    const command = [...args, "--cap", String(plan.estimateUsd + (both ? extra : 0))];
+    assert.ok(extra > 0);
+    const command = [...args, "--cap", String(plan.estimateUsd)];
     if (resume) {
       assert.notEqual((await cli(command)).code, 0);
       assert.equal(joints, 1);
@@ -356,6 +362,7 @@ for (const scenario of [
         "sheet",
         "repaint",
         "repair picture",
+        "repair picture far",
       ],
     );
   });

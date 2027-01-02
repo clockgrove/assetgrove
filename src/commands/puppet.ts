@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mkdir } from "node:fs/promises";
 import { runConcurrently } from "../concurrent.ts";
+import { Pairing } from "../puppet/pairs.ts";
 import { copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
@@ -30,6 +31,7 @@ import {
 import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
+import { localMarkOf } from "../local-use.ts";
 import { loadReference } from "../request.ts";
 import { imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
@@ -96,27 +98,36 @@ async function prepare(args: Args, ctx: RunContext) {
   const template = args.like ? await picked(folder, args.like) : undefined;
   async function member(subject: string) {
     const lock = doc.data.identities[subject];
-    const approvedPaths = [lock?.turnaround, ...(lock?.references ?? [])];
+    if (!lock?.approved)
+      throw new InputError(`${subject} has no approved identity: run turnaround and pick a sheet`);
+    const approvedPaths = [lock.turnaround, ...(lock.references ?? [])];
     const ref = doc.data.anchors.positive.find(
       (a) =>
         a.subject === subject &&
         approvedPaths.includes(a.path) &&
         (a.view === "left" || a.view === "right"),
     );
-    if (!lock?.approved)
-      throw new InputError(`${subject} has no approved identity: run turnaround and pick a sheet`);
     if (!ref)
       throw new InputError(
         `No approved picture of ${subject} is marked as its side view: list that picture among the identity's references and add "view: left" or "view: right" to it in the bible's anchors.positive, or run turnaround and pick a sheet`,
       );
     if (!args.copyCycle && (lock.use === "local" || ref.use === "local"))
       throw new InputError("the approved side view is local only");
-    const side = await loadReference(ref.path, "approved side", doc.dir);
     const input = args.copyCycle ? await picked(folder, subject) : await project(args);
+    const paths = input.paint
+      ? [...new Set(approvedPaths)].filter(
+          (path) => path !== ref.path && !localMarkOf(resolve(doc.dir, path)),
+        )
+      : [];
+    const [side, views] = await Promise.all([
+      loadReference(ref.path, "approved side", doc.dir),
+      Promise.all(paths.map((path) => loadReference(path, "approved identity view", doc.dir))),
+    ]);
     if (args.copyCycle) copyCycle(template!.rig, input.rig!, args.copyCycle);
     return {
       input,
       side,
+      views,
       raster: decodeImage(side.bytes),
       path: join(doc.dir, ref.path),
       leftView: ref.view === "left",
@@ -164,6 +175,20 @@ async function prepare(args: Args, ctx: RunContext) {
   const knownMissing = input.specs
     ?.flatMap((p) => Object.keys(p.pictures))
     .filter((id) => !input.parts[id]);
+  // All planned copies share the sheet and its check. These slots cover isolated repairs only.
+  const farSlots = painting
+    ? Pairing.farRepairs(template.rig, true)
+    : input.rig
+      ? Pairing.farRepairs(input.rig, false)
+      : input.specs
+        ? input.specs
+            .filter(
+              (p) =>
+                !p.name.startsWith("far_") &&
+                !input.specs!.some((other) => other.name === "far_" + p.name),
+            )
+            .flatMap((p) => Object.keys(p.pictures).map((id) => "far_" + id))
+        : ["far"];
   const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -187,7 +212,7 @@ async function prepare(args: Args, ctx: RunContext) {
             read("label " + purpose, "short"),
           ]),
           read("check pictures", "short"),
-          ...(knownMissing ?? [""]).flatMap((id) =>
+          ...[...(knownMissing ?? [""]), ...farSlots].flatMap((id) =>
             repair.map((job) => ({ ...job, purpose: id ? job.purpose + " " + id : job.purpose })),
           ),
         ]
@@ -221,6 +246,7 @@ async function prepare(args: Args, ctx: RunContext) {
                 ? [
                     m.subject,
                     m.data.side.sha256,
+                    m.data.views.map((v) => v.sha256),
                     m.data.input.hashes,
                     m.data.input.rig,
                     m.data.input.sources,
@@ -232,13 +258,19 @@ async function prepare(args: Args, ctx: RunContext) {
         }
       : {
           side: side.sha256,
+          views: digestOf(ready[0]!.views.map((v) => v.sha256)),
           pictures: digestOf(input.hashes),
           ...(input.sources.length && { provenance: digestOf(input.sources) }),
           cycles: digestOf(input.requested),
         },
     sends: jobs.length
       ? [
-          ...ready.map((m) => ({ path: m.path, option: "--bible" })),
+          ...ready.flatMap((m) =>
+            [m.path, ...m.views.map((v) => resolve(doc.dir, v.path))].map((path) => ({
+              path,
+              option: "--bible",
+            })),
+          ),
           ...(painting
             ? template.sends.map((s) => ({ ...s, option: "--like" }))
             : input.joint
@@ -281,7 +313,8 @@ async function prepare(args: Args, ctx: RunContext) {
     template,
     jobs,
     repair,
-    extraRepair: input.paint && !knownMissing ? repair : undefined,
+    farSlots,
+    extraRepair: input.paint ? repair : undefined,
     route,
     capUsd,
   };
@@ -373,6 +406,7 @@ export const puppetCommand = defineCommand<Args>({
       template,
       jobs,
       extraRepair,
+      farSlots,
       repair,
       route,
       capUsd,
@@ -398,7 +432,9 @@ export const puppetCommand = defineCommand<Args>({
           ...formatCalls(work, perCall),
           ...(extraRepair
             ? [
-                "Includes one repair per figure. Each additional faulty picture adds a repaint and check costing up to $" +
+                "All far pictures share the sheet and check at no extra charge. Includes " +
+                  farSlots.length +
+                  " potential far repairs per figure. Each additional repair costs an estimated $" +
                   extraRepair.reduce((sum, j) => sum + j.estimatedCostUsd, 0).toFixed(4) +
                   ".",
               ]
@@ -409,7 +445,11 @@ export const puppetCommand = defineCommand<Args>({
           ...(skipped.length && { skipped }),
           kind: "puppet",
           calls: perCall.length,
-          ...(extraRepair && { perAdditionalRepair: extraRepair }),
+          ...(extraRepair && {
+            perAdditionalRepair: extraRepair,
+            farPicturesPerFigure: "all",
+            farRepairsPerFigure: farSlots.length,
+          }),
           perCall,
         },
       );
@@ -526,6 +566,7 @@ export const puppetCommand = defineCommand<Args>({
                 "puppet repairs and checks",
               );
           },
+          data.views,
         );
         return result;
       });

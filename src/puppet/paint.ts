@@ -189,7 +189,7 @@ Give alternatives the same joint ends.`;
 export const checkPrompt = reading(
   "Classify each numbered cut-out of one figure from its picture alone.",
   `One camera films the figure from its side.
-Read each part as that camera sees it.
+Read each part as that camera sees it. Independently consider using the very same paint on the near outer and far inner surfaces. Identify evidence that rules out either use, including one-sided markings.
 Ignore the board's number above each cut-out.`,
 );
 const classification = z.strictObject({
@@ -199,6 +199,11 @@ const classification = z.strictObject({
   pair: z
     .boolean()
     .describe("A body has two of these, a left and a right. False for single parts and objects."),
+  surface: z
+    .enum(["outer", "inner", "either", "unsure"])
+    .describe(
+      "Which surface could show this paint? Judge the visible surface even when left or right is unclear.",
+    ),
   shows: z.string().describe("For a pair, what in the paint shows which of the two this is."),
   side: z
     .enum(["left", "right", "unsure", "none"])
@@ -218,6 +223,8 @@ export const box = z
 export type Picture = {
   id: string;
   part: string;
+  shared?: string;
+  nearPicture?: string | null;
   value: string;
   side: "near" | "far" | "single";
   box: z.output<typeof box>;
@@ -253,6 +260,7 @@ export async function paintParts(
   warnings: string[],
   reviewNotes: string[],
   forecastRepairs: (count: number) => void,
+  split: (near: Picture) => Picture,
 ) {
   const key = nativeAlpha ? undefined : liftKey(side);
   const background = key
@@ -267,7 +275,7 @@ export async function paintParts(
     if (details.length) {
       refs.push(board(side, details));
       lines.push(
-        "Copy the enlarged details in picture 2 exactly into these pictures in order: " +
+        "Use the enlarged details in picture 2 for scale and style in this order. Where a surface is hidden, follow its description, never copy the occluding surface: " +
           details.map((p) => p.id).join(", "),
       );
     }
@@ -380,26 +388,58 @@ export async function paintParts(
             else if (side === "right") side = "left";
           } else faults.push("points left");
         }
-        if ((p.side === "far" && side === "right") || (p.side === "near" && side === "left"))
-          faults.push("wrong side " + side);
-        return faults;
+        const wrongNear = side === "left" || r.surface === "inner";
+        const wrongFar = side === "right" || r.surface === "outer";
+        const separate = !!p.shared && !faults.length && wrongNear !== wrongFar;
+        if (p.side === "near" && wrongNear) faults.push("wrong near side " + side + " " + r.shows);
+        if ((p.side === "far" || p.shared) && wrongFar)
+          faults.push("wrong far side " + side + " " + r.shows);
+        return { faults, separate, wrongNear };
       });
   }
   const wrong = await check(pictures);
-  forecastRepairs(wrong.filter((faults) => faults.length).length);
+  forecastRepairs(wrong.filter(({ faults }) => faults.length).length);
   for (const [i, p] of pictures.entries()) {
-    if (wrong[i]!.length) {
-      warnings.push("Repaint " + p.id + ": " + wrong[i]!.join(", "));
-      const sheet = await painter([p], [p])("repair-" + (i + 1));
+    let reading = wrong[i]!;
+    // A common fault can hide a side mismatch. Once the common fault is fixed,
+    // keep a valid use and give the other use its own repair.
+    for (let attempt = 0; reading.faults.length; attempt++) {
+      const { faults, separate, wrongNear } = reading;
+      const far = separate ? split(p) : undefined;
+      const target = far
+        ? wrongNear
+          ? {
+              ...p,
+              shared: undefined,
+              value: p.shared + ". Near right copy, show the outer surface.",
+            }
+          : far
+        : p;
+      if (far) parts[far.id] = parts[p.id]!;
+      warnings.push("Repaint " + target.part + " / " + target.id + ": " + faults.join(", "));
+      const sheet = await painter(
+        [target],
+        [target],
+      )("repair-" + (i + 1) + (attempt ? "-split" : ""));
       const cuts = shapes(sheet);
       if (!cuts.length || !hasTransparency(sheet))
-        throw new InputError("Invalid replacement for " + p.id + ": " + wrong[i]!.join(", "));
-      parts[p.id] = matchScale(combine(cuts), parts[p.id]!);
-      const [remaining] = await check([p]);
-      if (remaining!.length)
+        throw new InputError("Invalid replacement for " + target.id + ": " + faults.join(", "));
+      parts[target.id] = matchScale(combine(cuts), parts[p.id]!);
+      reading = (await check([target]))[0]!;
+      if (!attempt && reading.separate) {
+        forecastRepairs(1);
+        continue;
+      }
+      if (reading.faults.length)
         throw new InputError(
-          "Puppet part " + p.part + " / " + p.id + " failed twice: " + remaining!.join(", "),
+          "Puppet part " +
+            target.part +
+            " / " +
+            target.id +
+            " failed twice: " +
+            reading.faults.join(", "),
         );
+      if (far) hashes[far.id] = sha256(encodePng(parts[far.id]!));
     }
     hashes[p.id] = sha256(encodePng(parts[p.id]!));
   }

@@ -33,6 +33,8 @@ export interface Cycle {
 }
 export interface Rig {
   height: number;
+  /** Far picture ID to the corresponding near state. Extra states have no entry. */
+  nearPictures?: Parts<string>;
   images: Record<string, string>;
   /** Pictures finished with intact alpha for pose-dependent soft joints. */
   liveSoft?: string[];
@@ -80,6 +82,15 @@ function player() {
       rig.parts.filter((p) => p.parent === null).length !== 1
     )
       throw Error("Expected a puppet with one root, height, images and cycles");
+    if (
+      rig.nearPictures !== undefined &&
+      (!record(rig.nearPictures) ||
+        Object.entries(rig.nearPictures).some(
+          ([key, near]) =>
+            !Object.hasOwn(rig.images, key) || !id(near) || !Object.hasOwn(rig.images, near),
+        ))
+    )
+      throw Error("Invalid near pictures");
     const byName = new Map(rig.parts.map((p) => [p.name, p]));
     const used = new Set<string>();
     for (const part of rig.parts) {

@@ -7,7 +7,7 @@ import script, { specs } from "../fixtures/painted-script.ts";
 import { review } from "../../src/puppet/review.ts";
 import { shapes, combine } from "../../src/puppet/cut.ts";
 import { createRaster, decodePng, encodePng } from "../../src/image/raster.ts";
-import { drawing } from "../fixtures/painted-script.ts";
+import { drawing, plan } from "../fixtures/painted-script.ts";
 import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
 import {
@@ -86,6 +86,8 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "check pictures",
       "repair picture",
       "check repair",
+      "repair picture far",
+      "check repair far",
       "joints",
       "correction 1",
       "correction 2",
@@ -95,7 +97,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -270,7 +272,7 @@ test("a supplied list keeps its descriptions and both failed sheets survive the 
   const plan = await run(...args, "--dry-run");
   assert.equal(
     plan.plan.perCall.filter((c: { operation: string }) => c.operation === "puppet-joints").length,
-    11,
+    13,
   );
   const result = await cli([...args, "--json"]);
   assert.notEqual(result.code, 0);
@@ -502,7 +504,8 @@ test("a clean assembly stops after one correction reading", async (t) => {
     "analyzeImages",
     async function (this: ScriptedProvider, request: Parameters<typeof read>[0]) {
       const result = await read.call(this, request);
-      if (request.images.length !== 3) return result;
+      if (!(request.responseSchema?.["required"] as string[] | undefined)?.includes("change"))
+        return result;
       reviews++;
       return { ...result, text: JSON.stringify({ faults: [], change: {} }) };
     },
@@ -567,4 +570,36 @@ test("compatible vision relaxes strict output only for sparse corrections", asyn
   );
   await run(...command);
   assert.deepEqual(strict, [true, false, false]);
+});
+
+test("the cap includes the potential far picture before planning", async (t) => {
+  const { command, run } = await setup();
+  const args = [...command, "--json"];
+  const readings = t.mock.method(ScriptedProvider.prototype, "analyzeImages");
+  const { plan: forecast } = await run(...command, "--dry-run");
+  assert.equal(forecast.farPicturesPerFigure, "all");
+  const extra = forecast.perAdditionalRepair.reduce(
+    (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
+    0,
+  );
+  assert.ok(extra > 0);
+  assert.equal((await cli([...args, "--cap", String(forecast.estimateUsd - extra)])).code, 3);
+  assert.equal(readings.mock.callCount(), 0);
+  const pairs = plan(["hand", "shoe"].map((name) => ({ name, pictures: { [name]: name } })));
+  for (const part of pairs.parts)
+    Object.assign(part, {
+      side: "near",
+      comparison: { appearance: "different", outer: "mark", inner: "plain" },
+    });
+  readings.mock.mockImplementation(async () => ({
+    requestId: "plan",
+    text: JSON.stringify(pairs),
+  }));
+  const sheets = t.mock.method(ScriptedProvider.prototype, "generateImage", async () =>
+    assert.fail(),
+  );
+  await cli([...args, "--cap", String(forecast.estimateUsd)]);
+  assert.equal(sheets.mock.callCount(), 1);
+  const prompt = sheets.mock.calls[0]!.arguments[0]!.prompt;
+  for (const part of pairs.parts) assert.ok(prompt.includes("far_" + part.name));
 });

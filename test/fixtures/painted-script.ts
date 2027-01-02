@@ -31,9 +31,11 @@ export function plan(list: { name: string; pictures: Record<string, string> }[] 
     parts: list.map((p) => ({
       name: p.name,
       side: "single",
+      comparison: null,
       pictures: Object.entries(p.pictures).map(([name, value], i) => ({
         name,
         value,
+        nearPicture: null as string | null,
         shown: !i,
         box: { left: 0, top: 0, right: 1, bottom: 1 },
       })),
@@ -46,6 +48,7 @@ export function checked(count: number) {
       readings: Array.from({ length: count }, (_, i) => ({
         number: i + 1,
         what: "bud",
+        surface: "unsure",
         points: "none",
         pair: false,
         shows: "",
@@ -76,9 +79,9 @@ export default {
       assert.deepEqual(responseSchema?.["required"], ["readings"]);
       return checked(2);
     }
-    const planning = images.length === 1 || images[1]?.caption?.includes("original");
+    const planning = (responseSchema?.["required"] as string[] | undefined)?.includes("writing");
     const field =
-      images.length === 3
+      !planning && images.length === 3
         ? "change"
         : planning
           ? "parts"
@@ -86,7 +89,7 @@ export default {
             ? "labels"
             : "cycles";
     assert.ok((responseSchema?.["required"] as string[])?.includes(field));
-    if (images.length === 3) {
+    if (!planning && images.length === 3) {
       assert.deepEqual(responseSchema?.["required"], ["faults", "change"]);
       assert.ok(responseSchema?.["properties"]);
       const rest = prompt.includes('"rest":15') ? 20 : 15;

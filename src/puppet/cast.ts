@@ -4,6 +4,7 @@ import { digestOf } from "../confirm/index.ts";
 import type { Raster } from "../image/raster.ts";
 import { validate, type Cycle, type Part, type Parts, type Rig } from "./runtime.ts";
 
+import { isFar, Pairing } from "./pairs.ts";
 import type { Picture } from "./paint.ts";
 const name = z
   .string()
@@ -126,7 +127,12 @@ export function partPictures(lists: Map<string, string[]>, part: { name: string;
   return pictures;
 }
 
-export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Picture[]) {
+export function adapt(
+  source: Rig,
+  value: z.output<typeof delta>,
+  pictures: Picture[],
+  pairs = new Pairing([], source),
+) {
   const { add, remove } = value;
   const rig = structuredClone(source);
   const parents = new Map(source.parts.map((p) => [p.name, p.parent]));
@@ -147,39 +153,33 @@ export function adapt(source: Rig, value: z.output<typeof delta>, pictures: Pict
     const index = after === null ? -1 : rig.parts.findIndex((existing) => existing.name === after);
     if ((after !== null && index < 0) || parents.has(p.name))
       throw new InputError("Invalid new part " + p.name);
-    const pictures = partPictures(lists, p);
+    const pictures = pairs.copies.some((c) => c.name === p.name) ? [] : partPictures(lists, p);
     rig.parts.splice(index + 1, 0, { ...p, pictures });
   }
   for (const part of rig.parts) {
-    const own = pictures.filter((p) => p.part === part.name);
-    if (
-      part.far &&
-      own.length &&
-      own.every((p) => p.side === "far") &&
-      part.pictures.some((id) =>
-        rig.parts.some((other) => other !== part && other.pictures.includes(id)),
-      )
-    ) {
-      if (own.length !== part.pictures.length)
-        throw new InputError("Expected matching alternatives for " + part.name);
-      if (part.offsets) {
-        const offsets = part.offsets;
-        part.offsets = Object.fromEntries(
-          part.pictures.flatMap((id, i) => (offsets[id] ? [[own[i]!.id, offsets[id]]] : [])),
-        );
-      }
-      part.pictures = own.map((p) => p.id);
-    }
+    if (!isFar(part)) continue;
+    const copy = pairs.copies.find((c) => c.name === part.name);
+    const shared = part.pictures.some((id) =>
+      rig.parts.some((other) => !isFar(other) && other.pictures.includes(id)),
+    );
+    if (shared && !copy) throw new InputError("Unclassified cast copy " + part.name);
   }
+  pairs.replacePictures(rig.parts);
   const ids = pictureIds(rig);
   if (
     ids.length !== pictures.length ||
     pictures.some(
-      (p) => !rig.parts.some((part) => part.name === p.part && part.pictures.includes(p.id)),
+      (p) =>
+        !rig.parts.some(
+          (part) =>
+            (part.name === p.part || (isFar(part) && pairs.links.has(p.id))) &&
+            part.pictures.includes(p.id),
+        ),
     )
   )
     throw new InputError("Expected a plan for each cast picture");
   rig.images = Object.fromEntries(ids.map((id) => [id, id + ".png"]));
+  pairs.save(rig);
   if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length)
     throw new InputError("Expected distinct picture IDs");
   for (const [key, cycle] of Object.entries(rig.cycles)) {

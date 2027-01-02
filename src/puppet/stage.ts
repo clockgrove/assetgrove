@@ -45,6 +45,7 @@ import {
   pictureIds,
   soft,
 } from "./cast.ts";
+import { isFar, Pairing } from "./pairs.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
@@ -292,6 +293,15 @@ const planning = z.strictObject({
     .array(
       z.strictObject({
         name: id.describe("Part ID."),
+        comparison: z
+          .strictObject({
+            outer: sentence.describe(
+              "Near surface and evidence from structure and approved views.",
+            ),
+            inner: sentence.describe("Far surface including any differences even if hidden."),
+            appearance: z.enum(["same", "different"]),
+          })
+          .nullable(),
         side: z
           .enum(["near", "far", "single"])
           .describe(
@@ -301,6 +311,9 @@ const planning = z.strictObject({
           .array(
             z.strictObject({
               name: id.describe("Unique picture ID."),
+              nearPicture: id
+                .nullable()
+                .describe("Near picture ID for a far state, otherwise null."),
               value: sentence.describe("What this piece is, its boundaries and exclusions."),
               shown: z
                 .boolean()
@@ -315,10 +328,93 @@ const planning = z.strictObject({
     )
     .min(1),
 });
-function unpack(plan: z.output<typeof planning>, fixed?: ReturnType<typeof checkList>) {
-  // The first picture is the one a puppet shows by itself. Supplied lists keep their order.
-  if (!fixed)
+function unpack(
+  plan: z.output<typeof planning>,
+  {
+    specs: fixed,
+    paint = true,
+    rig,
+    cast,
+  }: {
+    specs?: ReturnType<typeof checkList>;
+    paint?: boolean;
+    rig?: Rig;
+    cast?: Set<string>;
+  } = {},
+) {
+  if (fixed) {
+    // Check the model's answer before adding any derived pictures. Keep supplied order and descriptions.
+    if (fixed.length !== plan.parts.length) throw new InputError("Changed supplied picture list");
+    plan.parts = fixed.map(({ name, pictures }) => {
+      const part = plan.parts.find((p) => p.name === name);
+      if (!part || part.pictures.length !== Object.keys(pictures).length)
+        throw new InputError("Changed supplied picture list");
+      part.pictures = Object.entries(pictures).map(([id, value]) => {
+        const pic = part.pictures.find((pic) => pic.name === id);
+        if (!pic) throw new InputError("Changed supplied picture list");
+        return { ...pic, value };
+      });
+      return part;
+    });
+  } else if (!cast) {
     for (const p of plan.parts) p.pictures.sort((a, b) => Number(b.shown) - Number(a.shown));
+  }
+  const original = [...plan.parts];
+  const pairs = new Pairing(original, rig);
+  const fixedRig = rig && !cast;
+  if (fixedRig && paint) pairs.fixed();
+  if (!paint && !rig) pairs.supplied(original);
+  for (const p of original) {
+    if (!paint) continue;
+    if ((p.side === "near") !== !!p.comparison)
+      throw new InputError("Expected a surface comparison for each near part: " + p.name);
+    if (!p.comparison) continue;
+    const uses = fixedRig ? pairs.copies : pairs.uses(p, original, cast);
+    for (const copy of uses) {
+      for (const pic of p.pictures) {
+        const near = pic.name;
+        if (pairs.links.has(near)) continue;
+        if (fixedRig && !copy.pictures.includes(near)) continue;
+        if (copy.pictures.some((id) => id !== near && pairs.counterpart(id) === near)) continue;
+        const same = p.comparison.appearance === "same";
+        const name = same ? near : pairs.separate(copy, near);
+        if (fixedRig) copy.pictures = copy.pictures.map((id) => (id === near ? name : id));
+        else copy.pictures.push(name);
+        if (same) pairs.shared.add(near);
+        if (pairs.listed.has(name)) continue;
+        pairs.listed.add(name);
+        let target = plan.parts.find((part) => part.name === copy.name && part.side === "far");
+        if (!target) {
+          target = { name: copy.name, side: "far", comparison: null, pictures: [] };
+          plan.parts.push(target);
+        }
+        target.pictures.push({ ...pic, name, nearPicture: near });
+      }
+    }
+  }
+  // A picked rig can predate picture links. If the planner omits an
+  // independent state, keep it on its original joint. With no known match
+  // there is no near crop to borrow, so use the entire approved figure.
+  if (cast && rig) {
+    for (const part of rig.parts.filter(isFar)) {
+      for (const id of part.pictures) {
+        if (pairs.listed.has(id) || pairs.counterpart(id)) continue;
+        pairs.listed.add(id);
+        let target = plan.parts.find((p) => p.name === part.name);
+        if (!target) {
+          target = { name: part.name, side: "far", comparison: null, pictures: [] };
+          plan.parts.push(target);
+        }
+        target.pictures.push({
+          name: id,
+          nearPicture: null,
+          shown: false,
+          value: "Independent state " + id + " of " + part.name,
+          box: { left: 0, top: 0, right: 1, bottom: 1 },
+        });
+      }
+    }
+  }
   const pictures: Picture[] = plan.parts.flatMap((p) =>
     p.pictures.map(({ shown: _shown, ...pic }) => ({
       ...pic,
@@ -333,21 +429,39 @@ function unpack(plan: z.output<typeof planning>, fixed?: ReturnType<typeof check
       pictures: Object.fromEntries(p.pictures.map((pic) => [pic.name, pic.value])),
     })),
   );
-  if (new Set(pictures.map((p) => p.id)).size !== pictures.length)
+  if (pictures.length !== specs.flatMap((p) => Object.keys(p.pictures)).length)
     throw new InputError("Duplicate planned picture");
-  if (fixed) {
-    const expected = fixed.flatMap((p) => Object.keys(p.pictures).map((id) => [p.name, id]));
-    if (
-      expected.length !== pictures.length ||
-      expected.some(([part, id]) => !pictures.some((p) => p.part === part && p.id === id))
-    )
-      throw new InputError("Changed supplied picture list");
+  for (const pic of pictures) {
+    const near = pairs.links.get(pic.id);
+    if (near) {
+      pic.nearPicture = near;
+      pic.side = "far";
+    }
+    const comparison = plan.parts.find((p) =>
+      p.pictures.some((k) => k.name === (pic.nearPicture ?? pic.id)),
+    )?.comparison;
+    if (pic.side === "far") {
+      pic.value +=
+        ". Far left copy, show the inner surface" + (comparison ? ": " + comparison.inner : ".");
+    } else if (comparison) {
+      if (pairs.shared.has(pic.id)) pic.shared = pic.value;
+      pic.value += pic.shared
+        ? ". Shared by both copies, show no side-specific features: " + comparison.outer
+        : ". Near right copy, show the outer surface: " + comparison.outer;
+    }
   }
-  if (fixed)
-    for (const pic of pictures)
-      pic.value = fixed.find((p) => p.name === pic.part)!.pictures[pic.id]!;
-  return { ...plan, pictures, specs: fixed ?? specs };
+  return { ...plan, pictures, specs, pairs };
 }
+export function castPlanning(rig: Rig) {
+  return planning.extend(delta.shape).transform((value) => {
+    const parts = rig.parts.filter((p) => !value.remove.includes(p.name));
+    const cast = new Set([...parts, ...value.add].map((p) => p.name));
+    const plan = unpack(value, { cast, rig: { ...rig, parts } });
+    const result = adapt(rig, value, plan.pictures, plan.pairs);
+    return { ...result, plan };
+  });
+}
+
 const pair = z
   .array(z.number())
   .length(2)
@@ -404,12 +518,19 @@ export async function makePuppet(
   template: { rig: Rig; sheet: ReturnType<typeof image> } | undefined,
   original: Raster | undefined,
   forecastRepairs: (count: number) => void,
+  views: ReturnType<typeof image>[] = [],
 ) {
   const aligned = image(side, "approved");
   const originals = original ? [image(original, "original")] : [];
-  const sourceRule = original
-    ? "\nUse the original picture only for writing.\nLocate all boxes on picture 1."
-    : "";
+  const sourceRule =
+    (original
+      ? "\nUse the original picture only for writing.\nLocate all boxes on picture 1."
+      : "") +
+    (views.length
+      ? "\nUse the last " +
+        views.length +
+        " approved views for surface evidence. Locate boxes on picture 1."
+      : "");
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
   const { parts, hashes, requested } = input;
@@ -422,16 +543,13 @@ export async function makePuppet(
           differences + sourceRule,
           {
             parts: template.rig.parts,
+            nearPictures: template.rig.nearPictures,
             pictures: pictureIds(template.rig),
             cycles: template.rig.cycles,
           },
         ),
-        [aligned, template.sheet, ...originals],
-        planning.extend(delta.shape).transform((value) => {
-          const plan = unpack(value);
-          const result = adapt(template.rig, value, plan.pictures);
-          return { ...result, plan };
-        }),
+        [aligned, template.sheet, ...originals, ...views],
+        castPlanning(template.rig),
         "short",
       )
     : undefined;
@@ -442,10 +560,10 @@ export async function makePuppet(
           readingPrompt(
             "Plan the cut-out parts for the requested movements.",
             (input.specs ? supplied : planParts) + sourceRule,
-            { requested, specs: input.specs },
+            { requested, specs: input.specs, nearPictures: input.rig?.nearPictures },
           ),
-          [aligned, ...originals],
-          planning.transform((value) => unpack(value, input.specs)),
+          [aligned, ...originals, ...views],
+          planning.transform((value) => unpack(value, input)),
           "short",
         )
       : undefined);
@@ -461,9 +579,10 @@ export async function makePuppet(
   const raster = edit?.raster ?? side;
   const reference = edit?.reference ?? aligned;
   const gait = planned?.biped ? gaitNote : "";
-  const specs = input.specs ?? planned!.specs;
+  const specs = planned?.specs ?? input.specs!;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
+  const pairs = planned?.pairs ?? new Pairing([], input.rig);
   if (missing.length)
     await paintParts(
       planned!.pictures.filter((p) => missing.includes(p.id)),
@@ -480,7 +599,28 @@ export async function makePuppet(
       warnings,
       reviewNotes,
       forecastRepairs,
+      (near) => {
+        const { id, part } = pairs.split(near.id);
+        if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
+          throw new InputError("Duplicate picture " + id);
+        ids.push(id);
+        missing.push(id);
+        return {
+          id,
+          part,
+          nearPicture: near.id,
+          side: "far",
+          box: near.box,
+          value: near.shared + ". Far left copy, show the inner surface, even if hidden.",
+        };
+      },
     );
+  const farLists = new Map(pairs.copies.map((copy) => [copy.name, pairs.ordered(copy, ids)]));
+  const paintedRig = inherited?.rig ?? input.rig;
+  if (paintedRig && input.paint) {
+    pairs.replacePictures(paintedRig.parts);
+    for (const id of ids) paintedRig.images[id] = id + ".png";
+  }
   const matches: Match[] = [];
   const fitState = { fitted: new Set<string>() };
   function measure(rig: Rig) {
@@ -504,6 +644,7 @@ export async function makePuppet(
     }
   }
   function finish(rig: Rig) {
+    pairs.save(rig);
     for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
       if (raster === parts[key]) continue;
       parts[key] = raster;
@@ -571,6 +712,7 @@ export async function makePuppet(
       ...spec,
       side: planned?.parts.find((p) => p.name === spec.name)?.side,
     })),
+    farCopies: Object.fromEntries(farLists),
     requested,
     pictures: ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]),
     ...(input.rig && { fixedParts: input.rig.parts, height: input.rig.height }),
@@ -580,13 +722,18 @@ export async function makePuppet(
     ? motion.transform((info) => ({ ...info, height: fixed.height, parts: fixed.parts }))
     : joints.transform((info) => {
         const lists = new Map(specs.map((spec) => [spec.name, Object.keys(spec.pictures)]));
+        for (const [name, list] of farLists) lists.set(name, list);
         const missing = new Set(lists.keys());
+
         const parts = info.parts.map((part) => {
+          if (input.paint && !lists.has(part.name) && !missing.has(part.name))
+            throw new InputError("Unclassified copy " + part.name);
           const pictures = partPictures(lists, part);
           missing.delete(part.name);
           return { ...part, pictures };
         });
         if (missing.size) throw new InputError("Missing parts " + [...missing].join(", "));
+        pairs.replacePictures(parts);
         return { ...info, parts };
       });
   const readingSchema = reply.transform((info) => {
