@@ -37,7 +37,7 @@ A matte-only check cannot tell a subject from scenery, and one question per shee
 
 ## Check directions and accessories together
 
-A single view cannot show whether an accessory seen elsewhere has disappeared. One `vision` read sees the generated grid in reading order without the expected directions, so repeated angles can be reported. Compare each facing with the layout and count a missing item only if visible elsewhere and clearly absent where it should show. Occlusion and uncertainty give no evidence of loss. Until measured, `turnaround:views` affects presentation order only. Keep candidate IDs stable so a reordered row still picks the same files.
+A single view cannot show whether an accessory seen elsewhere has disappeared. One `vision` read sees the generated grid in reading order without the expected directions, so repeated angles can be reported. Compare each facing with the layout and count a missing item only if visible elsewhere and clearly absent where it should show. Occlusion and uncertainty give no evidence of loss. Validate accessories independently so one malformed item cannot erase a direction or another item’s findings. Limit captions to 24 discrepant items per sheet to bound image height. Until measured, `turnaround:views` affects presentation order only. Keep candidate IDs stable so a reordered row still picks the same files.
 
 ## Very wide subjects use the 2 x 2 sheet of 3:2 cells
 

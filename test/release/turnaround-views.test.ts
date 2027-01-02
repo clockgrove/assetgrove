@@ -45,11 +45,24 @@ test("one read per sheet ranks hidden and clean ahead of repeated and missing vi
       const facing = [...TURNAROUND_VIEWS];
       if (id === 1) facing[0] = "three-quarter";
       const back = id === 2 ? "missing" : id === 3 ? "hidden" : "visible";
+      const items = [
+        { name: "goalie's mask", visibility: ["visible", "visible", "visible", back] },
+        { name: "hockey stick", visibility: ["visible", "visible", "visible", back] },
+      ];
+      if (id === 1)
+        items.push(
+          ...Array.from({ length: 24 }, (_, i) => ({
+            name: `badge ${i}`,
+            visibility: Array<string>(4).fill("visible"),
+          })),
+        );
+      if (id === 2)
+        items.unshift(
+          { name: "", visibility: ["visible", "visible", "visible", "missing"] },
+          { name: "glove (left)", visibility: ["visible", "missing"] },
+        );
       return {
-        text: JSON.stringify({
-          facing,
-          items: [{ name: "hockey stick", visibility: ["visible", "visible", "visible", back] }],
-        }),
+        text: JSON.stringify({ facing, items }),
         costUsd: 0.01,
       };
     },
@@ -82,7 +95,10 @@ test("one read per sheet ranks hidden and clean ahead of repeated and missing vi
     [],
     [],
     [{ view: "front", facing: "three-quarter" }],
-    [{ view: "back", missing: "hockey stick" }],
+    [
+      { view: "back", missing: "goalie's mask" },
+      { view: "back", missing: "hockey stick" },
+    ],
   ];
   const rows = await Promise.all(
     candidates.map(async (c, i) => {

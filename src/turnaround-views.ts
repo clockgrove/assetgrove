@@ -10,20 +10,19 @@ export type TurnaroundReason = Reason & {
     | { view: TurnaroundView; missing: string };
 };
 
+const itemReading = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[ -~’]+$/)
+    .regex(/[a-zA-Z0-9]/),
+  visibility: z.array(z.enum(["visible", "missing", "hidden", "unclear"])),
+});
+
 const reading = z.object({
   facing: z.array(z.enum(["front", "three-quarter", "side", "back", "unclear"])),
-  items: z
-    .array(
-      z.object({
-        name: z
-          .string()
-          .trim()
-          .max(40)
-          .regex(/^[a-zA-Z0-9][a-zA-Z0-9 -]*$/),
-        visibility: z.array(z.enum(["visible", "missing", "hidden", "unclear"])),
-      }),
-    )
-    .max(24),
+  items: z.array(itemReading.optional().catch(undefined)),
 });
 
 export async function judgeViews(
@@ -54,12 +53,17 @@ Return only JSON {"facing":[...],"items":[{"name":"...","visibility":[...]}]}. E
       JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)),
     );
     if (!result.success) return unread();
-    const { facing, items } = result.data;
-    if (
-      facing.length !== views.length ||
-      items.some((item) => item.visibility.length !== views.length)
-    )
-      return unread();
+    const { facing } = result.data;
+    if (facing.length !== views.length) return unread();
+    // Bound caption space without letting unrelated accessories crowd out discrepancies.
+    const items = result.data.items
+      .filter(
+        (item): item is z.infer<typeof itemReading> =>
+          item?.visibility.length === views.length &&
+          item.visibility.includes("visible") &&
+          item.visibility.includes("missing"),
+      )
+      .slice(0, 24);
     const findings: TurnaroundReason[] = [];
     for (const [i, view] of views.entries()) {
       const actual = facing[i]!;
@@ -69,11 +73,17 @@ Return only JSON {"facing":[...],"items":[{"name":"...","visibility":[...]}]}. E
           finding: { view, facing: actual },
         });
       for (const item of items) {
-        if (item.visibility[i] === "missing" && item.visibility.includes("visible"))
+        if (item.visibility[i] === "missing") {
+          const label = item.name
+            .replace(/['’]/g, "")
+            .replace(/&/g, " and ")
+            .replace(/[^a-zA-Z0-9-]+/g, " ")
+            .trim();
           findings.push({
-            ...reason(false, `${view} missing ${item.name}`),
+            ...reason(false, `${view} missing ${label}`),
             finding: { view, missing: item.name },
           });
+        }
       }
     }
     return findings.length ? findings : [reason(true, "no view discrepancies found")];
