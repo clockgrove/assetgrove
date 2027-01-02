@@ -318,7 +318,7 @@ export class Caller {
       if (failure) {
         for (const record of failure.attempts ?? []) this.keep(record);
         if (failure.emptyImage)
-          throw EmptyImageError.replay(failure.emptyImage, failure.attempts?.at(-1) ?? {});
+          throw EmptyImageError.replay(failure.emptyImage, failure.attempts?.at(-1));
         throw new ProviderError(`The optional ${operation} call failed earlier in this run`);
       }
     }

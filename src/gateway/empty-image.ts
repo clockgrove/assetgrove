@@ -1,3 +1,4 @@
+import type { CallRecord } from "../types.ts";
 import { ProviderError } from "../errors.ts";
 import type { ProviderResult } from "./provider.ts";
 
@@ -26,8 +27,17 @@ export class EmptyImageError extends ProviderError {
     this.failure = { source, code, refused };
   }
 
-  static replay(failure: EmptyImageFailure, record: Partial<ProviderResult>): EmptyImageError {
-    return new EmptyImageError(failure.source, record, failure.code, failure.refused);
+  static replay(failure: EmptyImageFailure, record?: CallRecord): EmptyImageError {
+    return new EmptyImageError(
+      failure.source,
+      {
+        requestId: record?.requestId,
+        requestIdSource: record?.requestIdSource,
+        costUsd: record?.costUsd ?? undefined,
+      },
+      failure.code,
+      failure.refused,
+    );
   }
 }
 
