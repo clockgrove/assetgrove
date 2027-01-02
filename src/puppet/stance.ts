@@ -111,7 +111,7 @@ export function carryStance(
         continue;
       const limit = Math.max(0.5, jump(before, previousParts, i) + 1e-6);
       if (jump(after, parts, i) > limit) {
-        settle(after, parts, moment, previous);
+        settle(after, parts, moment, previous, moments);
         if (jump(after, parts, i) > limit) return false;
       }
     }

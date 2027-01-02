@@ -61,6 +61,7 @@ test("a close standing match saves one correction unless a concern remains", asy
         corrections++;
         const input = JSON.parse(request.prompt.split("<data>")[1]!.split("</data>")[0]!);
         assert.equal(input.rig.parts[0].rest, 0);
+        assert.deepEqual(input.holdGeometry, ["bud"]);
         data.faults = [];
         data.change = { parts: { bud: { rest: -8 } } };
       }

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createRaster, sizedTo, setPixel, type Raster } from "../../src/image/raster.ts";
 import { finished } from "../../src/puppet/finish.ts";
 import { fitStanding } from "../../src/puppet/fit.ts";
+import { correctionScope } from "../../src/puppet/prompts.ts";
 import { type Part, type Parts, type Rig, pose, validate } from "../../src/puppet/runtime.ts";
 
 // Draw the reference in absolute pixel coordinates independently of the rig.
@@ -158,32 +159,37 @@ test("colour moves an inset even when the outline is exact", () => {
   assert.equal(rig.parts.at(-1)!.attach[0], 0.5);
 });
 
-test("a fitted quadruped transfers weight between two-link legs", () => {
-  const { rig, parts, side, body } = drawing(4);
-  body.rest = 8;
-  rig.cycles.walk = {
-    travels: true,
-    moments: [0, 1, 2, 3].map((i) => ({
-      angles: {
-        ...Object.fromEntries(rig.parts.map((p) => [p.name, 0])),
-        body: [0, 3, 0, 3][i]!,
-        leg0: [-12, 0, 12, 0][i]!,
-        leg3: [12, 0, -12, 0][i]!,
-      },
-      contact: { part: i < 2 ? "shin0" : "shin3", pin: [0.5, 1] },
-    })),
-  };
-  const match = fitStanding(rig, parts, Object.keys(parts), side);
-  assert.ok("after" in match && match.after > 0.95, JSON.stringify(match));
-  const y = (t: number) => pose(rig, parts, "walk", t)[0]!.y;
-  for (const t of [0, 0.5]) assert.ok(Math.abs(y(t) - y(t - 1e-8)) < 0.5);
-  // A pre-existing handover error must not veto an unrelated head correction.
-  rig.cycles.walk!.moments[0]!.angles.body = 5;
-  assert.ok(Math.abs(y(0) - y(-1e-8)) > 0.5);
-  rig.parts[1]!.rest = 8;
-  const corrected = fitStanding(rig, parts, Object.keys(parts), side);
-  assert.ok("after" in corrected && corrected.after > corrected.before);
-});
+for (const legs of ["two-link", "mixed"])
+  test(`a fitted quadruped transfers weight between ${legs} legs`, () => {
+    const paws = legs === "mixed";
+    const { rig, parts, side, body, block } = drawing(4);
+    if (paws)
+      for (const i of [0, 1])
+        block("paw" + i, "shin" + i, 92 + i * 62, 368, 32, 24, [120, 60, 90], "paw", i === 1);
+    body.rest = 8;
+    rig.cycles.walk = {
+      travels: true,
+      moments: [0, 1, 2, 3].map((i) => ({
+        angles: {
+          ...Object.fromEntries(rig.parts.map((p) => [p.name, 0])),
+          body: [0, 3, 0, 3][i]!,
+          leg0: [-12, 0, 12, 0][i]!,
+          leg3: [12, 0, -12, 0][i]!,
+        },
+        contact: { part: i < 2 ? (paws ? "paw0" : "shin0") : "shin3", pin: [0.5, 1] },
+      })),
+    };
+    const match = fitStanding(rig, parts, Object.keys(parts), side);
+    assert.ok("after" in match && match.after > 0.95, JSON.stringify(match));
+    const y = (t: number) => pose(rig, parts, "walk", t)[0]!.y;
+    for (const t of [0, 0.5]) assert.ok(Math.abs(y(t) - y(t - 1e-8)) < 0.5);
+    // A pre-existing handover error must not veto an unrelated head correction.
+    rig.cycles.walk!.moments[0]!.angles.body = 5;
+    assert.ok(Math.abs(y(0) - y(-1e-8)) > 0.5);
+    rig.parts[1]!.rest = 8;
+    const corrected = fitStanding(rig, parts, Object.keys(parts), side);
+    assert.ok("after" in corrected && corrected.after > corrected.before);
+  });
 
 test("an uncovered child pin and supplied head leave the painted trunk free to turn", () => {
   const { rig, parts, side, body, head, block } = drawing(2);
@@ -200,13 +206,26 @@ test("resampling the approved view preserves the rig", () => {
   for (const width of [394, 595]) {
     const { rig, parts, side } = drawing(2);
     const before = structuredClone(rig.parts);
-    const match = fitStanding(
-      rig,
-      parts,
-      Object.keys(parts),
-      sizedTo(side, { width, height: width }),
-    );
+    const scaled = sizedTo(side, { width, height: width });
+    const match = fitStanding(rig, parts, Object.keys(parts), scaled);
     assert.ok("before" in match && match.before > 0.95, JSON.stringify(match));
     assert.deepEqual(rig.parts, before);
+  }
+});
+
+test("a supplied head stays open to correction across fits of the painted body", () => {
+  const { rig, parts, side, body, head } = drawing(0);
+  head.rest = 15;
+  body.rest = 8;
+  const state = { fitted: new Set<string>() };
+  assert.deepEqual(correctionScope(rig, state.fitted).checkGeometry, ["body", "head"]);
+  for (let round = 0; round < 2; round++) {
+    const match = fitStanding(rig, parts, ["body"], side, state);
+    assert.ok("after" in match && match.after > match.before === (round === 0));
+    assert.equal(rig.parts[1]!.rest, 15);
+    assert.deepEqual(correctionScope(rig, state.fitted), {
+      holdGeometry: ["body"],
+      checkGeometry: ["head"],
+    });
   }
 });

@@ -6,6 +6,13 @@ import { carryStance, paintBounds } from "./stance.ts";
 
 export type Match = { before: number; after: number; overlap: number } | { skipped: "ground" };
 
+// One assembly shares registration and accepted placements across rounds.
+// Neither belongs to the advisory score saved for an individual round.
+interface FitState {
+  ratio?: number;
+  fitted?: Set<string>;
+}
+
 type Sizes = Parts<Pick<Raster, "width" | "height">>;
 function layers(rig: Rig, sizes: Sizes) {
   return pose(rig, sizes, null, 0).map((layer) => {
@@ -227,7 +234,7 @@ export function fitStanding(
   parts: Parts<Raster>,
   painted: string[],
   side: Raster,
-  scale: { ratio?: number } = {},
+  state: FitState = {},
 ): Match {
   const figure = silhouette(side);
   if (!figure) return { skipped: "ground" };
@@ -242,13 +249,13 @@ export function fitStanding(
     }
   }
   const original = finished(rig, parts, painted);
-  if (scale.ratio === undefined) {
+  if (state.ratio === undefined) {
     // The paint sheet and reference may have been made at different resolutions.
     const { left, right, top, bottom } = paintBounds(rig, original);
     const ratio =
       Math.hypot(figure.box.width, figure.box.height) / Math.hypot(right - left, bottom - top);
     const baseline = (zoom: number) => measure(side, figure, zoom)(rig, original, original).score;
-    scale.ratio =
+    state.ratio =
       Math.min(figure.box.width, figure.box.height) > 1 &&
       ratio > 0 &&
       Number.isFinite(ratio) &&
@@ -257,7 +264,7 @@ export function fitStanding(
         ? ratio
         : 1;
   }
-  const score = measure(side, figure, scale.ratio);
+  const score = measure(side, figure, state.ratio);
   const visible = new Set<string>();
   const start = score(rig, original, original, visible);
   // A size change can hide an attachment error and vice versa. Try
@@ -382,6 +389,20 @@ export function fitStanding(
       winner = next;
     }
   }
-  if (winner !== rig) Object.assign(rig, winner);
+  if (winner !== rig) {
+    // Count only accepted changes. A trial can write an explicit default
+    // size or width even when neither dimension improved the match.
+    for (const [i, part] of winner.parts.entries()) {
+      const prior = rig.parts[i]!;
+      if (
+        part.rest !== prior.rest ||
+        (part.size ?? 1) !== (prior.size ?? 1) ||
+        (part.wide ?? 1) !== (prior.wide ?? 1) ||
+        part.attach.some((value, axis) => value !== prior.attach[axis])
+      )
+        state.fitted?.add(part.name);
+    }
+    Object.assign(rig, winner);
+  }
   return { before: start.score, after: result.score, overlap: result.overlap };
 }

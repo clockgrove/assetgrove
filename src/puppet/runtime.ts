@@ -263,9 +263,20 @@ function player() {
     return { angles, ...body };
   }
 
-  // For short chains the player follows the contact directly. Settle the
+  function smoothContacts(rig: Rig, moments: Moment[]) {
+    return moments.every(({ contact }) => !contact || legOf(rig, contact.part));
+  }
+
+  // One short chain disables smoothing for the entire cycle. Settle the
   // longer leg at the shared moment, before the player integrates travel.
-  function settle(rig: Rig, parts: Parts<Size>, moment: Moment, previous: Contact) {
+  function settle(
+    rig: Rig,
+    parts: Parts<Size>,
+    moment: Moment,
+    previous: Contact,
+    moments: Moment[],
+  ) {
+    if (smoothContacts(rig, moments)) return;
     const current = moment.contact!;
     const frame = { angles: moment.angles, x: 0, y: 0 };
     const { place, point } = layout(rig, parts, frame);
@@ -276,7 +287,7 @@ function player() {
     const [low, high] = tips.sort((a, b) => b.y - a.y);
     const { part } = low!.contact;
     const parent = rig.parts.find((p) => p.name === part)!.parent;
-    if (!parent || legOf(rig, part) || previous.part === current.part) return;
+    if (!parent || previous.part === current.part) return;
     if (rig.parts.find((p) => p.name === parent)!.parent) {
       moment.angles = plant(
         rig,
@@ -284,7 +295,7 @@ function player() {
         frame,
         low!.contact,
         { x: low!.x, y: high!.y },
-        { hip: parent, knee: part },
+        legOf(rig, part) ?? { hip: parent, knee: part },
       ).angles;
     } else {
       // A rigid leg can only swing about its pin.
@@ -348,7 +359,7 @@ function player() {
     }
     // Joints that turn evenly lift and drop the body between two moments. Where the
     // legs can take it up, the body follows a smooth path and the leg keeps the foot down.
-    const smooth = steps.every((step) => !step.contact || legOf(rig, step.contact.part));
+    const smooth = smoothContacts(rig, moments);
     // Heel and toe, or two feet, seldom agree on the body's height at a moment: take the lower, which both can reach.
     if (smooth)
       steps.forEach((step, i) => {

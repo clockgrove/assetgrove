@@ -33,6 +33,7 @@ import {
   gaitNote,
   jointPrompt,
   correctPrompt,
+  correctionScope,
 } from "./prompts.ts";
 import {
   adapt,
@@ -481,13 +482,11 @@ export async function makePuppet(
       forecastRepairs,
     );
   const matches: Match[] = [];
-  const scale: { ratio?: number } = {};
-  let fitted = false;
+  const fitState = { fitted: new Set<string>() };
   function measure(rig: Rig) {
     if (input.rig || !missing.length) return false;
-    const match = fitStanding(rig, parts, missing, raster, scale);
+    const match = fitStanding(rig, parts, missing, raster, fitState);
     matches.push(match);
-    fitted = "after" in match && (match.after > match.before || match.after >= 0.95);
     const close =
       !reviewNotes.length &&
       !edit?.fault &&
@@ -535,7 +534,8 @@ export async function makePuppet(
         {},
       );
       const result = await vision(
-        readingPrompt("Check the adapted puppet for remaining faults.", fitting(fitted), {
+        readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
+          ...correctionScope(rig, fitState.fitted),
           rig,
           dimensions,
           faults: [...faults, ...reviewNotes],
@@ -620,7 +620,8 @@ export async function makePuppet(
     const assembled = current && finished(current, parts, missing);
     const reading = await vision(
       (current
-        ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt(fitted), {
+        ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
+            ...correctionScope(current, fitState.fitted),
             ...context,
             round,
             rootHeights: bodyHeights(current, assembled!, Object.keys(requested)),
