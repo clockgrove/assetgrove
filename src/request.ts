@@ -331,6 +331,7 @@ export function styleNotes(spec: AssetSpec, bible: StyleBible): string[] {
   return figureNotes(
     [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])],
     Boolean(spec.description || bible.subjects?.[subjectOf(spec)]?.description),
+    spec.kind === "sprite-strip",
   );
 }
 

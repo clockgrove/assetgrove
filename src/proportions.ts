@@ -18,12 +18,19 @@ export function figureDefaults(axis: string, described: boolean): string {
 }
 
 /** Format the same default for the world note and a look's overriding note. */
-export function figureNotes(notes: string[], described: boolean): string[] {
+export function figureNotes(
+  notes: string[],
+  described: boolean,
+  preservesPoseIdentity = false,
+): string[] {
   if (!described) return notes;
   return notes.map((note) => {
     const prefix = /^proportions(?: for this look)?: /.exec(note)?.[0];
     if (!prefix) return note;
-    const value = figureDefaults(note.slice(prefix.length), true);
+    const axis = note.slice(prefix.length);
+    const value = figureDefaults(axis, true);
+    // Frame edits already require the approved character and proportions on every call.
+    if (preservesPoseIdentity && value === axis) return note;
     return value ? `${prefix}${value}. ${FIGURE_PRIORITY}` : FIGURE_PRIORITY;
   });
 }
