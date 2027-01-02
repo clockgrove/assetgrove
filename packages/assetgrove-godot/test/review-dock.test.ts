@@ -82,7 +82,7 @@ before(async () => {
     `const bytes = Buffer.from(${JSON.stringify(bytes)}, "base64");
 export default {
   image: () => ({ images: [{ mediaType: "image/png", bytes }] }),
-  vision: () => ({ text: "{}" }),
+  vision: () => ({ text: '{"contents":{"missing":[],"forbidden":[],"copied":[],"differences":[]}}' }),
   decide: () => ({ answer: { type: "boolean", probability: 0.1 } }),
 };
 `,

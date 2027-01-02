@@ -35,6 +35,7 @@ export default {
         styleScore: 1,
         passed: true,
         reason: "scripted",
+        contents: { missing: [], forbidden: [], copied: [], differences: [] },
         checks: CHECKS.map((check) => ({ check, passed: true, reason: "scripted" })),
       }),
     })),
