@@ -61,11 +61,15 @@ export default {
         warnings: [],
         faults: [],
       });
-    assert.equal(images.length, 3);
-    const { rig, faults } = JSON.parse(prompt.split("<data>")[1]!.split("</data>")[0]!);
+    const { rig, faults, repaintFaults } = JSON.parse(
+      prompt.split("<data>")[1]!.split("</data>")[0]!,
+    );
+    assert.equal(images.length, repaintFaults ? 4 : 3);
     assert.equal(rig.parts.at(-1).rest, 20);
+    const choice = repaintFaults ? { paintChoice: "replacement" } : {};
     if (width === 82 && !faults.length)
       return reply({
+        ...choice,
         parts: { bud: { size: 1.2, offsets: { wide: [2, 1] } } },
         faults: ["pin too low"],
       });
@@ -76,6 +80,7 @@ export default {
     if (width === 81) oakFit.resolve();
     const fault = { fault: "joined petals", omit: "stem", remedy: "paint" };
     return reply({
+      ...choice,
       assessments:
         width === 81 ? ["shut", "wide", "tail"].map((picture) => ({ picture, ...fault })) : [],
       parts: { bud: { pin: [0.3, 0.4], size: 1.1, offsets: {} } },

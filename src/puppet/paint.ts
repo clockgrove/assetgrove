@@ -12,7 +12,14 @@ import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { combine, numbered, shapes } from "./cut.ts";
-import { assessment, assessments, paintFaults, type Assessment } from "./repaint.ts";
+import {
+  assessment,
+  assessments,
+  paintChoice,
+  paintComparison,
+  paintFaults,
+  type Assessment,
+} from "./repaint.ts";
 import { reading, labelPrompt, paintReview } from "./prompts.ts";
 
 export function image(raster: Raster, path: string) {
@@ -196,13 +203,12 @@ A piece that lies over another where the approved figure shows no edge between t
 Complete this piece where another part covers it, with only a small joint overlap.
 Never include what this piece itself hides. Its boundary and leave-out instructions override any other description or reference.
 Give alternatives the same joint ends.`;
-export const checkPrompt = reading(
-  "Classify each numbered cut-out of one figure from its picture alone.",
-  `One camera films the figure from its side.
+const checkTask = "Classify each numbered cut-out of one figure from its picture alone.";
+const checkRules = `One camera films the figure from its side.
 Read each part as that camera sees it. Independently consider using the very same paint on the near outer and far inner surfaces. Identify evidence that rules out either use, including one-sided markings.
 Ignore the board's number above each cut-out.
-${paintReview}`,
-);
+${paintReview}`;
+export const checkPrompt = reading(checkTask, checkRules);
 const classification = z.strictObject({
   assessments: assessment,
   number: z.number().int().positive().describe("Printed cut-out number."),
@@ -394,7 +400,17 @@ export async function paintParts(
     for (const { id } of pictures) parts[id] = answer.cut(id);
     break;
   }
-  async function check(list: Picture[], images = parts, board?: ReturnType<typeof image>) {
+  type Comparison = {
+    assembly: ReturnType<typeof image>;
+    original: ReturnType<typeof image>;
+    faults: Record<string, string[]>;
+  };
+  async function check(
+    list: Picture[],
+    images = parts,
+    board?: ReturnType<typeof image>,
+    comparison?: Comparison,
+  ) {
     const schema = z
       .strictObject({ readings: z.array(classification).length(list.length) })
       .refine(
@@ -402,17 +418,27 @@ export async function paintParts(
           readings.every((r) => r.number <= list.length) &&
           new Set(readings.map((r) => r.number)).size === list.length,
       );
-    const { readings } = await vision(
-      checkPrompt,
+    const compared = schema.safeExtend({ paintChoice });
+    const answer = await vision<z.output<typeof schema> | z.output<typeof compared>>(
+      comparison
+        ? reading(
+            checkTask,
+            checkRules +
+              "\nClassify only the cut-outs in image 1. For the paint comparison use the approved figure in image 2." +
+              paintComparison,
+            { repaintFaults: comparison.faults },
+          )
+        : checkPrompt,
       [
         board
           ? { ...board, role: "cutouts", path: "cutouts.png" }
           : image(numbered(list.map((p) => images[p.id]!)), "cutouts"),
+        ...(comparison ? [approved, comparison.assembly, comparison.original] : []),
       ],
-      schema,
+      comparison ? compared : schema,
       "short",
     );
-    return readings
+    const checks = answer.readings
       .sort((a, b) => a.number - b.number)
       .map((r, i) => {
         const p = list[i]!;
@@ -444,9 +470,10 @@ export async function paintParts(
           assessments: r.assessments.map((item) => ({ ...item, picture: p.id })),
         };
       });
+    return { checks, choice: "paintChoice" in answer ? answer.paintChoice : undefined };
   }
   const targets = new Map(pictures.map((p) => [p.id, p]));
-  const wrong = await check(pictures, parts, sheetBoard);
+  const { checks: wrong } = await check(pictures, parts, sheetBoard);
   forecastRepairs(wrong.filter(({ faults }) => faults.length).length);
   for (const [i, p] of pictures.entries()) {
     let reading = wrong[i]!;
@@ -481,7 +508,7 @@ export async function paintParts(
       if (!cuts.length || !hasTransparency(sheet))
         throw new InputError("Invalid replacement for " + target.id + ": " + faults.join(", "));
       parts[target.id] = matchScale(combine(cuts), parts[p.id]!, !!concerns);
-      reading = (await check([target]))[0]!;
+      reading = (await check([target])).checks[0]!;
       if (!attempt && reading.separate) {
         forecastRepairs(1);
         continue;
@@ -500,19 +527,23 @@ export async function paintParts(
     requests.push(...reading.assessments);
     hashes[p.id] = sha256(encodePng(parts[p.id]!));
   }
-  async function repaint(faults: Map<string, Set<string>>) {
+  async function repaint(
+    faults: Map<string, Set<string>>,
+    compare?: (images: Record<string, Raster>) => Comparison,
+  ) {
     const list = [...targets.values()].filter((p) => faults.has(p.id));
     const sheet = await painter(list, list, faults)("review-repaint");
     const answer = await group(sheet, list);
     if (answer.faults.length) throw new InputError(answer.faults.join(", "));
     const images = { ...parts };
     for (const { id } of list) images[id] = matchScale(answer.cut(id), parts[id]!, true);
-    const checks = await check(list, images);
+    const { checks, choice } = await check(list, images, undefined, compare?.(images));
     for (const check of checks) {
       if (check.faults.length) throw new InputError(check.faults.join(", "));
     }
     return {
       images,
+      choice,
       warnings: answer.warnings,
       requests: [...resolve(answer.assessments), ...checks.flatMap((c) => c.assessments)],
     };

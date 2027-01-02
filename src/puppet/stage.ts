@@ -50,7 +50,7 @@ import {
 import { isFar, Pairing } from "./pairs.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
-import { corrected, correction, paintChoice } from "./correction.ts";
+import { corrected, correction } from "./correction.ts";
 import { review, silhouette } from "./review.ts";
 import { attachmentWarnings } from "./attachments.ts";
 import { rootWarnings } from "./roots.ts";
@@ -62,7 +62,7 @@ import {
   prepareFit,
   type Match,
 } from "./fit.ts";
-import { paintFaults, type Assessment } from "./repaint.ts";
+import { paintChoice, paintComparison, paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
 
@@ -700,8 +700,7 @@ export async function makePuppet(
       correction: correction.extend({ paintChoice }),
       images: [repaint.original],
       data: { repaintFaults: repaint.faults },
-      rules:
-        "\nImage 3 is the replacement and image 4 the finished original. Which paint better matches the approved figure, considering repaintFaults and any new defects? Set paintChoice to original, replacement or same. Ignore correctable joint differences. Report faults and corrections only for the replacement.",
+      rules: paintComparison,
     };
     const ordinary = { fit, correction, images: [], data: {}, rules: "" };
     function candidate(rig: Rig, notes: string[]) {
@@ -1034,7 +1033,34 @@ export async function makePuppet(
   if (sheet && replace.size) {
     try {
       const skipped = await withRepaint(async () => {
-        const replacement = await sheet.repaint(replace);
+        const comparison = {
+          original: partReference(
+            {
+              role: "original",
+              path: "original.png",
+              bytes: review(first.rig, first.images, raster, []),
+            },
+            {},
+          ),
+          faults: Object.fromEntries([...replace].map(([id, lines]) => [id, [...lines]])),
+        };
+        // A supplied rig without new motion has no fitting review.
+        const replacement = await sheet.repaint(
+          replace,
+          input.joint
+            ? undefined
+            : (images) => {
+                const rig = structuredClone(first.rig);
+                const assembly = review(rig, finished(rig, images, missing), raster, []);
+                return {
+                  ...comparison,
+                  assembly: partReference(
+                    { role: "assembly", path: "review.png", bytes: assembly },
+                    {},
+                  ),
+                };
+              },
+        );
         const added = [...new Set(replacement.warnings)].filter(
           (note) => !reviewNotes.includes(note),
         );
@@ -1042,24 +1068,12 @@ export async function makePuppet(
           replacement.images,
           [...replacement.requests, ...sheet.requests.filter((r) => !replace.has(r.picture))],
           [...reviewNotes, ...added],
-          {
-            original: partReference(
-              {
-                role: "original",
-                path: "original.png",
-                bytes: review(first.rig, first.images, raster, []),
-              },
-              {},
-            ),
-            faults: Object.fromEntries([...replace].map(([id, lines]) => [id, [...lines]])),
-          },
+          comparison,
         );
-        if (!second.choice) throw new InputError("No valid review of replacement");
+        const choice = replacement.choice ?? second.choice;
+        if (!choice) throw new InputError("No valid review of replacement");
         validate(second.rig, second.images);
-        if (
-          second.choice === "replacement" ||
-          (second.choice === "same" && second.score > first.score)
-        ) {
+        if (choice === "replacement" || (choice === "same" && second.score > first.score)) {
           best = second;
           warnings.push(...added);
         }

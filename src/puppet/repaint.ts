@@ -24,3 +24,7 @@ export function paintFaults(readings: Assessment[]) {
   }
   return faults;
 }
+
+export const paintChoice = z.enum(["original", "replacement", "same"]);
+export const paintComparison =
+  "\nImage 3 is the replacement and image 4 the finished original. Which paint better matches the approved figure, considering repaintFaults and any new defects? Set paintChoice to original, replacement or same. Ignore correctable joint differences. Report faults and corrections only for the replacement.";

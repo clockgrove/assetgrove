@@ -51,8 +51,6 @@ const changes = z
   })
   .partial();
 
-export const paintChoice = z.enum(["original", "replacement", "same"]);
-
 export const correction = z.strictObject({
   assessments: assessments.optional(),
   faults: z.array(z.string().trim().min(1)).describe("Short visible faults, empty when clean"),
