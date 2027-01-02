@@ -517,22 +517,44 @@ function player() {
     }
     return result;
   }
-  const distances = new WeakMap<
-    Size,
-    { depth: (x: number, y: number) => number; middle: number }
-  >();
-  /** How far each painted pixel lies from the nearest edge of the paint, in pixels. */
-  function inside(image: Size) {
-    const cached = distances.get(image);
-    if (cached) return cached;
+  function contrast(a: Pixels["data"], i: number, b: Pixels["data"], j: number) {
+    return Math.max(
+      Math.abs(a[i]! - b[j]!),
+      Math.abs(a[i + 1]! - b[j + 1]!),
+      Math.abs(a[i + 2]! - b[j + 2]!),
+    );
+  }
+  // The limb needs its true width. On the parent, sharp changes of paint
+  // also bound the distance available to ease out of a fade.
+  function distances(image: Size, parent: boolean) {
     const { width, height } = image;
-    const data = "data" in image ? (image as Pixels).data : surface(image).pixels.data;
+    // A canvas may already have drawn this picture as a limb. Read its intact alpha.
+    const source = "data" in image ? undefined : surface(image);
+    const data = source ? source.pixels.data : (image as Pixels).data;
+    const opaque = (i: number) => (source ? source.original[i / 4]! : data[i + 3]!) >= 128;
     let middle = 1;
     const stride = width + 2;
     const out = new Float32Array(stride * (height + 2));
+    // Interpolate colour only in cells with a change across one of their four edges.
+    const varying = new Uint8Array(parent ? out.length : 0);
     for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++)
-        if (data[4 * (y * width + x) + 3]! >= 128) out[(y + 1) * stride + x + 1] = Infinity;
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        if (!opaque(i)) continue;
+        const p = (y + 1) * stride + x + 1;
+        out[p] = Infinity;
+        if (!parent) continue;
+        if (x && opaque(i - 4)) {
+          const delta = contrast(data, i, data, i - 4);
+          if (delta > 32) out[p] = out[p - 1] = 0;
+          if (delta) varying[p - 1] = varying[p - stride - 1] = 1;
+        }
+        if (y && opaque(i - 4 * width)) {
+          const delta = contrast(data, i, data, i - 4 * width);
+          if (delta > 32) out[p] = out[p - stride] = 0;
+          if (delta) varying[p - stride] = varying[p - stride - 1] = 1;
+        }
+      }
     const near = [
       [-1, 1],
       [-stride, 1],
@@ -550,9 +572,44 @@ function player() {
       x < 0 || y < 0 || x >= width || y >= height
         ? 0
         : out[(Math.floor(y) + 1) * stride + Math.floor(x) + 1]!;
-    const result = { depth, middle };
-    distances.set(image, result);
-    return result;
+    return { data, width, height, depth, middle, out, stride, varying };
+  }
+
+  const parents = new WeakMap<Size, ReturnType<typeof distances>>();
+  function background(image: Size) {
+    let map = parents.get(image);
+    if (!map) {
+      map = distances(image, true);
+      parents.set(image, map);
+    }
+    return map;
+  }
+
+  const limbs = new WeakMap<Size, ReturnType<typeof foreground>>();
+  function foreground(image: Size) {
+    const { width, height, data, middle, depth } = distances(image, false);
+    const edge = new Float32Array(width * height);
+    const paint = new Uint8Array(data);
+    // Look past a narrow dark stroke along the inward normal. Keep bright
+    // bands all the way to the edge, and never change the rendered RGB.
+    const stroke = Math.max(1, Math.ceil(middle / 6));
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const p = y * width + x,
+          d = depth(x, y);
+        edge[p] = 1 - smooth(d / middle);
+        if (d > stroke || (!d && !data[4 * p + 3])) continue;
+        const dx = Math.sign(depth(x + 1, y) - depth(x - 1, y));
+        const dy = Math.sign(depth(x, y + 1) - depth(x, y - 1));
+        const u = x + dx * stroke,
+          v = y + dy * stroke;
+        if (depth(u, v) <= d) continue;
+        const i = 4 * p,
+          j = 4 * (v * width + u);
+        if (data[i]! + data[i + 1]! + data[i + 2]! < data[j]! + data[j + 1]! + data[j + 2]!)
+          for (let k = 0; k < 3; k++) paint[i + k] = data[j + k]!;
+      }
+    return { width, middle, edge, paint };
   }
 
   const smooth = (t: number) => {
@@ -567,8 +624,14 @@ function player() {
     if (!part?.soft || part.parent === null || !rig.liveSoft?.includes(limb.picture)) return;
     const parent = placed.find((p) => p.name === part.parent);
     if (!parent) return;
-    const { depth, middle } = inside(parts[limb.picture]!);
-    const body = inside(parts[parent.picture]!);
+    const image = parts[limb.picture]!;
+    let front = limbs.get(image);
+    if (!front) {
+      front = foreground(image);
+      limbs.set(image, front);
+    }
+    const { width, middle, edge, paint: ink } = front;
+    const body = background(parts[parent.picture]!);
     const turn = (parent.angle * Math.PI) / 180;
     const dx = limb.x - parent.x,
       dy = limb.y - parent.y;
@@ -586,11 +649,35 @@ function player() {
       const u = x + 0.5 + limb.left,
         v = y + 0.5 + limb.top;
       if (!paint || Math.abs(u) >= radius || Math.abs(v) >= radius) return paint;
-      const over = body.depth(left + u * c - v * s, top + u * s + v * c);
+      const pixel = y * width + x;
+      const bx = left + u * c - v * s,
+        by = top + u * s + v * c;
+      if (bx < 0.5 || by < 0.5 || bx >= body.width - 0.5 || by >= body.height - 0.5) return paint;
+      // Sample clearance continuously, including between texel centres.
+      const col = Math.floor(bx - 0.5),
+        row = Math.floor(by - 0.5);
+      const fx = bx - 0.5 - col,
+        fy = by - 0.5 - row;
+      const { out, stride } = body;
+      const p = (row + 1) * stride + col + 1;
+      const over =
+        (out[p]! * (1 - fx) + out[p + 1]! * fx) * (1 - fy) +
+        (out[p + stride]! * (1 - fx) + out[p + stride + 1]! * fx) * fy;
       if (over <= inset) return paint;
-      const down = smooth(Math.hypot(u, v) / middle - 2);
-      const hidden =
-        smooth((over - inset) / span) * (1 - smooth(depth(x, y) / middle)) * (1 - down);
+      const i = 4 * pixel,
+        j = 4 * (row * body.width + col),
+        bottom = j + 4 * body.width;
+      const { data, varying } = body;
+      let diff = contrast(ink, i, data, j);
+      if (varying[p])
+        diff =
+          (diff * (1 - fx) + contrast(ink, i, data, j + 4) * fx) * (1 - fy) +
+          (contrast(ink, i, data, bottom) * (1 - fx) + contrast(ink, i, data, bottom + 4) * fx) *
+            fy;
+      if (diff >= 64) return paint;
+      const match = diff <= 24 ? 1 : 1 - smooth((diff - 24) / 40);
+      const down = smooth(Math.sqrt(u * u + v * v) / middle - 2);
+      const hidden = smooth((over - inset) / span) * edge[pixel]! * (1 - down) * match;
       return Math.round(paint * (1 - hidden));
     }
     return { alpha, radius };
