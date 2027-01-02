@@ -184,13 +184,21 @@ function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
   );
 }
 
+// Descriptions and repair notes can come from earlier readings of the visible join.
+function intactRoots(text: string) {
+  return text.replace(
+    /\b(?:soft|softened|faded|fading|feathered|translucent|blended)\s+(roots?|joints?|ends?|tops?)\b/gi,
+    "firm, complete $1",
+  );
+}
+
 export const paintPrompt = `Paint just the listed parts of one cut-out puppet of the figure in picture 1 on a fully transparent background.
 Leave wide gaps between parts.
 Copy the figure's build, colours, clothes, line, light and way of painting.
 Use one scale so the pieces together give the figure back.
 Hang each limb straight down.
 Give each joint a full round end as wide as the limb there and slightly longer than what shows.
-Thin the top softly where a limb runs into the body without an edge.
+Paint a firm, complete root at every joint, opaque to the edge. This overrides any blending directions below. Preserve soft tips away from joints.
 Complete this piece where another part covers it, with only a small joint overlap.
 Never include what this piece itself hides. Its boundary and leave-out instructions override any other description or reference.
 Give alternatives the same joint ends.`;
@@ -296,10 +304,10 @@ export async function paintParts(
         `Use picture ${refs.length} only for the writing. Copy its letters and numbers exactly.`,
       );
     }
-    lines.push(...list.map((p, i) => `${i + 1}. ${p.part} / ${p.id}: ${p.value}`));
+    lines.push(...list.map((p, i) => `${i + 1}. ${p.part} / ${p.id}: ${intactRoots(p.value)}`));
     return async (file: string, faults: string[] = []) => {
       const bytes = await paint(
-        [...lines, ...faults.map((f) => "Correct this fault: " + f)].join("\n"),
+        [...lines, ...faults.map((f) => "Correct this fault: " + intactRoots(f))].join("\n"),
         refs,
       );
       await writeFile(join(dir, file + ".png"), bytes);
