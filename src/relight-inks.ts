@@ -88,7 +88,9 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
       const { distance, fill } = measure(frame);
       // Match changed grain across the frame. An unchanged pixel cannot
       // also explain a second occurrence of its colour somewhere else.
-      const counts = new Int32Array(32 ** 3);
+      const before = new Uint32Array(32 ** 3);
+      const after = new Uint32Array(before.length);
+      let hasGrain = false;
       for (let i = 0; i < data.length; i += 4) {
         if (fill[i / 4] && original.fill[i / 4]) continue;
         const change =
@@ -96,11 +98,21 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
           (data[i + 1]! - flat.data[i + 1]!) ** 2 +
           (data[i + 2]! - flat.data[i + 2]!) ** 2;
         if (change <= TOLERANCE ** 2) continue;
-        if (!original.fill[i / 4]) counts[bin(flat.data, i)]!--;
-        if (!fill[i / 4] && !softEdge(frame, fill, i / 4)) counts[bin(data, i)]!++;
+        if (!original.fill[i / 4] && !softEdge(flat, original.fill, i / 4)) {
+          before[bin(flat.data, i)]!++;
+          hasGrain = true;
+        }
+        if (!fill[i / 4] && !softEdge(frame, fill, i / 4)) after[bin(data, i)]!++;
       }
       let added = 0;
-      for (const count of counts) if (count > 0) added += count;
+      // For independent samples of the same grain, each occurrence is
+      // equally likely in either frame. The difference then has variance
+      // before + after. Allow five standard deviations across many bins.
+      for (let i = 0; i < after.length; i++) {
+        const excess = after[i]! - before[i]!;
+        if (excess <= 0) continue;
+        if (!hasGrain || excess > 5 * Math.sqrt(before[i]! + after[i]!)) added += excess;
+      }
       const reason: Reason = {
         check: "lighting-inks",
         passed: added === 0,
