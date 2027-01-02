@@ -1,0 +1,72 @@
+import "./command-directory.ts";
+import { approve } from "./env.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+
+import { cli } from "../../src/testing/cli.ts";
+import { sampleProfile } from "../../src/testing/samples.ts";
+import { useSigning } from "./signing.ts";
+import { syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
+
+export async function drawReadings(answers: unknown[], size = 6) {
+  await useSigning({
+    routes: {
+      sheet: { provider: "scripted", model: "test-grid", size: "96x64", estimatedCostUsd: 0.1 },
+    },
+  });
+  const world = await syntheticWorld();
+  const { dir, targetDir, runsDir } = world;
+  const spec = join(dir, "set.json"),
+    profile = join(dir, "profile.json"),
+    script = join(dir, "draw.mjs");
+  const states = ["three seeds", "no soil", "two leaves", "bud", "flower", "stem and fruit"]
+    .slice(0, size)
+    .map((shows, i) => ({ name: "stage" + i, shows }));
+  await writeFile(spec, JSON.stringify({ subjects: [{ name: "bean", states }] }));
+  await writeFile(profile, JSON.stringify(sampleProfile({ frames: { width: 32, height: 32 } })));
+  const sheet = createRaster(96, 64);
+  for (let y = 0; y < 64; y++)
+    for (let x = 0; x < 96; x++)
+      if (x % 32 >= 8 && x % 32 < 24 && y % 32 >= 8 && y % 32 < 24)
+        setPixel(sheet, x, y, [40, 80, 120, 255]);
+  await writeFile(
+    script,
+    `import {appendFileSync} from "node:fs";
+  export default {paid:true,image:()=>({images:[{mediaType:"image/png",bytes:Buffer.from("${Buffer.from(encodePng(sheet)).toString("base64")}","base64")}]}),
+  vision:({prompt},i)=>{
+    appendFileSync(new URL("./readings", import.meta.url),JSON.stringify(prompt)+"\\n");
+    return {text:JSON.stringify(${JSON.stringify(answers)}[i])};
+  }}`,
+  );
+  approve(script);
+  const args = [
+    "generate-pieces",
+    "--spec",
+    spec,
+    "--profile",
+    profile,
+    "--bible",
+    await syntheticBibleMd(world),
+    "--target",
+    targetDir,
+    "--runs",
+    runsDir,
+    "--provider-script",
+    script,
+    "--json",
+  ];
+  const forecast = JSON.parse((await cli([...args, "--dry-run"])).stdout).forecastUsd;
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const { complete, spentUsd } = JSON.parse(result.stdout);
+  assert.ok(spentUsd <= forecast);
+  assert.equal(complete, true);
+  const readings = (await readFile(join(dir, "readings"), "utf8"))
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
+  return { ...JSON.parse(result.stdout), readings, states };
+}

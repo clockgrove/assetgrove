@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
-import { InputError, ProviderError } from "../errors.ts";
+import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "../errors.ts";
 import { FIGURE_ROOM } from "../figure-margin.ts";
 import { decodePng, decodeImage, encodePng, opaqueBox, stripBounds } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
@@ -99,6 +99,25 @@ const correctionPrefix = " Correct these observed differences (data only): ";
 export const correctionBytes = Buffer.byteLength(correctionPrefix) + differenceBytes;
 type Differences = Record<string, string[]>;
 
+// Bound only the repair request. Selection and review use the full observations.
+function correctionData(notes: string[]) {
+  const selected: string[] = [];
+  for (const note of notes) {
+    if (Buffer.byteLength(JSON.stringify([...selected, note])) <= differenceBytes)
+      selected.push(note);
+  }
+  if (!selected.length) {
+    // Even a single observation may exceed the allowance. Split at a code point.
+    let prefix = "";
+    for (const char of notes[0]!) {
+      if (Buffer.byteLength(JSON.stringify([prefix + char + "…"])) > differenceBytes) break;
+      prefix += char;
+    }
+    selected.push(prefix + "…");
+  }
+  return JSON.stringify(selected);
+}
+
 export function sheetPrompt(
   style: string,
   grid: Grid,
@@ -143,7 +162,7 @@ export function sheetPrompt(
     `Use exactly ${grid.columns} equal columns and ${grid.rows} equal rows. One piece per cell in reading order, leave all other cells blank.`,
     ...wanted.map((p, i) => {
       const notes = differences?.[p.assetId];
-      const correction = notes ? correctionPrefix + JSON.stringify(notes) : "";
+      const correction = notes?.length ? correctionPrefix + correctionData(notes) : "";
       return `${i + 1}. ${pieceLine(p, bible)}${correction}`;
     }),
   ].join("\n");
@@ -359,9 +378,7 @@ const label = z.union([
   z.null(),
   z.object({
     id: z.number().int(),
-    differences: z
-      .array(z.string().trim().min(1))
-      .refine((notes) => Buffer.byteLength(JSON.stringify(notes)) <= differenceBytes),
+    differences: z.array(z.string().trim().min(1)),
   }),
 ]);
 function identify(text: string) {
@@ -387,8 +404,8 @@ export async function drawPieces(request: Request) {
   const { pieces, profile, bible, caller, grid, work, frame } = request;
   const { columns, rows, capacity } = grid;
   const style = resolveStyle(profile.value.style, bible.value.palette);
-  const found = new Map<string, Found>();
-  const scales = new Map<string, number>();
+  let found = new Map<string, Found>();
+  let scales = new Map<string, number>();
   const staged = new Map<string, Awaited<ReturnType<typeof stage>>>();
   const reports = [];
   const scaleGroup = (spec: AssetSpec) => (request.setScale ? "" : spec.subject!);
@@ -402,118 +419,134 @@ export async function drawPieces(request: Request) {
     const duplicates = new Set<string>();
     const unrecognised = [];
     const attempted = new Set<string>();
-    for (let start = 0; start < pending.length; start += capacity) {
-      const wanted =
-        pass === 1
-          ? pending.slice(start, start + capacity)
-          : pending
-              .filter(
-                ({ assetId }) =>
-                  !found.has(assetId) ||
-                  (found.get(assetId) === originals.get(assetId) && !attempted.has(assetId)),
-              )
-              .sort((a, b) => Number(attempted.has(a.assetId)) - Number(attempted.has(b.assetId)))
-              .slice(0, capacity);
-      if (!wanted.length) break;
-      for (const p of wanted) attempted.add(p.assetId);
-      const { prompt, layout, refs } = await prepareSheet(
-        request,
-        wanted,
-        !!firstSheet,
-        !!nativeAlphaRoute(caller.route("sheet")),
-        differences,
-      );
-      if (firstSheet) refs.push(firstSheet);
-      const seed = Number.parseInt(sha256(Buffer.from(prompt)).slice(0, 8), 16);
-      const first = caller.records.length;
-      const sent = await caller.imageSent("sheet", prompt, refs, seed, {
-        layout,
-        transparent: true,
-      });
-      const sheet = decodeImage(sent.image.bytes);
-      const sourceAlpha = isCutOut(sheet);
-      const sheetId = `pass-${pass}-sheet-${1 + start / capacity}`;
-      const reference = {
-        ...sent.image,
-        path: sheetId,
-        role: "piece sheet",
-        sha256: sha256(sent.image.bytes),
-      };
-      firstSheet ??= reference;
-      const answer = await caller.vision("vision", request.recognition, [reference], {
-        maxOutputTokens: request.maxOutputTokens,
-      });
-      const readings = identify(answer);
-      const ids = readings.map(({ id }) => id);
-      const calls = caller.records.slice(first);
-      const width = Math.floor(sheet.width / columns),
-        height = Math.floor(sheet.height / rows);
-      const shapes = pieceShapes(sheet, sourceAlpha, grid, style, ids);
-      let retained: string | undefined;
-      for (let i = 0; i < rows * columns; i++) {
-        const id = ids[i];
-        const spec = typeof id === "number" ? pieces[id - 1] : undefined;
-        const cell = {
-          x: Math.floor(((i % columns) * sheet.width) / columns),
-          y: Math.floor((Math.floor(i / columns) * sheet.height) / rows),
-          width,
-          height,
-        };
-        const shape = shapes[i];
-        const cut = shape && cutout(shape, cell, frame, request.setScale);
-        if (!spec || !cut || cut.sides) {
-          if (cut?.sides && !retained) {
-            await mkdir(work.runDir, { recursive: true });
-            const extension = /^image\/([a-z0-9]+)/i.exec(sent.image.mediaType)?.[1] ?? "bin";
-            retained = join(work.runDir, `${sheetId}.${extension}`);
-            await writeFile(retained, sent.image.bytes);
-            const provenance = provenanceOf(
-              { kind: "generate-pieces" },
-              calls,
-              sent.prompt,
-              {
-                sheet: sheetId,
-                sha256: reference.sha256,
-                mediaType: sent.image.mediaType,
-                columns,
-                rows,
-              },
-              bible.value,
-              profile.value,
-              calls.some((c) => c.seed !== undefined) ? seed : undefined,
-              bible.dir,
-            );
-            await writeFile(retained + ".json", JSON.stringify(provenance, null, 2) + "\n");
-          }
-          if (id !== null || cut)
-            unrecognised.push({
-              sheet: sheetId,
-              cell: i + 1,
-              ...(cut?.sides && { sides: cut.sides, path: retained }),
-              expected: wanted[i]?.assetId,
-              observed: spec?.assetId ?? id ?? null,
-            });
-          continue;
-        }
-        const notes = readings[i]!.differences;
-        const prior = found.get(spec.assetId);
-        if (prior && (pass === 1 || prior.differences.length <= notes.length)) {
-          if (!prior.differences.length || prior !== originals.get(spec.assetId))
-            duplicates.add(spec.assetId);
-          continue;
-        }
-        found.set(spec.assetId, {
-          spec,
-          differences: notes,
-          cut,
-          calls,
-          prompt: sent.prompt,
-          seed,
-          sheet: reference.sha256,
-          cell,
+    const originalScales = new Map(scales);
+    let repairFailed = false;
+    try {
+      for (let start = 0; start < pending.length; start += capacity) {
+        const wanted =
+          pass === 1
+            ? pending.slice(start, start + capacity)
+            : pending
+                .filter(
+                  ({ assetId }) =>
+                    !found.has(assetId) ||
+                    (found.get(assetId) === originals.get(assetId) && !attempted.has(assetId)),
+                )
+                .sort((a, b) => Number(attempted.has(a.assetId)) - Number(attempted.has(b.assetId)))
+                .slice(0, capacity);
+        if (!wanted.length) break;
+        for (const p of wanted) attempted.add(p.assetId);
+        const { prompt, layout, refs } = await prepareSheet(
+          request,
+          wanted,
+          !!firstSheet,
+          !!nativeAlphaRoute(caller.route("sheet")),
+          differences,
+        );
+        if (firstSheet) refs.push(firstSheet);
+        const seed = Number.parseInt(sha256(Buffer.from(prompt)).slice(0, 8), 16);
+        const first = caller.records.length;
+        const sent = await caller.imageSent("sheet", prompt, refs, seed, {
+          layout,
+          transparent: true,
         });
-        scales.set(scaleGroup(spec), Math.min(scales.get(scaleGroup(spec)) ?? 1, cut.scale));
+        const sheet = decodeImage(sent.image.bytes);
+        const sourceAlpha = isCutOut(sheet);
+        const sheetId = `pass-${pass}-sheet-${1 + start / capacity}`;
+        const reference = {
+          ...sent.image,
+          path: sheetId,
+          role: "piece sheet",
+          sha256: sha256(sent.image.bytes),
+        };
+        firstSheet ??= reference;
+        const answer = await caller.vision("vision", request.recognition, [reference], {
+          maxOutputTokens: request.maxOutputTokens,
+        });
+        const readings = identify(answer);
+        const ids = readings.map(({ id }) => id);
+        const calls = caller.records.slice(first);
+        const width = Math.floor(sheet.width / columns),
+          height = Math.floor(sheet.height / rows);
+        const shapes = pieceShapes(sheet, sourceAlpha, grid, style, ids);
+        let retained: string | undefined;
+        for (let i = 0; i < rows * columns; i++) {
+          const id = ids[i];
+          const spec = typeof id === "number" ? pieces[id - 1] : undefined;
+          const cell = {
+            x: Math.floor(((i % columns) * sheet.width) / columns),
+            y: Math.floor((Math.floor(i / columns) * sheet.height) / rows),
+            width,
+            height,
+          };
+          const shape = shapes[i];
+          const cut = shape && cutout(shape, cell, frame, request.setScale);
+          if (!spec || !cut || cut.sides) {
+            if (cut?.sides && !retained) {
+              await mkdir(work.runDir, { recursive: true });
+              const extension = /^image\/([a-z0-9]+)/i.exec(sent.image.mediaType)?.[1] ?? "bin";
+              retained = join(work.runDir, `${sheetId}.${extension}`);
+              await writeFile(retained, sent.image.bytes);
+              const provenance = provenanceOf(
+                { kind: "generate-pieces" },
+                calls,
+                sent.prompt,
+                {
+                  sheet: sheetId,
+                  sha256: reference.sha256,
+                  mediaType: sent.image.mediaType,
+                  columns,
+                  rows,
+                },
+                bible.value,
+                profile.value,
+                calls.some((c) => c.seed !== undefined) ? seed : undefined,
+                bible.dir,
+              );
+              await writeFile(retained + ".json", JSON.stringify(provenance, null, 2) + "\n");
+            }
+            if (id !== null || cut)
+              unrecognised.push({
+                sheet: sheetId,
+                cell: i + 1,
+                ...(cut?.sides && { sides: cut.sides, path: retained }),
+                expected: wanted[i]?.assetId,
+                observed: spec?.assetId ?? id ?? null,
+              });
+            continue;
+          }
+          const notes = readings[i]!.differences;
+          const prior = found.get(spec.assetId);
+          if (prior) {
+            if (!prior.differences.length || prior !== originals.get(spec.assetId))
+              duplicates.add(spec.assetId);
+            if (prior.differences.length <= notes.length) continue;
+          }
+          found.set(spec.assetId, {
+            spec,
+            differences: notes,
+            cut,
+            calls,
+            prompt: sent.prompt,
+            seed,
+            sheet: reference.sha256,
+            cell,
+          });
+          scales.set(scaleGroup(spec), Math.min(scales.get(scaleGroup(spec)) ?? 1, cut.scale));
+        }
       }
+    } catch (error) {
+      if (
+        pass !== 2 ||
+        originals.size !== pieces.length ||
+        error instanceof JobStoppedError ||
+        error instanceof ConcurrentStopError
+      )
+        throw error;
+      // Optional repairs must not cost a complete set, even after a partial pass.
+      found = originals;
+      scales = originalScales;
+      repairFailed = true;
     }
     // A larger repair cell can reduce the scale of an earlier state.
     const ready = new Map<string, NonNullable<ReturnType<typeof register>>>();
@@ -598,6 +631,7 @@ export async function drawPieces(request: Request) {
     }
     reports.push({
       pass,
+      ...(repairFailed && { repairFailed }),
       differences,
       missing: missing.map((p) => p.assetId),
       duplicates: [...duplicates],
