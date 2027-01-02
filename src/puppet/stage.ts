@@ -53,7 +53,7 @@ import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
 import { review, silhouette } from "./review.ts";
 import { attachmentWarnings } from "./attachments.ts";
-import { fitStanding, prepareFit, type Match } from "./fit.ts";
+import { fitStanding, jointChanges, type JointChanges, prepareFit, type Match } from "./fit.ts";
 import { paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
@@ -706,11 +706,27 @@ export async function makePuppet(
       if (faults.length) throw new AttachmentMiss(faults.join("\n"));
       return prepared;
     }
-    function measure(rig: Rig, prepared: ReturnType<typeof prepareFit>) {
+    function measure(
+      rig: Rig,
+      prepared: ReturnType<typeof prepareFit>,
+      changes?: JointChanges,
+      concerns: string[] = [],
+    ) {
       if (input.rig || !missing.length) return false;
-      const match = fitStanding(rig, parts, missing, raster, fitState, prepared);
+      const refused: string[] = [];
+      const match = fitStanding(
+        rig,
+        parts,
+        missing,
+        raster,
+        fitState,
+        changes && { ...changes, refused },
+        prepared,
+      );
       assembled = prepared.images;
       matches.push(match);
+      concerns.push(...refused);
+      warnings.push(...refused);
       const close =
         !retryPaint &&
         !paintFaults(requests).size &&
@@ -768,8 +784,13 @@ export async function makePuppet(
           }) + gait,
           [reference, pictures, assembly],
           fit.transform((value) => {
+            const changes = jointChanges(rig, fitState.fitted, value.parts, {
+              height: value.height,
+              moment: (name, i) =>
+                Object.hasOwn(value.cycles, name) ? result.rig.cycles[name]!.moments[i] : undefined,
+            });
             const result = correct(rig, parts, value);
-            return { ...result, prepared: checkedPictures(result.rig) };
+            return { ...result, changes, prepared: checkedPictures(result.rig) };
           }),
           "correction",
           { rejected: look > 0 && valid, attachmentMiss: !look },
@@ -793,12 +814,12 @@ export async function makePuppet(
         if (!result) continue;
         valid = true;
         requests.push(...resolve(result.assessments, result.rig));
+        warnings.push(...result.faults);
+        measure(result.rig, result.prepared, result.changes, result.faults);
         rig = result.rig;
-        measure(rig, result.prepared);
         if (result.reason) warnings.push(result.reason);
         faults = result.faults;
         if (!faults.length) break;
-        warnings.push(...faults);
       }
       return candidate(rig, faults);
     }
@@ -860,6 +881,7 @@ export async function makePuppet(
       };
       return {
         ...placement(next),
+        changes: undefined,
         assessments: [],
         notes: info.warnings,
         report: info.warnings,
@@ -874,6 +896,10 @@ export async function makePuppet(
       const current: Rig | undefined = rig;
       const schema = current
         ? correction.transform(({ faults, change, assessments }) => {
+            const changes = jointChanges(current, fitState.fitted, change.parts, {
+              height: change.height,
+              moment: (name, i) => change.cycles?.[name]?.moments?.[i],
+            });
             const next = corrected(current, change, Object.keys(requested), !!fixed);
             const report =
               faults.length || Object.keys(change).length
@@ -881,6 +907,7 @@ export async function makePuppet(
                 : [];
             return {
               ...placement(next),
+              changes: changes.faults.size || changes.conflicts.size ? changes : undefined,
               assessments: assessments ?? [],
               notes: faults,
               report,
@@ -942,8 +969,8 @@ export async function makePuppet(
       warnings.push(...reading.report);
       concerns = reading.notes;
       rig = reading.next;
-      const close = measure(rig, reading.prepared);
-      if (reading.clean || (close && !concerns.length)) break;
+      const close = measure(rig, reading.prepared, reading.changes, concerns);
+      if (!concerns.length && (reading.clean || close)) break;
     }
     if (retryPaint && !reviewed) throw new InputError("No valid review of replacement");
     return candidate(rig!, concerns);
