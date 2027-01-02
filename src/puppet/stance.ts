@@ -1,5 +1,5 @@
 import type { Raster } from "../image/raster.ts";
-import { type Part, type Parts, pose, type Rig, settle, stride } from "./runtime.ts";
+import { type Part, type Parts, contactLegs, pose, type Rig, settle, stride } from "./runtime.ts";
 
 function direction(part: Part, child: Part, parts: Parts<Raster>) {
   const image = parts[part.pictures[0]!]!;
@@ -82,6 +82,7 @@ export function carryStance(
 
     // Keep the foot's pitch and the directions of the two links the player
     // bends. A moved attachment turns a link even at an unchanged angle.
+    const legs = contactLegs(after, moments);
     const world = new Map<string, number>();
     for (const { contact } of moments) {
       if (!contact) continue;
@@ -98,7 +99,8 @@ export function carryStance(
       if (foot.parent === null) continue;
       world.set(foot.name, 0);
       let child = foot;
-      for (let i = 0; i < 2 && child.parent !== null; i++) {
+      const links = legs.legOf(foot.name) ? 2 : legs.link(foot.name) ? 1 : 0;
+      for (let i = 0; i < links && child.parent !== null; i++) {
         const parent = nodes.get(child.parent)!;
         if (parent.parent === null) break;
         const turn =
@@ -113,10 +115,11 @@ export function carryStance(
       if (part === null) return 0;
       return world.get(part) ?? shifts.get(part)! + rotation(nodes.get(part)!.parent);
     }
+    const named = moments.map((_, i) => authored?.moment(name, i)?.angles);
     for (const p of after.parts) {
       const change = rotation(p.name) - rotation(p.parent);
       for (const [i, m] of moments.entries())
-        if (authored?.moment(name, i)?.angles?.[p.name] === undefined) m.angles[p.name]! += change;
+        if (named[i]?.[p.name] === undefined) m.angles[p.name]! += change;
     }
     const jump = (rig: Rig, images: Parts<Raster>, i: number) => {
       const y = (t: number) => pose(rig, images, name, t / moments.length)[root]!.y;
@@ -139,10 +142,18 @@ export function carryStance(
         scale = span(nodes.get(part)!, parts) / span(old.get(part)!, previousParts);
       }
       const limit = Math.max(0.5, jump(before, previousParts, i) * scale + 1e-6);
-      if (jump(after, parts, i) > limit) {
-        settle(after, parts, moment, previous, before.cycles[name]!.moments, old);
-        if (jump(after, parts, i) > limit) return false;
-      }
+      settle(
+        after,
+        parts,
+        moment,
+        previous,
+        before.cycles[name]!.moments,
+        old,
+        named[i],
+        limit,
+        legs,
+      );
+      if (jump(after, parts, i) > limit) return false;
     }
     if (cycle.travels && !(stride(after, parts, name) > 0)) return false;
   }

@@ -211,8 +211,11 @@ for (const legs of ["two-link", "mixed", "offset", "reverse", "rolling"])
       assert.ok(Math.abs(y(0.25 - 1e-8) - y(0.25) - roll) < 1e-5);
     }
     // A pre-existing handover error must not veto an unrelated head correction.
-    rig.cycles.walk!.moments[0]!.angles.body = 5;
-    assert.ok(Math.abs(y(0) - y(-1e-8)) > 0.5);
+    // Roll on one foot, since a change of support now absorbs a lean.
+    rig.cycles.walk!.moments[2]!.contact!.pin = [0.2, 1];
+    rig.cycles.walk!.moments[3]!.contact!.pin = [0.8, 1];
+    rig.cycles.walk!.moments[3]!.angles.body = 5;
+    assert.ok(Math.abs(y(0.75) - y(0.75 - 1e-8)) > 0.5);
     rig.parts[1]!.rest = 8;
     const corrected = fitStanding(rig, parts, painted, side);
     assert.ok("after" in corrected && corrected.after > corrected.before);
@@ -389,4 +392,39 @@ test("a placed inset stays put through two more fits of other joints", () => {
     assert.notEqual(next.parts[1]!.rest, rest);
     assert.deepEqual(next.parts.at(-1), placed);
   }
+});
+
+test("a clean second fit retains a foot correction as the attachment improves", () => {
+  const { rig, parts, side } = drawing(2);
+  const shin = rig.parts.find((p) => p.name === "shin0")!;
+  shin.attach[0] += 0.25;
+  const angles = Object.fromEntries(rig.parts.map((p) => [p.name, 0]));
+  rig.cycles.walk = {
+    travels: false,
+    moments: [0, 1].map(() => ({
+      angles: { ...angles },
+      contact: { part: "shin0", pin: [0.5, 1] },
+    })),
+  };
+  // Correct the upper joint, leaving the foot attachment free to improve.
+  const upper = rig.parts.find((p) => p.name === "leg0")!;
+  const change = { leg0: { jointFault: "misaligned", attach: [...upper.attach] as Part["pin"] } };
+  upper.attach[0] += 0.05;
+  const state = { fitted: new Set(["leg0"]), ratio: 1 };
+  const edits = jointChanges(rig, state.fitted, change, {
+    moment: () => ({ angles: { shin0: 9 } }),
+  });
+  const next = structuredClone(rig);
+  next.parts.find((p) => p.name === "leg0")!.attach = change.leg0.attach;
+  for (const m of next.cycles.walk!.moments) m.angles.shin0 = 9;
+  const refused: string[] = [];
+  fitStanding(next, parts, Object.keys(parts), side, state, { ...edits, refused });
+  assert.deepEqual(refused, []);
+  const attachment = () => next.parts.find((p) => p.name === "shin0")!.attach[0];
+  const before = attachment();
+  const match = fitStanding(next, parts, Object.keys(parts), side, state);
+  assert.ok("after" in match && match.after > match.before);
+  assert.ok(Math.abs(attachment() - 0.5) < Math.abs(before - 0.5));
+  assert.deepEqual(next.parts.find((p) => p.name === "leg0")!.attach, change.leg0.attach);
+  assert.equal(next.cycles.walk!.moments[0]!.angles.shin0, 9);
 });

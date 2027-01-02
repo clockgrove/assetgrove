@@ -15,6 +15,7 @@ interface FitState {
   ratio?: number;
   fitted?: Set<string>;
   placed?: Set<string>;
+  feet?: Map<string, Record<string, number>[]>;
 }
 
 type Sizes = Parts<Pick<Raster, "width" | "height">>;
@@ -391,6 +392,17 @@ export function fitStanding(
         : 1;
   }
   const score = measure(side, figure, state.ratio);
+  // Discarded pose edits must not override adjustments for surviving joints.
+  const edit = review?.conflicts.size ? undefined : review?.authored;
+  const priorFeet = state.feet;
+  const authored: AuthoredPose = {
+    height: edit?.height,
+    moment(name, i) {
+      const current = edit?.moment(name, i);
+      return { ...current, angles: { ...priorFeet?.get(name)?.[i], ...current?.angles } };
+    },
+  };
+  let accepted = !!edit;
   if (review?.faults.size) {
     // Reconstruct the prior stance with unrelated review edits intact for movement and rollback.
     const baseline = structuredClone({
@@ -415,12 +427,11 @@ export function fitStanding(
         part.wide = old.wide;
       }
     const previous = finished(baseline, parts, painted);
-    // Discarded pose edits must not override stance adjustments for surviving joints.
-    const authored = review.conflicts.size ? undefined : review.authored;
     if (carryStance(baseline, rig, original, previous, authored)) {
       const placed = (state.placed ??= new Set());
       for (const name of review.faults.keys()) placed.add(name);
     } else {
+      accepted = false;
       // A retained picture offset can put the restored attachment off paint.
       const misses = attachmentWarnings(baseline, previous);
       if (misses.length) {
@@ -443,6 +454,26 @@ export function fitStanding(
   }
   const visible = new Set<string>();
   const start = score(rig, original, original, visible);
+  // Both assembly paths reuse state even on a clean second look. Snapshot
+  // only accepted foot angles, since cast replies can refer to a mutable rig.
+  if (accepted) {
+    const feet = new Set<string>();
+    for (const { moments } of Object.values(rig.cycles))
+      for (const { contact } of moments) if (contact) feet.add(contact.part);
+    state.feet = new Map(
+      Object.entries(rig.cycles).map(([name, { moments }]) => [
+        name,
+        moments.map((_, i) =>
+          Object.fromEntries(
+            Object.entries(authored.moment(name, i)!.angles!).filter(([part]) => feet.has(part)),
+          ),
+        ),
+      ]),
+    );
+  }
+  const corrections: AuthoredPose = {
+    moment: (name, i) => ({ angles: state.feet?.get(name)?.[i] }),
+  };
   const fixed = (p: Part) =>
     supplied(p) ||
     state.placed?.has(p.name) ||
@@ -564,7 +595,7 @@ export function fitStanding(
       joined &&
       end.score > result.score &&
       end.overlap >= start.overlap &&
-      carryStance(rig, next, final, original)
+      carryStance(rig, next, final, original, corrections)
     ) {
       result = end;
       winner = next;
