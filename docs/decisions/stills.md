@@ -82,7 +82,7 @@ The set is small and does not predict accuracy on other art. A human still check
 
 ## Compose for the frame
 
-A still uses its frame ratio, including one derived by rounding the short edge from `aspectRatio`. Choose the nearest model offer by logarithmic ratio distance so portrait and landscape have equal weight. Keep the route’s resolution tier and respect explicit settings. Forecast the selected size before painting. Without a frame size, a full-frame scene uses the requested ratio and keeps the returned dimensions. A cut-out still needs a size. Refinements keep the frame, while variations follow the candidate. This keeps the subject in proportion and limits cropping. A scene uses one cover scale and records it with the centered trim per side in output pixels.
+A still uses its frame ratio, including one derived by rounding the short edge from `aspectRatio`. Choose the nearest model offer by logarithmic ratio distance so portrait and landscape have equal weight. Keep the route’s resolution tier and respect explicit settings. Forecast the selected size before painting. Without a frame size, a full-frame scene uses the requested ratio and keeps the returned dimensions. A cut-out still needs a size. Imports and edit fitting use the same frame calculation as painting. Refinements keep the frame. Lighting edits, requested changes and variations follow the picture they edit so a fixed-size route cannot turn a wide scene square. This keeps the subject in proportion and limits cropping. A scene uses one cover scale and records it with the centered trim per side in output pixels.
 
 ## A still can be a whole opaque scene
 

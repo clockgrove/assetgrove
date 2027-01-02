@@ -6,6 +6,7 @@
  */
 import { basename } from "node:path";
 import { InputError } from "../errors.ts";
+import { frameSize } from "../frames.ts";
 import { decodeAs } from "../image/decode.ts";
 import { encodePng, stripBounds } from "../image/raster.ts";
 import { embedDigitalSourceType, metadataStep } from "../metadata.ts";
@@ -22,10 +23,11 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const mediaType = sniffMediaType(bytes);
   const image = await decodeAs(bytes, mediaType, name);
   // A profile with no frame size (the painted preset) takes a still at its own size.
-  const sized = profile.frames;
-  const width = spec.frames?.width ?? sized?.width ?? image.width;
-  const height = spec.frames?.height ?? sized?.height ?? image.height;
-  const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
+  const { width, height } = frameSize(spec, { frames: profile.frames ?? image });
+  const stated =
+    spec.aspectRatio !== undefined ||
+    spec.frames?.width !== undefined ||
+    spec.frames?.height !== undefined;
   if (image.width !== width || image.height !== height)
     throw new InputError(
       `${input.path} is ${image.width}x${image.height}; the ${stated ? "spec" : "profile"}'s frames are ${width}x${height}`,
@@ -33,7 +35,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const bounds = stripBounds(image, { width, height }, 1, alphaThreshold(profile.style));
   if (!bounds) throw new InputError(`${input.path} has no visible pixel`);
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = spec.frames?.durationMs ?? sized?.durationMs;
+  const durationMs = spec.frames?.durationMs ?? profile.frames?.durationMs;
   return {
     bytes: embedDigitalSourceType(encodePng(image), "image/png", input.digitalSourceType),
     mediaType: "image/png",

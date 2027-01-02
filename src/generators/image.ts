@@ -168,10 +168,11 @@ const STILL_CHECKS = [
   },
 ];
 
-function plannedCall(routes: Routes, operation: string): PlannedCall {
+function plannedCall(routes: Routes, operation: string, frame?: FrameGrid["frame"]): PlannedCall {
   const route = routes[operation];
   if (!route) throw new InputError(`no model route for operation "${operation}"`);
-  return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
+  const { model, estimatedCostUsd } = shapedImageRoute(route, frame);
+  return { operation, model, estimatedCostUsd };
 }
 
 /** Default anchor: bottom centre of the frame, one pixel above the edge. */
@@ -864,7 +865,7 @@ export const stillGenerator: Generator = {
       ...review,
       ...(full && spec.relight !== false
         ? Array.from({ length: RELIGHT_ROUNDS }, (_, i) =>
-            [plannedCall(routes, "edit"), ...review].map((call) => ({
+            [plannedCall(routes, "edit", grid.frame), ...review].map((call) => ({
               ...call,
               purpose: i ? "relight retry" : "relight",
             })),
@@ -955,7 +956,7 @@ export const stillGenerator: Generator = {
       const failed = outputSettingsReason(mismatches);
       if (failed) return { ...first, qa: combineQa(first.qa.reasons, [failed]) };
       if (!lighting) return first;
-      return relight(ctx, first, (image, editPrompt, original) =>
+      return relight(ctx, first, grid.frame, (image, editPrompt, original) =>
         review(asRaster(image, "relight"), editPrompt, original),
       );
     }

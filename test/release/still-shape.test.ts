@@ -21,6 +21,7 @@ async function paint(
   provider: ReturnType<typeof scriptedProvider>,
   still: typeof defaultRoutes.still,
   spec: AssetSpec,
+  edit = defaultRoutes.edit,
 ) {
   await stage({
     spec,
@@ -28,7 +29,7 @@ async function paint(
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: w.profile,
-    routes: { ...defaultRoutes, still },
+    routes: { ...defaultRoutes, still, edit },
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -69,7 +70,8 @@ test("still requests and estimates follow scene and cut-out frames on Gemini and
   ] as const) {
     for (const fullFrame of [true, false])
       for (const still of [defaultRoutes.still, fixed]) {
-        const routes = { ...defaultRoutes, still };
+        const edit = still === fixed ? OPENAI_DEFAULT_ROUTES["edit"]! : defaultRoutes.edit;
+        const routes = { ...defaultRoutes, still, edit };
         const provider = scriptedProvider();
         const spec = {
           kind: "still",
@@ -78,15 +80,21 @@ test("still requests and estimates follow scene and cut-out frames on Gemini and
           aspectRatio: ratio,
           fullFrame,
         };
-        const sent = await paint(w, provider, still, spec);
+        const sent = await paint(w, provider, still, spec, edit);
         assert.ok(sent.prompt.includes(orientation));
         if (still === fixed) {
           assert.equal(sent.size, size);
-          const planned = stillGenerator.planCandidate(spec, w.profile, routes)[0]!;
-          assert.equal(
-            planned.estimatedCostUsd,
-            imageCallEstimateUsd({ ...fixed, size }, fixed.imagePricing!.maxReferences),
-          );
+          const [planned, ...rest] = stillGenerator.planCandidate(spec, w.profile, routes);
+          const price = (r: typeof fixed) =>
+            imageCallEstimateUsd({ ...r, size }, r.imagePricing!.maxReferences);
+          assert.equal(planned!.estimatedCostUsd, price(fixed));
+          if (fullFrame) {
+            const images = provider.calls.filter((c) => c.kind === "image");
+            assert.ok(images.length > 1);
+            for (const c of images) assert.equal((c.request as ImageRequest).size, size);
+            const costs = rest.filter((c) => c.operation === "edit").map((c) => c.estimatedCostUsd);
+            assert.deepEqual(costs, [price(edit), price(edit)]);
+          }
         } else {
           assert.equal(sent.languageImage?.aspectRatio, ratio);
           assert.equal(sent.languageImage?.imageSize, "1K");
