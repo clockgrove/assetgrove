@@ -103,10 +103,9 @@ test("new rounds plan freely until a human pick and reuse the latest matching pi
       },
     );
     assert.equal(result.exitCode, 0, result.error?.message);
-    assert.equal(
-      (result.fields?.["confirmation"] as { method: string }).method,
-      delegated ? "delegated" : "tty",
-    );
+    assert.partialDeepStrictEqual(result.fields, {
+      confirmation: { method: delegated ? "delegated" : "tty" },
+    });
   };
   await run("puppet-edit", "--run", good.runDir, "--path", "parts.1.rest", "--value", "2");
   assert.deepEqual((await readPuppet(good.runDir)).matches, []);
