@@ -27,7 +27,7 @@ import { createHash } from "node:crypto";
 import { DIGITAL_SOURCE_TYPES, markMedia, readRasterSourceType } from "./metadata.ts";
 import { withoutMetadata } from "./image/file-metadata.ts";
 import { sniffMediaType } from "./request.ts";
-import { retiredOpenAIImage } from "./openai-image.ts";
+import { acceptsComplexity, isOpenAIImage, retiredOpenAIImage } from "./openai-image.ts";
 import { canonicalModel, CapRefused, gatewayCall } from "./make-gateway.ts";
 
 export interface Media {
@@ -38,12 +38,34 @@ export interface Reference extends Media {
   role: "piece" | "style" | "layout";
   label?: string;
 }
+const imageQualities = ["low", "medium", "high", "xhigh", "max", "auto"] as const;
+const imageFormats = ["png", "jpeg", "webp"] as const;
+
 export interface Route {
   gateway: "vercel" | "openrouter" | "cloudflare";
   model: string;
   /** Conservative upper bound for this request, including references and output. */
   maxCostUsd: number;
+  /** OpenAI images on Vercel. Planning (complexity) requires GPT Image 2.6. */
+  quality?: (typeof imageQualities)[number];
+  complexity?: "low" | "medium" | "high";
+  outputFormat?: (typeof imageFormats)[number];
 }
+
+function validImageOptions({ route, operation }: PreparedCall): boolean {
+  const { quality, complexity, outputFormat } = route;
+  if (quality === undefined && complexity === undefined && outputFormat === undefined) return true;
+  const model = route.model.trim();
+  return (
+    operation === "image" &&
+    route.gateway === "vercel" &&
+    isOpenAIImage(model) &&
+    (quality === undefined || imageQualities.includes(quality)) &&
+    (complexity === undefined || acceptsComplexity(model, complexity)) &&
+    (outputFormat === undefined || imageFormats.includes(outputFormat))
+  );
+}
+
 export interface Voice {
   id: string;
   settings: { speed?: number };
@@ -166,6 +188,7 @@ async function run<T>(
   )
     return { ok: false, error: "cap", costUsd: 0 };
   if (
+    !validImageOptions(call) ||
     retiredOpenAIImage(call.route.model) ||
     !call.route.model.trim() ||
     (!provider && !ctx.apiKey?.trim())

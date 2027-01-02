@@ -31,6 +31,14 @@ export function isOpenAIImage(model: string): boolean {
   return OPENAI_IMAGE_PRICES.has(model.replace(/^openai\//, ""));
 }
 
+export function acceptsComplexity(model: string, value: unknown): boolean {
+  return (
+    isOpenAIImage(model) &&
+    model.includes("gpt-image-2.6-") &&
+    (value === "low" || value === "medium" || value === "high")
+  );
+}
+
 export function retiredOpenAIImage(model: string): boolean {
   return /(^|\/)gpt-image-2(?:-2026-04-21)?$/.test(model.trim());
 }
