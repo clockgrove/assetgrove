@@ -110,8 +110,7 @@ test("a sheet reports a rear root at rest and a front root exposed only between 
   );
   for (const id of ["back", "front"]) {
     const request = prompt.split("\n").find((line) => line.includes(" / " + id + ": "))!;
-    assert.ok(request.includes("soft fur tips"));
-    assert.ok(!request.includes("soft root"));
+    assert.ok(request.endsWith("short soft root for overlap, soft fur tips"));
   }
 });
 
