@@ -90,7 +90,7 @@ async function build(
           name,
           parent: i ? "body" : null,
           pin: [0.5, 0.5],
-          attach: [0.5, 0.5],
+          attach: mode === "repair" ? [0.1, 0.5] : [0.5, 0.5],
           rest: 0,
           size: null,
           offsets: null,

@@ -248,15 +248,24 @@ test("a supplied head stays open to correction across fits of the painted body",
 });
 
 test("a held copy prevents a partial joint resize", () => {
-  const { rig, parts, side } = drawing(2);
-  const fitted = new Set(["leg0", "leg1"]);
-  const edit = { size: 1.2, jointFault: "gap" };
-  const changes = jointChanges(rig, fitted, { leg0: edit });
-  const next = corrected(rig, { parts: { leg0: edit } }, [], false);
-  const refused: string[] = [];
-  fitStanding(next, parts, Object.keys(parts), side, { fitted }, { ...changes, refused });
-  assert.equal(refused.length, 1);
-  assert.deepEqual(next.parts, rig.parts);
+  for (const fitted of [new Set(["leg0", "leg1"]), new Set(["leg1"])]) {
+    const { rig, parts, side } = drawing(2);
+    const edit = {
+      size: 1.2,
+      wide: 1.1,
+      pin: [0.3, 0.4] as [number, number],
+      attach: [0.6, 0.5] as [number, number],
+      rest: 2,
+      jointFault: "gap",
+    };
+    const changes = jointChanges(rig, fitted, { leg0: edit });
+    const next = corrected(rig, { parts: { leg0: edit } }, [], false);
+    const refused: string[] = [];
+    fitStanding(next, parts, Object.keys(parts), side, { fitted }, { ...changes, refused });
+    assert.equal(refused.length, 1);
+    for (const detail of ["leg0", "leg1", edit.jointFault]) assert.ok(refused[0]!.includes(detail));
+    assert.deepEqual(next.parts, rig.parts);
+  }
 });
 
 test("an independent shading change cannot hide a worse fitted head or veto a better one", () => {

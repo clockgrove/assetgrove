@@ -1,4 +1,5 @@
 import type { Raster } from "../image/raster.ts";
+import { covered, paintedPixel } from "./attachments.ts";
 import { finished } from "./finish.ts";
 import { silhouette } from "./review.ts";
 import { joint, pose, type Part, type Parts, type Rig } from "./runtime.ts";
@@ -179,18 +180,6 @@ function measure(
   };
 }
 
-function paintedAt(image: Raster, pin: number[]) {
-  const x = Math.floor(pin[0]! * image.width),
-    y = Math.floor(pin[1]! * image.height);
-  return (
-    x >= 0 &&
-    y >= 0 &&
-    x < image.width &&
-    y < image.height &&
-    image.data[4 * (y * image.width + x) + 3]! >= 128
-  );
-}
-
 // Leave a collar of paint around a moved pivot, even between samples.
 function interior(image: Raster, pin: number[]) {
   const r = Math.max(1, Math.min(image.width, image.height) * 0.04);
@@ -198,23 +187,10 @@ function interior(image: Raster, pin: number[]) {
     for (const dy of [-r, 0, r]) {
       const x = pin[0]! + dx / image.width,
         y = pin[1]! + dy / image.height;
-      if (x < 0 || y < 0 || !paintedAt(image, [x, y])) return false;
+      if (!paintedPixel(image, Math.floor(x * image.width), Math.floor(y * image.height)))
+        return false;
     }
   return true;
-}
-
-// All expressions use the first picture's coordinate frame. A joint
-// under a sleeve must remain covered even after a picture swap.
-function covered(parts: Parts<Raster>, part: Part, pin: number[]) {
-  const frame = parts[part.pictures[0]!]!;
-  return part.pictures.every((key) => {
-    const image = parts[key]!;
-    const [dx, dy] = part.offsets?.[key] ?? [0, 0];
-    return paintedAt(image, [
-      (pin[0]! * frame.width - dx) / image.width,
-      (pin[1]! * frame.height - dy) / image.height,
-    ]);
-  });
 }
 
 function copies(rig: Rig) {
@@ -255,6 +231,13 @@ export function jointChanges(
       if (held) {
         delete edit.size;
         delete edit.wide;
+        if (resize && edit.jointFault) {
+          changes.conflict = "dimensions are shared with held part " + held.name;
+          changes.faults.set(old.name, edit.jointFault);
+          delete edit.pin;
+          delete edit.attach;
+          delete edit.rest;
+        }
       }
       if (!fitted.has(old.name)) continue;
       delete edit.parent;
@@ -264,7 +247,6 @@ export function jointChanges(
         delete edit.rest;
         continue;
       }
-      if (resize && held) changes.conflict = "dimensions are shared with held part " + held.name;
       if (
         resize ||
         edit.pin?.some((v, i) => v !== old.pin[i]) ||
@@ -292,16 +274,7 @@ interface JointReview extends JointChanges {
   refused: string[];
 }
 
-export function fitStanding(
-  rig: Rig,
-  parts: Parts<Raster>,
-  painted: string[],
-  side: Raster,
-  state: FitState = {},
-  review?: JointReview,
-): Match {
-  const figure = silhouette(side);
-  if (!figure) return { skipped: "ground" };
+function fitPictures(rig: Rig, parts: Parts<Raster>, painted: string[]) {
   // As in finishing, the near copy owns shared dimensions. Establish
   // this constraint before taking the baseline for the search.
   const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
@@ -313,7 +286,34 @@ export function fitStanding(
       if (p.wide !== group[0]!.wide) p.wide = group[0]!.wide;
     }
   }
-  let original = finished(rig, parts, painted);
+  return finished(rig, parts, painted);
+}
+
+// Share the exact pictures checked at reading time with scoring, review and delivery.
+export function prepareFit(
+  rig: Rig,
+  parts: Parts<Raster>,
+  painted: string[],
+  figure: ReturnType<typeof silhouette>,
+) {
+  if (!painted.length) return { images: parts, figure };
+  const images = figure ? fitPictures(rig, parts, painted) : finished(rig, parts, painted);
+  return { images, figure };
+}
+
+export function fitStanding(
+  rig: Rig,
+  parts: Parts<Raster>,
+  painted: string[],
+  side: Raster,
+  state: FitState = {},
+  review?: JointReview,
+  prepared?: ReturnType<typeof prepareFit>,
+): Match {
+  const figure = prepared ? prepared.figure : silhouette(side);
+  if (!figure) return { skipped: "ground" };
+  const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
+  let original = prepared?.images ?? fitPictures(rig, parts, painted);
   if (state.ratio === undefined) {
     // The paint sheet and reference may have been made at different resolutions.
     const { left, right, top, bottom } = paintBounds(rig, original);
@@ -366,6 +366,7 @@ export function fitStanding(
     if (reason) {
       Object.assign(rig, baseline);
       original = previous;
+      if (prepared) prepared.images = previous;
       visible = priorVisible;
       start = held;
       for (const [name, fault] of review.faults)
@@ -482,8 +483,8 @@ export function fitStanding(
     const joined = next.parts.every(
       (p) =>
         !p.parent ||
-        pivots.has(p.name) ||
-        (covered(final, nodes.get(p.parent)!, p.attach) && covered(final, p, p.pin)),
+        (covered(final, nodes.get(p.parent)!, p.attach) &&
+          (pivots.has(p.name) || covered(final, p, p.pin))),
     );
     if (
       joined &&
@@ -493,6 +494,7 @@ export function fitStanding(
     ) {
       result = end;
       winner = next;
+      if (prepared) prepared.images = final;
     }
   }
   if (winner !== rig) {
