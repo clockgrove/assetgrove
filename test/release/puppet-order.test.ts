@@ -23,7 +23,7 @@ function part(name: string, parent: string | null, soft = false, far = false): P
   };
 }
 const parts = [
-  part("other", "body", true, true),
+  { ...part("other", "body", true, true), rest: 7 },
   part("thigh", "body", true),
   part("shin", "thigh"),
   part("far_foot", "shin", true),
@@ -60,7 +60,9 @@ async function assemble(
       ? { rig: path, cycles: fixed ? "idle" : undefined }
       : { pictures: dir, cycles: "idle" },
   );
-  const angles = original.map((name) => ({ name, value: 0 }));
+  // The first part is left out, so it rests.
+  const [still, ...moving] = original;
+  const angles = moving.map((name) => ({ name, value: 0 }));
   const motion = {
     warnings: [],
     cycles: [
@@ -98,6 +100,7 @@ async function assemble(
     undefined,
     () => {},
   );
+  if (!supplied) assert.equal(result.rig.cycles.idle!.moments[0]!.angles[still!], 7);
   return names(result.rig);
 }
 
