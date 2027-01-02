@@ -46,7 +46,7 @@ test("a review tucks a limb end behind a smaller paw only while preserving the f
     images: [{ mediaType: "image/png", bytes: encodePng(sheet) }],
   }));
   let lose = false;
-  let fitted: Rig;
+  let fitted!: Rig;
   const fault = "Shin end sticks out beside the smaller paw";
   const fix = { pin: [0.5, 0.25], attach: [0.5, 1], size: 1.05, rest: 0 };
   const read = ScriptedProvider.prototype.analyzeImages;

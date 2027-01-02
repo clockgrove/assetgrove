@@ -872,7 +872,7 @@ export async function makePuppet(
                 : [];
             return {
               next,
-              changes,
+              changes: changes.faults.size ? changes : undefined,
               assessments: assessments ?? [],
               notes: faults,
               report,
