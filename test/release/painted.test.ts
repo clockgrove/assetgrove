@@ -117,7 +117,18 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
   const before = await readFile(stage.review);
   const wide = decodePng(await readFile(join(dir, "wide.png")));
   const side = decodePng(await readFile(join(stage.runDir, "side.png")));
-  assert.deepEqual(before, review(stage.rig, { shut: closed, wide }, side, ["Check tilt", "look"]));
+  const rounds = stage.matches.map(
+    (m: { after: number; overlap: number }) => m.after.toFixed(3) + " " + m.overlap.toFixed(3),
+  );
+  assert.equal(rounds.length, 3);
+  assert.deepEqual(
+    before,
+    review(stage.rig, { shut: closed, wide }, side, [
+      "Match overlap by round " + rounds.join("  "),
+      "Check tilt",
+      "look",
+    ]),
+  );
   const firstWalk = await readFile(stage.animation);
   const target = join(w.dir, "assets", "characters", "bundle");
   const pick = ["pick", "--candidate", "c1", "--run", stage.runDir, "--target", target];

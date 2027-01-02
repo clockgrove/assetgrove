@@ -1,3 +1,5 @@
+import type { Rig } from "./runtime.ts";
+
 export function reading(task: string, rules: string, data?: unknown) {
   return [
     `<task>${task}</task>`,
@@ -39,8 +41,21 @@ Take all appearance from the approved figure.
 ${boundaries}`;
 const limbTops = `Keep limb tops behind hair or clothes that hang over them, such as a coat, skirt or loose shirt. Adjust attachment there and leave soft false.
 Where the limb itself wears trousers continuing from the waist, set soft true. A near soft limb goes in front of its parent.`;
-export const fitting = `${limbTops}
-Check for gaps, wrong sizes, misplaced joints, misaligned alternatives and movement unsuited to this build.
+export function correctionScope(rig: Rig, fitted: ReadonlySet<string>) {
+  const holdGeometry: string[] = [];
+  const checkGeometry: string[] = [];
+  for (const { name } of rig.parts) {
+    (fitted.has(name) ? holdGeometry : checkGeometry).push(name);
+  }
+  return { holdGeometry, checkGeometry };
+}
+
+const reviewParts = `Check all parts for gaps, stumps, bad layering, missing paint, misaligned alternatives, backward bends and unsuitable strides.
+For holdGeometry names, check only these remaining faults. Keep fitted size, width, pins, attachment and resting bend unchanged.
+Only for checkGeometry names, check misplaced pins and compare thickness, length, taper and bend at rest against the red approved outline at the same scale. Correct size, width, pins, attachment and rest as needed. Use the approved figure directly if its outline is missing or wrong.
+Never move a neighbour to fill a gap.
+Keep limb tops behind overhanging hair or clothes with soft false. Where trousers continue from the waist, set soft true and put the near limb in front of its parent.`;
+export const fitting = `${reviewParts}
 Correct only what needs changing.
 Replace a cycle in full only when movement does not fit, with a reason.
 Report specific faults still visible after correction.`;
@@ -64,18 +79,12 @@ A knee bends backward and an elbow forward.
 Place the head pin at the neck base behind a covering collar.
 Explain unusual locomotion in warnings.
 Keep the lean that balances a load and let the load sway behind the step.`;
-export const correctPrompt = `Look for gaps, stumps, bad layering, misplaced pins, backward bends and unsuitable strides.
-${limbTops}
+export const correctPrompt = `${reviewParts}
 Show the whole moving limb where its top shows on the figure.
-Match the thickness, length and bend at rest.
 Correct only differing values.
 Replace pins as pairs.
-Never change supplied fixed parts or cycles outside the request.
+Never change parts listed in fixedParts or cycles outside the request.
 Correct unintended drops or hops using the root heights sampled at 16 even times as percentages of standing height.`;
-export const outlineNote = `Compare the red approved outline over the standing puppet with each limb at the same scale.
-Correct thickness, length and taper with size, width, pins and rest.
-Never move a neighbour to fill a gap.
-Use the approved figure directly if its outline is wrong.`;
 
 // Walking legs and trunk (10.7717/peerj.4640, 10.1186/1743-0003-7-9),
 // running and sprinting (10.6084/m9.figshare.4543435, 10.3389/fspor.2025.1535798).
