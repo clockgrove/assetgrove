@@ -213,13 +213,14 @@ function player() {
     frame: Frame,
     { part, pin }: Contact,
     ground: { x: number; y: number },
+    leg = legOf(rig, part)!,
   ): Frame {
-    const { knee, hip } = legOf(rig, part)!;
+    const { knee, hip } = leg;
     const { place, point } = layout(rig, parts, frame);
     const h = place(hip),
       k = place(knee),
-      a = place(part),
-      sole = point(part, pin);
+      sole = point(part, pin),
+      a = knee === part ? sole : place(part);
     const upper = Math.hypot(k.x - h.x, k.y - h.y),
       lower = Math.hypot(a.x - k.x, a.y - k.y);
     const moved = { x: sole.x - ground.x, y: sole.y - ground.y };
@@ -257,9 +258,44 @@ function player() {
       ...frame.angles,
       [hip]: frame.angles[hip]! + first,
       [knee]: frame.angles[knee]! + second - first,
-      [part]: frame.angles[part]! - second,
+      ...(knee === part ? {} : { [part]: frame.angles[part]! - second }),
     };
     return { angles, ...body };
+  }
+
+  // For short chains the player follows the contact directly. Settle the
+  // longer leg at the shared moment, before the player integrates travel.
+  function settle(rig: Rig, parts: Parts<Size>, moment: Moment, previous: Contact) {
+    const current = moment.contact!;
+    const frame = { angles: moment.angles, x: 0, y: 0 };
+    const { place, point } = layout(rig, parts, frame);
+    const tips = [previous, current].map((contact) => ({
+      contact,
+      ...point(contact.part, contact.pin),
+    }));
+    const [low, high] = tips.sort((a, b) => b.y - a.y);
+    const { part } = low!.contact;
+    const parent = rig.parts.find((p) => p.name === part)!.parent;
+    if (!parent || legOf(rig, part) || previous.part === current.part) return;
+    if (rig.parts.find((p) => p.name === parent)!.parent) {
+      moment.angles = plant(
+        rig,
+        parts,
+        frame,
+        low!.contact,
+        { x: low!.x, y: high!.y },
+        { hip: parent, knee: part },
+      ).angles;
+    } else {
+      // A rigid leg can only swing about its pin.
+      const pivot = place(part);
+      const dx = low!.x - pivot.x,
+        dy = low!.y - pivot.y;
+      const reach = Math.hypot(dx, dy);
+      if (!reach) return;
+      const angle = Math.acos(Math.max(-1, Math.min(1, (high!.y - pivot.y) / reach)));
+      moment.angles[part]! += ((Math.atan2(dx, dy) - (dx < 0 ? -angle : angle)) * 180) / Math.PI;
+    }
   }
 
   // A contact owns the interval starting at its moment. Integrate each whole
@@ -606,9 +642,9 @@ function player() {
       draw: (ctx: Context, choices?: Parts<string>) => render(ctx, rig, parts, poseNow(choices)),
     };
   }
-  return { validate, pose, draw, render, stride, createPlayer, joint };
+  return { validate, pose, draw, render, stride, createPlayer, joint, settle };
 }
-export const { validate, pose, draw, render, stride, createPlayer, joint } = player();
+export const { validate, pose, draw, render, stride, createPlayer, joint, settle } = player();
 export function browserSource() {
   return `export const {validate,pose,draw,render,stride,createPlayer,joint} = (${player.toString()})();\n`;
 }

@@ -42,7 +42,14 @@ Where the limb itself wears trousers continuing from the waist, set soft true. A
 const remaining = `Check only layering, missing paint, misaligned alternatives and movement faults such as gaps, backward bends and unsuitable strides.
 Keep the standing fit. Do not adjust proportions to match the red outline.
 ${limbTops}`;
-export const fitting = `${remaining}
+const proportions = `Check for gaps, stumps, bad layering, missing paint, misplaced pins, misaligned alternatives, backward bends and unsuitable strides.
+${limbTops}
+Match the thickness, length and bend at rest.
+Compare the red approved outline over the standing puppet with each limb at the same scale.
+Correct thickness, length and taper with size, width, pins and rest.
+Never move a neighbour to fill a gap.
+Use the approved figure directly if its outline is missing or wrong.`;
+export const fitting = (fitted: boolean) => `${fitted ? remaining : proportions}
 Correct only what needs changing.
 Replace a cycle in full only when movement does not fit, with a reason.
 Report specific faults still visible after correction.`;
@@ -66,7 +73,7 @@ A knee bends backward and an elbow forward.
 Place the head pin at the neck base behind a covering collar.
 Explain unusual locomotion in warnings.
 Keep the lean that balances a load and let the load sway behind the step.`;
-export const correctPrompt = `${remaining}
+export const correctPrompt = (fitted: boolean) => `${fitted ? remaining : proportions}
 Show the whole moving limb where its top shows on the figure.
 Correct only differing values.
 Replace pins as pairs.

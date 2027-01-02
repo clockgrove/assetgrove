@@ -2,7 +2,7 @@ import type { Raster } from "../image/raster.ts";
 import { finished } from "./finish.ts";
 import { silhouette } from "./review.ts";
 import { joint, pose, type Part, type Parts, type Rig } from "./runtime.ts";
-import { carryStance } from "./stance.ts";
+import { carryStance, paintBounds } from "./stance.ts";
 
 export type Match = { before: number; after: number; overlap: number } | { skipped: "ground" };
 
@@ -132,6 +132,41 @@ function measure(
     if (visible && coverage && hits)
       for (const [i, layer] of placed.entries())
         if (hits[i]! > coverage[i]! / 10) visible.add(layer.name);
+    // Re-sampling a contour can move an edge by one sample. When the
+    // colours and regions still agree in both directions, leave it alone.
+    if (visible && ratio !== 1 && count && area) {
+      const sample = (x: number, y: number) => {
+        if (x < shift || x >= shift + pitch) return -1;
+        const p = (y + bottom - h + 1) * pitch + x - shift;
+        return owner[p] !== undefined && owner[p]! >= 0 ? pixels[p]! : -1;
+      };
+      const reference = (x: number, y: number) =>
+        x < 0 || x >= w ? -1 : (target[y * w + x] ?? -1);
+      function nearby(read: typeof sample, x: number, y: number, color: number) {
+        for (let j = y - 1; j <= y + 1; j++)
+          for (let i = x - 1; i <= x + 1; i++) if (read(i, j) === color) return true;
+        return false;
+      }
+      function same() {
+        for (let j = 0; j < count; j++) {
+          const p = touched[j]!;
+          if (
+            !nearby(
+              reference,
+              (p % pitch) + shift,
+              Math.floor(p / pitch) + h - 1 - bottom,
+              pixels[p]!,
+            )
+          )
+            return false;
+        }
+        for (let p = 0; p < target.length; p++)
+          if (target[p]! >= 0 && !nearby(sample, p % w, Math.floor(p / w), target[p]!))
+            return false;
+        return true;
+      }
+      if (same()) visible.clear();
+    }
     const union = Math.max(1, count + area - common);
     return { score: (common - error / (3 * 255 * 2)) / union, overlap: common / union };
   };
@@ -198,7 +233,9 @@ export function fitStanding(
   if (!figure) return { skipped: "ground" };
   // As in finishing, the near copy owns shared dimensions. Establish
   // this constraint before taking the baseline for the search.
+  const fixed = (p: Part) => p.pictures.some((key) => !painted.includes(key));
   for (const group of copies(rig).values()) {
+    if (group.some(fixed)) continue;
     for (const p of group.slice(1)) {
       if (p.size !== group[0]!.size) p.size = group[0]!.size;
       if (p.wide !== group[0]!.wide) p.wide = group[0]!.wide;
@@ -207,12 +244,16 @@ export function fitStanding(
   const original = finished(rig, parts, painted);
   if (scale.ratio === undefined) {
     // The paint sheet and reference may have been made at different resolutions.
-    const draw = layers(rig, original);
-    const width = Math.max(...draw.map((p) => p.right)) - Math.min(...draw.map((p) => p.left));
-    const height = Math.max(...draw.map((p) => p.bottom)) - Math.min(...draw.map((p) => p.top));
-    const ratio = Math.hypot(figure.box.width, figure.box.height) / Math.hypot(width, height);
+    const { left, right, top, bottom } = paintBounds(rig, original);
+    const ratio =
+      Math.hypot(figure.box.width, figure.box.height) / Math.hypot(right - left, bottom - top);
+    const baseline = (zoom: number) => measure(side, figure, zoom)(rig, original, original).score;
     scale.ratio =
-      Math.min(figure.box.width, figure.box.height) > 1 && (ratio < 0.8 || ratio > 1.25)
+      Math.min(figure.box.width, figure.box.height) > 1 &&
+      ratio > 0 &&
+      Number.isFinite(ratio) &&
+      ratio !== 1 &&
+      baseline(ratio) > baseline(1)
         ? ratio
         : 1;
   }
@@ -230,12 +271,14 @@ export function fitStanding(
     const sizes: Sizes = { ...original };
     const nodes = new Map(next.parts.map((p) => [p.name, p]));
     const locked = new Set<string>();
+    const pivots = new Set<string>();
     // Paint on both sides of the common pivot guarantees contact at every
     // rotation. Preserve the local geometry of joints without that guarantee.
     for (const p of next.parts) {
       if (!p.parent) continue;
       const parent = nodes.get(p.parent)!;
       if (!covered(original, parent, p.attach) || !covered(original, p, p.pin)) {
+        pivots.add(p.name);
         locked.add(p.name);
         locked.add(p.parent);
       }
@@ -264,10 +307,10 @@ export function fitStanding(
     }
     for (const d of [1, 1, 0.5, 0.5, 0.25, 0.125]) {
       for (const [i, p] of next.parts.entries()) {
-        if (!visible.has(p.name) || locked.has(p.name)) continue;
+        if (!visible.has(p.name) || pivots.has(p.name) || fixed(p)) continue;
         const base = rig.parts[i]!;
         function move() {
-          if (!p.parent) return;
+          if (!p.parent || locked.has(p.name)) return;
           const parent = original[nodes.get(p.parent)!.pictures[0]!]!;
           for (const axis of [0, 1] as const) {
             const at = base.attach[axis];
@@ -295,7 +338,7 @@ export function fitStanding(
         const group = groups.get(key)!;
         if (
           p === group.find((q) => visible.has(q.name)) &&
-          !group.some((q) => locked.has(q.name))
+          !group.some((q) => fixed(q) || locked.has(q.name))
         ) {
           const size = base.size ?? 1,
             wide = base.wide ?? 1;
@@ -326,7 +369,7 @@ export function fitStanding(
     const joined = next.parts.every(
       (p) =>
         !p.parent ||
-        locked.has(p.name) ||
+        pivots.has(p.name) ||
         (covered(final, nodes.get(p.parent)!, p.attach) && covered(final, p, p.pin)),
     );
     if (

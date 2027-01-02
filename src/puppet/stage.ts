@@ -482,10 +482,12 @@ export async function makePuppet(
     );
   const matches: Match[] = [];
   const scale: { ratio?: number } = {};
+  let fitted = false;
   function measure(rig: Rig) {
-    if (input.rig || Object.keys(input.supplied).length) return false;
+    if (input.rig || !missing.length) return false;
     const match = fitStanding(rig, parts, missing, raster, scale);
     matches.push(match);
+    fitted = "after" in match && (match.after > match.before || match.after >= 0.95);
     const close =
       !reviewNotes.length &&
       !edit?.fault &&
@@ -533,7 +535,7 @@ export async function makePuppet(
         {},
       );
       const result = await vision(
-        readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
+        readingPrompt("Check the adapted puppet for remaining faults.", fitting(fitted), {
           rig,
           dimensions,
           faults: [...faults, ...reviewNotes],
@@ -618,7 +620,7 @@ export async function makePuppet(
     const assembled = current && finished(current, parts, missing);
     const reading = await vision(
       (current
-        ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
+        ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt(fitted), {
             ...context,
             round,
             rootHeights: bodyHeights(current, assembled!, Object.keys(requested)),

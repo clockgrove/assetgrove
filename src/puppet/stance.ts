@@ -1,11 +1,40 @@
 import type { Raster } from "../image/raster.ts";
-import { type Part, type Parts, pose, type Rig, stride } from "./runtime.ts";
+import { type Part, type Parts, pose, type Rig, settle, stride } from "./runtime.ts";
 
 function direction(part: Part, child: Part, parts: Parts<Raster>) {
   const image = parts[part.pictures[0]!]!;
   const x = (child.attach[0] - part.pin[0]) * image.width;
   const y = (child.attach[1] - part.pin[1]) * image.height;
   return x || y ? Math.atan2(y, x) : NaN;
+}
+
+// Project opaque pixel edges, excluding transparent margins and empty
+// corners that become the lowest point of a rotated rectangular frame.
+export function paintBounds(rig: Rig, parts: Parts<Raster>) {
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity,
+    bottom = -Infinity;
+  for (const layer of pose(rig, parts, null, 0)) {
+    const image = parts[layer.picture]!;
+    const angle = (layer.angle * Math.PI) / 180;
+    const c = Math.cos(angle) * layer.size,
+      s = Math.sin(angle) * layer.size;
+    const radius = (Math.abs(c) + Math.abs(s)) / 2;
+    for (let y = 0; y < image.height; y++)
+      for (let x = 0; x < image.width; x++) {
+        if (image.data[4 * (y * image.width + x) + 3]! < 32) continue;
+        const u = layer.left + x + 0.5,
+          v = layer.top + y + 0.5;
+        const px = layer.x + c * u - s * v,
+          py = rig.height + layer.y + s * u + c * v;
+        left = Math.min(left, px - radius);
+        right = Math.max(right, px + radius);
+        top = Math.min(top, py - radius);
+        bottom = Math.max(bottom, py + radius);
+      }
+  }
+  return { left, right, top, bottom };
 }
 
 export function carryStance(
@@ -25,7 +54,7 @@ export function carryStance(
     for (const p of after.parts) {
       const rest = old.get(p.name)!.rest;
       const center =
-        name === "walk" && p.rest !== rest
+        name === "walk" && p.parent === null && p.rest !== rest
           ? moments.reduce((sum, m) => sum + m.angles[p.name]!, 0) / moments.length
           : rest;
       shifts.set(p.name, p.rest - center);
@@ -68,28 +97,34 @@ export function carryStance(
       const change = rotation(p.name) - rotation(p.parent);
       for (const m of moments) m.angles[p.name]! += change;
     }
-    if (cycle.travels && !(stride(after, parts, name) > 0)) return false;
-    if (!world.size) continue;
-
-    // Short chains have no knee solver to absorb a height mismatch at handover.
-    const y = (phase: number) => pose(after, parts, name, phase)[root]!.y;
-    for (const [i, { contact }] of moments.entries()) {
+    const jump = (rig: Rig, images: Parts<Raster>, i: number) => {
+      const y = (t: number) => pose(rig, images, name, t / moments.length)[root]!.y;
+      return Math.abs(y(i) - y(i - 1e-8));
+    };
+    for (const [i, moment] of moments.entries()) {
       const previous = moments.at(i - 1)!.contact;
+      if (!moment.contact || !previous) continue;
       if (
-        !contact ||
-        !previous ||
-        (previous.part === contact.part && previous.pin.every((v, j) => v === contact.pin[j]))
+        previous.part === moment.contact.part &&
+        previous.pin.every((v, j) => v === moment.contact!.pin[j])
       )
         continue;
-      const at = i / moments.length;
-      if (Math.abs(y(at) - y(at - 1e-8 / moments.length)) > 0.5) return false;
+      const limit = Math.max(0.5, jump(before, previousParts, i) + 1e-6);
+      if (jump(after, parts, i) > limit) {
+        settle(after, parts, moment, previous);
+        if (jump(after, parts, i) > limit) return false;
+      }
     }
+    if (cycle.travels && !(stride(after, parts, name) > 0)) return false;
   }
-  if (height > 0) {
-    const lift = height - after.height;
-    after.height = height;
-    for (const { moments } of Object.values(after.cycles))
-      if (!moments.some((m) => m.contact)) for (const m of moments) m.height! += lift;
+  if (!height) {
+    height =
+      before.height + paintBounds(after, parts).bottom - paintBounds(before, previousParts).bottom;
+    if (!(height > 0)) return false;
   }
+  const lift = height - after.height;
+  after.height = height;
+  for (const { moments } of Object.values(after.cycles))
+    if (!moments.some((m) => m.contact)) for (const m of moments) m.height! += lift;
   return true;
 }

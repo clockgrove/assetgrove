@@ -249,7 +249,7 @@ async function prepare(args: Args, ctx: RunContext) {
     ...promptsForJobs(jobs, [
       facing.instructions,
       ...(painting
-        ? [differences, fitting, gaitNote, JSON.stringify(template.rig)]
+        ? [differences, fitting(true), fitting(false), gaitNote, JSON.stringify(template.rig)]
         : !input.specs
           ? [planParts]
           : input.paint || input.joint
@@ -260,7 +260,13 @@ async function prepare(args: Args, ctx: RunContext) {
         ? [writingEdit, writingCheck]
         : []),
       ...(!painting && input.joint
-        ? [jointPrompt, correctPrompt, gaitNote, JSON.stringify(input.requested)]
+        ? [
+            jointPrompt,
+            correctPrompt(true),
+            correctPrompt(false),
+            gaitNote,
+            JSON.stringify(input.requested),
+          ]
         : []),
     ]),
     jobs,

@@ -104,3 +104,23 @@ test("a fitted running stride keeps the rise between takeoff and landing", () =>
   for (const i of [3, 7])
     assert.ok(Math.abs(height(i + 0.5) - (height(i) + height(i + 1)) / 2 - 9) < 1e-6);
 });
+
+test("unplanted motion keeps its bend and follows standing foot height", () => {
+  const { rig, parts } = walker();
+  for (const image of Object.values(parts)) image.data.fill(255);
+  const moments = rig.cycles.walk!.moments;
+  for (const m of moments) {
+    delete m.contact;
+    m.height = rig.height;
+  }
+  rig.cycles.walk!.travels = false;
+  const next = structuredClone(rig);
+  next.parts[1]!.size = 1.2;
+  next.parts[5]!.rest = 2;
+  assert.ok(carryStance(rig, next, parts));
+  assert.equal(next.height, 168);
+  for (const [i, m] of next.cycles.walk!.moments.entries()) {
+    assert.equal(m.height, 168);
+    assert.equal(m.angles.b2, moments[i]!.angles.b2! + 2);
+  }
+});
