@@ -191,6 +191,7 @@ export const shelterSpec: AssetSpec = {
 };
 
 export interface ScriptOptions {
+  contents?: Partial<Record<"missing" | "forbidden" | "copied" | "differences", string[]>>;
   /** Candidate indices (zero-based) whose vision verdict fails identity. */
   failIdentity?: number[];
   imageCostUsd?: number;
@@ -244,6 +245,13 @@ export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider 
         text:
           "```json\n" +
           JSON.stringify({
+            contents: {
+              missing: [],
+              forbidden: [],
+              copied: [],
+              differences: [],
+              ...options.contents,
+            },
             checks: [
               {
                 check: "background",

@@ -37,7 +37,12 @@ const STING = {
 async function pickedSting(): Promise<AudioProject> {
   useAttended();
   const p = await audioProject();
-  await pickedAudio(p, STING);
+  const { staged } = await pickedAudio(p, STING);
+  // A recorded run from before preflight could contain obsolete fields.
+  const path = join(staged["runDir"], "run.json");
+  const historical = JSON.parse(await readFile(path, "utf8"));
+  historical.spec.notes = "legacy";
+  await writeFile(path, JSON.stringify(historical));
   return p;
 }
 

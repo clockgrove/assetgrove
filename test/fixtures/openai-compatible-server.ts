@@ -11,6 +11,7 @@ import { drawSubject } from "./synthetic.ts";
 
 /** What a vision QA of a still accepts: every check passes. */
 const PASSING_QA = JSON.stringify({
+  contents: { missing: [], forbidden: [], copied: [] },
   checks: ["background", "frame-count", "identity", "perspective"].map((check) => ({
     check,
     passed: true,

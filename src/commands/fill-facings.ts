@@ -49,7 +49,6 @@ import {
   stillSends,
 } from "../style-references.ts";
 import type { ImageSend } from "../local-use.ts";
-import { checkSpecValues } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { mergeFiltering } from "../qa/stability.ts";
 import type { FilteringState } from "../qa/stability.ts";
@@ -78,7 +77,7 @@ import {
   writeSheetContact,
 } from "../sheet/generate.ts";
 import { groupingSends } from "../sheet/group.ts";
-import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
+import { GROUPING_FILE, checkFamilySpec } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
@@ -206,8 +205,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       } satisfies AssetSpec,
     ];
   });
-  for (const d of directionSpecs)
-    checkSpecValues(profile.value, familyHandoffStandIn(d, profile.value));
+  checkFamilySpec(spec.value, profile.value, directionSpecs);
   // Each library family a facing mirrors is read now, at its own frame size and count, so a
   // source the mirror cannot be made from refuses the request (and its dry run) before any spend.
   const grid = frameGrid(spec.value, profile.value, 1);

@@ -7,6 +7,7 @@ export default {
     text:
       "```json\n" +
       JSON.stringify({
+        contents: { missing: [], forbidden: [], copied: [] },
         checks: ["background", "frame-count", "identity", "perspective"].map((check) => ({
           check,
           passed: check !== "identity",

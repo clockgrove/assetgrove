@@ -93,6 +93,7 @@ export const FRAME_LAYOUT_SCHEMA = z
 export interface KindTraits {
   readonly kinds: ReadonlyArray<{
     readonly kind: string;
+    readonly specSchema?: import("zod").ZodType;
     readonly frames?: FramesTrait;
     readonly media?: MediaTrait;
   }>;

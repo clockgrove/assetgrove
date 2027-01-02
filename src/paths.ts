@@ -259,13 +259,15 @@ export function checkSpecValues(
   missing: (path: string, message: string) => void = (_path, message) => {
     throw new InputError(message);
   },
+  reads?: Set<string>,
 ): void {
   const values = specValues(spec);
   const check = (field: string, template: unknown): void => {
     if (typeof template === "string") {
-      if (WHOLE_OPTIONAL.test(template)) return;
+      const whole = WHOLE_OPTIONAL.test(template);
       // Inline, `{{spec.x?}}` is not a template value and renders as written.
       for (const [, path, optional] of template.matchAll(SPEC_VALUE)) {
+        if (path && (!optional || whole)) reads?.add(path.split(".")[0]!);
         if (path !== undefined && !optional && lookup(values, path) === undefined) {
           missing(path, `${field} needs spec.${path}, which the spec does not set`);
         }
@@ -308,8 +310,9 @@ export function checkLayout(
   profile: TargetProfile,
   spec: AssetSpec,
   kind?: LibraryOrigin["kind"],
+  reads?: Set<string>,
 ): void {
-  checkSpecValues(profile, spec);
+  checkSpecValues(profile, spec, undefined, reads);
   const layout = layoutFor(profile, spec) as Partial<TargetProfile["layout"]> | undefined;
   if (typeof layout?.media !== "string" || typeof layout.manifest !== "string") return;
   const context = layoutValues(profile, spec, kind);

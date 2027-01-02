@@ -23,6 +23,9 @@ import { Caller, concurrentCalls } from "./calls.ts";
 import { StillInputs } from "./still-inputs.ts";
 import { styleBibleOf } from "./bible-view.ts";
 import { ConcurrentStopError, InputError, PlanChangedError, ProviderError } from "./errors.ts";
+import { IMAGE_SPEC_SCHEMA } from "./generators/spec-schema.ts";
+import { checkSpecFields } from "./kind-schemas.ts";
+import { realIfExists } from "./real-path.ts";
 import { checkLayout } from "./paths.ts";
 import { readFormat } from "./formats.ts";
 import { licenseFields, requireGrant } from "./license.ts";
@@ -45,6 +48,8 @@ import { groundColour } from "./image/ground.ts";
 import { combineQa, CONCEPT_IDENTITY } from "./qa.ts";
 import {
   CONCEPT_DIRECTION,
+  PERSPECTIVE_ONLY,
+  pictureDirection,
   checkLikeness,
   frameGrid,
   groundLine,
@@ -542,7 +547,15 @@ async function prepare(
     inputsMissing.check(spec, profile, withoutLocalStyle(doc), "plan");
   }
   enforceProjectRules(ruleFindings);
-  checkLayout(profile, spec, "ai-generated");
+  const reads = new Set<string>();
+  checkLayout(profile, spec, "ai-generated", reads);
+  const kind = kinds.kinds.find((k) => k.kind === spec.kind);
+  if (kind) checkSpecFields(spec, profile, kind.specSchema, reads);
+  if (
+    kind?.specSchema === IMAGE_SPEC_SCHEMA &&
+    !IMAGE_SPEC_SCHEMA.shape.description.safeParse(spec.description).success
+  )
+    throw new InputError("spec.description must be nonempty text");
   if (spec.paintedWords !== undefined)
     throw new InputError("Use stage to check paintedWords on delivered stills");
   // Plan and apply cut every still out: a full-frame still, asked or defaulted by a
@@ -626,8 +639,9 @@ async function prepare(
   // The prompt policy (design section 16): every text that feeds a prompt, before any call.
   const lock = doc.data.identities[subject];
   const concept = spec.likeness === "concept";
-  // With no lock and no picture of the subject sent, only its description says what it looks like.
-  const named = concept || !(lock || loaded.pictured);
+  // Include both descriptions when the author overrides a pictured or locked subject.
+  const picture = kind?.specSchema === IMAGE_SPEC_SCHEMA ? spec.description : undefined;
+  const named = picture !== undefined || concept || !(lock || loaded.pictured);
   const description = named ? doc.data.subjects?.[subject]?.description : undefined;
   const part = (label: PromptPartLabel) => (text: string) => ({ label, text });
   enforcePromptPolicy(
@@ -668,10 +682,28 @@ async function prepare(
     },
     ...(uiColors !== undefined && { subordinateUiPaletteContext: uiColors }),
   };
+  // Label the camera anchor in prompts without changing provenance or contact-sheet roles.
+  const real = (path: string) => realIfExists(resolve(doc.dir, path));
+  const sample = doc.data.perspective && real(doc.data.perspective);
+  const dualRole =
+    sample &&
+    doc.data.anchors.positive.some(
+      (r) =>
+        r.subject === subject && forLook(r) && !isLocal(doc, r.path) && real(r.path) === sample,
+    );
+  let camera = "";
+  const roles = loaded.references.map((ref) => {
+    if (!sample || !ref.role.startsWith("positive:") || real(ref.path) !== sample) return ref.role;
+    camera = `\n${PERSPECTIVE_ONLY}`;
+    if (!dualRole) return "perspective sample";
+    camera += `\nSeparately, use the subject reference in that same image for ${subject}'s identity. Ignore its surroundings.`;
+    return `${ref.role} (also the perspective sample)`;
+  });
   const describeReferences = (firstImage: number) =>
-    loaded.references.map((ref, index) => `${index + firstImage}: ${ref.role}`).join("; ");
+    roles.map((role, index) => `${index + firstImage}: ${role}`).join("; ");
   const referenceRoles = describeReferences(1);
-  const canonical = `Constitution (immutable; overrides every brief and model suggestion):\n${JSON.stringify(constitution)}\nReference images, in order: ${referenceRoles}. Positive anchors guide the look; negative anchors are counterexamples to avoid; approved turnaround and key pose lock identity; palette swatch constrains colours.\nAsset spec: ${JSON.stringify(promptSpec)}\npermitted brief: ${JSON.stringify(brief)}\nexploration within constitutional bounds: ${runOptions.exploration}.${concept ? `\n${CONCEPT_DIRECTION}` : ""}`;
+  const direction = picture ? `\n${pictureDirection(picture)}` : "";
+  const canonical = `Constitution (immutable; overrides every brief and model suggestion):\n${JSON.stringify(constitution)}\nReference images, in order: ${referenceRoles}. Positive anchors guide the look; negative anchors are counterexamples to avoid; approved turnaround and key pose lock identity; palette swatch constrains colours.${camera}\nAsset spec: ${JSON.stringify(promptSpec)}${direction}\npermitted brief: ${JSON.stringify(brief)}\nexploration within constitutional bounds: ${runOptions.exploration}.${concept ? `\n${CONCEPT_DIRECTION}` : ""}`;
   const negative = `${doDontSection(doc.prose)}\nDo not violate the audience, mood bounds, palette, identity, proportions, content limits or negative anchors. ${doc.data.tone.contentLimits.join("; ")}.`;
   const fields: Record<string, string> = {
     constitution: canonical,
