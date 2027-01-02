@@ -8,7 +8,6 @@ import { review } from "../../src/puppet/review.ts";
 import { shapes, combine } from "../../src/puppet/cut.ts";
 import { createRaster, decodePng, encodePng } from "../../src/image/raster.ts";
 import { drawing, plan } from "../fixtures/painted-script.ts";
-import { fileURLToPath } from "node:url";
 import "../fixtures/command-directory.ts";
 import {
   embedDigitalSourceType,
@@ -17,7 +16,7 @@ import {
   readMarkedCallsSha256,
 } from "../../src/metadata.ts";
 import { callsSha256 } from "../../src/library/canonical.ts";
-import { approve, writeSettings } from "../fixtures/env.ts";
+import { writeSettings } from "../fixtures/env.ts";
 import { Client } from "@modelcontextprotocol/client";
 import assert from "node:assert/strict";
 import { readFile, writeFile, rm } from "node:fs/promises";
@@ -25,41 +24,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
-import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
-
-async function setup() {
-  const w = await syntheticWorld();
-  await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), drawing());
-  const bible = await syntheticBibleMd(w, (b) => {
-    b.identities.fern = {
-      approved: true,
-      version: "1",
-      turnaround: "refs/fern-turnaround.png",
-      references: ["refs/fern-sheet.png"],
-      signatureFeatures: ["scarf"],
-      proportions: "two heads tall",
-      palette: ["#c86432"],
-    };
-    b.anchors.positive.find((a) => a.path === "refs/fern-sheet.png")!.view = "left";
-  });
-  const profile = join(w.dir, "profile.json");
-  await writeFile(profile, JSON.stringify({ ...w.profile, style: { color: { rule: "palette" } } }));
-  const providerScript = fileURLToPath(new URL("../fixtures/painted-script.ts", import.meta.url));
-  approve(providerScript);
-  const args = { subject: "fern", profile, bible, cycles: "walk,wave", runs: w.runsDir };
-  async function run(...argv: string[]) {
-    const r = await cli([...argv, "--json"]);
-    assert.equal(r.code, 0, r.stderr + r.stdout.slice(0, 500));
-    return JSON.parse(r.stdout);
-  }
-  const command = [
-    "puppet",
-    "--provider-script",
-    providerScript,
-    ...Object.entries(args).flatMap(([key, v]) => ["--" + key, v]),
-  ];
-  return { w, args, run, command, providerScript };
-}
+import { setup } from "../fixtures/painted-setup.ts";
 
 test("forecast bounds one sheet retry and two joint corrections for all cycles, MCP stages and pick binds edited pictures", async () => {
   const { w, args, run, command, providerScript } = await setup();

@@ -12,7 +12,7 @@ export default {
     if (index === 1) return script.vision({ ...request, prompt: "joined-fixture labels" });
     if (index === 4 || index === 5) return { text: "{" };
     const result = script.vision(request);
-    if (index !== 2) return result;
+    if (index !== 2 || !request.prompt.includes("labels")) return result;
     const labels = JSON.parse(result.text);
     const fault = { fault: "joined petals", omit: "stem", remedy: "paint" };
     labels.assessments = ["shut", "wide"].map((picture) => ({ picture, ...fault }));

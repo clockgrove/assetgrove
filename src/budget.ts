@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { InputError } from "./errors.ts";
 import { currentRunScope, type Journal } from "./runs/journal.ts";
 import type {
@@ -103,25 +102,10 @@ export interface Reservation {
   readonly ledgerId?: string;
 }
 
-interface Slot {
-  amountUsd: number;
-  provider: string;
-  ledgerId?: string;
-  /** Only paid slots name a ledger route. */
-  route?: string;
-}
-
-interface Group {
-  slots: Slot[];
-  what: string;
-  admitted: boolean;
-}
-
 export class Budget {
-  private readonly group = new AsyncLocalStorage<Group>();
-  private pendingReplay = 0;
   readonly capUsd: number;
   readonly ledger: SpendLedger | undefined;
+  private pendingReplay = 0;
   private spent = 0;
   private reserved = 0;
   private readonly creditSpend: CreditSpend[] = [];
@@ -171,7 +155,7 @@ export class Budget {
     this.ledger?.check(Math.max(0, amountUsd - journaled - adopted), what);
   }
 
-  /** Protect paid answers and jobs still to be collected by sibling figures. */
+  /** At the end of required work, protect answers and open jobs still awaiting replay. */
   protectReplay(): void {
     const journal = currentRunScope()?.journal;
     if (!journal) return;
@@ -179,54 +163,10 @@ export class Budget {
     this.pendingReplay = Math.max(0, journal.spentUsd() + jobs - (this.spent - this.unansweredUsd));
   }
 
-  /** Replay the sequential prefix for free. Reserve all remaining slots at the first new call. */
-  async withGroup(
-    calls: readonly Slot[],
-    what: string,
-    work: () => Promise<void>,
-  ): Promise<BudgetExceededError | undefined> {
-    const group: Group = { slots: calls.map((c) => ({ ...c })), what, admitted: false };
-    try {
-      await this.group.run(group, work);
-      return undefined;
-    } catch (error) {
-      // A retry refusal after dispatch is a failed attempt, not a skipped group.
-      if (!group.admitted && error instanceof BudgetExceededError) return error;
-      throw error;
-    } finally {
-      if (group.admitted)
-        for (const slot of group.slots) this.settle({ ...slot, settled: false }, 0);
-    }
-  }
-
-  private admit(group: Group): void {
-    const total = group.slots.reduce((sum, c) => sum + c.amountUsd, 0);
-    this.fitCap(total, group.what);
-    const owner = currentRunScope()?.slotOwner;
-    const paid = group.slots.flatMap(({ amountUsd, provider, route }) =>
-      route === undefined
-        ? []
-        : [{ amountUsd, provider, route, ...(owner && { slotOwner: owner }) }],
-    );
-    const ids = this.ledger?.reserveGroup(paid, group.what) ?? [];
-    for (const slot of group.slots) {
-      const id = slot.route === undefined ? undefined : ids.shift();
-      if (id !== undefined) slot.ledgerId = id;
-    }
-    this.reserved += total;
-    group.admitted = true;
-  }
-
-  /** An answered call or an adopted job needs no new reservation. */
-  reuseSlot(provider: string, ceilingUsd: number): void {
-    const group = this.group.getStore();
-    if (!group) return;
-    const index = group.slots.findIndex(
-      (s) => s.provider === provider && ceilingUsd <= s.amountUsd + 1e-9,
-    );
-    if (index < 0) throw new InputError("No reserved slot for replay");
-    const slot = group.slots.splice(index, 1)[0]!;
-    if (group.admitted) this.settle({ ...slot, settled: false }, 0);
+  /** Unlike the starting forecast, this amount excludes work already in the journal. */
+  checkRemaining(amountUsd: number, what: string): void {
+    this.fitCap(amountUsd, what);
+    this.ledger?.check(amountUsd, what);
   }
 
   /**
@@ -235,38 +175,7 @@ export class Budget {
    * route is reserved in the ledger; a scripted call reserves against the run's cap alone. `meta`
    * names the provider, run and call in the ledger's reservation.
    */
-  reserve(
-    amountUsd: number,
-    what = "the call",
-    route?: string,
-    meta?: ReserveMeta,
-    retry = false,
-  ): Reservation {
-    // Additional attempts need fresh money and cannot take a later call's slot.
-    const group = this.group.getStore();
-    if (group && !retry) {
-      const { slots } = group;
-      const index = slots.findIndex(
-        (s) =>
-          s.route === route &&
-          s.provider === meta?.provider &&
-          (meta.ceilingUsd ?? amountUsd) <= s.amountUsd + 1e-9,
-      );
-      if (index < 0) throw new InputError(`No reserved slot for ${what}`);
-      if (!group.admitted) this.admit(group);
-      // A previous call may have settled above its ceiling since the group was admitted.
-      this.fitCap(0, what);
-      const slot = slots[index]!;
-      if (slot.ledgerId && meta?.runId && meta.callKey)
-        this.ledger?.claim(slot.ledgerId, meta.runId, meta.callKey);
-      slots.splice(index, 1);
-      this.reserved += amountUsd - slot.amountUsd;
-      return {
-        amountUsd,
-        settled: false,
-        ...(slot.ledgerId !== undefined && { ledgerId: slot.ledgerId }),
-      };
-    }
+  reserve(amountUsd: number, what = "the call", route?: string, meta?: ReserveMeta): Reservation {
     this.fitCap(amountUsd, what);
     const ledgerId =
       route === undefined ? undefined : this.ledger?.reserve(amountUsd, what, route, meta);
@@ -310,10 +219,7 @@ export class Budget {
     if (credits !== undefined && ceiling !== undefined)
       addCredits(this.creditSpend, ceiling.provider, actualUsd, credits);
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
-    this.ledger.settle(reservation.ledgerId, actualUsd, {
-      requestId,
-      credits,
-    });
+    this.ledger.settle(reservation.ledgerId, actualUsd, { requestId, credits });
     if (ceiling === undefined) return undefined;
     // Every paid settle is checked, one at or under its estimate too: calls settling in any order
     // after an overshoot elsewhere can be the one that takes the spend past a cap.

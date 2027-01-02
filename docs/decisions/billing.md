@@ -18,7 +18,7 @@ Without explicit acceptance, a proposed unlimited key leaves the provider’s li
 
 `runConcurrently` (`src/concurrent.ts`) starts every task at once, because no provider rate limit is measured. Set `limit` only for a measured cause, recorded here.
 
-Reserve an optional group against the remaining run cap and append its paid slots together in one ledger write. Check the sum against earlier reservations so simultaneous runs cannot both claim the same balance. Scope the slots to the task that requested them. Consume journal answers and adopted jobs before admitting the remaining calls. Record a claim with its run and journal key before dispatch so only actual attempts reach reconciliation. Under the same directory lock on resume, release unclaimed slots at zero before checking limits. Leave interrupted claims charged. Retries reserve separately so they cannot consume another call’s allowance.
+Compare the full remaining cost of optional work with the run cap and ledger limits without writing a reservation. Check again through the ordinary reservation for each call because another run can spend between the comparison and dispatch. Keep paid answers in the journal for resume.
 
 Spend bound: reservations never pass the cap. Settled spend can pass it only by the overruns of calls already in flight, and each overrun is a forecast defect.
 

@@ -129,6 +129,8 @@ export class Caller {
   /** The candidate or frame index these calls are for, part of each call's journal key. */
   readonly index: number | undefined;
   private readonly videoDecode: VideoDecode | undefined;
+  private readonly onAnswer: ((operation: string, ceilingUsd: number) => void) | undefined;
+  private readonly beforeOptionalCall: ((amountUsd: number) => void) | undefined;
   private readonly replayFailures: boolean;
   private readonly polling: Required<JobPolling>;
   private readonly plannedCalls: Map<string, number> | undefined;
@@ -154,10 +156,16 @@ export class Caller {
     jobPolling?: JobPolling;
     /** Only for optional calls whose provider failure selects a paid fallback. */
     replayFailures?: boolean;
+    /** Retire a forecast cost once per answer, including journal hits and adopted jobs. */
+    onAnswer?: (operation: string, ceilingUsd: number) => void;
+    /** Check optional work immediately before a fresh reservation, including retries. */
+    beforeOptionalCall?: (amountUsd: number) => void;
     videoDecode?: VideoDecode;
     /** The request's chosen style references, ranked; sent on `image` calls of these operations only. */
     styleReferences?: { operations: readonly string[]; references: readonly LoadedReference[] };
   }) {
+    this.onAnswer = options.onAnswer;
+    this.beforeOptionalCall = options.beforeOptionalCall;
     this.replayFailures = options.replayFailures ?? false;
     this.videoDecode = options.videoDecode;
     this.styleReferences = options.styleReferences;
@@ -307,11 +315,11 @@ export class Caller {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
-      this.budget.reuseSlot(served.id, forecastUsd ?? route.estimatedCostUsd);
       this.budget.addPrior(journaled.record.costUsd ?? 0, `the journaled ${operation} call`);
       this.priorCredits(served.id, journaled.record);
       if (journaled.emptyAttempt) this.keep(journaled.emptyAttempt);
       this.keep(journaled.record);
+      this.onAnswer?.(operation, forecastUsd ?? route.estimatedCostUsd);
       scope?.onCall?.({ operation, reused: true });
       return { result: journaled.result as Result, record: journaled.record };
     }
@@ -367,7 +375,6 @@ export class Caller {
       return Math.min(estimated, ceilingUsd);
     };
     let firstFailure: ProviderError | undefined;
-    let reservedBefore = false;
     const reserve = async (): Promise<Reservation> => {
       const amountUsd = await amount();
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
@@ -377,7 +384,8 @@ export class Caller {
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
       try {
-        const reservation = this.budget.reserve(
+        this.beforeOptionalCall?.(amountUsd);
+        return this.budget.reserve(
           amountUsd,
           `the ${operation} call`,
           billing.paid ? name : undefined,
@@ -387,13 +395,11 @@ export class Caller {
             ...(callKey !== undefined && { callKey }),
             ceilingUsd,
           },
-          reservedBefore,
         );
-        reservedBefore = true;
-        return reservation;
       } catch (error) {
         // A billed failure can exhaust the cap. No retry was sent, so retain its cause.
-        if (firstFailure && error instanceof BudgetExceededError) throw firstFailure;
+        if (!this.beforeOptionalCall && firstFailure && error instanceof BudgetExceededError)
+          throw firstFailure;
         throw error;
       }
     };
@@ -491,9 +497,6 @@ export class Caller {
           settlesReported: billing.settle === "reported",
           ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
         }));
-        // Only a successful adoption avoided reserve(). A failed adoption's replacement
-        // is the first new attempt and must still admit the outstanding group.
-        if (!reservedBefore) this.budget.reuseSlot(served.id, ceilingUsd);
       } else {
         for (let attempt = 0; ; attempt++) {
           if (attempt > 0) startedAt = this.now().toISOString();
@@ -623,6 +626,7 @@ export class Caller {
       await scope?.checkpoint?.(`calls/${callKey}.json`);
       scope?.onCall?.({ operation, reused: false });
     }
+    this.onAnswer?.(operation, ceilingUsd);
     return { result, record };
   }
 

@@ -625,10 +625,7 @@ export async function executeRun(options: {
     await checkpoint?.(STATE_FILE);
     const progress = progressReporter(plan, ctx);
     const journal = new Journal(plan.runDir, runId);
-    const slotOwner = plan.paid ? digestOf(await realpath(plan.runDir)) : undefined;
-    if (previous && slotOwner) spendLedger(ctx, options.workItem).releaseUnused(slotOwner);
     const scope: RunScope = {
-      ...(slotOwner && { slotOwner }),
       journal,
       ...(previous && { previousPick }),
       ...(checkpoint && { checkpoint }),

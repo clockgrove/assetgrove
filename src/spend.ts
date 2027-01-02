@@ -218,7 +218,6 @@ type Entry =
       target?: string;
       amountUsd: number;
     } & ReserveMeta)
-  | { op: "claim"; id: string; at: string; runId: string; callKey: string }
   | {
       op: "settle";
       id: string;
@@ -232,8 +231,6 @@ type Entry =
 
 /** What a reservation names beside its route: the provider, the run and the call (design section 3). */
 export interface ReserveMeta {
-  /** Digest of the locked run directory holding a slot before any call. */
-  slotOwner?: string;
   /** The settings id of the provider that serves the call. */
   provider?: string;
   /** The run (`r-<16 hex>`) the call belongs to. */
@@ -389,7 +386,6 @@ class LedgerCache {
     this.slide(since);
     const added: { id: string; rec: Rec; before: Sums }[] = [];
     for (const entry of entries) {
-      if (entry.op === "claim") continue;
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
         // A later settle with no credits (reconcile's, at the looked-up cost) keeps the credits
@@ -759,55 +755,30 @@ export class SpendLedger {
    * Returns the reservation's ledger id, for `settle`.
    */
   reserve(amountUsd: number, what: string, route: string, meta: ReserveMeta = {}): string {
-    return this.reserveGroup([{ amountUsd, route, ...meta }], what)[0]!;
-  }
-
-  /** Append all slots together. Every competing reservation sees either the whole group or none. */
-  reserveGroup(
-    calls: readonly (ReserveMeta & { amountUsd: number; route: string })[],
-    what: string,
-  ): string[] {
-    if (!calls.length) return [];
-    const at = this.now().toISOString();
-    const entries = calls.map((call) => ({
-      op: "reserve" as const,
-      id: randomUUID(),
-      at,
-      ...call,
+    const id = randomUUID();
+    this.append({
+      op: "reserve",
+      id,
+      at: this.now().toISOString(),
+      route,
+      ...(meta.provider !== undefined && { provider: meta.provider }),
+      ...(meta.runId !== undefined && { runId: meta.runId }),
+      ...(meta.callKey !== undefined && { callKey: meta.callKey }),
+      ...(meta.ceilingUsd !== undefined && { ceilingUsd: meta.ceilingUsd }),
       ...(this.workItem !== undefined && { workItem: this.workItem }),
       ...(this.target !== undefined && { target: this.target }),
-    }));
-    this.append(...entries);
+      amountUsd,
+    });
     const added = this.cache.sync(this.path, this.now().getTime() - DAY_MS, this.target);
-    const first = added.find((e) => e.id === entries[0]!.id);
+    const mine = added.findIndex((e) => e.id === id);
     try {
-      if (!first) throw new Error(`spend ledger ${this.path} lost a reservation`);
-      this.assertFits(
-        this.limits(...first.before),
-        calls.reduce((sum, c) => sum + c.amountUsd, 0),
-        what,
-      );
+      if (mine < 0) throw new Error(`spend ledger ${this.path} lost a reservation`);
+      this.assertFits(this.limits(...added[mine]!.before), amountUsd, what);
     } catch (error) {
-      for (const entry of entries) this.settle(entry.id, 0);
+      this.settle(id, 0);
       throw error;
     }
-    return entries.map((e) => e.id);
-  }
-
-  /** Attach a slot to its request before dispatch. Only claimed slots appear in runCalls. */
-  claim(id: string, runId: string, callKey: string): void {
-    this.append({ op: "claim", id, at: this.now().toISOString(), runId, callKey });
-  }
-
-  /** Called under the run lock, before checking the resumed forecast. */
-  releaseUnused(slotOwner: string): void {
-    const unused = new Set<string>();
-    for (const entry of this.read()) {
-      if (entry.op === "reserve") {
-        if (entry.slotOwner === slotOwner) unused.add(entry.id);
-      } else unused.delete(entry.id);
-    }
-    for (const id of unused) this.settle(id, 0);
+    return id;
   }
 
   /**
@@ -966,29 +937,14 @@ export class SpendLedger {
         cause: error,
       });
     }
-    const entries = parseEntries(text);
-    // Group slots predate the request. Join claims to their reservations for resume and reconciliation.
-    const reservations = new Map<string, ReserveMeta>();
-    for (const entry of entries) {
-      if (entry.op === "reserve") reservations.set(entry.id, entry);
-      else if (entry.op === "claim") {
-        const slot = reservations.get(entry.id);
-        if (slot) {
-          slot.callKey = entry.callKey;
-          slot.runId = entry.runId;
-        }
-      }
-    }
-    return entries;
+    return parseEntries(text);
   }
 
   /** One `appendFileSync` is one O_APPEND write, so concurrent appends never interleave. */
-  private append(...entries: Entry[]): void {
+  private append(entry: Entry): void {
     try {
       mkdirSync(dirname(this.path), { recursive: true });
-      appendFileSync(this.path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""), {
-        mode: 0o600,
-      });
+      appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
     } catch (error) {
       throw new InputError(`cannot write spend ledger ${this.path}: ${(error as Error).message}`, {
         cause: error,
@@ -1016,8 +972,6 @@ function isEntry(value: unknown): value is Entry {
   if (typeof value !== "object" || value === null) return false;
   const e = value as Record<string, unknown>;
   if (typeof e["id"] !== "string" || typeof e["at"] !== "string") return false;
-  if (e["op"] === "claim")
-    return typeof e["runId"] === "string" && typeof e["callKey"] === "string";
   if (e["op"] === "reserve")
     return (
       typeof e["route"] === "string" &&
