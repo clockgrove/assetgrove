@@ -10,7 +10,7 @@ import { drawing, plan } from "../fixtures/painted-script.ts";
 test("a rejected tail correction keeps the joint on paint across picture swaps", async (t) => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "tail-")));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const specs = [
+  const specs: { name: string; pictures: Record<string, string> }[] = [
     { name: "body", pictures: { body: "standing", turn: "turned" } },
     { name: "tail", pictures: { tail: "tail" } },
   ];
