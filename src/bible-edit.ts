@@ -27,6 +27,7 @@ import {
   loadBible,
   lockVersion,
   ownProportions,
+  quotedDescription,
   parseBible,
   perspectiveReference,
   requireInsideProject,
@@ -593,7 +594,7 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
       describedFeatures(
         lock.signatureFeatures,
         change.description,
-        doc0.subjects?.[subject]?.description,
+        quotedDescription(lock) ?? doc0.subjects?.[subject]?.description,
       );
     const own = ownProportions(doc0, subject).proportions;
     const previous = writtenBuild(doc0.subjects?.[subject]?.description);

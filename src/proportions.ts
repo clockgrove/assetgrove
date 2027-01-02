@@ -3,25 +3,38 @@ export const FIGURE_PRIORITY =
 
 // Prompt construction and picking must also work offline. Quote explicit measurements
 // and build descriptions verbatim. Never turn a view into a guessed measurement.
+// Shape and build compounds carry their own context, even with a novel adjective.
+const compound =
+  /\b[a-z]+-(?:built|bodied|shaped|framed|shouldered|chested|limbed|legged|hipped|waisted)\b/i;
 const build =
-  /\b(?:lean|wiry|slim|slender|stocky|athletic|muscular|lanky|petite|stout|burly|heavyset|thin|broad|squat|slight|gaunt|plump|build|physique)\b/i;
+  /\b(?:lean|wiry|slim|slender|stocky|athletic|muscular|lanky|petite|stout|burly|heavyset|thin|broad|squat|slight|gaunt|plump|chubby|skinny|fat|round|curvy|bulky|big|small|heavy|large|tiny|bony|compact|gangly|spindly|rotund|portly|pudgy|scrawny|solid|thickset|willowy|sinewy|diminutive|powerfully built|build|physique|frame|stature)\b/i;
+function describesBuild(text: string) {
+  return compound.test(text) || build.test(text);
+}
 const stature = /\b(?:tall|short)\b/i;
 const scale =
   /\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)[ -]heads?[ -](?:tall|high)\b/i;
+// A measurement can use an unfamiliar modifier ("stubby legs", "barrel-shaped chest").
+// Keep the noun as the key so a leg measurement leaves arm defaults alone.
 const anatomy =
-  /\b(?:long|short|large|small|oversized|tiny|wide|narrow|broad|strong|thick|thin)\s+(legs?|arms?|limbs?|hands?|feet|torso|body|shoulders?|head|thighs?)\b/i;
+  /\b(?!(?:a|an|the|with|and|on|in|over|his|her|their|its|both|one|two|left|right)\b)[a-z-]+\s+(?:bowed\s+)?(legs?|arms?|limbs?|hands?|feet|torso|body|shoulders?|head|thighs?|chest|waist|hips?)\b(?!\s+pads?\b)/i;
+const upperBody =
+  /\b(?:shirt|blouse|tunic|jacket|coat|raincoat|sleeves?|shoulder pads?|armou?r|bare shoulders?)\b/i;
 
 export function writtenBuild(description = ""): string | undefined {
   const traits = description.split(/[,;\n]/).flatMap((part) => {
     const phrase = part.trim().split(/\s+(?:in|with|wearing|carrying|holding)\s+/i)[0]!;
-    const measurement = scale.exec(part) ?? anatomy.exec(part);
+    const measurement = scale.exec(part.trim()) ?? anatomy.exec(part.trim());
     if (measurement) {
-      const before = part.slice(0, measurement.index).trim();
-      return before && build.test(before) ? [before, measurement[0]] : [measurement[0]];
+      const before = phrase.slice(0, measurement.index).trim();
+      return before && (describesBuild(before) || stature.test(before))
+        ? [before, measurement[0]]
+        : [measurement[0]];
     }
     if (
-      (!build.test(phrase) && !stature.test(phrase)) ||
-      /\b(?:sleeves?|hair|coat|shirt|dress|boots?|hat|scarf)\b/i.test(phrase)
+      upperBody.test(phrase) ||
+      (!describesBuild(phrase) && !stature.test(phrase)) ||
+      /\b(?:hair|dress|boots?|hat|scarf)\b/i.test(phrase)
     )
       return [];
     return [phrase];
@@ -36,8 +49,6 @@ export function figureDefaults(axis: string, description: string): string {
   const traits = writtenBuild(description)?.split(", ") ?? [];
   const physique = traits.filter((part) => !scale.test(part) && !anatomy.test(part));
   const parts = traits.flatMap((part) => part.toLowerCase().split(/\W+/));
-  const upperBody =
-    /\b(?:shirt|blouse|tunic|jacket|coat|sleeves?|shoulder pads?|armou?r|bare shoulders?)\b/i;
   const clauses = axis.split(/\s*[,;\n]\s*/);
   const kept = clauses.filter((clause) => {
     if (description.toLowerCase().includes(clause.toLowerCase())) return true;
@@ -46,9 +57,20 @@ export function figureDefaults(axis: string, description: string): string {
     const bodyPart = anatomy.exec(clause)?.[1];
     if (bodyPart) return !parts.includes(bodyPart.toLowerCase());
     if (stature.test(clause)) return !physique.some((part) => stature.test(part));
-    return !build.test(clause) || !physique.some((part) => build.test(part));
+    return !describesBuild(clause) || !physique.some(describesBuild);
   });
   return kept.length === clauses.length ? axis : kept.join(", ");
+}
+
+// A pre-migration copy can outlive a manual rewrite of the axis. Look for
+// displaced clothing and physique together, never just overlapping measurements.
+export function competingFigure(value: string, description: string): boolean {
+  const retained = figureDefaults(value, description).split(/\s*[,;\n]\s*/);
+  const displaced = value.split(/\s*[,;\n]\s*/).filter((part) => !retained.includes(part));
+  return (
+    displaced.some((part) => upperBody.test(part)) &&
+    displaced.some((part) => describesBuild(part) && !upperBody.test(part) && !anatomy.test(part))
+  );
 }
 
 export function isFigureNote(note: string): boolean {

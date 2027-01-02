@@ -20,6 +20,7 @@ import {
   loadBible,
   lockVersion,
   ownProportions,
+  quotedDescription,
   parseBible,
 } from "./bible.ts";
 import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
@@ -1007,39 +1008,7 @@ async function commitTurnaroundPick(
   const doc = await loadBible(record.bible.path);
   const createdAt = (options.now ?? (() => new Date()))().toISOString();
   const folder = `turnarounds/${subject}`;
-  await mkdir(join(doc.dir, "turnarounds", subject), { recursive: true });
-  const views: PickedView[] = [];
   const held = layoutViews(record.layout);
-  for (const view of held) {
-    const bytes = bytesOf.get(view) as Uint8Array;
-    const file = `${folder}/${view}.png`;
-    const provenance = `${folder}/${view}.provenance.json`;
-    await writeFile(join(doc.dir, "turnarounds", subject, `${view}.png`), bytes);
-    await writeFile(
-      join(doc.dir, "turnarounds", subject, `${view}.provenance.json`),
-      `${JSON.stringify(
-        {
-          format: VIEW_FORMAT,
-          subject,
-          view,
-          file,
-          sha256: sha256(bytes),
-          sheet: { sha256: chosen.sheet.sha256 },
-          run: record.runId,
-          candidate: chosen.id,
-          photos: record.photos,
-          calls: chosen.calls,
-          reasons: chosen.reasons,
-          createdAt,
-          ...(options.confirmation !== undefined && { confirmation: options.confirmation }),
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    views.push({ view, file, provenance, sha256: sha256(bytes) });
-  }
-
   const license = chosen.calls[0]?.outputGrant?.license;
   const source = await readFile(doc.path, "utf8");
   const { data } = parseBible(source, "style-bible", doc.path);
@@ -1048,7 +1017,11 @@ async function commitTurnaroundPick(
   // The subject's name stands in for a description in a lock made without one.
   const features =
     description !== undefined
-      ? describedFeatures(existing?.signatureFeatures ?? [], description, subject)
+      ? describedFeatures(
+          existing?.signatureFeatures ?? [],
+          description,
+          quotedDescription(existing) ?? subject,
+        )
       : (existing?.signatureFeatures ?? [subject]);
   // A repeat pick of the same candidate keeps the version of a fingerprint it leaves as it is, and
   // gives a changed one its own (lockVersion), so a version never names two fingerprints.
@@ -1099,6 +1072,39 @@ async function commitTurnaroundPick(
   });
   const text = applyTextEdits(source, edits);
   parseBible(text, "style-bible", doc.path);
+  // Validate the complete lock edit before replacing any approved view.
+  await mkdir(join(doc.dir, "turnarounds", subject), { recursive: true });
+  const views: PickedView[] = [];
+  for (const view of held) {
+    const bytes = bytesOf.get(view) as Uint8Array;
+    const file = `${folder}/${view}.png`;
+    const provenance = `${folder}/${view}.provenance.json`;
+    await writeFile(join(doc.dir, "turnarounds", subject, `${view}.png`), bytes);
+    await writeFile(
+      join(doc.dir, "turnarounds", subject, `${view}.provenance.json`),
+      `${JSON.stringify(
+        {
+          format: VIEW_FORMAT,
+          subject,
+          view,
+          file,
+          sha256: sha256(bytes),
+          sheet: { sha256: chosen.sheet.sha256 },
+          run: record.runId,
+          candidate: chosen.id,
+          photos: record.photos,
+          calls: chosen.calls,
+          reasons: chosen.reasons,
+          createdAt,
+          ...(options.confirmation !== undefined && { confirmation: options.confirmation }),
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    views.push({ view, file, provenance, sha256: sha256(bytes) });
+  }
+
   await writeFile(doc.path, text);
   record.picked = { candidateId: chosen.id };
   await writeAtomic(join(options.runDir, TURNAROUND_FILE), `${JSON.stringify(record, null, 2)}\n`);

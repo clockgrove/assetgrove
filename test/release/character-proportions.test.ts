@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadBible } from "../../src/bible.ts";
+import { planBibleEdit } from "../../src/bible-edit.ts";
+import { loadBible, serializeBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { createPlan } from "../../src/planning.ts";
 import { buildStillPrompt, loadBibleInputs, sha256 } from "../../src/request.ts";
@@ -20,11 +21,11 @@ import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 const axis = "athletic adult build, large shoulder pads, normal head size, strong thighs";
 const description = "a lean, wiry adult in a loose shirt with short sleeves";
 
-async function savedRun(own?: string, proportions?: string) {
+async function savedRun(own?: string, proportions?: string, worldAxis = axis) {
   const world = await syntheticWorld();
   const runDir = world.bibleDir;
   const path = await syntheticBibleMd(world, (b) => {
-    b.axes.proportions = axis;
+    b.axes.proportions = worldAxis;
     if (proportions)
       b.identities["fern"] = {
         version: "1",
@@ -113,4 +114,75 @@ test("a repeat pick preserves independently written proportions and version", as
   const second = await pickTurnaround({ runDir, candidate: "c1" });
   assert.equal(first.lock.proportions, proportions);
   assert.deepEqual(second.lock, first.lock);
+});
+
+async function editedBuild(path: string, description: string) {
+  const change = { action: "subject", subject: "fern", description } as const;
+  await writeFile(path, (await planBibleEdit(path, change)).text);
+  return (await loadBible(path)).data.identities["fern"]!.proportions;
+}
+
+test("inline locks accept punctuation on repick and subject edit", async () => {
+  const { path, runDir } = await savedRun(description);
+  const pick = () => pickTurnaround({ runDir, candidate: "c1" });
+  await pick();
+  const source = await readFile(path, "utf8");
+  await writeFile(path, source.replace('"a lean, wiry adult"', JSON.stringify(axis)));
+  assert.equal((await loadBible(path)).data.identities["fern"]!.proportions, axis);
+  assert.equal((await pick()).lock.proportions, "a lean, wiry adult");
+  const build = await editedBuild(path, "a slim woman with long legs");
+  assert.equal(build, "a slim woman, long legs");
+});
+
+test("repicking refreshes a previous quote and a displaced world copy", async () => {
+  const { path, runDir } = await savedRun(description, axis, "about seven heads tall");
+  const pick = () => pickTurnaround({ runDir, candidate: "c1" });
+  assert.equal((await pick()).lock.proportions, "a lean, wiry adult");
+  const next = "a stocky, broad baker in an apron";
+  const { data, prose } = await loadBible(path);
+  data.subjects!["fern"]!.description = next;
+  await writeFile(path, serializeBible(data, prose));
+  await pick();
+  const { record } = (await loadIdentity(await loadBible(path), "fern"))!;
+  assert.equal(record.fingerprint.proportions, "a stocky, broad baker");
+  assert.deepEqual(record.fingerprint.signatureFeatures, [next]);
+});
+
+test("handwritten measurements survive a shared scale on pick and edit", async () => {
+  for (const [scale, own, extra] of [
+    ["six heads tall", "a stocky smith in an apron", "broad chest, short bowed legs"],
+    ["normal head size", "a slim woman in a long coat", "slim build, very long legs"],
+  ] as const) {
+    const measurements = scale + ", " + extra;
+    const { path, runDir } = await savedRun(own, measurements, scale);
+    const identity = (await loadIdentity(await loadBible(path), "fern"))!;
+    assert.equal(identity.record.fingerprint.proportions, measurements);
+    const { lock } = await pickTurnaround({ runDir, candidate: "c1" });
+    assert.equal(lock.proportions, measurements);
+    assert.equal(await editedBuild(path, own + " and boots"), measurements);
+  }
+});
+
+test("body descriptions override a competing physique while keeping scale", async () => {
+  for (const own of [
+    "a chubby baker with stubby legs",
+    "a skinny boy",
+    "a fat king",
+    "a small round child in a raincoat",
+    "a big, bulky blacksmith",
+    "a curvy dancer",
+    "a pear-shaped potter",
+  ]) {
+    const { path, runDir } = await savedRun(own);
+    const doc = await loadBible(path);
+    const { lock } = await pickTurnaround({ runDir, candidate: "c1" });
+    assert.equal(lock.proportions, own.replace(" with ", ", ").split(" in ")[0]);
+    for (const text of [
+      turnaroundPrompt(styleBibleOf(doc), "fern", 1, 1, 1),
+      protectedFields(doc.data, [], "fern").proportions,
+    ]) {
+      assert.ok(!text.includes("athletic adult build"));
+      assert.ok(text.includes("normal head size"));
+    }
+  }
 });

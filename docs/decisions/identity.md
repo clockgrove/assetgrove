@@ -4,7 +4,7 @@
 
 A free pick quotes explicit build details from the description in `proportions` and keeps independently written measurements. The approved views supply visual evidence without guessing measurements from pixels. A description edit updates the quoted build.
 
-Older picks copied the world axis. Readers ignore a matching copy unless the subject independently supplies it. A preset marks the old value in `inheritedProportions` so it stays identifiable until the next pick or subject edit. After manual deletions from an axis, treat a conflicting lock containing all remaining clauses as an old copy.
+Older picks copied the world axis. Readers ignore a matching copy unless the subject independently supplies it. A preset marks the old value in `inheritedProportions` so it stays identifiable until the next pick or subject edit. After a manual axis rewrite, competing clothing and physique together signal an old copy. A shared head count alone cannot distinguish a copy from authored measurements. A build quoted from a signature feature identifies the previous description to replace on a new pick.
 
 Painting and brief policy retain defaults for traits the subject leaves open. Free prompt construction omits competing details it recognises and instructs the model to resolve ambiguous language in favour of the description and approved views. Keep the look qualifier separate from the axis text. Each piece on a sheet gets its own defaults because a shared style can cover different subjects.
 

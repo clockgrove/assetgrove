@@ -1,4 +1,4 @@
-import { figureDefaults, writtenBuild } from "./proportions.ts";
+import { competingFigure, writtenBuild } from "./proportions.ts";
 import { isGitMarker } from "./git-marker.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
@@ -72,23 +72,24 @@ export function lockVersion(version: string, features: readonly string[]): strin
   return `${base}+features-${hash.slice(0, 8)}`;
 }
 
+/** The previous description survives a direct Markdown edit in the picked fingerprint. */
+export function quotedDescription(lock: IdentityLock | undefined) {
+  if (!lock?.proportions) return undefined;
+  return lock.signatureFeatures.find((feature) => writtenBuild(feature) === lock.proportions);
+}
+
 /** Older picks copied the whole axis. Keep the stored words until a write, but never
  * present that copy as independent evidence of this character's identity. */
 export function ownProportions(bible: ArtBible, subject: string) {
   const lock = bible.identities[subject];
   const value = lock?.proportions;
   if (!value || value === lock.inheritedProportions) return {};
-  const description = bible.subjects?.[subject]?.description ?? lock.signatureFeatures.join("; ");
+  const description = bible.subjects?.[subject]?.description;
   if (value === writtenBuild(description)) return { proportions: value };
-  const axis = bible.axes.proportions;
-  if (value === axis) return {};
-  // An author can shorten the axis directly in Markdown, bypassing presetChange.
-  // Only infer a legacy copy when it contains the remaining rule in full and
-  // also contradicts the subject. Unrelated hand-written measurements survive.
-  const clauses = value.split(/\s*[,;\n]\s*/);
+  if (description && quotedDescription(lock)) return {};
   if (
-    axis.split(/\s*[,;\n]\s*/).every((part) => clauses.includes(part)) &&
-    figureDefaults(value, description) !== value
+    value === bible.axes.proportions ||
+    competingFigure(value, description ?? lock.signatureFeatures.join("; "))
   )
     return {};
   return { proportions: value };
