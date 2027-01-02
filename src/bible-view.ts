@@ -6,7 +6,8 @@
  */
 import { resolve } from "node:path";
 import type { ArtBible, BibleDocument } from "./bible.ts";
-import { biblePalette } from "./bible.ts";
+import { LOOK_QUALIFIER } from "./proportions.ts";
+import { biblePalette, ownProportions } from "./bible.ts";
 import { realIfExists } from "./real-path.ts";
 import type { BibleReference, StyleBible, StyleReference, StyleSubject } from "./types.ts";
 
@@ -49,9 +50,7 @@ function styleNotesOf(bible: ArtBible): {
   for (const [key, label] of AXES) {
     const text = axisText(key, bible.axes);
     if (text === undefined) continue;
-    const note = overridden.has(key)
-      ? `${label}: ${text} (unless the asset's look sets it)`
-      : `${label}: ${text}`;
+    const note = overridden.has(key) ? `${label}: ${text}${LOOK_QUALIFIER}` : `${label}: ${text}`;
     notes.push(note);
     // The proportions axis describes figures (heads, limbs), so it is the characters' alone.
     if (key === "proportions") characterNotes.push(note);
@@ -123,7 +122,9 @@ function subjectsOf(bible: ArtBible): StyleBible["subjects"] {
   const subjects: Record<string, StyleSubject> = {};
   for (const [name, lock] of Object.entries(bible.identities))
     subjects[name] = {
-      description: [lock.proportions, ...lock.signatureFeatures].filter(Boolean).join("; "),
+      description: [ownProportions(bible, name).proportions, ...lock.signatureFeatures]
+        .filter(Boolean)
+        .join("; "),
       ...(lock.kind !== undefined && { kind: lock.kind }),
       ...(lock.bounds !== undefined && { bounds: { ...lock.bounds } }),
     };

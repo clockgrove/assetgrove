@@ -121,11 +121,16 @@ function pairEnd(pair: Pair): number {
   return isNode(value) && value.range ? value.range[1] : ((pair.key as Node).range?.[1] as number);
 }
 
-function render(node: Node, flow: boolean): string {
+function withoutComments(node: Node) {
   const copy = node.clone();
   copy.comment = undefined;
   copy.commentBefore = undefined;
   copy.spaceBefore = undefined;
+  return copy;
+}
+
+function render(node: Node, flow: boolean): string {
+  const copy = withoutComments(node);
   if (flow && (isMap(copy) || isSeq(copy))) copy.flow = true;
   // A block scalar's indentation is relative to where it lands, so every scalar is written on one
   // line (quoted when it must be) and keeps its parsed value wherever it is spliced.
@@ -166,11 +171,15 @@ function replaceRange(c: Ctx, from: number, to: number, text: string) {
   });
 }
 
-function replaceNode(c: Ctx, before: Node, after: unknown) {
+function replaceNode(c: Ctx, before: Node, after: unknown, inFlow = false) {
   const node = isNode(after) ? after : c.doc.createNode(after);
   const range = before.range as [number, number, number];
   const keepBlock = blockMap(before) || blockSeq(before);
-  const text = render(node, !keepBlock).replace(/\n$/, "");
+  // Let yaml quote commas and brackets exactly as it would on insertion.
+  const text =
+    inFlow && isScalar(node)
+      ? renderFlowItems(c, [withoutComments(node)], false)
+      : render(node, !keepBlock).replace(/\n$/, "");
   replaceRange(c, range[0], trimmed(c.src, range[1]), indent(text, column(c.src, range[0])));
 }
 
@@ -285,7 +294,7 @@ function diffFlowSeq(c: Ctx, before: YAMLSeq, after: YAMLSeq) {
     return replaceNode(c, before, after);
   const { head, oldMid, newMid } = middle(b, a);
   const paired = Math.min(oldMid.length, newMid.length);
-  for (let i = 0; i < paired; i++) diffNode(c, oldMid[i], newMid[i]);
+  for (let i = 0; i < paired; i++) diffNode(c, oldMid[i], newMid[i], true);
   const first = head + paired;
   const gone = oldMid.slice(paired);
   if (gone.length) {
@@ -313,7 +322,7 @@ function diffFlowMap(c: Ctx, before: YAMLMap, after: YAMLMap) {
   while (tail > 0 && !kept.has(keyOf(pairs[tail - 1] as Pair))) tail--;
   pairs.forEach((pair, i) => {
     const other = kept.get(keyOf(pair));
-    if (other) diffNode(c, pair.value, other.value);
+    if (other) diffNode(c, pair.value, other.value, true);
     else if (i < tail)
       replaceRange(c, rangeStart(pair.key as Node), rangeStart(pairs[i + 1]?.key as Node), "");
   });
@@ -327,7 +336,7 @@ function diffFlowMap(c: Ctx, before: YAMLMap, after: YAMLMap) {
   else replaceNode(c, before, after);
 }
 
-function diffNode(c: Ctx, before: unknown, value: unknown) {
+function diffNode(c: Ctx, before: unknown, value: unknown, inFlow = false) {
   if (json(before) === json(value)) return;
   const after =
     !isNode(value) && typeof value === "object" && value ? c.doc.createNode(value) : value;
@@ -335,7 +344,7 @@ function diffNode(c: Ctx, before: unknown, value: unknown) {
   if (blockSeq(before) && blockSeq(after)) return diffSeq(c, before, after);
   if (isMap(before) && before.flow && isMap(after)) return diffFlowMap(c, before, after);
   if (isSeq(before) && before.flow && isSeq(after)) return diffFlowSeq(c, before, after);
-  replaceNode(c, before as Node, after);
+  replaceNode(c, before as Node, after, inFlow);
 }
 
 /**

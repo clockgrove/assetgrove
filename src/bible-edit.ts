@@ -2,6 +2,7 @@
  * Commands that change a bible's reference images, and the palette swatch as image models get it. The front matter is edited in place (comments and key order kept), the edited bible is
  * validated before anything is written, and `version` is never touched: bumping it is the caller's.
  */
+import { writtenBuild } from "./proportions.ts";
 import { protectInputs } from "./file-identity.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -25,6 +26,8 @@ import {
   describedFeatures,
   loadBible,
   lockVersion,
+  ownProportions,
+  quotedDescription,
   parseBible,
   perspectiveReference,
   requireInsideProject,
@@ -521,11 +524,21 @@ async function presetChange(document: BibleDocument, preset: string): Promise<Pr
   const selected = await loadBible(join(document.dir, "presets", `${preset}.md`), "style-preset");
   const tokens = Object.keys(selected.data.tokens).filter((key) => key !== "palette");
   const keys = ["axes", "tone", "adjustable"] as const;
+  const previous = document.data.axes.proportions;
+  const inherited = Object.entries(document.data.identities)
+    .filter(
+      ([name, lock]) =>
+        previous !== selected.data.axes.proportions &&
+        lock.proportions === previous &&
+        !ownProportions(document.data, name).proportions,
+    )
+    .map(([name]) => ["identities", name, "inheritedProportions"]);
   return {
     field: "preset",
-    paths: [["preset"], ...keys.map((k) => [k]), ...tokens.map((k) => ["tokens", k])],
+    paths: [...inherited, ["preset"], ...keys.map((k) => [k]), ...tokens.map((k) => ["tokens", k])],
     apply: (doc) => {
       doc.set("preset", preset);
+      for (const path of inherited) doc.setIn(path, previous);
       for (const key of keys) doc.set(key, doc.createNode(structuredClone(selected.data[key])));
       for (const key of tokens)
         doc.setIn(["tokens", key], doc.createNode(structuredClone(selected.data.tokens[key])));
@@ -581,10 +594,18 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
       describedFeatures(
         lock.signatureFeatures,
         change.description,
-        doc0.subjects?.[subject]?.description,
+        quotedDescription(lock) ?? doc0.subjects?.[subject]?.description,
       );
+    const own = ownProportions(doc0, subject).proportions;
+    const previous = writtenBuild(doc0.subjects?.[subject]?.description);
+    const character = (doc0.subjects?.[subject]?.kind ?? lock?.kind ?? "character") === "character";
+    const proportions =
+      !character || (own && own !== previous) ? own : writtenBuild(change.description);
     const relocked =
-      lock !== undefined && JSON.stringify(features) !== JSON.stringify(lock.signatureFeatures);
+      lock !== undefined &&
+      (lock.proportions !== proportions ||
+        lock.inheritedProportions !== undefined ||
+        JSON.stringify(features) !== JSON.stringify(lock.signatureFeatures));
     return {
       field: "description",
       paths: [
@@ -592,6 +613,8 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
         ...(relocked
           ? [
               ["identities", subject, "signatureFeatures"],
+              ["identities", subject, "proportions"],
+              ["identities", subject, "inheritedProportions"],
               ["identities", subject, "version"],
             ]
           : []),
@@ -599,9 +622,19 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
       apply: (doc: Document.Parsed) => {
         doc.setIn(["subjects", subject, "description"], change.description);
         if (!relocked) return;
+        if (lock.inheritedProportions !== undefined)
+          doc.deleteIn(["identities", subject, "inheritedProportions"]);
+        if (proportions) doc.setIn(["identities", subject, "proportions"], proportions);
+        else if (lock.proportions) doc.deleteIn(["identities", subject, "proportions"]);
         doc.setIn(["identities", subject, "signatureFeatures"], doc.createNode(features));
         // A changed fingerprint is a new lock version (docs/generation-knobs.md, identity lock scoring).
-        doc.setIn(["identities", subject, "version"], lockVersion(lock.version, features ?? []));
+        doc.setIn(
+          ["identities", subject, "version"],
+          lockVersion(
+            lock.version,
+            proportions ? [...(features ?? []), proportions] : (features ?? []),
+          ),
+        );
       },
     };
   }

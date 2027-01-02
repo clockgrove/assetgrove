@@ -1,3 +1,4 @@
+import { FIGURE_PRIORITY, figureDefaults } from "./proportions.ts";
 import { EmptyImageError } from "./gateway/empty-image.ts";
 import { protectInputs } from "./file-identity.ts";
 import { sourceRecord } from "./image/region.ts";
@@ -31,6 +32,8 @@ import { checkLayout } from "./paths.ts";
 import { readFormat } from "./formats.ts";
 import { licenseFields, requireGrant } from "./license.ts";
 import {
+  ownProportions,
+  figureDescription,
   bibleReferences,
   biblePalette,
   doDontSection,
@@ -657,6 +660,8 @@ async function prepare(
   const picture = kind?.specSchema === IMAGE_SPEC_SCHEMA ? spec.description : undefined;
   const named = picture !== undefined || concept || !(lock || loaded.pictured);
   const description = named ? doc.data.subjects?.[subject]?.description : undefined;
+  const traits = figureDescription(doc.data, subject, picture);
+  const proportions = figureDefaults(axes.proportions, traits);
   const part = (label: PromptPartLabel) => (text: string) => ({ label, text });
   enforcePromptPolicy(
     [
@@ -677,7 +682,8 @@ async function prepare(
   const constitution = {
     ...((concept || description) && { subject: { name: subject, description } }),
     dosAndDonts: doDontSection(doc.prose),
-    axes,
+    axes: { ...axes, proportions },
+    ...(traits && { figureRule: FIGURE_PRIORITY }),
     tone: doc.data.tone,
     colorRule,
     palette: effectivePalette,
@@ -686,7 +692,7 @@ async function prepare(
       ? {
           subject,
           signatureFeatures: lock.signatureFeatures,
-          proportions: lock.proportions,
+          ...ownProportions(doc.data, subject),
           palette: lock.palette,
         }
       : null,
@@ -866,7 +872,13 @@ async function prepare(
     qaPrompt,
     routes: { generation: generationRoute, compiler: compilerRoute, qa: verdictRoute },
     allRoutes: routes,
-    protectedFields: protectedFields(doc.data, effectivePalette, subject),
+    protectedFields: protectedFields(
+      doc.data,
+      effectivePalette,
+      subject,
+      axes.proportions,
+      picture,
+    ),
     briefText,
     operations,
     operationRoutes,

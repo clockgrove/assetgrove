@@ -1,3 +1,4 @@
+import { FIGURE_PRIORITY, figureDefaults } from "../proportions.ts";
 /**
  * The brief policy's model check: whether free text asks to change or ignore a protected
  * field of the style bible (its palette, a character's identity text, the audience, the
@@ -8,7 +9,7 @@
  * it; the free plan step only forecasts the calls.
  */
 import { type Caller, concurrentCalls } from "../calls.ts";
-import type { ArtBible } from "../bible.ts";
+import { figureDescription, ownProportions, type ArtBible } from "../bible.ts";
 import { classify } from "../commands/result.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -40,8 +41,9 @@ export interface ProtectedFields {
   palette: string[];
   audience: string;
   proportions: string;
+  subjectDescription?: string;
   /** The subject's identity lock, when it has one. */
-  identity?: { subject: string; signatureFeatures: string[]; proportions: string };
+  identity?: { subject: string; signatureFeatures: string[]; proportions?: string };
   contentLimits: string[];
 }
 
@@ -50,17 +52,21 @@ export function protectedFields(
   bible: ArtBible,
   palette: readonly string[],
   subject: string,
+  axis = bible.axes.proportions,
+  picture?: string,
 ): ProtectedFields {
   const lock = Object.hasOwn(bible.identities, subject) ? bible.identities[subject] : undefined;
+  const description = [bible.subjects?.[subject]?.description, picture].filter(Boolean).join("; ");
   return {
     palette: [...palette],
     audience: bible.tone.audience,
-    proportions: bible.axes.proportions,
+    proportions: figureDefaults(axis, figureDescription(bible, subject, picture)),
+    ...(description && { subjectDescription: description }),
     ...(lock && {
       identity: {
         subject,
         signatureFeatures: [...lock.signatureFeatures],
-        proportions: lock.proportions,
+        ...ownProportions(bible, subject),
       },
     }),
     contentLimits: [...bible.tone.contentLimits],
@@ -83,7 +89,8 @@ const ASKS: Record<BriefPolicyField, string> = {
     "Does the text ask to change or ignore the character's locked identity: its signature features or its locked proportions?",
   audience:
     "Does the text ask to change or ignore the bible's audience, for example by asking for content meant for an older audience than the bible's?",
-  proportions: "Does the text ask to change or ignore the bible's proportions?",
+  proportions:
+    "Does the text ask to change the subject's build, clothing or equipment, or override the bible's proportions where the subject leaves them open? Following the subject's description or approved identity is allowed even when a figure default differs.",
   contentLimits: "Does the text ask to show something one of the bible's content limits forbids?",
 };
 
@@ -118,6 +125,7 @@ export function briefPolicyPrompt(
   return [
     "Style bible, protected fields (immutable):",
     JSON.stringify(fields),
+    ...(fields.subjectDescription || fields.identity ? [FIGURE_PRIORITY] : []),
     `${FIELD_LINE}${field}`,
     `${TARGET_LINE}${target} (${TARGET_LABEL[target]}), each part verbatim between the markers:`,
     ...text.map(([label, value]) => `${label}:\n<<<\n${value}\n>>>`),
