@@ -1,3 +1,4 @@
+import { figureNotes, isFigureNote } from "./proportions.ts";
 import { isLfsPointer } from "./library/lfs.ts";
 import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
@@ -326,14 +327,26 @@ function lookOf(spec: AssetSpec, bible: StyleBible): BibleLook | undefined {
 }
 
 /** The bible's shared style notes, then the notes of the spec's look, if it has one. */
-export function styleNotes(spec: AssetSpec, bible: StyleBible): string[] {
-  return [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])];
+export function styleNotes(
+  spec: AssetSpec,
+  bible: StyleBible,
+  context?: "frame" | "pieces",
+): string[] {
+  const notes = [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])];
+  if (context === "pieces") return notes.filter((note) => !isFigureNote(note));
+  const entry = bible.subjects?.[subjectOf(spec)];
+  if (entry?.kind && entry.kind !== "character") return notes;
+  return figureNotes(
+    notes,
+    [entry?.description, spec.description].filter(Boolean).join("; "),
+    context === "frame",
+  );
 }
 
-function styleLines(spec: AssetSpec, bible: StyleBible): string[] {
+function styleLines(spec: AssetSpec, bible: StyleBible, context?: "frame" | "pieces"): string[] {
   const lines = [`Palette, use only these colours: ${bible.palette.join(", ")}.`];
   if (bible.mood?.length) lines.push(`Mood: ${bible.mood.join(", ")}.`);
-  for (const note of styleNotes(spec, bible)) lines.push(`Style note: ${note}`);
+  for (const note of styleNotes(spec, bible, context)) lines.push(`Style note: ${note}`);
   return lines;
 }
 
@@ -409,7 +422,7 @@ export function buildFramePrompt(
     `Edit this key pose into frame ${index + 1} of ${grid.count} of the "${spec.animationFamily ?? "animation"}" animation loop.`,
     subjectLine(spec, bible),
     "Keep the same character, proportions, colours, camera angle, scale and background; change only the pose for this point in the motion.",
-    ...styleLines(spec, bible),
+    ...styleLines(spec, bible, "frame"),
   ].join("\n");
 }
 
@@ -487,8 +500,13 @@ export function plainLayout(prompt: string, references: LoadedReference[]): Prom
 }
 
 /** The look and style text of the labelled layout: the palette, mood and style notes. */
-export function styleText(spec: AssetSpec, bible: StyleBible, extra: string[] = []): string {
-  return ["Look and style of the image:", ...styleLines(spec, bible), ...extra].join("\n");
+export function styleText(
+  spec: AssetSpec,
+  bible: StyleBible,
+  extra: string[] = [],
+  context?: "frame" | "pieces",
+): string {
+  return ["Look and style of the image:", ...styleLines(spec, bible, context), ...extra].join("\n");
 }
 
 export function compositionLine({ width, height }: Size): string {
@@ -571,7 +589,7 @@ export function frameLayout(
   note?: string,
 ): PromptLayout {
   return {
-    style: styleText(spec, bible),
+    style: styleText(spec, bible, [], "frame"),
     labels: [
       "The approved key pose to edit: keep its character, proportions, colours, rendering, camera angle, scale and background.",
     ],

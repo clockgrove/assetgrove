@@ -8,13 +8,15 @@ license: MIT
 
 A game's look lives in [its style bible](../../../.assetgrove/art-direction/BIBLE.md): data at the top that every generation follows, then prose. `assetgrove init` installs this skill and writes the bible. The game owns the bible, so the person agrees to each change.
 
-In examples, replace `BIBLE.md` with `.assetgrove/art-direction/BIBLE.md` from the project root. Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. Everything here is free and calls no model.
+In examples, replace `BIBLE.md` with `.assetgrove/art-direction/BIBLE.md` from the project root. Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. For a paid review of misplaced subject details, run `bible check --bible BIBLE.md` (MCP `bible_check`). The other steps here are free.
 
 ## Before generating or reviewing art
 
 Read the bible, look at its anchor images and follow its Do's and Don'ts. A brief can change only what `adjustable` allows; anything else belongs in the bible. `bible describe --bible BIBLE.md` checks the file and prints what the commands read.
 
 Under the palette rule, the palette is a hard limit. The picture uses only its colours, even when the subject description names another. In full colour the palette guides the look and other colours can appear. Compare the dry run’s list with the description and agree on any palette change before generating.
+
+Use `axes` for how every figure is drawn, such as six heads tall. Put the lighthouse keeper’s broad build, oilskin coat and lantern in `subjects.keeper.description`.
 
 ## Set the look
 

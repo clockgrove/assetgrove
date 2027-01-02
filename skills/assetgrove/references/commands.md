@@ -23,7 +23,7 @@ Read only the command's section: search its file for the heading, such as "### `
 | [models-3d.md](models-3d.md) | `rig`, `lod`, `look-dev` |
 | [sound.md](sound.md) | `edit-track`, `scene` |
 | [pick-and-review.md](pick-and-review.md) | `pick`, `pick --batch`, `approve`, `review`, `library adopt`, `card edit`, `card describe`, `card accept` |
-| [style-bible.md](style-bible.md) | `bible`, `spec-edit`, `look sample`, `look segment`, `identity-check`, `identity-eval` |
+| [style-bible.md](style-bible.md) | `bible`, `bible check`, `spec-edit`, `look sample`, `look segment`, `identity-check`, `identity-eval` |
 | [library.md](library.md) | `ls`, `cat`, `library check`, `library rebuild`, `library labels`, `library stats`, `library worklist`, `library relations`, `library diff`, `library drift`, `library judge-stale`, `audit` |
 | [storage.md](storage.md) | `storage set`, `storage push`, `storage fetch`, `storage status`, `storage whoami`, `storage pin`, `storage unpin`, `storage evict`, `storage share`, `storage prune`, `runs push`, `runs fetch`, `runs remove` |
 | [deliver.md](deliver.md) | `ops`, `op`, `recipe`, `rendition`, `deliver`, `atlas check`, `disclosure` |

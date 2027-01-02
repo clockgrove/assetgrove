@@ -12,6 +12,8 @@ Read this to write or change a bible, or to learn what a field does and which co
 
 ## Fields
 
+Use `axes` for how every figure is drawn, such as six heads tall. Put the lighthouse keeper’s broad build, oilskin coat and lantern in `subjects.keeper.description`.
+
 | Field                    | Required             | What it is                                                                                                                                                                                                                                                                                                 |
 | ------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `format`                 | yes                  | `assetgrove-style-bible/1`, first.                                                                                                                                                                                                               |
