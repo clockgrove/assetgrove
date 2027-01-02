@@ -10,6 +10,7 @@ export function pieceShapes(
   { columns, rows }: { columns: number; rows: number },
   style: ResolvedStyle,
   labels: readonly (string | number | null)[] = [],
+  omissions: readonly ([number, number, number, number][] | undefined)[] = [],
 ) {
   const figure = wholeImageFigure(sheet, undefined, sourceAlpha);
   const { image } = matteFigure(figure, style);
@@ -35,8 +36,9 @@ export function pieceShapes(
       y,
       right,
       bottom,
-      independent: false,
+      independent: 0,
       parts: [] as typeof solid,
+      omitted: [] as { box: typeof figure.box; pixels: number }[],
       sides: new Set<string>(),
     };
   });
@@ -61,7 +63,7 @@ export function pieceShapes(
     }
     const cell = cells[owner]!;
     cell.parts.push(part);
-    if (counts.size === 1) cell.independent = true;
+    if (counts.size === 1) cell.independent++;
     // A stroke lying entirely on the outer border already fails the sheet-edge check.
     if (
       box.x + box.width <= 1 ||
@@ -71,6 +73,36 @@ export function pieceShapes(
     )
       continue;
     for (const other of counts.keys()) if (other !== owner) crossings.push({ owner, other });
+  }
+
+  const rejected: typeof solid = [];
+  for (const [i, cell] of cells.entries()) {
+    const regions = omissions[i];
+    if (!regions?.length || cell.parts.length < 2) continue;
+    const largest = cell.parts.reduce((n, part) => Math.max(n, part.pixels.length), 0);
+    const w = cell.right - cell.x,
+      h = cell.bottom - cell.y;
+    cell.parts = cell.parts.filter((part) => {
+      const { box, pixels } = part;
+      if (pixels.length === largest) return true;
+      const x = box.x - cell.x,
+        y = box.y - cell.y;
+      // Only whole shapes inside a marked cell region qualify, never an overhang.
+      if (
+        !regions.some(
+          ([left, top, right, bottom]) =>
+            x * 1000 >= left * w &&
+            y * 1000 >= top * h &&
+            (x + box.width) * 1000 <= right * w &&
+            (y + box.height) * 1000 <= bottom * h,
+        )
+      )
+        return true;
+      cell.independent--;
+      rejected.push(part);
+      cell.omitted.push({ box, pixels: pixels.length });
+      return false;
+    });
   }
 
   // A shared silhouette can be the only trace of a small piece or contain
@@ -90,8 +122,8 @@ export function pieceShapes(
     }
   }
 
-  if (soft && solid.length) includeSoftPaint(image, figure.box, cells, []);
-  return cells.map(({ x, y, right, bottom, parts, sides }) => {
+  if (soft && solid.length) includeSoftPaint(image, figure.box, cells, rejected);
+  return cells.map(({ x, y, right, bottom, parts, sides, omitted }) => {
     if (!parts.length && !sides.size) return;
     let left = x,
       top = y;
@@ -110,6 +142,6 @@ export function pieceShapes(
     }
     const crop = { x: left, y: top, width: cut.width, height: cut.height };
     for (const side of touchedSides(cut, crop, sheet)) sides.add(side);
-    return { image: cut, sides: [...sides], x: left - x, y: top - y };
+    return { image: cut, omitted, sides: [...sides], x: left - x, y: top - y };
   });
 }
