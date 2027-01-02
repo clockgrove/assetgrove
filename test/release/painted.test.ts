@@ -103,7 +103,7 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45, 0.1, 0.1, 0.45, 0.45, 0.45],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45, 0.1, 0.1, 0.45, 0.15, 0.15],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });

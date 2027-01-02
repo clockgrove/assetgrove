@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { decodePng, encodePng } from "../../src/image/raster.ts";
 import { image } from "../../src/puppet/paint.ts";
-import { makePuppet, project } from "../../src/puppet/stage.ts";
+import { InvalidReading, makePuppet, project } from "../../src/puppet/stage.ts";
 import { checked, drawing, plan } from "../fixtures/painted-script.ts";
 
 const label = { picture: "case", fault: "fixed duplicate dial", omit: "pointer", remedy: "paint" };
@@ -14,7 +14,7 @@ const fit = { picture: "dial", fault: "rotating frame", omit: "frame", remedy: "
 
 async function build(
   t: TestContext,
-  mode: "clean" | "better" | "worse" | "failed" | "cast",
+  mode: "clean" | "better" | "worse" | "failed" | "invalid" | "cast",
   template?: Parameters<typeof makePuppet>[6],
 ) {
   const dir = await mkdtemp(join(tmpdir(), "repaint-"));
@@ -70,6 +70,7 @@ async function build(
           first || mode === "worse" ? [{ ...fit, remedy: mode === "clean" ? "rig" : "paint" }] : [];
         return schema.parse(template ? { assessments } : { assessments, faults: [], change: {} });
       }
+      if (!first && mode === "invalid") throw new InvalidReading("bad placement");
       return schema.parse({
         height: 20,
         warnings: [],
@@ -160,10 +161,11 @@ test("a cast fit repaints only the requested picture and reviews it again", asyn
   assert.equal(red, false);
 });
 
-for (const mode of ["failed", "worse"] as const)
+for (const mode of ["failed", "invalid", "worse"] as const)
   test(mode + " repaint leaves original paint and reports the fault without looping", async (t) => {
-    const { paints, result, red } = await build(t, mode);
+    const { paints, result, red, calls } = await build(t, mode);
     assert.equal(paints.length, 2);
+    if (mode === "invalid") assert.equal(calls.filter((c) => c === "joints").length, 2);
     assert.equal(red, true);
     assert.ok(result.reviewNotes.some((n) => n.includes(label.fault)));
   });
@@ -176,5 +178,7 @@ test("joint overlap and correctable geometry buy no paint or extra reviews", asy
 
 test("the piece ending at the hem excludes the clothes it hides", async (t) => {
   const { paints } = await build(t, "clean");
-  assert.ok(paints[0]!.includes("body / case: coat to hem. Leave out: trouser seat. brass button"));
+  assert.ok(
+    paints[0]!.includes("body / case: coat to hem. Leave out: trouser seat. Include: brass button"),
+  );
 });

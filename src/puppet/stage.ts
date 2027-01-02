@@ -376,7 +376,7 @@ function unpack(
   for (const part of plan.parts) {
     for (const picture of part.pictures) {
       for (const { detail, hidden } of picture.details) {
-        picture.value += hidden ? ". Leave out: " + detail : ". " + detail;
+        picture.value += hidden ? ". Leave out: " + detail : ". Include: " + detail;
       }
     }
   }
@@ -860,7 +860,7 @@ export async function makePuppet(
           )
         )
           throw error;
-        if (!current && round === 2) throw error;
+        if (!current && (retryPaint || round === 2)) throw error;
         warnings.push("Rejected joint reading " + (round + 1) + ": " + error.message);
         retry = error.message;
       });

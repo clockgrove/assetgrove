@@ -189,12 +189,16 @@ async function prepare(args: Args, ctx: RunContext) {
             )
             .flatMap((p) => Object.keys(p.pictures).map((id) => "far_" + id))
         : ["far"];
-  // Without a template, either correction slot may need a full placement.
-  const fittingJobs = painting
-    ? [read("fit", "correction"), read("fit remaining faults", "correction")]
-    : input.joint
-      ? [read("joints"), read("correction 1"), read("correction 2")]
-      : [];
+  // Only the first assembly retries failed placement. A bad refit keeps the original.
+  const fittingJobs = (refit: boolean) =>
+    painting
+      ? [read("fit", "correction"), read("fit remaining faults", "correction")]
+      : input.joint
+        ? [
+            read("joints"),
+            ...[1, 2].map((i) => read("correction " + i, refit ? "correction" : "joints")),
+          ]
+        : [];
   const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -223,13 +227,13 @@ async function prepare(args: Args, ctx: RunContext) {
           ),
         ]
       : []),
-    ...fittingJobs,
+    ...fittingJobs(false),
     ...(input.paint
       ? [
           edit("review repaint"),
           read("label review repaint", "short"),
           read("check review repaint", "short"),
-          ...fittingJobs.map((job) => ({ ...job, purpose: "refit " + job.purpose })),
+          ...fittingJobs(true).map((job) => ({ ...job, purpose: "refit " + job.purpose })),
         ]
       : []),
   ];
