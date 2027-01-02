@@ -19,6 +19,7 @@ import {
   type DigitalSourceType,
 } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
+import type { Match } from "./fit.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
 
@@ -26,6 +27,7 @@ interface Puppet {
   rig: Rig;
   warnings: string[];
   reviewNotes?: string[];
+  matches?: Match[];
   profile: TargetProfile;
   profilePath: string;
   provenance: Provenance & {
@@ -47,7 +49,11 @@ function inspect(
   rig: Rig,
   parts: Parts<Raster>,
   side: Raster,
-  { warnings, reviewNotes = warnings }: Pick<Puppet, "warnings" | "reviewNotes">,
+  {
+    warnings,
+    reviewNotes = warnings,
+    matches = [],
+  }: Pick<Puppet, "warnings" | "reviewNotes" | "matches">,
 ) {
   try {
     validate(rig, parts);
@@ -56,7 +62,14 @@ function inspect(
   }
   if (Object.keys(parts).some((id) => !Object.hasOwn(rig.images, id)))
     throw new InputError("Expected the staged picture IDs in the rig");
-  const picture = review(rig, parts, side, reviewNotes);
+  const labels = [...reviewNotes];
+  if (matches.length) {
+    const rounds = matches.map((m) =>
+      "skipped" in m ? "skipped-ground" : m.after.toFixed(3) + " " + m.overlap.toFixed(3),
+    );
+    labels.unshift("Match overlap by round " + rounds.join("  "));
+  }
+  const picture = review(rig, parts, side, labels);
   const page = animation(rig, parts);
   return {
     picture,
@@ -64,6 +77,7 @@ function inspect(
     digest: digestOf({
       rig,
       warnings,
+      ...(matches.length && { matches }),
       picture: sha256(picture),
       page: sha256(Buffer.from(page)),
       side: sha256(encodePng(side)),
@@ -71,6 +85,7 @@ function inspect(
     result: {
       animation: join(dir, "walk.html"),
       review: join(dir, "review.png"),
+      matches,
       rig,
       warnings,
     },
@@ -130,7 +145,7 @@ export async function editPuppet(dir: string, change: Rig | ((rig: Rig) => void)
       typeof change === "function" ? undefined : change,
     );
     if (typeof change === "function") change(rig);
-    return await stagePuppet(dir, { ...state, rig }, parts, side);
+    return await stagePuppet(dir, { ...state, matches: [], rig }, parts, side);
   } finally {
     lock.release();
   }
