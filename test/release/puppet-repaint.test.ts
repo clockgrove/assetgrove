@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { decodePng, encodePng } from "../../src/image/raster.ts";
+import { image } from "../../src/puppet/paint.ts";
+import { makePuppet, project } from "../../src/puppet/stage.ts";
+import { checked, drawing, plan } from "../fixtures/painted-script.ts";
+
+const label = { picture: "case", fault: "fixed duplicate dial", omit: "pointer", remedy: "paint" };
+const check = { fault: "second dial", omit: "tick marks", remedy: "paint" };
+const fit = { picture: "dial", fault: "rotating frame", omit: "frame", remedy: "paint" };
+
+async function build(
+  t: TestContext,
+  mode: "clean" | "better" | "worse" | "failed" | "cast",
+  template?: Parameters<typeof makePuppet>[6],
+) {
+  const dir = await mkdtemp(join(tmpdir(), "repaint-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = await project({});
+  const data = plan([
+    { name: "body", pictures: { case: "coat to hem" } },
+    { name: "wheel", pictures: { dial: "clock face" } },
+  ]);
+  Object.assign(data.parts[0]!.pictures[0]!, {
+    details: [
+      { detail: "trouser seat", hidden: true },
+      { detail: "brass button", hidden: false },
+    ],
+  });
+  const paints: string[] = [];
+  const calls: string[] = [];
+  const side = decodePng(drawing());
+  const result = await makePuppet(
+    input,
+    side,
+    dir,
+    async (_prompt, images, schema, kind) => {
+      calls.push(kind);
+      const first = paints.length === 1;
+      const both = first || !template;
+      if (!paints.length) return schema.parse(template ? { ...data, add: [], remove: [] } : data);
+      if (images[1]?.role === "shapes")
+        return schema.parse({
+          labels: both
+            ? [
+                { name: "case", value: [1, 3] },
+                { name: "dial", value: [2] },
+              ]
+            : [{ name: "dial", value: [1, 2, 3] }],
+          assessments:
+            first && !template
+              ? [{ ...label, remedy: mode === "clean" ? "overlap" : "paint" }]
+              : [],
+          warnings: [],
+          faults: [],
+        });
+      if (images[0]?.role === "cutouts") {
+        const reply = JSON.parse(checked(both ? 2 : 1).text);
+        if (!template && (first || mode === "worse"))
+          reply.readings[0].assessments = [
+            { ...check, remedy: mode === "clean" ? "rig" : "paint" },
+          ];
+        return schema.parse(reply);
+      }
+      if (kind === "correction") {
+        const assessments =
+          first || mode === "worse" ? [{ ...fit, remedy: mode === "clean" ? "rig" : "paint" }] : [];
+        return schema.parse(template ? { assessments } : { assessments, faults: [], change: {} });
+      }
+      return schema.parse({
+        height: 20,
+        warnings: [],
+        parts: ["body", "wheel"].map((name, i) => ({
+          name,
+          parent: i ? "body" : null,
+          pin: [0.5, 0.5],
+          attach: [0.5, 0.5],
+          rest: 0,
+          size: null,
+          offsets: null,
+          far: false,
+          soft: false,
+          bends: false,
+        })),
+        cycles: [
+          {
+            name: "walk",
+            value: {
+              travels: false,
+              moments: [{ angles: [], contact: null, height: 20, rise: null }],
+            },
+          },
+        ],
+      });
+    },
+    async (prompt) => {
+      paints.push(prompt);
+      if (paints.length === 1) return drawing();
+      if (mode === "failed") throw new Error("unavailable");
+      const next = decodePng(drawing());
+      for (let i = 0; i < next.data.length; i += 4) next.data[i] = 0;
+      return encodePng(next);
+    },
+    true,
+    template,
+    undefined,
+    () => {},
+  );
+  return {
+    result,
+    paints,
+    calls,
+    red: input.parts["dial"]!.data.some((v, i) => i % 4 === 0 && v === 255),
+    sheet: image(side, "cast"),
+  };
+}
+
+test("both sheet readings and moving review share one repaint and the better refit survives", async (t) => {
+  const { result, paints, calls, red } = await build(t, "better");
+  assert.equal(paints.length, 2);
+  for (const value of [
+    "body / case",
+    "wheel / dial",
+    label.fault,
+    label.omit,
+    check.fault,
+    check.omit,
+    fit.fault,
+    fit.omit,
+  ])
+    assert.ok(paints[1]!.includes(value), value);
+  assert.deepEqual(calls, [
+    "short",
+    "short",
+    "short",
+    "joints",
+    "correction",
+    "short",
+    "short",
+    "joints",
+    "correction",
+  ]);
+  assert.equal(red, false);
+  assert.deepEqual(result.reviewNotes, []);
+});
+
+test("a cast fit repaints only the requested picture and reviews it again", async (t) => {
+  const source = await build(t, "clean");
+  const { paints, calls, red } = await build(t, "cast", {
+    rig: source.result.rig,
+    sheet: source.sheet,
+  });
+  assert.equal(paints.length, 2);
+  for (const value of ["wheel / dial", fit.fault, fit.omit]) assert.ok(paints[1]!.includes(value));
+  assert.ok(!paints[1]!.includes("body / case"));
+  assert.equal(calls.filter((c) => c === "correction").length, 2);
+  assert.equal(red, false);
+});
+
+for (const mode of ["failed", "worse"] as const)
+  test(mode + " repaint leaves original paint and reports the fault without looping", async (t) => {
+    const { paints, result, red } = await build(t, mode);
+    assert.equal(paints.length, 2);
+    assert.equal(red, true);
+    assert.ok(result.reviewNotes.some((n) => n.includes(label.fault)));
+  });
+
+test("joint overlap and correctable geometry buy no paint or extra reviews", async (t) => {
+  const { paints, calls } = await build(t, "clean");
+  assert.equal(paints.length, 1);
+  assert.deepEqual(calls, ["short", "short", "short", "joints", "correction"]);
+});
+
+test("the piece ending at the hem excludes the clothes it hides", async (t) => {
+  const { paints } = await build(t, "clean");
+  assert.ok(paints[0]!.includes("body / case: coat to hem. Leave out: trouser seat. brass button"));
+});
