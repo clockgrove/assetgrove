@@ -94,7 +94,7 @@ function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: numb
  * transparent picture everything that shows, however faint. Nothing if the ground cannot be told
  * from the figure, as with a textured or shaded one that reaches along the picture's border.
  */
-export function silhouette(side: Raster, keepSmallPieces = false) {
+export function silhouette(side: Raster) {
   const { width, height, data } = side;
   const whole = { x: 0, y: 0, width, height };
   const clear = hasTransparency(side);
@@ -111,8 +111,8 @@ export function silhouette(side: Raster, keepSmallPieces = false) {
   }
   const pieces = components(mask, whole, width);
   const most = pieces.reduce((n, piece) => Math.max(n, piece.pixels.length), 0);
-  // A detached prop matters for writing edits even on an opaque ground.
-  const least = most * (clear || keepSmallPieces ? LABEL_FRACTION / 8 : LABEL_FRACTION);
+  // A cut-out has no labels or dirt around it, so there only specks are dropped.
+  const least = most * (clear ? LABEL_FRACTION / 8 : LABEL_FRACTION);
   const shape = createRaster(width, height);
   for (const { pixels } of pieces)
     if (pixels.length >= least) for (const p of pixels) shape.data.fill(255, 4 * p, 4 * p + 4);

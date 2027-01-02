@@ -15,6 +15,7 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   const ids = ["fern", "oak", "ash", "elm"];
   for (const [i, id] of ids.entries()) {
     const r = createRaster(80 + i, 64);
+    if (id === "ash") r.data.fill(255);
     setPixel(r, 2, 2, [255, 0, 0, 255]);
     await writeFile(join(w.bibleDir, "refs", id + ".png"), i ? encodePng(r) : drawing());
   }
@@ -76,7 +77,11 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   const batch = command("oak,elm,ash");
   assert.notEqual((await cli([...batch, "--cap", String(like)])).code, 0);
   writeSettings({ caps: { runUsd: Math.ceil(3 * like) } });
-  batch.push("--cap", String(await estimate(batch)));
+  const plan = (await run([...batch, "--dry-run"])).plan;
+  const jobs = plan.perCall.map((c: { purpose: string }) => c.purpose);
+  assert.ok(jobs.includes("oak retry writing edit"));
+  assert.ok(!jobs.includes("ash restore writing if mirrored"));
+  batch.push("--cap", String(plan.estimateUsd));
   const result = await run(batch, 1);
   const [oak, elm, ash] = result.members;
   assert.ok(elm.error);

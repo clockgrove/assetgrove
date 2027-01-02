@@ -13,6 +13,7 @@ import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { languageImageSettings, nearestRatio } from "../image-model.ts";
 import type { Size } from "../types.ts";
+import { hasTransparency } from "../sheet/slice.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -140,6 +141,7 @@ async function prepare(args: Args, ctx: RunContext) {
     return {
       input,
       side,
+      raster: decodeImage(side.bytes),
       path: join(doc.dir, ref.path),
       leftView: ref.view === "left",
       version: lock.version,
@@ -162,7 +164,7 @@ async function prepare(args: Args, ctx: RunContext) {
   const { input, side } = ready[0]!;
   const painting = template && !args.copyCycle;
   const route = providers.routes["puppet-paint"]!;
-  const editCost = imageCallEstimateUsd(route, 2);
+
   const read = (purpose: string, kind: "short" | "correction" | "joints" = "joints") => {
     const joints = providers.routes["puppet-joints"]!;
     return {
@@ -176,16 +178,17 @@ async function prepare(args: Args, ctx: RunContext) {
       purpose,
     };
   };
-  const edit = (purpose: string) => ({
+  // Sheets and repairs may need the aligned view, a detail board and the original for writing.
+  const edit = (purpose: string, references = 3) => ({
     ...jobOf("puppet-paint", route),
-    estimatedCostUsd: editCost,
+    estimatedCostUsd: imageCallEstimateUsd(route, references),
     purpose,
   });
   const repair = [edit("repair picture"), read("check repair", "short")];
   const knownMissing = input.specs
     ?.flatMap((p) => Object.keys(p.pictures))
     .filter((id) => !input.parts[id]);
-  const each = [
+  const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
       : []),
@@ -193,11 +196,11 @@ async function prepare(args: Args, ctx: RunContext) {
       ? [read(painting ? "part differences" : input.specs ? "picture metadata" : "parts", "short")]
       : []),
     // Facing can override either anchor direction. Budget the conditional edit before that reading.
-    ...(input.joint || input.paint
+    ...((input.joint || input.paint) && hasTransparency(raster)
       ? [
-          edit("restore writing if mirrored"),
+          edit("restore writing if mirrored", 2),
           read("check restored writing", "short"),
-          edit("retry writing edit"),
+          edit("retry writing edit", 2),
           read("check retried writing", "short"),
         ]
       : []),
@@ -222,9 +225,9 @@ async function prepare(args: Args, ctx: RunContext) {
   ];
   const jobs = batch
     ? members.flatMap((m) =>
-        m.data ? each.map((j) => ({ ...j, purpose: m.subject + " " + j.purpose })) : [],
+        m.data ? each(m.data).map((j) => ({ ...j, purpose: m.subject + " " + j.purpose })) : [],
       )
-    : each;
+    : each(ready[0]!);
   const work = await buildWorkPlan(puppetCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile", "parts", "rig"],
@@ -277,7 +280,9 @@ async function prepare(args: Args, ctx: RunContext) {
             ? [supplied]
             : []),
       ...(input.paint ? [paintPrompt, labelPrompt, checkPrompt] : []),
-      ...(input.paint || input.joint ? [writingEdit, writingCheck] : []),
+      ...((input.paint || input.joint) && ready.some((m) => hasTransparency(m.raster))
+        ? [writingEdit, writingCheck]
+        : []),
       ...(!painting && input.joint
         ? [jointPrompt, correctPrompt, gaitNote, outlineNote, JSON.stringify(input.requested)]
         : []),
@@ -474,7 +479,7 @@ export const puppetCommand = defineCommand<Args>({
             throw new InputError("Expected left or right for puppet facing");
           left = answer.choice === "left";
         }
-        const raster = decodeImage(side.bytes);
+        const { raster } = data;
         const aligned = frame(raster, left);
         const result = await makePuppet(
           input,

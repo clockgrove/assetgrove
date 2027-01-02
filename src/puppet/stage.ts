@@ -11,6 +11,7 @@ import {
 } from "../metadata.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { decodeImage, encodePng, type Raster } from "../image/raster.ts";
+import { hasTransparency } from "../sheet/slice.ts";
 import { readJson } from "../json.ts";
 import { partReference, sha256 } from "../request.ts";
 import {
@@ -426,17 +427,14 @@ export async function makePuppet(
   if (inherited) warnings.push(...inherited.changes);
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
-  const { raster, reference } =
-    original && planned?.writing.length
-      ? await restoreWriting(
-          side,
-          [aligned, ...originals],
-          planned.writing,
-          paint,
-          vision,
-          planned.pictures,
-        )
-      : { raster: side, reference: aligned };
+  const writingSource = planned?.writing.length ? originals[0] : undefined;
+  const edit =
+    writingSource && hasTransparency(side)
+      ? await restoreWriting(side, [aligned, writingSource], planned!.writing, paint, vision)
+      : undefined;
+  if (edit?.fault) warnings.push("Using original for writing. " + edit.fault);
+  const raster = edit?.raster ?? side;
+  const reference = edit?.reference ?? aligned;
   const outline = silhouette(raster) ? [outlineNote] : [];
   const gait = planned?.biped ? gaitNote : "";
   const specs = input.specs ?? planned!.specs;
@@ -448,6 +446,7 @@ export async function makePuppet(
       planned!.writing,
       raster,
       reference,
+      edit?.raster ? undefined : writingSource,
       dir,
       vision,
       paint,

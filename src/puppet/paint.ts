@@ -2,15 +2,15 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { OutputSettingsError } from "../image-output.ts";
-import { InputError } from "../errors.ts";
-import { decodeImage, encodePng, type Raster } from "../image/raster.ts";
+import { InputError, ProviderError } from "../errors.ts";
+import { decodeImage, encodePng, opaqueBox, type Raster } from "../image/raster.ts";
+import type { Box } from "../types.ts";
 import { crop } from "../image/region.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
-import { components, hasTransparency, unionBox } from "../sheet/slice.ts";
-import { combine, numbered, shapes, type Shape } from "./cut.ts";
-import { silhouette } from "./review.ts";
+import { hasTransparency } from "../sheet/slice.ts";
+import { combine, numbered, shapes } from "./cut.ts";
 import { reading, labelPrompt } from "./prompts.ts";
 
 export function image(raster: Raster, path: string) {
@@ -85,212 +85,77 @@ export async function restoreWriting(
   expected: string[],
   paint: Paint,
   vision: Vision,
-  pictures: Picture[],
 ) {
-  const target = writingOutline(side) ?? gradientOutline(side);
-  if (!target && hasTransparency(side))
-    throw new InputError("Cannot identify the approved outline for the writing edit");
+  const target = opaqueBox(side, undefined, 32);
+  if (!target) return { fault: "No visible figure in the approved cut-out." };
   let fault = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const prompt = fault ? writingEdit + "\nCorrect this fault: " + fault : writingEdit;
-    let bytes: Uint8Array;
     try {
-      bytes = await paint(prompt, references, "writing");
-    } catch (error) {
-      if (!(error instanceof OutputSettingsError)) throw error;
-      fault = "The returned picture did not match the requested canvas settings.";
-      continue;
-    }
-    const edited = decodeImage(bytes);
-    const outline = writingOutline(edited);
-    let raster = outline && restoreFrame(edited, side, outline, target, pictures);
-    // A cast shadow can connect to the feet on both flat and shaded grounds.
-    // Try excluding low contrast pixels, still requiring the same outline match.
-    if (!raster && outline && target && !hasTransparency(side)) {
-      const unshaded = gradientOutline(side, 60);
-      if (unshaded) raster = restoreFrame(edited, side, outline, unshaded, pictures);
-    }
-    if (!raster) {
-      fault = "The figure's outline does not match picture 1.";
-      continue;
-    }
-    const reference = image(raster, "approved");
-    const result = await vision(
-      writingCheck,
-      [reference],
-      z.strictObject({ writing: direction, texts: inscriptions }),
-      "short",
-    );
-    if (result.writing === "right" && sameInscriptions(result.texts, expected))
-      return { raster, reference };
-    fault = `Writing ${result.writing}, expected ${JSON.stringify(expected)}, read ${JSON.stringify(result.texts)}`;
-  }
-  throw new InputError("Puppet writing edit failed: " + fault);
-}
-
-// A colour close to the ground can be the jersey or its lettering. Only
-// background reachable from the border lies outside the figure's outline.
-function writingOutline(raster: Raster) {
-  const outline = silhouette(raster, true);
-  if (!outline) return;
-  const { width, height, data } = outline.shape;
-  const ground = new Uint8Array(width * height);
-  for (let p = 0; p < ground.length; p++) ground[p] = data[4 * p + 3] ? 0 : 1;
-  for (const { box, pixels } of components(ground, { x: 0, y: 0, width, height }, width)) {
-    if (!box.x || !box.y || box.x + box.width === width || box.y + box.height === height) continue;
-    for (const p of pixels) data.fill(255, 4 * p, 4 * p + 4);
-  }
-  return outline;
-}
-
-function byArea(a: Shape, b: Shape) {
-  return b.image.width * b.image.height - a.image.width * a.image.height;
-}
-
-function fitScale(from: Raster, to: Pick<Raster, "width" | "height">) {
-  return Math.min(to.width / from.width, to.height / from.height);
-}
-
-// Use the main piece as an anchor. Project detached pieces (such as a
-// ball) into each candidate's frame so another copy isn't fitted with it.
-function* figures(target: Raster, edited: Raster) {
-  const [main, ...others] = shapes(target).sort(byArea);
-  if (!main) return;
-  const distance = ({ image }: Shape) =>
-    Math.abs(Math.log((image.width * main.image.height) / (image.height * main.image.width)));
-  const pieces = shapes(edited).sort((a, b) => distance(a) - distance(b) || byArea(a, b));
-  for (const anchor of pieces) {
-    if (!others.length) {
-      yield anchor;
-      continue;
-    }
-    const scale = fitScale(main.image, anchor.image);
-    const group = [anchor];
-    for (const part of others) {
-      const x = anchor.x + (part.x - main.x + part.image.width / 2) * scale;
-      const y = anchor.y + (part.y - main.y + part.image.height / 2) * scale;
-      const match = pieces.find(
-        (p) =>
-          !group.includes(p) &&
-          x >= p.x &&
-          x < p.x + p.image.width &&
-          y >= p.y &&
-          y < p.y + p.image.height,
+      const bytes = await paint(prompt, references, "writing");
+      let edited: Raster;
+      try {
+        edited = decodeImage(bytes);
+      } catch {
+        fault = "The returned image could not be decoded.";
+        continue;
+      }
+      const raster = restoreFrame(edited, side, target);
+      if (!raster) {
+        fault =
+          "The outline does not match picture 1. Return a single figure without extra copies.";
+        continue;
+      }
+      const reference = image(raster, "approved");
+      const result = await vision(
+        writingCheck,
+        [reference],
+        z.strictObject({ writing: direction, texts: inscriptions }),
+        "short",
       );
-      if (match) group.push(match);
-    }
-    if (group.length === 1) yield anchor;
-    else
-      yield {
-        image: combine(group),
-        x: Math.min(...group.map((p) => p.x)),
-        y: Math.min(...group.map((p) => p.y)),
-      };
-  }
-}
-
-// A smooth ground can vary too much for a single colour key. Only use
-// the corner gradient if it also explains the entire border.
-function gradientOutline(side: Raster, tolerance = 1) {
-  const { width, height, data } = side;
-  if (width < 2 || height < 2 || hasTransparency(side)) return;
-  const mask = { ...side, data: data.slice() };
-  const last = 4 * (width - 1);
-  const bottom = 4 * width * (height - 1);
-  for (let y = 0; y < height; y++) {
-    const v = y / (height - 1);
-    for (let x = 0; x < width; x++) {
-      const u = x / (width - 1);
-      const i = 4 * (y * width + x);
-      let difference = 0;
-      for (let c = 0; c < 3; c++) {
-        const top = data[c]! * (1 - u) + data[last + c]! * u;
-        const base = data[bottom + c]! * (1 - u) + data[bottom + last + c]! * u;
-        difference = Math.max(difference, Math.abs(data[i + c]! - (top * (1 - v) + base * v)));
-      }
-      if (difference <= tolerance) mask.data[i + 3] = 0;
-      else if (!x || !y || x === width - 1 || y === height - 1) return;
+      if (result.writing === "right" && sameInscriptions(result.texts, expected))
+        return { raster, reference };
+      fault = `Writing ${result.writing}, expected ${JSON.stringify(expected)}, read ${JSON.stringify(result.texts)}`;
+    } catch (error) {
+      if (error instanceof OutputSettingsError)
+        fault = "The returned picture did not match the requested canvas settings.";
+      else if (error instanceof ProviderError || error instanceof InputError)
+        fault =
+          error instanceof ProviderError
+            ? "The provider failed to return the edit or its reading."
+            : "The edit or its writing could not be read.";
+      else throw error;
     }
   }
-  return writingOutline(mask);
+  return { fault };
 }
 
-type Outline = NonNullable<ReturnType<typeof writingOutline>>;
-
-// Without a source mask, keep detached pieces with the closest copy of the
-// main figure. A second full-size copy must not widen the fitted bounds.
-function unmaskedFigure(mask: Raster) {
-  const pieces = shapes(mask).sort(byArea);
-  const main = pieces[0];
-  if (!main) return;
-  const copies = pieces.filter(
-    ({ image }) => image.height >= main.image.height * 0.8 && image.width >= main.image.width * 0.8,
-  );
-  const distance = (a: Shape, b: Shape) =>
-    Math.hypot(
-      a.x + a.image.width / 2 - b.x - b.image.width / 2,
-      a.y + a.image.height / 2 - b.y - b.image.height / 2,
-    );
-  const group = pieces.filter((piece) =>
-    copies.every((copy) => distance(piece, main) <= distance(piece, copy)),
-  );
-  return {
-    image: combine(group),
-    x: Math.min(...group.map((p) => p.x)),
-    y: Math.min(...group.map((p) => p.y)),
+// Fit all visible pixels together so a second copy counts against the overlap.
+function restoreFrame(edited: Raster, side: Raster, to: Box) {
+  const box = opaqueBox(edited, undefined, 32);
+  if (!box) return;
+  const from = crop(edited, box);
+  const scale = Math.min(to.width / from.width, to.height / from.height);
+  const offset = {
+    x: to.x + (to.width - from.width * scale) / 2,
+    y: to.y + (to.height - from.height * scale) / 2,
   };
-}
-
-function restoreFrame(
-  edited: Raster,
-  side: Raster,
-  outline: Outline,
-  target: Outline | undefined,
-  pictures: Picture[],
-) {
-  const to = target?.box ?? unionBox(pictures.map((p) => pictureBox(side, p.box)));
-  const candidates = target
-    ? figures(target.shape, outline.shape)
-    : [unmaskedFigure(outline.shape)];
-  for (const figure of candidates) {
-    if (!figure) continue;
-    const from = figure.image;
-    const scale = fitScale(from, to);
-    const offset = {
-      x: to.x + (to.width - from.width * scale) / 2,
-      y: to.y + (to.height - from.height * scale) / 2,
-    };
-    if (target) {
-      const fitted = resampleTo(from, scale, offset, side, "antialiased");
-      let intersection = 0,
-        union = 0;
-      for (let i = 3; i < fitted.data.length; i += 4) {
-        const a = fitted.data[i]! >= 32;
-        const b = target.shape.data[i]! > 0;
-        if (a || b) union++;
-        if (a && b) intersection++;
-      }
-      if (intersection < 0.85 * union) continue;
-    }
-    for (let y = 0; y < from.height; y++) {
-      for (let x = 0; x < from.width; x++) {
-        const i = 4 * (y * from.width + x);
-        if (!from.data[i + 3]) continue;
-        const j = 4 * ((figure.y + y) * edited.width + figure.x + x);
-        from.data.set(edited.data.subarray(j, j + 4), i);
-      }
-    }
-    const result = resampleTo(from, scale, offset, side, "antialiased");
-    // Without a verified mask, stamping the original would leave a second figure.
-    if (!target) return result;
-    for (let i = 3; i < result.data.length; i += 4) {
-      // Retain the approved background and any unpainted edge pixels.
-      if (!result.data[i] || !target.shape.data[i])
-        result.data.set(side.data.subarray(i - 3, i), i - 3);
-      result.data[i] = side.data[i]!;
-    }
-    return result;
+  const result = resampleTo(from, scale, offset, side, "antialiased");
+  let intersection = 0,
+    union = 0;
+  for (let i = 3; i < result.data.length; i += 4) {
+    const a = result.data[i]! >= 32;
+    const b = side.data[i]! >= 32;
+    if (a || b) union++;
+    if (a && b) intersection++;
   }
+  if (intersection < 0.85 * union) return;
+  for (let i = 3; i < result.data.length; i += 4) {
+    if (result.data[i]! < 32 || side.data[i]! < 32)
+      result.data.set(side.data.subarray(i - 3, i), i - 3);
+    result.data[i] = side.data[i]!;
+  }
+  return result;
 }
 
 function matchScale(replacement: Raster, original: Raster) {
@@ -375,6 +240,7 @@ export async function paintParts(
   expectedTexts: string[],
   side: Raster,
   approved: ReturnType<typeof image>,
+  writingSource: ReturnType<typeof image> | undefined,
   dir: string,
   vision: Vision,
   paint: Paint,
@@ -400,6 +266,12 @@ export async function paintParts(
       lines.push(
         "Copy the enlarged details in picture 2 exactly into these pictures in order: " +
           details.map((p) => p.id).join(", "),
+      );
+    }
+    if (writingSource) {
+      refs.push(writingSource);
+      lines.push(
+        `Use picture ${refs.length} only for the writing. Copy its letters and numbers exactly.`,
       );
     }
     lines.push(...list.map((p, i) => `${i + 1}. ${p.part} / ${p.id}: ${p.value}`));
