@@ -327,18 +327,18 @@ function lookOf(spec: AssetSpec, bible: StyleBible): BibleLook | undefined {
 }
 
 /** The bible's shared style notes, then the notes of the spec's look, if it has one. */
-export function styleNotes(spec: AssetSpec, bible: StyleBible): string[] {
+export function styleNotes(spec: AssetSpec, bible: StyleBible, context?: "frame"): string[] {
   return figureNotes(
     [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])],
     Boolean(spec.description || bible.subjects?.[subjectOf(spec)]?.description),
-    spec.kind === "sprite-strip",
+    context === "frame",
   );
 }
 
-function styleLines(spec: AssetSpec, bible: StyleBible): string[] {
+function styleLines(spec: AssetSpec, bible: StyleBible, context?: "frame"): string[] {
   const lines = [`Palette, use only these colours: ${bible.palette.join(", ")}.`];
   if (bible.mood?.length) lines.push(`Mood: ${bible.mood.join(", ")}.`);
-  for (const note of styleNotes(spec, bible)) lines.push(`Style note: ${note}`);
+  for (const note of styleNotes(spec, bible, context)) lines.push(`Style note: ${note}`);
   return lines;
 }
 
@@ -414,7 +414,7 @@ export function buildFramePrompt(
     `Edit this key pose into frame ${index + 1} of ${grid.count} of the "${spec.animationFamily ?? "animation"}" animation loop.`,
     subjectLine(spec, bible),
     "Keep the same character, proportions, colours, camera angle, scale and background; change only the pose for this point in the motion.",
-    ...styleLines(spec, bible),
+    ...styleLines(spec, bible, "frame"),
   ].join("\n");
 }
 
@@ -492,8 +492,13 @@ export function plainLayout(prompt: string, references: LoadedReference[]): Prom
 }
 
 /** The look and style text of the labelled layout: the palette, mood and style notes. */
-export function styleText(spec: AssetSpec, bible: StyleBible, extra: string[] = []): string {
-  return ["Look and style of the image:", ...styleLines(spec, bible), ...extra].join("\n");
+export function styleText(
+  spec: AssetSpec,
+  bible: StyleBible,
+  extra: string[] = [],
+  context?: "frame",
+): string {
+  return ["Look and style of the image:", ...styleLines(spec, bible, context), ...extra].join("\n");
 }
 
 export function compositionLine({ width, height }: Size): string {
@@ -576,7 +581,7 @@ export function frameLayout(
   note?: string,
 ): PromptLayout {
   return {
-    style: styleText(spec, bible),
+    style: styleText(spec, bible, [], "frame"),
     labels: [
       "The approved key pose to edit: keep its character, proportions, colours, rendering, camera angle, scale and background.",
     ],
