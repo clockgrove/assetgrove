@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { Budget } from "../../src/budget.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve, writeSettings } from "../fixtures/env.ts";
 import { drawing } from "../fixtures/painted-script.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
-test("a picked cast shares a cap, fits each assembly and copies a changed walk for new picks", async () => {
+test("a picked cast shares a cap, fits each assembly and copies a changed walk for new picks", async (t) => {
   const w = await syntheticWorld();
   const ids = ["fern", "oak", "ash", "elm"];
   for (const [i, id] of ids.entries()) {
@@ -70,7 +71,13 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
     forecast.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15, 0.1, 0.1, 0.15, 0.15],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15],
+  );
+  assert.deepEqual(
+    forecast.reviewRepaint.perCall
+      .filter((c: { operation: string }) => c.operation === "puppet-joints")
+      .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
+    [0.1, 0.1, 0.15, 0.15],
   );
   const like = forecast.estimateUsd;
   assert.ok(like < full);
@@ -82,6 +89,19 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   assert.ok(jobs.includes("oak retry writing edit"));
   assert.ok(!jobs.includes("ash restore writing if mirrored"));
   batch.push("--cap", String(plan.estimateUsd));
+  // With another $1.50 spent, the repaint fits alone but would take Elm's remaining fit budget.
+  const protect = Budget.prototype.protectReplay;
+  t.mock.method(
+    Budget.prototype,
+    "protectReplay",
+    function (this: Budget) {
+      protect.call(this);
+      this.addPrior(1.5, "earlier calls");
+    },
+    { times: 1 },
+  );
+  const tight = await run([...batch, "--round", "2"], 1);
+  assert.ok(tight.members[0].warnings.some((w: string) => w.includes("$0.6694")));
   const result = await run(batch, 1);
   const [oak, elm, ash] = result.members;
   assert.ok(elm.error);
@@ -102,7 +122,7 @@ test("a picked cast shares a cap, fits each assembly and copies a changed walk f
   assert.ok(ash.warnings.includes("short legs"));
   await run(["puppet-edit", "--run", oak.runDir, "--path", "height", "--value", "9"]);
   for (const [member, count] of [
-    [oak, 4],
+    [oak, 7],
     [ash, 5],
   ] as const) {
     const state = JSON.parse(await readFile(join(member.runDir, "puppet.json"), "utf8"));

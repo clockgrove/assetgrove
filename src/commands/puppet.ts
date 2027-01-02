@@ -9,7 +9,7 @@ import { styleBibleOf } from "../bible-view.ts";
 import { provenanceOf } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { loadBible } from "../bible.ts";
-import { Budget, runCapParts } from "../budget.ts";
+import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { hasTransparency } from "../sheet/slice.ts";
@@ -47,7 +47,7 @@ import {
 import { ledgerFor } from "../spend.ts";
 
 import type { CallRecord } from "../types.ts";
-import { classify, dryRunOutcome, formatCalls, withPolicyCalls } from "./result.ts";
+import { classify, dryRunOutcome, formatCalls, usd, withPolicyCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Failure, RunContext } from "./types.ts";
 
@@ -228,20 +228,25 @@ async function prepare(args: Args, ctx: RunContext) {
         ]
       : []),
     ...fittingJobs(false),
-    ...(input.paint
-      ? [
-          edit("review repaint"),
-          read("label review repaint", "short"),
-          read("check review repaint", "short"),
-          ...fittingJobs(true).map((job) => ({ ...job, purpose: "refit " + job.purpose })),
-        ]
-      : []),
   ];
+  const reviewCalls = input.paint
+    ? [
+        edit("review repaint"),
+        read("label review repaint", "short"),
+        read("check review repaint", "short"),
+        ...fittingJobs(true).map((job) => ({ ...job, purpose: "refit " + job.purpose })),
+      ]
+    : [];
+  const reviewRepaint = {
+    estimateUsd: reviewCalls.reduce((sum, j) => sum + j.estimatedCostUsd, 0),
+    perCall: reviewCalls,
+  };
+  const requiredJobs = members.map((m) => (m.data ? each(m.data) : []));
   const jobs = batch
-    ? members.flatMap((m) =>
-        m.data ? each(m.data).map((j) => ({ ...j, purpose: m.subject + " " + j.purpose })) : [],
+    ? requiredJobs.flatMap((list, i) =>
+        list.map((j) => ({ ...j, purpose: members[i]!.subject + " " + j.purpose })),
       )
-    : each(ready[0]!);
+    : [...requiredJobs[0]!];
   const work = await buildWorkPlan(puppetCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile", "parts", "rig"],
@@ -325,6 +330,8 @@ async function prepare(args: Args, ctx: RunContext) {
     batch,
     template,
     jobs,
+    requiredJobs,
+    reviewRepaint,
     repair,
     farSlots,
     extraRepair: input.paint ? repair : undefined,
@@ -418,6 +425,8 @@ export const puppetCommand = defineCommand<Args>({
       batch,
       template,
       jobs,
+      requiredJobs,
+      reviewRepaint,
       extraRepair,
       farSlots,
       repair,
@@ -443,6 +452,12 @@ export const puppetCommand = defineCommand<Args>({
         [
           ...skipped.map((m) => m.subject + " " + m.error.message),
           ...formatCalls(work, perCall),
+          ...(reviewRepaint.perCall.length
+            ? [
+                "Optional review repaint per figure (sheet, labels, check and refit) " +
+                  usd(reviewRepaint.estimateUsd),
+              ]
+            : []),
           ...(extraRepair
             ? [
                 "All far pictures share the sheet and check at no extra charge. Includes " +
@@ -458,6 +473,7 @@ export const puppetCommand = defineCommand<Args>({
           ...(skipped.length && { skipped }),
           kind: "puppet",
           calls: perCall.length,
+          ...(reviewRepaint.perCall.length && { reviewRepaint }),
           ...(extraRepair && {
             perAdditionalRepair: extraRepair,
             farPicturesPerFigure: "all",
@@ -474,6 +490,13 @@ export const puppetCommand = defineCommand<Args>({
       "puppet sheets, labels and joint readings",
     );
     const sheet = template && !args.copyCycle ? castSheet(template) : undefined;
+    // All cast lanes start together. Failed, complete and fault-free members also signal
+    // completion so no repaint can spend money a sibling still needs for its first fit.
+    const required = members.map(() => Promise.withResolvers<void>());
+    let readyForReview: Promise<void> | undefined;
+    let reviews = Promise.resolve();
+    const unfinished = () =>
+      requiredJobs.flat().reduce((sum, job) => sum + job.estimatedCostUsd, 0);
     async function stage(
       subject: string,
       data: NonNullable<(typeof members)[number]["data"]>,
@@ -483,14 +506,29 @@ export const puppetCommand = defineCommand<Args>({
       const { side, input, leftView, version } = data;
       if (batch) await mkdir(runDir, { recursive: true });
       const calls: CallRecord[] = [];
+      let outstanding = requiredJobs[index]!;
       const options = {
+        onAnswer(operation: string, ceilingUsd: number) {
+          // A retry yields just one answer. Retire the planned ceiling, not the settled cost.
+          // Image forecasts allow three references. The actual edit may use fewer.
+          let match = -1;
+          let lowest = Infinity;
+          for (const [index, job] of outstanding.entries()) {
+            if (job.operation !== operation || job.estimatedCostUsd < ceilingUsd) continue;
+            if (job.estimatedCostUsd < lowest) {
+              lowest = job.estimatedCostUsd;
+              match = index;
+            }
+          }
+          if (match >= 0) outstanding.splice(match, 1);
+        },
         provider: providers,
         ...(batch && { index }),
         budget,
         routes: providers.routes,
         log: ctx.log,
       };
-      const caller = new Caller(options);
+      let caller = new Caller(options);
       const answers: unknown[] = [];
       const prompts: string[] = [];
       const assembly = await collectCalls(calls, async () => {
@@ -580,6 +618,49 @@ export const puppetCommand = defineCommand<Args>({
               );
           },
           data.views,
+          async (repaint) => {
+            requiredJobs[index] = [];
+            required[index]!.resolve();
+            readyForReview ??= Promise.all(required.map((r) => r.promise)).then(() =>
+              budget.protectReplay(),
+            );
+            await readyForReview;
+            // Compare each figure after the previous repaint settles. A failed sibling
+            // still needs its unanswered required calls when the cast resumes.
+            const previous = reviews;
+            const done = Promise.withResolvers<void>();
+            reviews = done.promise;
+            await previous;
+            outstanding = [...reviewRepaint.perCall];
+            const keep = unfinished();
+            let checked = false;
+            caller = new Caller({
+              ...options,
+              beforeOptionalCall(amountUsd) {
+                if (!checked) {
+                  const remaining = outstanding.reduce((sum, j) => sum + j.estimatedCostUsd, 0);
+                  budget.checkRemaining(remaining + keep, "review repaint and unfinished figures");
+                  checked = true;
+                } else if (keep) {
+                  budget.checkRemaining(amountUsd + keep, "review repaint and unfinished figures");
+                }
+              },
+            });
+            try {
+              await repaint();
+            } catch (error) {
+              if (!(error instanceof BudgetExceededError)) throw error;
+              return (
+                "Skipped review repaint requiring " +
+                usd(reviewRepaint.estimateUsd) +
+                ". " +
+                error.message
+              );
+            } finally {
+              done.resolve();
+            }
+            return undefined;
+          },
         );
         return result;
       });
@@ -684,14 +765,18 @@ export const puppetCommand = defineCommand<Args>({
     );
     const results = await runConcurrently<Member>(
       members.map(({ subject, data, error }, i) => async () => {
-        if (!data) return { subject, error };
         try {
+          if (!data) return { subject, error };
           const dir = puppetMemberDir(runDir, i);
-          if (completed[i])
-            return { subject, runDir: dir, candidate: "c1", ...(await currentPuppet(dir)) };
-          return await stage(subject, data, dir, i);
+          const result = completed[i]
+            ? { subject, runDir: dir, candidate: "c1", ...(await currentPuppet(dir)) }
+            : await stage(subject, data, dir, i);
+          requiredJobs[i] = [];
+          return result;
         } catch (error) {
           return { subject, error: classify(error) };
+        } finally {
+          required[i]!.resolve();
         }
       }),
     );

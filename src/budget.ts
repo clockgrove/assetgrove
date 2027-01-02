@@ -105,6 +105,7 @@ export interface Reservation {
 export class Budget {
   readonly capUsd: number;
   readonly ledger: SpendLedger | undefined;
+  private pendingReplay = 0;
   private spent = 0;
   private reserved = 0;
   private readonly creditSpend: CreditSpend[] = [];
@@ -154,6 +155,20 @@ export class Budget {
     this.ledger?.check(Math.max(0, amountUsd - journaled - adopted), what);
   }
 
+  /** At the end of required work, protect answers and open jobs still awaiting replay. */
+  protectReplay(): void {
+    const journal = currentRunScope()?.journal;
+    if (!journal) return;
+    const jobs = journal.openJobs().reduce((total, job) => total + job.reservedUsd, 0);
+    this.pendingReplay = Math.max(0, journal.spentUsd() + jobs - (this.spent - this.unansweredUsd));
+  }
+
+  /** Unlike the starting forecast, this amount excludes work already in the journal. */
+  checkRemaining(amountUsd: number, what: string): void {
+    this.fitCap(amountUsd, what);
+    this.ledger?.check(amountUsd, what);
+  }
+
   /**
    * Throws `BudgetExceededError` when the amount does not fit beside what is spent and reserved,
    * or would cross a ledger limit. Only a paid call names its `route`, and only a call with a
@@ -174,6 +189,7 @@ export class Budget {
    * checked: the money was committed when it was reserved, and collecting the job spends no more.
    */
   adopt(amountUsd: number, ledgerId?: string): Reservation {
+    this.pendingReplay = Math.max(0, this.pendingReplay - amountUsd);
     this.reserved += amountUsd;
     return { amountUsd, settled: false, ...(ledgerId !== undefined && { ledgerId }) };
   }
@@ -235,13 +251,14 @@ export class Budget {
 
   /** Counts spend made before this run, already in any ledger, against the run's cap. */
   addPrior(amountUsd: number, what: string): void {
+    this.pendingReplay = Math.max(0, this.pendingReplay - amountUsd);
     this.fitCap(amountUsd, what);
     this.spent += amountUsd;
   }
 
   /** `heldUsd`: what the run's journal holds beyond what is spent and reserved, counted as used. */
   private fitCap(amountUsd: number, what: string, heldUsd = 0, resumed = false): void {
-    const committed = this.spent + this.reserved + heldUsd;
+    const committed = this.spent + this.reserved + this.pendingReplay + heldUsd;
     // The epsilon absorbs floating-point sums of cent values.
     if (committed + amountUsd > this.capUsd + 1e-9) {
       const error = new BudgetExceededError(this.capUsd, committed, amountUsd, what, resumed);
