@@ -5,7 +5,7 @@
 - `usd`: the list price of one unit at the route's `quality` and `size` with `references` reference images (none, unless the operation's plan always sends some) and no prompt. On a Gemini route (`google/gemini-nano-banana-3`), its size tier's image price, without thinking; an `edit` has no size and is priced at 1K.
 - `reservationUsd`: what one call reserves, the worst case the estimates use: the route's own estimate, or, for `lookdev`, the forecast at the flat render and three references a restyle sends.
 - `listedOn`: the date the prices were listed.
-- `callsPerRun`, `runUsd`: on `turnaround`, the calls and forecast total of one run at its default 3 candidates (3 sheets and 12 subject decisions).
+- `callsPerRun`, `runUsd`: on `turnaround`, the calls and forecast total of one run at its default 3 candidates (3 sheets, 12 subject decisions and 3 vision reads).
 
 For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token bound for the selected quality. The high-quality bound covers the $0.0528–0.0529 measured for a 1024×1024 cut-out.
 
@@ -40,7 +40,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `identity-cast`      | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `vercel-ai-gateway` | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `flicker`            | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `turnaround`         | `vercel-ai-gateway` | `google/gemini-nano-banana-3`        | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 15            | 0.454944 | 2026-12-09 |
+| `turnaround`         | `vercel-ai-gateway` | `google/gemini-nano-banana-3`        | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 18            | 0.550944 | 2026-12-09 |
 | `turnaround-subject` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `lookdev`            | `vercel-ai-gateway` | `google/gemini-nano-banana-3`        | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-09 |
 | `lookdev-locate`     | `vercel-ai-gateway` | `google/gemini-3-flash`              | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-12-04 |
@@ -79,7 +79,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `identity-cast`      | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `openrouter`        | `openai/gpt-6.1-terra`               | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `flicker`            | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `turnaround`         | `openrouter`        | `google/gemini-nano-banana-3`        | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 15            | 0.454944 | 2026-12-09 |
+| `turnaround`         | `openrouter`        | `google/gemini-nano-banana-3`        | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 18            | 0.550944 | 2026-12-09 |
 | `turnaround-subject` | `openrouter`        | `perplexity/pplx-decider-v1.2`       | call            | 0.001    |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `lookdev`            | `openrouter`        | `google/gemini-nano-banana-3`        | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-09 |
 | `lookdev-locate`     | `openrouter`        | `google/gemini-3-flash-preview`      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-12-16 |
@@ -94,7 +94,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `edit`               | `cloudflare`        | `google/nano-banana-3`               | image           | 0.0336   |         |           | 0          | 0.130848    |               |          | 2026-12-22 |
 | `sheet`              | `cloudflare`        | `google/nano-banana-3`               | 1536x1024 image | 0.0504   |         | 1536x1024 | 0          | 0.147648    |               |          | 2026-12-22 |
 | `puppet-paint`       | `cloudflare`        | `google/nano-banana-3`               | 1536x1024 image | 0.0504   |         | 1536x1024 | 0          | 0.125808    |               |          | 2026-12-22 |
-| `turnaround`         | `cloudflare`        | `google/nano-banana-3`               | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 15            | 0.459072 | 2026-12-22 |
+| `turnaround`         | `cloudflare`        | `google/nano-banana-3`               | 2048x2048 image | 0.0504   |         | 2048x2048 | 0          | 0.147648    | 18            | 1.659072 | 2026-12-22 |
 | `lookdev`            | `cloudflare`        | `google/nano-banana-3`               | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-22 |
 | `audio`              | `cloudflare`        | `elevenlabs/eleven-text-to-sound-v3` | generation      | 0.06     |         |           |            | 0.06        |               |          | 2026-12-22 |
 | `video`              | `cloudflare`        | `klingai/kling-v4`                   | clip            | 0.785    |         |           |            | 0.785       |               |          | 2026-12-22 |
@@ -190,7 +190,7 @@ For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token 
 | `identity-cast`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `identity-check`     | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `flicker`            | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
-| `turnaround`         | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.06     | high    | 1024x1024 | 0          | 0.30576     | 15            | 1.15728  | 2026-12-27 |
+| `turnaround`         | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.06     | high    | 1024x1024 | 0          | 0.30576     | 18            | 1.21728  | 2026-12-27 |
 | `turnaround-subject` | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `lookdev`            | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.1112   | high    | 1024x1024 | 4          | 0.15216     |               |          | 2026-12-27 |
 | `lookdev-locate`     | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |

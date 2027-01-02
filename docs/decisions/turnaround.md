@@ -35,6 +35,10 @@ A matte-only check cannot tell a subject from scenery, and one question per shee
 
 **Measured** on `test/fixtures/turnaround-subject/` (`set.json` lists each source, prompt, sha256 and label), which holds back views, edge-on profiles, flat sheets and named parts: on `perplexity/pplx-decider-v1.2`, 3 repeats, 50 cases, no errors, agreement 1.0. The entry is in `src/qa/stability.json`.
 
+## Check directions and accessories together
+
+A single view cannot show whether an accessory seen elsewhere has disappeared. One `vision` read sees the generated grid in reading order without the expected directions, so repeated angles can be reported. Compare each facing with the layout and count a missing item only if visible elsewhere and clearly absent where it should show. Occlusion and uncertainty give no evidence of loss. Until measured, `turnaround:views` affects presentation order only. Keep candidate IDs stable so a reordered row still picks the same files.
+
 ## Very wide subjects use the 2 x 2 sheet of 3:2 cells
 
 Tiered models use 2K for every sheet so splitting the image leaves enough pixels for fine details such as hair. The size on `routes.turnaround` (or its provider options when size is absent) selects the tier. Only an unbounded subject takes the route's ratio. A 2048x2048 square and both rectangular requests select 2K by area. Exact-pixel models keep their [layout sizes](../turnaround.md#proportions-and-the-sheets-layout).
