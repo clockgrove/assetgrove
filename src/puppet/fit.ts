@@ -1,5 +1,5 @@
 import type { Raster } from "../image/raster.ts";
-import { covered, paintedPixel } from "./attachments.ts";
+import { attachmentWarnings, covered, paintedPixel } from "./attachments.ts";
 import { finished } from "./finish.ts";
 import { silhouette } from "./review.ts";
 import { joint, pose, type Part, type Parts, type Rig } from "./runtime.ts";
@@ -208,7 +208,7 @@ function copies(rig: Rig) {
 export interface JointChanges {
   before: Rig;
   faults: Map<string, string>;
-  conflict?: string;
+  conflicts: Map<string, string>;
   authored: AuthoredPose;
 }
 
@@ -219,29 +219,36 @@ export function jointChanges(
   edits: Record<string, Partial<Part> & { jointFault?: string }> = {},
   authored: AuthoredPose = { moment: () => undefined },
 ) {
-  const changes: JointChanges = { before: rig, faults: new Map(), authored };
+  const changes: JointChanges = { before: rig, faults: new Map(), conflicts: new Map(), authored };
   for (const group of copies(rig).values()) {
     const held = group.find((p) => fitted.has(p.name) && !edits[p.name]?.jointFault);
+    const dimensions = ["size", "wide"] as const;
+    const shared =
+      !held &&
+      group.length > 1 &&
+      group.some((p) => fitted.has(p.name) && edits[p.name]?.jointFault);
+    const values = (key: (typeof dimensions)[number]) =>
+      new Set(group.map((p) => edits[p.name]?.[key]).filter((v) => v !== undefined));
+    const contradictory = shared && dimensions.some((key) => values(key).size > 1);
     for (const old of group) {
       const edit = edits[old.name];
       if (!edit) continue;
-      const resize =
-        (edit.size ?? old.size ?? 1) !== (old.size ?? 1) ||
-        (edit.wide ?? old.wide ?? 1) !== (old.wide ?? 1);
-      if (held) {
+      const resize = dimensions.some((key) => (edit[key] ?? old[key] ?? 1) !== (old[key] ?? 1));
+      if (held || contradictory) {
         delete edit.size;
         delete edit.wide;
-        if (resize && edit.jointFault) {
-          changes.conflict = "dimensions are shared with held part " + held.name;
-          changes.faults.set(old.name, edit.jointFault);
-          delete edit.pin;
-          delete edit.attach;
-          delete edit.rest;
-        }
       }
-      if (!fitted.has(old.name)) continue;
+      if (resize && edit.jointFault && (held || contradictory)) {
+        const reason = held
+          ? "dimensions are shared with held part " + held.name
+          : "copies requested different dimensions";
+        changes.conflicts.set(
+          old.name,
+          "Kept joint " + old.name + " because " + reason + ": " + edit.jointFault,
+        );
+      } else if (!fitted.has(old.name)) continue;
       delete edit.parent;
-      if (!edit.jointFault) {
+      if (!edit.jointFault || changes.conflicts.has(old.name)) {
         delete edit.pin;
         delete edit.attach;
         delete edit.rest;
@@ -257,13 +264,10 @@ export function jointChanges(
     }
     // A far copy may be the one showing the fault. Apply a shared
     // resize from either side, or refuse contradictory dimensions.
-    if (!held && group.length > 1 && group.some((p) => changes.faults.has(p.name))) {
-      for (const key of ["size", "wide"] as const) {
-        const values = new Set(
-          group.map((p) => edits[p.name]?.[key]).filter((v) => v !== undefined),
-        );
-        if (values.size > 1) changes.conflict = "copies requested different dimensions";
-        else if (values.size) for (const p of group) (edits[p.name] ??= {})[key] = [...values][0];
+    if (shared && !contradictory && group.some((p) => changes.faults.has(p.name))) {
+      for (const key of dimensions) {
+        const [value] = values(key);
+        if (value !== undefined) for (const p of group) (edits[p.name] ??= {})[key] = value;
       }
     }
   }
@@ -310,6 +314,7 @@ export function fitStanding(
   review?: JointReview,
   prepared?: ReturnType<typeof prepareFit>,
 ): Match {
+  if (review) review.refused.push(...review.conflicts.values());
   const figure = prepared ? prepared.figure : silhouette(side);
   if (!figure) return { skipped: "ground" };
   const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
@@ -358,22 +363,33 @@ export function fitStanding(
     const previous = finished(baseline, parts, painted);
     const priorVisible = new Set<string>();
     const held = score(baseline, previous, previous, priorVisible);
-    let reason = review.conflict;
-    if (!reason && (start.score < held.score || start.overlap < held.overlap))
+    let reason: string | undefined;
+    if (start.score < held.score || start.overlap < held.overlap)
       reason = "the standing match worsened";
     if (!reason && !carryStance(baseline, rig, original, previous, review.authored))
       reason = "the movement could not follow the joint";
     if (reason) {
-      Object.assign(rig, baseline);
-      original = previous;
-      if (prepared) prepared.images = previous;
-      visible = priorVisible;
-      start = held;
+      // A retained picture offset can put the restored attachment off paint.
+      const misses = attachmentWarnings(baseline, previous);
+      if (misses.length) {
+        review.refused.push("Restored the previous assembly: " + misses.join(", "));
+        Object.assign(rig, structuredClone(review.before));
+        original = fitPictures(rig, parts, painted);
+        visible = new Set();
+        start = score(rig, original, original, visible);
+      } else {
+        Object.assign(rig, baseline);
+        original = previous;
+        visible = priorVisible;
+        start = held;
+      }
+      if (prepared) prepared.images = original;
       for (const [name, fault] of review.faults)
         review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
     }
   }
-  const fixed = (p: Part) => supplied(p) || review?.faults.has(p.name);
+  const fixed = (p: Part) =>
+    supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
   // both orders from the same pose, comparing the finished drawings.
   let winner = rig;

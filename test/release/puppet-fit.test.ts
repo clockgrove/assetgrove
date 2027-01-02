@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, sizedTo, setPixel, type Raster } from "../../src/image/raster.ts";
+import { attachmentWarnings } from "../../src/puppet/attachments.ts";
+import { silhouette } from "../../src/puppet/review.ts";
 import { corrected } from "../../src/puppet/correction.ts";
 import { finished } from "../../src/puppet/finish.ts";
-import { fitStanding, jointChanges } from "../../src/puppet/fit.ts";
+import { fitStanding, jointChanges, prepareFit } from "../../src/puppet/fit.ts";
 import { correctionScope } from "../../src/puppet/prompts.ts";
 import { type Part, type Parts, type Rig, pose, validate } from "../../src/puppet/runtime.ts";
 
@@ -251,6 +253,7 @@ test("a held copy prevents a partial joint resize", () => {
   for (const fitted of [new Set(["leg0", "leg1"]), new Set(["leg1"])]) {
     const { rig, parts, side } = drawing(2);
     const edit = {
+      parent: "head",
       size: 1.2,
       wide: 1.1,
       pin: [0.3, 0.4] as [number, number],
@@ -291,4 +294,51 @@ test("an independent shading change cannot hide a worse fitted head or veto a be
     assert.equal(next.parts[1]!.rest, 0);
     assert.equal(next.parts[0]!.far, improve);
   }
+});
+
+test("each refused resize names its own held copy and leaves a valid bend correction intact", () => {
+  const { rig, parts, side, head, legParts } = drawing(4);
+  rig.images.other = "other.png";
+  parts.other = parts.upper!;
+  for (const leg of legParts.slice(2)) leg.pictures = ["other"];
+  head.rest = 2;
+  const fitted = new Set(["leg1", "leg3", "head"]);
+  const edits = {
+    leg0: { size: 1.2, jointFault: "gap" },
+    leg2: { wide: 1.2, jointFault: "stump" },
+    head: { rest: 0, jointFault: "bend" },
+  };
+  const changes = jointChanges(rig, fitted, edits);
+  const next = corrected(rig, { parts: edits }, [], false);
+  const refused: string[] = [];
+  fitStanding(next, parts, Object.keys(parts), side, { fitted }, { ...changes, refused });
+  assert.equal(refused.length, 2);
+  for (const details of [
+    ["leg0", "leg1", "gap"],
+    ["leg2", "leg3", "stump"],
+  ])
+    assert.ok(refused.some((line) => details.every((value) => line.includes(value))));
+  assert.equal(next.parts[1]!.rest, 0);
+});
+
+test("a rollback that misses alternate paint restores the previous assembly", () => {
+  const { rig, parts, body, side } = drawing(0);
+  body.pictures.push("turn");
+  rig.images.turn = "turn.png";
+  parts.turn = parts.body!;
+  const fitted = new Set(["head"]);
+  const edits = {
+    body: { offsets: { turn: [80, 0] as [number, number] } },
+    head: { attach: [0.8, 12 / 156] as [number, number], jointFault: "gap" },
+  };
+  const changes = jointChanges(rig, fitted, edits);
+  const next = corrected(rig, { parts: edits }, [], false);
+  const painted = Object.keys(parts);
+  const prepared = prepareFit(next, parts, painted, silhouette(side));
+  assert.deepEqual(attachmentWarnings(next, prepared.images), []);
+  const refused: string[] = [];
+  fitStanding(next, parts, painted, side, { fitted }, { ...changes, refused }, prepared);
+  assert.ok(refused.some((line) => line.includes("gap")));
+  assert.deepEqual(attachmentWarnings(next, prepared.images), []);
+  assert.deepEqual(next.parts, rig.parts);
 });
