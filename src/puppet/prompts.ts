@@ -61,6 +61,7 @@ export function correctionScope(rig: Rig, fitted: ReadonlySet<string>) {
 
 export const paintReview = `In assessments flag paint that belongs to another moving piece, duplicated contours, or other faults in the picture itself. Name the fault and what to omit. Use paint only when new paint is necessary. Use rig for anything moving, scaling or turning can cure, overlap for the small overlap needed at a joint. Return [] when clear.`;
 const reviewParts = `${paintReview}
+partEdges gives rest edges minus estimated approved box edges in figure heights (positive down or right). Extra covered paint can put a limb top farther under or over its parent. Its visible lower edge and the parent edge over it should agree with the picture. Use the picture to decide which differences are faults.
 Inspect the standing and moving figure. Keep paint requests out of rig faults.
 Check all parts for gaps, stumps, bad layering, missing paint, misaligned alternatives, backward bends and unsuitable strides.
 For holdGeometry names, keep fitted geometry unless you see a joint fault such as a stump beside a smaller paw, a gap or a wrong bend. Describe it in jointFault on that exact part's edit and correct its pin, attach, size, wide or rest in this same answer. Size and width affect every copy sharing the picture. To resize, include jointFault on every held copy or the entire joint edit will be refused. Otherwise use pin, attach or rest. Preserve the standing outline and colours. Leave jointFault empty otherwise.

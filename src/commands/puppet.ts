@@ -766,6 +766,7 @@ export const puppetCommand = defineCommand<Args>({
           warnings,
           reviewNotes,
           matches,
+          partEdges: assembly.partEdges,
           ...(splitReport && { split: splitReport }),
           profile: profile.value,
           profilePath: resolve(args.profile),

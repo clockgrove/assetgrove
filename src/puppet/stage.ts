@@ -54,7 +54,14 @@ import { corrected, correction } from "./correction.ts";
 import { review, silhouette } from "./review.ts";
 import { attachmentWarnings } from "./attachments.ts";
 import { rootWarnings } from "./roots.ts";
-import { fitStanding, jointChanges, type JointChanges, prepareFit, type Match } from "./fit.ts";
+import {
+  partEdges,
+  fitStanding,
+  jointChanges,
+  type JointChanges,
+  prepareFit,
+  type Match,
+} from "./fit.ts";
 import { paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
@@ -677,7 +684,7 @@ export async function makePuppet(
     pairs.replacePictures(paintedRig.parts);
     for (const id of ids) paintedRig.images[id] = id + ".png";
   }
-  const figure = !input.rig && missing.length ? silhouette(raster) : undefined;
+  const figure = planned ? silhouette(raster) : undefined;
   async function assemble(
     parts: Parts<Raster>,
     requests: Assessment[],
@@ -696,10 +703,22 @@ export async function makePuppet(
       const images = input.rig ? finished(rig, parts, missing) : assembled;
       if (input.rig) warnings.push(...attachmentWarnings(rig, images));
       for (const part of rig.parts) delete part.wide;
-      return { rig, images, warnings, matches, remaining, faults, score };
+      return {
+        rig,
+        images,
+        warnings,
+        matches,
+        remaining,
+        faults,
+        score,
+        partEdges: edges(rig, images),
+      };
     }
 
-    const fitState = { fitted: new Set<string>() };
+    const fitState: { fitted: Set<string>; ratio?: number } = { fitted: new Set() };
+    function edges(rig: Rig, images: Parts<Raster>) {
+      return partEdges(rig, images, planned?.pictures ?? [], raster, figure, fitState.ratio);
+    }
     function checkedPictures(rig: Rig) {
       if (input.rig) return { images: parts, figure };
       const prepared = prepareFit(rig, parts, missing, figure);
@@ -779,6 +798,7 @@ export async function makePuppet(
         const result = await vision(
           readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
             ...correctionScope(rig, fitState.fitted),
+            partEdges: edges(rig, assembled),
             rig,
             dimensions,
             faults: retry ? [...faults, ...reviewNotes, retry] : [...faults, ...reviewNotes],
@@ -921,6 +941,7 @@ export async function makePuppet(
         (current
           ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
               ...correctionScope(current, fitState.fitted),
+              partEdges: edges(current, assembled),
               ...context,
               round,
               rootHeights: bodyHeights(current, assembled, Object.keys(requested)),
@@ -1024,5 +1045,12 @@ export async function makePuppet(
     parts[key] = raster;
     hashes[key] = sha256(encodePng(raster));
   }
-  return { raster, rig, warnings, matches, reviewNotes: [...unresolved, ...remaining] };
+  return {
+    raster,
+    rig,
+    warnings,
+    matches,
+    partEdges: best.partEdges,
+    reviewNotes: [...unresolved, ...remaining],
+  };
 }
