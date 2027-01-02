@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { plan } from "../fixtures/painted-script.ts";
-import type { Part } from "../../src/puppet/runtime.ts";
+import type { Rig } from "../../src/puppet/runtime.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -46,7 +46,7 @@ test("a review tucks a limb end behind a smaller paw only while preserving the f
     images: [{ mediaType: "image/png", bytes: encodePng(sheet) }],
   }));
   let lose = false;
-  let fitted: Part[] = [];
+  let fitted: Rig;
   const fault = "Shin end sticks out beside the smaller paw";
   const fix = { pin: [0.5, 0.25], attach: [0.5, 1], size: 1.05, rest: 0 };
   const read = ScriptedProvider.prototype.analyzeImages;
@@ -81,10 +81,14 @@ test("a review tucks a limb end behind a smaller paw only while preserving the f
       } else if (data.change) {
         const input = JSON.parse(request.prompt.split("<data>")[1]!.split("</data>")[0]!);
         assert.deepEqual(input.holdGeometry, ["leg", "paw"]);
-        fitted = input.rig.parts;
+        if (input.round === 2)
+          assert.ok(input.concerns.some((note: string) => note.includes(fault)));
+        fitted = input.rig;
         for (const part of input.rig.parts) delete part.wide;
         data.faults = [];
         data.change = {
+          ...(lose && { height: 22 }),
+          cycles: { wave: { moments: { 0: { angles: { paw: 66 } } } } },
           parts: {
             leg: { rest: 60 },
             paw: {
@@ -105,18 +109,25 @@ test("a review tucks a limb end behind a smaller paw only while preserving the f
     const answer = await cli([...command, ...options, "--runs", runs]);
     assert.equal(answer.code, 0, answer.stderr + answer.stdout.slice(0, 500));
     const { matches, rig, warnings } = JSON.parse(answer.stdout);
-    assert.equal(calls.mock.callCount(), lose ? 10 : 5);
+    assert.equal(calls.mock.callCount(), lose ? 11 : 5);
     assert.equal(paint.mock.callCount(), lose ? 2 : 1);
-    assert.equal(matches.length, 2);
-    assert.deepEqual(rig.parts[0], fitted[0]);
+    assert.equal(matches.length, lose ? 3 : 2);
+    assert.deepEqual(rig.parts[0], { ...fitted.parts[0], rest: lose ? 4 : 0 });
     if (lose) {
-      assert.deepEqual(rig.parts[1], fitted[1]);
+      assert.deepEqual(rig.parts[1], fitted.parts[1]);
       assert.equal(matches[1].before, matches[0].after);
-      assert.equal(matches[1].overlap, matches[0].overlap);
-      assert.equal(warnings.length, 3);
+      assert.ok(matches[1].after > matches[1].before);
+      assert.equal(matches[2].overlap, matches[1].overlap);
+      assert.equal(rig.height, fitted.height);
+      assert.deepEqual(rig.cycles, fitted.cycles);
+      assert.equal(rig.cycles.wave.moments[0].angles.paw, 29);
+      assert.equal(warnings.length, 5);
       assert.ok(warnings.at(-1).includes(fault));
     } else {
-      assert.deepEqual(rig.parts[1], { ...fitted[1], ...fix });
+      assert.deepEqual(rig.parts[1], { ...fitted.parts[1], ...fix });
+      assert.ok(rig.height > fitted.height);
+      assert.equal(rig.cycles.walk.moments[0].angles.paw, 0);
+      assert.equal(rig.cycles.wave.moments[0].angles.paw, 66);
       assert.ok(matches[1].overlap > matches[0].overlap);
       assert.equal(warnings.length, 2);
     }

@@ -37,11 +37,20 @@ export function paintBounds(rig: Rig, parts: Parts<Raster>) {
   return { left, right, top, bottom };
 }
 
+export interface AuthoredPose {
+  height?: number;
+  moment: (
+    cycle: string,
+    index: number,
+  ) => { angles?: Record<string, number>; height?: number } | undefined;
+}
+
 export function carryStance(
   before: Rig,
   after: Rig,
   parts: Parts<Raster>,
   previousParts = parts,
+  authored?: AuthoredPose,
 ): boolean {
   const old = new Map(before.parts.map((p) => [p.name, p]));
   const nodes = new Map(after.parts.map((p) => [p.name, p]));
@@ -95,7 +104,8 @@ export function carryStance(
     }
     for (const p of after.parts) {
       const change = rotation(p.name) - rotation(p.parent);
-      for (const m of moments) m.angles[p.name]! += change;
+      for (const [i, m] of moments.entries())
+        if (authored?.moment(name, i)?.angles?.[p.name] === undefined) m.angles[p.name]! += change;
     }
     const jump = (rig: Rig, images: Parts<Raster>, i: number) => {
       const y = (t: number) => pose(rig, images, name, t / moments.length)[root]!.y;
@@ -125,14 +135,17 @@ export function carryStance(
     }
     if (cycle.travels && !(stride(after, parts, name) > 0)) return false;
   }
+  height = authored?.height ?? height;
   if (!height) {
     height =
       before.height + paintBounds(after, parts).bottom - paintBounds(before, previousParts).bottom;
     if (!(height > 0)) return false;
   }
-  const lift = height - after.height;
+  const lift = height - before.height;
   after.height = height;
-  for (const { moments } of Object.values(after.cycles))
-    if (!moments.some((m) => m.contact)) for (const m of moments) m.height! += lift;
+  for (const [name, { moments }] of Object.entries(after.cycles))
+    if (!moments.some((m) => m.contact))
+      for (const [i, m] of moments.entries())
+        if (authored?.moment(name, i)?.height === undefined) m.height! += lift;
   return true;
 }

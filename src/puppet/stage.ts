@@ -694,18 +694,20 @@ export async function makePuppet(
     }
 
     const fitState = { fitted: new Set<string>() };
-    function measure(rig: Rig, changes?: JointChanges) {
+    function measure(rig: Rig, changes?: JointChanges, concerns: string[] = []) {
       if (input.rig || !missing.length) return false;
-      const previous = matches.at(-1);
+      const refused: string[] = [];
       const match = fitStanding(
         rig,
         parts,
         missing,
         raster,
         fitState,
-        changes && previous && "after" in previous ? { changes, previous, warnings } : undefined,
+        changes && { ...changes, refused },
       );
       matches.push(match);
+      concerns.push(...refused);
+      warnings.push(...refused);
       const close =
         !retryPaint &&
         !paintFaults(requests).size &&
@@ -757,8 +759,13 @@ export async function makePuppet(
           }) + gait,
           [reference, pictures, assembly],
           fit.transform((value) => {
-            const changes = jointChanges(rig, fitState.fitted, value.parts);
-            return { ...correct(rig, parts, value), changes };
+            const changes = jointChanges(rig, fitState.fitted, value.parts, {
+              height: value.height,
+              moment: (name, i) =>
+                Object.hasOwn(value.cycles, name) ? result.rig.cycles[name]!.moments[i] : undefined,
+            });
+            const result = correct(rig, parts, value);
+            return { ...result, changes };
           }),
           "correction",
           { rejected: look > 0 },
@@ -775,12 +782,12 @@ export async function makePuppet(
         });
         if (!result) break;
         requests.push(...resolve(result.assessments, result.rig));
-        measure(result.rig, result.changes);
+        warnings.push(...result.faults);
+        measure(result.rig, result.changes, result.faults);
         rig = result.rig;
         if (result.reason) warnings.push(result.reason);
         faults = result.faults;
         if (!faults.length) break;
-        warnings.push(...faults);
       }
       return candidate(rig, faults);
     }
@@ -836,10 +843,9 @@ export async function makePuppet(
         cycles: { ...input.rig?.cycles, ...cycles },
       };
       checkRig(next, parts);
-      const changes: JointChanges = new Map();
       return {
         next,
-        changes,
+        changes: undefined,
         assessments: [],
         notes: info.warnings,
         report: info.warnings,
@@ -854,7 +860,10 @@ export async function makePuppet(
       const current: Rig | undefined = rig;
       const schema = current
         ? correction.transform(({ faults, change, assessments }) => {
-            const changes = jointChanges(current, fitState.fitted, change.parts);
+            const changes = jointChanges(current, fitState.fitted, change.parts, {
+              height: change.height,
+              moment: (name, i) => change.cycles?.[name]?.moments?.[i],
+            });
             const next = corrected(current, change, Object.keys(requested), !!fixed);
             checkRig(next, parts);
             const report =
@@ -926,8 +935,8 @@ export async function makePuppet(
       concerns = reading.notes;
       rig = reading.next;
       if (!fixed) orderSoftLimbs(rig);
-      const close = measure(rig, reading.changes);
-      if (reading.clean || (close && !concerns.length)) break;
+      const close = measure(rig, reading.changes, concerns);
+      if (!concerns.length && (reading.clean || close)) break;
     }
     if (retryPaint && !reviewed) throw new InputError("No valid review of replacement");
     return candidate(rig!, concerns);

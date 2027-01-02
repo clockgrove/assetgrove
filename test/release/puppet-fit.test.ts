@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, sizedTo, setPixel, type Raster } from "../../src/image/raster.ts";
+import { corrected } from "../../src/puppet/correction.ts";
 import { finished } from "../../src/puppet/finish.ts";
-import { fitStanding } from "../../src/puppet/fit.ts";
+import { fitStanding, jointChanges } from "../../src/puppet/fit.ts";
 import { correctionScope } from "../../src/puppet/prompts.ts";
 import { type Part, type Parts, type Rig, pose, validate } from "../../src/puppet/runtime.ts";
 
@@ -243,5 +244,42 @@ test("a supplied head stays open to correction across fits of the painted body",
       holdGeometry: ["body"],
       checkGeometry: ["head"],
     });
+  }
+});
+
+test("a held copy prevents a partial joint resize", () => {
+  const { rig, parts, side } = drawing(2);
+  const fitted = new Set(["leg0", "leg1"]);
+  const edit = { size: 1.2, jointFault: "gap" };
+  const changes = jointChanges(rig, fitted, { leg0: edit });
+  const next = corrected(rig, { parts: { leg0: edit } }, [], false);
+  const refused: string[] = [];
+  fitStanding(next, parts, Object.keys(parts), side, { fitted }, { ...changes, refused });
+  assert.equal(refused.length, 1);
+  assert.deepEqual(next.parts, rig.parts);
+});
+
+test("an independent shading change cannot hide a worse fitted head or veto a better one", () => {
+  for (const improve of [false, true]) {
+    const { rig, body, head, parts, side } = drawing(0);
+    const fitted = new Set(["head"]);
+    body.far = !improve;
+    head.rest = improve ? 2 : 0;
+    const edit = { rest: improve ? 0 : 2, jointFault: "bend" };
+    const edits = { head: edit, body: { far: improve } };
+    const changes = jointChanges(rig, fitted, edits);
+    const next = corrected(rig, { parts: edits }, [], false);
+    const refused: string[] = [];
+    fitStanding(
+      next,
+      parts,
+      Object.keys(parts),
+      side,
+      { ratio: 1, fitted },
+      { ...changes, refused },
+    );
+    assert.equal(refused.length, improve ? 0 : 1);
+    assert.equal(next.parts[1]!.rest, 0);
+    assert.equal(next.parts[0]!.far, improve);
   }
 });
