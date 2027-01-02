@@ -276,21 +276,10 @@ export function jointChanges(
   for (const group of copies(rig).values()) {
     const held = group.find((p) => fitted.has(p.name) && !edits[p.name]?.jointFault);
     const dimensions = ["size", "wide"] as const;
-    const shared =
-      !held &&
-      group.length > 1 &&
-      group.some((p) => fitted.has(p.name) && edits[p.name]?.jointFault);
+    const shared = !held && group.length > 1;
     const values = (key: (typeof dimensions)[number]) =>
       new Set(group.map((p) => edits[p.name]?.[key]).filter((v) => v !== undefined));
     const contradictory = shared && dimensions.some((key) => values(key).size > 1);
-    // A far copy may be the one showing the fault. Apply a shared
-    // resize from either side, or refuse contradictory dimensions.
-    if (shared && !contradictory) {
-      for (const key of dimensions) {
-        const [value] = values(key);
-        if (value !== undefined) for (const p of group) (edits[p.name] ??= {})[key] = value;
-      }
-    }
     for (const old of group) {
       const edit = edits[old.name];
       if (!edit) continue;
@@ -299,17 +288,19 @@ export function jointChanges(
         delete edit.size;
         delete edit.wide;
       }
-      if (resize && edit.jointFault && (held || contradictory)) {
+      const fittedPart = fitted.has(old.name);
+      const fault = edit.jointFault || "geometry correction";
+      if (resize && (edit.jointFault || !fittedPart) && (held || contradictory)) {
         const reason = held
           ? "dimensions are shared with held part " + held.name
           : "copies requested different dimensions";
         changes.conflicts.set(
           old.name,
-          "Kept joint " + old.name + " because " + reason + ": " + edit.jointFault,
+          "Kept joint " + old.name + " because " + reason + ": " + fault,
         );
-      } else if (!fitted.has(old.name)) continue;
-      delete edit.parent;
-      if (!edit.jointFault || changes.conflicts.has(old.name)) {
+      }
+      if (fittedPart || changes.conflicts.has(old.name)) delete edit.parent;
+      if ((fittedPart && !edit.jointFault) || changes.conflicts.has(old.name)) {
         delete edit.pin;
         delete edit.attach;
         delete edit.rest;
@@ -317,11 +308,25 @@ export function jointChanges(
       }
       if (
         resize ||
+        (edit.parent !== undefined && edit.parent !== old.parent) ||
         edit.pin?.some((v, i) => v !== old.pin[i]) ||
         edit.attach?.some((v, i) => v !== old.attach[i]) ||
         (edit.rest ?? old.rest) !== old.rest
       )
-        changes.faults.set(old.name, edit.jointFault);
+        changes.faults.set(old.name, fault);
+    }
+    // Propagate after recording explicit edits so unnamed copies stay free to move.
+    if (shared && !contradictory) {
+      for (const key of dimensions) {
+        const [value] = values(key);
+        if (value === undefined) continue;
+        for (const part of group) {
+          const edit = (edits[part.name] ??= {});
+          edit[key] = value;
+          if (edit.jointFault && value !== (part[key] ?? 1))
+            changes.faults.set(part.name, edit.jointFault);
+        }
+      }
     }
   }
   return changes;
@@ -415,6 +420,7 @@ export function fitStanding(
     for (const name of review.faults.keys()) {
       const old = prior.get(name)!;
       const part = baseline.parts.find((p) => p.name === name)!;
+      part.parent = old.parent;
       part.pin = old.pin;
       part.attach = old.attach;
       part.rest = old.rest;
@@ -445,10 +451,7 @@ export function fitStanding(
       if (prepared) prepared.images = original;
       for (const [name, fault] of review.faults)
         review.refused.push(
-          "Kept fitted joint " +
-            name +
-            " because the movement could not follow the joint: " +
-            fault,
+          "Kept joint " + name + " because the movement could not follow the joint: " + fault,
         );
     }
   }

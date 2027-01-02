@@ -369,6 +369,26 @@ test("conflicting shared sizes leave both fitted legs alone", () => {
   );
 });
 
+test("an unfitted inset keeps its correction with or without a fault description", () => {
+  for (const jointFault of ["off seam", ""]) {
+    const { side, rig, parts, block } = drawing(0);
+    block("badge", "body", 128, 174, 24, 24, [255, 0, 0]);
+    const painted = Object.keys(parts);
+    const state = { fitted: new Set<string>() };
+    fitStanding(rig, parts, painted, side, state);
+    assert.equal(state.fitted.size, 0);
+    const edits = { badge: { attach: [0.56, 0.5] as [number, number], jointFault } };
+    const changes = jointChanges(rig, state.fitted, edits);
+    const next = corrected(rig, { parts: edits }, [], false);
+    const refused: string[] = [];
+    fitStanding(next, parts, painted, side, state, { ...changes, refused });
+    assert.deepEqual(refused, []);
+    assert.deepEqual(next.parts.at(-1)!.attach, [0.56, 0.5]);
+    fitStanding(next, parts, painted, side, state);
+    assert.deepEqual(next.parts.at(-1)!.attach, [0.56, 0.5]);
+  }
+});
+
 test("a placed inset stays put through two more fits of other joints", () => {
   const { side, rig, parts, block } = drawing(0);
   const badge = block("badge", "body", 128, 174, 24, 24, [255, 0, 0]);
