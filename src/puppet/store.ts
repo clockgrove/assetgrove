@@ -19,6 +19,7 @@ import {
   type DigitalSourceType,
 } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
+import { rootPrefix, rootWarnings } from "./roots.ts";
 import { attachmentPrefix, attachmentWarnings } from "./attachments.ts";
 import type { Match } from "./fit.ts";
 import { animation, review } from "./review.ts";
@@ -105,8 +106,10 @@ export async function stagePuppet(
 ) {
   checkPictures(rig, parts);
   if (edited) {
-    state.warnings = state.warnings.filter((line) => !line.startsWith(attachmentPrefix));
-    state.warnings.push(...attachmentWarnings(rig, parts));
+    state.warnings = state.warnings.filter(
+      (line) => !line.startsWith(attachmentPrefix) && !line.startsWith(rootPrefix),
+    );
+    state.warnings.push(...attachmentWarnings(rig, parts), ...rootWarnings(rig, parts));
   }
   const { picture, page, digest, result } = inspect(dir, rig, parts, side, state);
   const images = Object.keys(parts);

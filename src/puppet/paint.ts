@@ -187,7 +187,7 @@ function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
 // Descriptions and repair notes can come from earlier readings of the visible join.
 function intactRoots(text: string) {
   return text.replace(
-    /\b(?:soft|softened|faded|fading|feathered|translucent|blended)\s+(roots?|joints?|ends?|tops?)\b/gi,
+    /\b(?:soft|softened|faded|fading|feathered|translucent|blended)\s+(roots?|joints?|(?:ends?|tops?)(?=\s+(?:for overlap|at the joint|to blend)))\b/gi,
     "firm, complete $1",
   );
 }
