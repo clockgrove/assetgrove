@@ -20,6 +20,7 @@ import {
 } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { attachmentPrefix, attachmentWarnings } from "./attachments.ts";
+import type { SplitReport } from "./split.ts";
 import type { Match } from "./fit.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
@@ -29,6 +30,7 @@ interface Puppet {
   warnings: string[];
   reviewNotes?: string[];
   matches?: Match[];
+  split?: SplitReport;
   profile: TargetProfile;
   profilePath: string;
   provenance: Provenance & {
@@ -64,7 +66,8 @@ function inspect(
     warnings,
     reviewNotes = warnings,
     matches = [],
-  }: Pick<Puppet, "warnings" | "reviewNotes" | "matches">,
+    split,
+  }: Pick<Puppet, "warnings" | "reviewNotes" | "matches" | "split">,
 ) {
   const labels = [...reviewNotes];
   if (matches.length) {
@@ -81,6 +84,7 @@ function inspect(
     digest: digestOf({
       rig,
       warnings,
+      ...(split && { split }),
       ...(matches.length && { matches }),
       picture: sha256(picture),
       page: sha256(Buffer.from(page)),
@@ -90,6 +94,7 @@ function inspect(
       animation: join(dir, "walk.html"),
       review: join(dir, "review.png"),
       matches,
+      ...(split && { split }),
       rig,
       warnings,
     },
