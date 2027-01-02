@@ -36,7 +36,7 @@ Include a person's thigh, lower leg and foot even under clothes.
 An animal's knee or elbow that lies inside the fur or bulk of its haunch, shoulder or belly is no such bend, even though the leg bends there. Paint that leg as one piece from hip or shoulder to hock or wrist, and the paw or foot as the next.
 Leave hanging clothes and hair on the body unless a covered waist lets a long skirt swing independently.
 List the pair once as near. Code adds far_ pictures for different surfaces. List far_ separately only for independent states.
-Include open and closed alternatives for a mouth.
+Give every figure with a mouth a head part with two whole pictures of that head, the mouth closed in one and open as in speech in the other, alike in all else. Never cut a mouth or a patch of face as its own part.
 ${boundaries}`;
 export const supplied = `Keep exactly the supplied part and picture IDs and their grouping.
 ${boundaries}`;
