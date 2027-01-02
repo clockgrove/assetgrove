@@ -45,7 +45,15 @@ import {
   pictureIds,
   soft,
 } from "./cast.ts";
-import { copyPictures, findCopy, fixedCopies, replacePictures, type Copy } from "./pairs.ts";
+import {
+  copyPictures,
+  findCopies,
+  fixedCopies,
+  retainedParts,
+  suppliedCopies,
+  replacePictures,
+  type Copy,
+} from "./pairs.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
@@ -359,44 +367,47 @@ function unpack(
     for (const p of plan.parts) p.pictures.sort((a, b) => Number(b.shown) - Number(a.shown));
   }
   const shared = new Set<string>();
-  const copies: Copy[] = [];
   const original = [...plan.parts];
-  const retained = rig?.parts.filter((part) => !cast || cast.has(part.name));
-  const fixedPairs = rig && !cast && paint ? fixedCopies(rig.parts) : undefined;
+  const fixedPairs = rig && !cast && paint ? fixedCopies(rig.parts, original) : undefined;
+  const copies: Copy[] = fixedPairs ?? (!paint && !rig ? suppliedCopies(original) : []);
+  const generated = new Map<string, string>();
   for (const p of original) {
     if (!paint) continue;
     if ((p.side === "near") !== !!p.comparison)
       throw new InputError("Expected a surface comparison for each near part: " + p.name);
     if (!p.comparison) continue;
-    const { copy, source, far } = findCopy(p, original, retained);
-    if (cast && !cast.has(copy.name)) continue;
-    const fixedPair = fixedPairs?.find((c) => c.name === copy.name);
-    if (fixedPairs && !fixedPair) continue;
-    let target = far;
-    for (const pic of p.pictures) {
-      if (copy.links.has(pic.name)) continue;
-      if (fixedPair && fixedPair.links.get(pic.name) !== pic.name) continue;
-      if (p.comparison.appearance === "same") {
-        shared.add(pic.name);
-        copy.links.set(pic.name, pic.name);
-      } else {
+    const pairs = fixedPairs
+      ? fixedPairs
+          .filter((c) => p.pictures.some((pic) => c.links.get(pic.name) === pic.name))
+          .map((copy) => ({ copy, source: undefined }))
+      : findCopies(p, original, rig?.parts);
+    for (const { copy, source } of pairs) {
+      if (cast && !cast.has(copy.name)) continue;
+
+      for (const pic of p.pictures) {
+        if (fixedPairs ? copy.links.get(pic.name) !== pic.name : copy.links.has(pic.name)) continue;
+        if (p.comparison.appearance === "same") {
+          shared.add(pic.name);
+          copy.links.set(pic.name, pic.name);
+          continue;
+        }
         const name =
           source?.pictures.find(
             (id) => source.nearPictures?.[id] === pic.name && id !== pic.name,
           ) ?? "far_" + pic.name;
         copy.links.set(pic.name, name);
+        if (generated.get(name) === pic.name) continue;
+        generated.set(name, pic.name);
+        let target = plan.parts.find((part) => part.name === copy.name && part.side === "far");
         if (!target) {
           target = { name: copy.name, side: "far", comparison: null, pictures: [] };
           plan.parts.push(target);
         }
         target.pictures.push({ ...pic, name, nearPicture: pic.name });
       }
+      if (!fixedPairs && copy.links.size) copies.push(copy);
     }
-    if (fixedPair) {
-      for (const [id, far] of copy.links) fixedPair.links.set(id, far);
-    } else if (copy.links.size) copies.push(copy);
   }
-  if (fixedPairs) copies.push(...fixedPairs);
   const counterparts = new Map<string, string>();
   for (const copy of copies)
     for (const [near, far] of copy.links) if (near !== far) counterparts.set(far, near);
@@ -438,10 +449,9 @@ function unpack(
 }
 export function castPlanning(rig: Rig) {
   return planning.extend(delta.shape).transform((value) => {
-    const cast = new Set(
-      [...rig.parts.filter((p) => !value.remove.includes(p.name)), ...value.add].map((p) => p.name),
-    );
-    const plan = unpack(value, { cast, rig });
+    const parts = retainedParts(rig.parts, value.remove);
+    const cast = new Set([...parts, ...value.add].map((p) => p.name));
+    const plan = unpack(value, { cast, rig: { ...rig, parts } });
     const result = adapt(rig, value, plan.pictures, plan.copies);
     return { ...result, plan };
   });
@@ -585,14 +595,15 @@ export async function makePuppet(
       reviewNotes,
       forecastRepairs,
       (near) => {
-        const copy = copies.find((c) => c.links.get(near.id) === near.id)!;
+        const uses = copies.filter((c) => c.links.get(near.id) === near.id);
+        const copy = uses[0]!;
         const previous = template?.rig.parts.find((p) => p.name === copy.name);
         const id =
           previous?.pictures.find((k) => k !== near.id && previous.nearPictures?.[k] === near.id) ??
           "far_" + near.id;
         if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
           throw new InputError("Duplicate picture " + id);
-        copy.links.set(near.id, id);
+        for (const use of uses) use.links.set(near.id, id);
         ids.push(id);
         missing.push(id);
         return {

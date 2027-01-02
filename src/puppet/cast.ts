@@ -4,7 +4,7 @@ import { digestOf } from "../confirm/index.ts";
 import type { Raster } from "../image/raster.ts";
 import { validate, type Cycle, type Part, type Parts, type Rig } from "./runtime.ts";
 
-import { checkCastCopy, replacePictures, type Copy } from "./pairs.ts";
+import { checkCastCopy, isFar, replacePictures, retainedParts, type Copy } from "./pairs.ts";
 import type { Picture } from "./paint.ts";
 const name = z
   .string()
@@ -138,7 +138,7 @@ export function adapt(
   const parents = new Map(source.parts.map((p) => [p.name, p.parent]));
   for (const key of remove)
     if (!parents.get(key)) throw new InputError("Cannot remove root or unknown part " + key);
-  rig.parts = rig.parts.filter((p) => !remove.includes(p.name));
+  rig.parts = retainedParts(rig.parts, remove);
   for (const p of rig.parts)
     while (p.parent && remove.includes(p.parent)) p.parent = parents.get(p.parent)!;
   const lists = new Map(rig.parts.filter((p) => !p.far).map((p) => [p.name, p.pictures]));
@@ -157,10 +157,10 @@ export function adapt(
     rig.parts.splice(index + 1, 0, { ...p, pictures });
   }
   for (const part of rig.parts) {
-    if (!part.far && !part.name.startsWith("far_")) continue;
+    if (!isFar(part)) continue;
     const copy = copies.find((c) => c.name === part.name);
     const shared = part.pictures.some((id) =>
-      rig.parts.some((other) => other !== part && other.pictures.includes(id)),
+      rig.parts.some((other) => !isFar(other) && other.pictures.includes(id)),
     );
     if (shared && !copy) throw new InputError("Unclassified cast copy " + part.name);
     if (copy) checkCastCopy(part, copy);
