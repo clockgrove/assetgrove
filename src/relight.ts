@@ -1,4 +1,9 @@
 import { posix } from "node:path";
+import { BudgetExceededError } from "./budget.ts";
+import { CandidateStepError } from "./candidate-error.ts";
+import { ProviderError } from "./errors.ts";
+import { PromptRefusedError } from "./policy/text.ts";
+import { redact } from "./redact.ts";
 import type { ImageInput } from "./gateway/provider.ts";
 import type { GeneratedCandidate, GeneratorContext } from "./generators/generator.ts";
 import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
@@ -61,22 +66,38 @@ export async function relight(
   const pictures = [{ picture: first, reasons: initial.reasons }];
   let selected = 0;
   for (let round = 1; round <= RELIGHT_ROUNDS; round++) {
-    const { value, mismatches } = await collectOutputMismatches(() =>
-      ctx.call.imageSent("still", prompt, [original], ctx.seed + round, {
-        opaque: true,
-        omitStyleReferences: true,
-      }),
-    );
-    const picture = await review(value.image, value.prompt, original);
-    const failed = outputSettingsReason(mismatches);
-    if (failed) picture.qa.reasons.push(failed);
-    const { passed, reasons } = verdict(picture);
-    pictures.push({ picture, reasons });
-    if (passed) {
-      selected = round;
-      break;
+    try {
+      const { value, mismatches } = await collectOutputMismatches(() =>
+        ctx.call.imageSent("edit", prompt, [original], ctx.seed + round, {
+          opaque: true,
+          omitStyleReferences: true,
+        }),
+      );
+      const picture = await review(value.image, value.prompt, original);
+      const failed = outputSettingsReason(mismatches);
+      if (failed) picture.qa.reasons.push(failed);
+      const { passed, reasons } = verdict(picture);
+      pictures.push({ picture, reasons });
+      if (reasons.some((reason) => reason.notMade)) break;
+      if (passed) {
+        selected = round;
+        break;
+      }
+      prompt = `${base}\nCorrect these faults from the previous lighting attempt:\n${faults(reasons).join("\n")}`;
+    } catch (error) {
+      if (
+        !(
+          error instanceof ProviderError ||
+          error instanceof CandidateStepError ||
+          error instanceof PromptRefusedError ||
+          error instanceof BudgetExceededError
+        )
+      )
+        throw error;
+      const message = redact(error.message);
+      const saved = recordLighting(ctx.index, pictures, 0, message);
+      return error instanceof BudgetExceededError ? { ...saved, stopped: message } : saved;
     }
-    prompt = `${base}\nCorrect these faults from the previous lighting attempt:\n${faults(reasons).join("\n")}`;
   }
   return recordLighting(ctx.index, pictures, selected);
 }
@@ -85,6 +106,7 @@ function recordLighting(
   index: number,
   pictures: { picture: GeneratedCandidate; reasons: Reason[] }[],
   selected: number,
+  interruption?: string,
 ) {
   const kept = pictures[selected]!.picture;
   const artifacts: NonNullable<GeneratedCandidate["artifacts"]> = [];
@@ -101,18 +123,18 @@ function recordLighting(
       reasons,
     };
   });
+  const failures = steps.slice(1).map((s, i) => `${i + 1}: ${faults(s.reasons).join(", ")}`);
+  if (interruption) failures.push(`${steps.length}: ${interruption}`);
   const reason = selected
     ? `Kept lighting attempt ${selected}.`
-    : `Kept the original because both lighting attempts failed. ${steps
-        .slice(1)
-        .map((s, i) => `${i + 1}: ${faults(s.reasons).join(", ")}`)
-        .join(". ")}`;
+    : `Kept the original. Lighting failed. ${failures.join(". ")}`;
+  const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   const page = `<!doctype html><meta charset="utf-8"><title>Lighting review</title>
 <style>body{font:1rem system-ui}main{display:flex;gap:1rem}figure{flex:1;margin:0}img{width:100%}</style>
-<h1>Lighting review</h1><main>${steps
+<h1>Lighting review</h1><p>${escape(reason)}</p><main>${steps
     .map(
       ({ file, reasons }, i) =>
-        `<figure><h2>${i ? `Lighting ${i}` : "Original"}${i === selected ? " (candidate)" : ""}</h2><img src="${posix.relative(directory, file)}" alt="Scene"><figcaption>${faults(reasons).join(" • ").replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</figcaption></figure>`,
+        `<figure><h2>${i ? `Lighting ${i}` : "Original"}${i === selected ? " (candidate)" : ""}</h2><img src="${posix.relative(directory, file)}" alt="Scene"><figcaption>${escape(faults(reasons).join(" • "))}</figcaption></figure>`,
     )
     .join("")}</main>`;
   artifacts.push({ name: "review.html", bytes: new TextEncoder().encode(page) });
@@ -121,7 +143,7 @@ function recordLighting(
     artifacts,
     parameters: {
       ...kept.parameters,
-      relight: { selected, steps, review: `${directory}/review.html` },
+      relight: { selected, steps, interruption, review: `${directory}/review.html` },
     },
     qa: {
       ...kept.qa,

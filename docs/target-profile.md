@@ -26,13 +26,13 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 - `keyPose` (required for `sprite-strip`) is the approved image every frame is edited from. To make one, stage a `still` of the pose and name the chosen file.
 - `composition` (`still`): a layout image and its `landmarks` ([design decision](decisions/stills.md#a-still-keeps-a-callers-layout-and-landmarks)).
 - `fullFrame` (`still`): a whole opaque scene. Default: `true` with a `composition` ([design decision](decisions/stills.md#a-still-can-be-a-whole-opaque-scene)).
-- `relight` (full-frame stills only) defaults to `true`. After review, an edit repaints light and shadow. Allow for an extra image call and full review, twice if the first edit fails. Set `"relight": false` for flat art such as title cards or patterns.
+- `relight` (full-frame stills only) defaults to `true`. After review, an edit repaints light and shadow. Allow for an extra `edit` call and full review, twice if review finds faults. An unavailable edit or review leaves the original in place. Set `"relight": false` for flat art such as title cards or patterns.
 - `fields` holds extra values the manifest template reads as `{{spec.fields.*}}`.
 - `tierClass` (3D) names the class whose limits apply when `model3d` nests tiers or budgets by class. A class-nested tier on a `character-3d` spec needs `tierClass` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
 
 Before generation, an unread top-level spec key is refused with the closest known spelling. For `stage` and `plan`, core fields, fields declared by the kind, project rules and active profile templates such as `{{spec.region}}` count as readers. For `generate-sheet`, `fill-facings` and strip `import`, only core and kind fields qualify at the top level. Put extra values in `"fields": {"region": "north"}` and read them as `{{spec.fields.region}}`.
 
-For a still described in the spec or bible, `stage` shows a `contents` check on review. Missing things, forbidden additions and unrequested things copied from the camera sample fail the check. A requested object can resemble the sample. Smaller differences in pose, size, shape, count or shade appear in the passing reason. Full-frame prompts ask for an opaque scene and omit sprite silhouette instructions.
+For a still described in the spec or bible, `stage` shows a `contents` check on review. Missing things, forbidden additions and unrequested things copied from the camera sample fail the check. The copying check only applies when the sample differs from all subject references. A requested object can resemble the sample. Smaller differences in pose, size, shape, count or shade appear in the passing reason. Full-frame prompts ask for an opaque scene and omit sprite silhouette instructions.
 
 A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-profile-schemas)) has each spec checked against it before any spend; an invalid spec exits 2 naming the field.
 

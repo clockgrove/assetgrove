@@ -439,6 +439,11 @@ function reviewPicture(
   const fullFrame = format === "scene";
   const pictureDescription = spec.description;
   const contents = format !== "strip" && Boolean(subjectDescription || pictureDescription);
+  // The lighting comparison image is not one of the subject's references.
+  const perspective = refs.find((ref) => ref.role === "perspective");
+  const ownSample =
+    perspective !== undefined &&
+    refs.some((ref) => ref !== perspective && ref.sha256 === perspective.sha256);
   if (original) refs = [original, ...refs];
   const checks = original ? RELIT_CHECKS : fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
   const images = [candidate, ...refs];
@@ -448,6 +453,7 @@ function reviewPicture(
     pictureDescription,
     note: ctx.note,
     contents,
+    ownSample,
     fullFrame,
     relit: !!original,
     likeness: spec.likeness,
@@ -465,7 +471,7 @@ function reviewPicture(
     async () => {
       try {
         verdict = await pictureCheck(() => ctx.call.vision("vision", visionPrompt, images));
-        vision = parseVisionVerdict(verdict, checks, contents);
+        vision = parseVisionVerdict(verdict, checks, contents, ownSample);
       } catch (error) {
         vision = [missingCheck("vision", "vision", error)];
       }
@@ -848,7 +854,7 @@ export const stillGenerator: Generator = {
       ...review,
       ...(full && spec.relight !== false
         ? Array.from({ length: RELIGHT_ROUNDS }, (_, i) =>
-            [plannedCall(routes, "still"), ...review].map((call) => ({
+            [plannedCall(routes, "edit"), ...review].map((call) => ({
               ...call,
               purpose: i ? "relight retry" : "relight",
             })),

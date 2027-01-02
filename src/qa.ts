@@ -131,6 +131,7 @@ export interface VisionPromptInput {
   pictureDescription?: string;
   note?: string;
   contents?: boolean;
+  ownSample?: boolean;
   frameCount: number;
   frame: Size;
   animationFamily?: string;
@@ -203,10 +204,14 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
       ". Give a short, specific reason for each.",
     ...(input.contents
       ? [
-          'In the same JSON object include "contents":{"missing":[],"forbidden":[],"copied":[],"differences":[]}. Use lists of strings, empty when none. Compare image 1 with the description for this picture, one whole thing at a time: a person, an animal, an object, a part of the place, or a light source.',
+          `In the same JSON object include "contents":{"missing":[],"forbidden":[],${input.ownSample ? "" : '"copied":[],'}"differences":[]}. Use lists of strings, empty when none. Compare image 1 with the description for this picture, one whole thing at a time: a person, an animal, an object, a part of the place, or a light source.`,
           "- missing: a whole thing the description asks for that image 1 does not show.",
           "- forbidden: a thing the description rules out that image 1 shows.",
-          "- copied: a whole thing image 1 shares with the perspective sample that the description does not ask for. A thing the description asks for is never copied, however alike it looks.",
+          ...(input.ownSample
+            ? []
+            : [
+                "- copied: a whole thing image 1 shares with the perspective sample that the description does not ask for. A thing the description asks for is never copied, however alike it looks.",
+              ]),
           "- differences: anything smaller, such as a pose, size, shape, count or shade that differs from the description.",
         ]
       : []),
@@ -218,6 +223,7 @@ export function parseVisionVerdict(
   text: string,
   checks: readonly string[] = VISION_CHECKS,
   contents = false,
+  ownSample = false,
 ): Reason[] {
   let details: unknown;
   const found = new Map<string, { passed: boolean; reason: string }>();
@@ -249,7 +255,7 @@ export function parseVisionVerdict(
         ? list
         : undefined;
     };
-    for (const key of ["missing", "forbidden", "copied"]) {
+    for (const key of ownSample ? ["missing", "forbidden"] : ["missing", "forbidden", "copied"]) {
       const list = readList(key);
       if (!list) faults.push(`${key}: missing or unreadable list`);
       else if (list.length) faults.push(`${key}: ${list.join(", ")}`);

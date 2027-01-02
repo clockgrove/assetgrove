@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile, rm } from "node:fs/promises";
+import { copyFile, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { BudgetExceededError } from "../../src/budget.ts";
 import { estimateOutcome } from "../../src/commands/estimate.ts";
 import { runStage } from "../../src/commands/stage.ts";
+import { ProviderError } from "../../src/errors.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { decodeImage } from "../../src/image/raster.ts";
 import { stage, type StagePlan } from "../../src/loop.ts";
@@ -36,16 +38,34 @@ async function world(t: TestContext) {
   return w;
 }
 
-async function paint(t: TestContext, failures: string[] = [], relight?: boolean) {
+async function paint(
+  t: TestContext,
+  script: string[] = [],
+  relight?: boolean,
+  frames?: { width: number; height: number },
+) {
   const w = await world(t);
   w.bible.notes = ["shading: flat", "texture: ink", "lighting: red"];
+  const own = script[0] === "own";
+  const refs = join(w.bibleDir, "refs");
+  if (own) await copyFile(join(refs, "fern-turnaround.png"), join(refs, "perspective.png"));
+  if (script[0] === "copied") w.bible.perspective = "refs/den.png";
   let drawing = 0;
-  const provider = scriptedProvider({ drawFrame: () => drawSubject(96, drawing++ * 12) });
+  const provider = scriptedProvider({
+    drawFrame: (_, request) => {
+      const round = drawing++;
+      if (script[round] === "edit-error") throw new ProviderError("edit unavailable");
+      if (script[round] === "cap-stop") throw new BudgetExceededError(1, 1, 1, "edit");
+      if (frames && round) return decodeImage(request.references[0]!.bytes);
+      return drawSubject(96, round * 12);
+    },
+  });
   const judge = provider.analyzeImages.bind(provider);
   let n = 0;
   provider.analyzeImages = async (request) => {
     const result = await judge(request);
-    const failure = failures[n++];
+    const failure = script[n++];
+    if (failure === "review-error") throw new ProviderError("judge unavailable");
     const checks = [
       "identity",
       "perspective",
@@ -65,7 +85,7 @@ async function paint(t: TestContext, failures: string[] = [], relight?: boolean)
         contents: {
           missing: [],
           forbidden: failure === "contents" ? ["red lamp"] : [],
-          copied: [],
+          copied: own ? undefined : failure === "copied" ? ["window"] : [],
           differences: [],
         },
       }),
@@ -73,7 +93,7 @@ async function paint(t: TestContext, failures: string[] = [], relight?: boolean)
   };
   const { run, runDir } = await stage({
     ...w,
-    spec: { ...spec, relight },
+    spec: { ...spec, relight, frames },
     specDir: w.dir,
     provider,
     providerName: "scripted",
@@ -85,7 +105,8 @@ async function paint(t: TestContext, failures: string[] = [], relight?: boolean)
   assert.deepEqual(run.errors, []);
   const images = provider.calls.filter((c) => c.kind === "image").map((c) => c.request);
   const reviews = provider.calls.filter((c) => c.kind === "vision").map((c) => c.request);
-  assert.equal(images.length, reviews.length);
+  const interrupted = script.includes("cap-stop") || script.includes("edit-error");
+  assert.equal(images.length, reviews.length + Number(interrupted));
   const candidate = run.candidates[0];
   const pixels = async (file: string) => decodeImage(await readFile(join(runDir, file))).data;
   return { images, reviews, candidate, runDir, pixels, run };
@@ -125,6 +146,68 @@ test("a passing scene gets one lighting edit and keeps both pictures for review"
   }
   for (const check of ["contents", "light-only", "shadow-direction", "shadow-contact"])
     assert.equal(candidate.reasons.find((r) => r.check === check)?.passed, true);
+});
+
+test("lighting keeps the requested aspect ratio and full field of view", async (t) => {
+  for (const [width, height, ratio] of [
+    [48, 32, "3:2"],
+    [32, 48, "2:3"],
+  ] as const) {
+    const { images, candidate, pixels } = await paint(t, [], true, { width, height });
+    assert.equal(images[1]?.languageImage?.aspectRatio, ratio);
+    assert.ok(candidate);
+    assert.deepEqual(await pixels(candidate.file), await pixels("c1-still/original.png"));
+  }
+});
+
+test("a perspective sample matching a subject reference omits copied in both reviews", async (t) => {
+  const { reviews, candidate } = await paint(t, ["own"]);
+  assert.equal(reviews.length, 2);
+  for (const review of reviews) assert.ok(!review.prompt.includes("copied"));
+  assert.ok(candidate);
+  assert.equal((candidate.provenance.parameters["relight"] as { selected: number }).selected, 1);
+});
+
+test("a different subject's perspective sample still rejects copied objects", async (t) => {
+  const { reviews, run } = await paint(t, ["copied"]);
+  assert.ok(reviews[0]?.prompt.includes('"copied"'));
+  assert.equal(run.filtered, 1);
+  assert.ok(
+    run.rejections?.[0]?.reasons.some((r) => r.check === "contents" && r.reason.includes("window")),
+  );
+});
+
+test("an edit error keeps the original and any reviewed attempt", async (t) => {
+  for (const failures of [
+    ["", "edit-error"],
+    ["", "shadow-contact", "edit-error"],
+  ]) {
+    const { images, candidate, pixels } = await paint(t, failures);
+    assert.ok(candidate);
+    const first = decodeImage(images[1]!.references[0]!.bytes);
+    assert.deepEqual(await pixels(candidate.file), first.data);
+    assert.ok(
+      candidate.reasons.some((r) => r.check === "relight" && r.reason.includes("edit unavailable")),
+    );
+    assert.equal(candidate.artifacts?.includes("c1-still/lighting-1.png"), failures.length === 3);
+  }
+});
+
+test("a lighting cap refusal records the stop and stages the original", async (t) => {
+  const { run, candidate } = await paint(t, ["", "cap-stop"]);
+  assert.ok(run.stopped);
+  assert.ok(candidate);
+  assert.equal((candidate.provenance.parameters["relight"] as { selected: number }).selected, 0);
+});
+
+test("an unavailable lighting review keeps the original without another edit", async (t) => {
+  const { images, candidate } = await paint(t, ["", "review-error"]);
+  assert.equal(images.length, 2);
+  assert.ok(candidate);
+  assert.equal((candidate.provenance.parameters["relight"] as { selected: number }).selected, 0);
+  assert.ok(
+    candidate.reasons.some((r) => r.check === "relight" && r.reason.includes("judge unavailable")),
+  );
 });
 
 test("a failed shadow check retries from the first picture with the fault", async (t) => {
@@ -181,7 +264,7 @@ test("stage and estimate budget both edits and reviews only when enabled", async
   assert.deepEqual(calls, ["still", "vision"]);
   assert.deepEqual(
     lit.perCandidate.map((c) => c.operation),
-    [...calls, ...calls, ...calls],
+    [...calls, "edit", "vision", "edit", "vision"],
   );
   assert.equal(lit.withinCap, false);
   assert.equal((await plan(false, flat.estimateUsd)).withinCap, true);
