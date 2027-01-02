@@ -1,6 +1,7 @@
 import { currentPromptPolicy } from "../runs/journal.ts";
 import { resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
+import { pieceLayout } from "../sheet/piece-layout.ts";
 import { pieceInputs, type PieceInputs, type Picture } from "../sheet/piece-inputs.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
@@ -74,7 +75,8 @@ function planSheets(
   const size =
     sheet.imageModel && settings ? minimumImageSize(sheet.imageModel, settings) : sheet.size;
   const grid = gridFor(size, frame, pieces.length);
-  const sheets = Math.ceil(pieces.length / grid.capacity);
+  const layout = pieceLayout(pieces, grid.capacity);
+  const sheets = layout.length;
   const job = (
     wanted: AssetSpec[],
     reference: boolean,
@@ -125,8 +127,7 @@ function planSheets(
     throw new InputError(
       `The sheet route takes at most ${limit} reference images. A repair could need ${maxReferences}.`,
     );
-  const jobs = Array.from({ length: sheets }, (_, i) => {
-    const wanted = pieces.slice(i * grid.capacity, (i + 1) * grid.capacity);
+  const jobs = layout.map((wanted, i) => {
     return job(wanted, i > 0, 1, picturesFor(wanted));
   });
   // Any missing subset can fill a repair sheet, regardless of the initial grouping.
@@ -136,7 +137,7 @@ function planSheets(
     .slice(0, grid.capacity)
     .map((x) => x.piece);
   jobs.push(job(longest, true, sheets, repair, longest.length * correctionBytes));
-  return { grid, sheets, jobs, maxReferences };
+  return { grid, sheets, layout, jobs, maxReferences };
 }
 
 async function prepare(args: Args, ctx: RunContext) {
@@ -157,6 +158,7 @@ async function prepare(args: Args, ctx: RunContext) {
   const { sheet, vision } = providers.routes;
   const {
     grid,
+    layout,
     sheets,
     jobs: sheetJobs,
     maxReferences,
@@ -220,6 +222,7 @@ async function prepare(args: Args, ctx: RunContext) {
     style,
     providers,
     grid,
+    layout,
     sheets,
     recognition,
     sizing,

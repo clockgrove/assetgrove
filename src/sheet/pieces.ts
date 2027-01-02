@@ -174,6 +174,7 @@ export function sheetPrompt(
 
 interface Request extends Pick<PieceInputs, "setScale" | "picturesFor"> {
   pieces: AssetSpec[];
+  layout: AssetSpec[][];
   picked?: PickedPieces;
   profile: { value: TargetProfile; dir: string };
   bible: { value: StyleBible; dir: string };
@@ -192,7 +193,7 @@ interface Request extends Pick<PieceInputs, "setScale" | "picturesFor"> {
 
 type SheetRequest = Pick<
   Request,
-  "style" | "grid" | "bible" | "picked" | "picturesFor" | "setScale" | "pieces"
+  "style" | "grid" | "bible" | "picked" | "picturesFor" | "setScale" | "pieces" | "layout"
 >;
 
 async function prepareSheet(
@@ -230,11 +231,10 @@ async function prepareSheet(
 
 export async function previewSheets(request: SheetRequest, route: Route) {
   const preview = [];
-  const { capacity } = request.grid;
-  for (let start = 0; start < request.pieces.length; start += capacity) {
+  for (const [start, wanted] of request.layout.entries()) {
     const { prompt, layout, refs } = await prepareSheet(
       request,
-      request.pieces.slice(start, start + capacity),
+      wanted,
       start > 0,
       !!nativeAlphaRoute(route),
     );
@@ -426,7 +426,7 @@ export async function drawPieces(request: Request) {
       for (let start = 0; start < pending.length; start += capacity) {
         const wanted =
           pass === 1
-            ? pending.slice(start, start + capacity)
+            ? request.layout[start / capacity]!
             : pending
                 .filter(
                   ({ assetId }) =>
