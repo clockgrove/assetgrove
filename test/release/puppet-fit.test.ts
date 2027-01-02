@@ -164,19 +164,11 @@ for (const legs of ["two-link", "mixed", "offset", "reverse", "rolling"])
     const paws = legs === "mixed" || legs === "offset" || legs === "reverse";
     const offset = legs === "offset" ? 2 : 0;
     const { rig, parts, side, body, block } = drawing(4);
+    const start = 92 + offset;
     if (paws)
       for (const i of [0, 1])
-        block(
-          "paw" + i,
-          "shin" + i,
-          92 + i * 62 + offset,
-          368,
-          32,
-          24,
-          [120, 60, 90],
-          "paw",
-          i === 1,
-        );
+        block("paw" + i, "shin" + i, start + i * 62, 368, 32, 24, [120, 60, 90], "paw", i === 1);
+    const pins = legs === "rolling" ? [0.2, 0.8] : [0.5, 0.5];
     body.rest = 8;
     rig.cycles.walk = {
       travels: true,
@@ -188,10 +180,7 @@ for (const legs of ["two-link", "mixed", "offset", "reverse", "rolling"])
           shin0: offset ? 1 : legs === "reverse" && i === 3 ? -25 : 0,
           leg3: [12, 0, -12, 0][i]!,
         },
-        contact: {
-          part: i < 2 ? (paws ? "paw0" : "shin0") : "shin3",
-          pin: [legs === "rolling" ? (i % 2 ? 0.8 : 0.2) : 0.5, 1],
-        },
+        contact: { part: i < 2 ? (paws ? "paw0" : "shin0") : "shin3", pin: [pins[i % 2]!, 1] },
       })),
     };
     const painted = Object.keys(parts);
@@ -214,7 +203,7 @@ for (const legs of ["two-link", "mixed", "offset", "reverse", "rolling"])
     rig.cycles.walk!.moments[0]!.angles.body = 5;
     assert.ok(Math.abs(y(0) - y(-1e-8)) > 0.5);
     rig.parts[1]!.rest = 8;
-    const corrected = fitStanding(rig, parts, Object.keys(parts), side);
+    const corrected = fitStanding(rig, parts, painted, side);
     assert.ok("after" in corrected && corrected.after > corrected.before);
   });
 
