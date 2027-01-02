@@ -4,6 +4,8 @@ import { createRaster, encodePng, parseHex, type Raster } from "../image/raster.
 import { resampleTo } from "../image/resample.ts";
 import type { Rgb, Size, TargetProfile } from "../types.ts";
 
+export const PIECE_REVIEW = "piece-review.html";
+
 type Display = NonNullable<TargetProfile["pieceDisplay"]>;
 type Piece = { id: string; pixels: Raster };
 
@@ -63,6 +65,7 @@ export async function reviewPieces(
   edges: "antialiased" | "crisp",
   frame: Size,
   heights?: ReadonlyMap<string, number>,
+  differences: Record<string, string[]> = {},
 ) {
   const scale = display.minEdge / Math.max(frame.width, frame.height);
   const width = Math.max(1, Math.round(frame.width * scale));
@@ -81,6 +84,18 @@ export async function reviewPieces(
     '<html><head><meta charset="utf-8"/><title>Scene pieces</title></head><body>',
     `<h1>Scene pieces at ${display.minEdge} px</h1><p>View at 100% zoom. Follow a piece name for provenance.</p>`,
   ];
+  if (Object.keys(differences).length) {
+    html.push('<h2>Differences from descriptions</h2><div style="display:flex;flex-wrap:wrap">');
+    for (const { id } of pieces) {
+      const notes = differences[id];
+      if (!notes) continue;
+      const text = notes.join(" · ").replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+      html.push(
+        `<figure><img alt="${id}" src="pieces/${id}/${id}.png"/><figcaption><a href="pieces/${id}/run.json">${id}</a> — ${text}</figcaption></figure>`,
+      );
+    }
+    html.push("</div>");
+  }
   if (heights) {
     const max = Math.max(...heights.values());
     html.push(
@@ -110,7 +125,7 @@ export async function reviewPieces(
     );
     return report;
   });
-  const review = join(runDir, "piece-review.html");
+  const review = join(runDir, PIECE_REVIEW);
   await writeFile(review, [...html, "</body></html>"].join("\n"));
   return { review, minEdge: display.minEdge, grounds };
 }
