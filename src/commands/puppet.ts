@@ -189,6 +189,12 @@ async function prepare(args: Args, ctx: RunContext) {
             )
             .flatMap((p) => Object.keys(p.pictures).map((id) => "far_" + id))
         : ["far"];
+  // Without a template, either correction slot may need a full placement.
+  const fittingJobs = painting
+    ? [read("fit", "correction"), read("fit remaining faults", "correction")]
+    : input.joint
+      ? [read("joints"), read("correction 1"), read("correction 2")]
+      : [];
   const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]
@@ -217,12 +223,15 @@ async function prepare(args: Args, ctx: RunContext) {
           ),
         ]
       : []),
-    // Without a template, either correction slot may need a full placement.
-    ...(painting
-      ? [read("fit", "correction"), read("fit remaining faults", "correction")]
-      : input.joint
-        ? [read("joints"), read("correction 1"), read("correction 2")]
-        : []),
+    ...fittingJobs,
+    ...(input.paint
+      ? [
+          edit("review repaint"),
+          read("label review repaint", "short"),
+          read("check review repaint", "short"),
+          ...fittingJobs.map((job) => ({ ...job, purpose: "refit " + job.purpose })),
+        ]
+      : []),
   ];
   const jobs = batch
     ? members.flatMap((m) =>
