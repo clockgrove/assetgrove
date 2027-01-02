@@ -438,6 +438,7 @@ export async function paintParts(
       comparison ? compared : schema,
       "short",
     );
+    let choice = "paintChoice" in answer ? answer.paintChoice : undefined;
     const checks = answer.readings
       .sort((a, b) => a.number - b.number)
       .map((r, i) => {
@@ -453,6 +454,8 @@ export async function paintParts(
         if (r.points === "left") {
           if (r.writing === "absent" && !r.texts.length) {
             images[p.id] = flipHorizontal(images[p.id]!);
+            // The comparison showed the assembly before this flip.
+            choice = undefined;
             if (side === "left") side = "right";
             else if (side === "right") side = "left";
           } else faults.push("points left");
@@ -470,7 +473,7 @@ export async function paintParts(
           assessments: r.assessments.map((item) => ({ ...item, picture: p.id })),
         };
       });
-    return { checks, choice: "paintChoice" in answer ? answer.paintChoice : undefined };
+    return { checks, choice };
   }
   const targets = new Map(pictures.map((p) => [p.id, p]));
   const { checks: wrong } = await check(pictures, parts, sheetBoard);
