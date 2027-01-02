@@ -176,13 +176,13 @@ for (const scenario of [
             texts:
               scenario === "wrong part digits"
                 ? [
-                    { text: "2", covered: true },
-                    { text: "27", covered: false },
+                    { text: "2", partial: true },
+                    { text: "27", partial: false },
                   ]
                 : [
                     {
                       text: badEdit || (retry && !resume && editChecks === 1) ? "21" : inscription,
-                      covered: false,
+                      partial: false,
                     },
                   ],
           });
@@ -218,7 +218,7 @@ for (const scenario of [
               ? {
                   ...single,
                   writing: !digits && wrong ? "mirrored" : "right",
-                  texts: [{ text: digits && wrong ? "21" : inscription, covered: false }],
+                  texts: [{ text: digits && wrong ? "21" : inscription, partial: false }],
                 }
               : single;
           return reply({
@@ -233,7 +233,7 @@ for (const scenario of [
                           ...single,
                           ...(digits && {
                             writing: "right",
-                            texts: [{ text: "2", covered: true }],
+                            texts: [{ text: "2", partial: true }],
                           }),
                           ...(flip && { pair: true, side: "left", points: "left" }),
                         },

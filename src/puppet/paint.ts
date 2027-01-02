@@ -37,7 +37,7 @@ Return one figure, alone, on a fully transparent background.`;
 export const writingCheck = reading(
   "Read the writing on this figure from its picture alone.",
   `Include every visible occurrence, even when the same text appears twice.
-Where another part covers an inscription, transcribe only the visible portion.`,
+Where only some of an inscription is in view, transcribe only the visible portion.`,
 );
 export const texts = z
   .array(z.string().trim().min(1))
@@ -52,15 +52,19 @@ const direction = z
 
 const inscription = z.strictObject({
   text: z.string().trim().min(1).describe("Exact visible writing or digits in any script."),
-  covered: z.boolean().describe("Another part covers the rest of this inscription."),
+  partial: z
+    .boolean()
+    .describe(
+      "True if only some of this inscription is in view: the rest is behind something, curves around the body out of sight or is cut off at an edge.",
+    ),
 });
 const inscriptions = z
   .array(inscription)
   .describe("One entry per visible inscription, empty if absent.");
 type Inscription = z.infer<typeof inscription>;
 
-function matchesWriting({ text, covered }: Inscription, planned: string) {
-  return covered ? planned.includes(text) : planned === text;
+function matchesWriting({ text, partial }: Inscription, planned: string) {
+  return partial ? planned.includes(text) : planned === text;
 }
 
 function sameInscriptions(actual: Inscription[], expected: string[]) {
