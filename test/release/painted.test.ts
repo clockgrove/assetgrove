@@ -289,7 +289,13 @@ test("a supplied list keeps its descriptions and both failed sheets survive the 
   const plan = await run(...args, "--dry-run");
   assert.equal(
     plan.plan.perCall.filter((c: { operation: string }) => c.operation === "puppet-joints").length,
-    18,
+    13,
+  );
+  assert.equal(
+    plan.plan.reviewRepaint.perCall.filter(
+      (c: { operation: string }) => c.operation === "puppet-joints",
+    ).length,
+    5,
   );
   const result = await cli([...args, "--json"]);
   assert.notEqual(result.code, 0);
