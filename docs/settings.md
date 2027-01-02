@@ -245,6 +245,8 @@ Repeat for any other missing routes, then retry the same `pick`. This records yo
 
 Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass a cap is refused first.
 
+For [puppets](puppet.md), the starting forecast excludes the optional review repaint shown separately by `--dry-run`. After the first fit, settled costs and outstanding reservations count against the limits. The whole repaint must fit under the run cap and all applicable ledger limits together. Otherwise the run keeps the original without paying for any part of the repaint.
+
 | Cap                | Bounds                                                                                         | Default |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ------- |
 | `caps.runUsd`      | One run.                                                                                       | $5      |
