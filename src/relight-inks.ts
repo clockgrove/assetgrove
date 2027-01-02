@@ -142,13 +142,53 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
     return { added, mask, after };
   }
 
+  // A bin identifies a new colour, not its location. Check the local mean
+  // change on grainy paper. A dense patch of new paint also owns the noise
+  // samples that happen to fall within the ink or unchanged allowances.
+  function locate(frame: Raster, mask: Uint8Array, after: Uint32Array) {
+    const { width, height, data } = frame;
+    const candidates = mask.slice();
+    const radius = 5;
+    for (let y = 0; y < height; y++) {
+      let red = 0,
+        green = 0,
+        blue = 0,
+        paint = 0,
+        paper = 0,
+        n = 0;
+      function column(x: number, sign: number) {
+        if (x < 0 || x >= width) return;
+        for (let v = Math.max(0, y - radius); v <= Math.min(height - 1, y + radius); v++) {
+          const q = v * width + x,
+            i = 4 * q;
+          n += sign;
+          if (!original[q]) paper += sign;
+          if (candidates[q] === Shade.sparse) paint += sign;
+          red += sign * (data[i]! - flat.data[i]!);
+          green += sign * (data[i + 1]! - flat.data[i + 1]!);
+          blue += sign * (data[i + 2]! - flat.data[i + 2]!);
+        }
+      }
+      for (let x = 0; x < radius; x++) column(x, 1);
+      for (let x = 0; x < width; x++) {
+        column(x + radius, 1);
+        column(x - radius - 1, -1);
+        const p = y * width + x;
+        if (paper > 0 && red ** 2 + green ** 2 + blue ** 2 <= (n * TOLERANCE) ** 2) {
+          mask[p] = 0;
+          continue;
+        }
+        if (candidates[p] === Shade.sparse && after[bin(data, 4 * p)]) mask[p] = Shade.added;
+        else if (paint * 2 > n) mask[p] = Shade.sparse;
+      }
+    }
+  }
+
   return {
     convert(frame: Raster, mapToPalette = false) {
       const { added, mask, after } = shades(frame);
       if (!added) return false;
-      for (let p = 0; p < mask.length; p++) {
-        if (mask[p] === Shade.sparse && after[bin(frame.data, p * 4)]) mask[p] = Shade.added;
-      }
+      locate(frame, mask, after);
       const endpoints = convertShades(frame, mask, inks, TOLERANCE, mapToPalette);
       if (endpoints) checkEdges(frame, fills(frame), mask, endpoints);
       return true;
