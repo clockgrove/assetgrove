@@ -184,31 +184,14 @@ function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
   );
 }
 
-// Descriptions and repair notes can come from earlier readings of the visible join.
-function intactRoots(text: string) {
-  return text.replace(
-    /\b(?:soft|softened|faded|fading|feathered|translucent|blended)\s+(roots?|joints?|(?:ends?|tops?)(?=\s+(?:for overlap|at the joint|to blend)))\b/gi,
-    (phrase, noun, offset) => {
-      const clause = text
-        .slice(0, offset)
-        .split(/[.,;!?\n]/)
-        .at(-1)!;
-      return /\b(?:no|not|never|without|avoid|omit|exclude|prevent|remove|forbid|leave out|instead of|rather than)\b|n[’']t/i.test(
-        clause,
-      )
-        ? phrase
-        : "firm, complete " + noun;
-    },
-  );
-}
-
 export const paintPrompt = `Paint just the listed parts of one cut-out puppet of the figure in picture 1 on a fully transparent background.
 Leave wide gaps between parts.
 Copy the figure's build, colours, clothes, line, light and way of painting.
 Use one scale so the pieces together give the figure back.
 Hang each limb straight down.
 Give each joint a full round end as wide as the limb there and slightly longer than what shows.
-Paint a firm, complete root at every joint, opaque to the edge. This overrides any blending directions below. Preserve soft tips away from joints.
+A piece that tucks behind another has a firm, complete root, opaque to the edge.
+A piece that lies over another where the approved figure shows no edge between them has no outline there, and its top thins softly into the same fur, skin or cloth.
 Complete this piece where another part covers it, with only a small joint overlap.
 Never include what this piece itself hides. Its boundary and leave-out instructions override any other description or reference.
 Give alternatives the same joint ends.`;
@@ -317,7 +300,7 @@ export async function paintParts(
     for (const [i, p] of list.entries()) {
       const faults = corrections?.get(p.id);
       const correction = faults ? ". Correct this fault: " + [...faults].join(". ") : "";
-      lines.push(`${i + 1}. ${p.part} / ${p.id}: ${intactRoots(p.value)}${correction}`);
+      lines.push(`${i + 1}. ${p.part} / ${p.id}: ${p.value}${correction}`);
     }
     return async (file: string, faults: string[] = []) => {
       const bytes = await paint(

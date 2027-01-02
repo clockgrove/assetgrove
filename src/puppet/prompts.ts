@@ -22,7 +22,7 @@ For every separate far picture set nearPicture to the matching near picture ID, 
 Keep picture descriptions common to both copies and put side-specific details in comparison.
 ${edges}
 Use null for other parts and tops hidden behind clothes or hair. Include visible edges in the limb painting description.
-Describe firm, complete roots for every joint. Leave all blending to the player.
+Say in each description which piece it joins and whether it tucks behind that piece or lies over it. One that tucks behind has a firm, complete root and never a soft or faded one. One that lies over has no outline across its top and thins softly there wherever the approved figure shows no edge.
 Describe only paint belonging to this piece. Never ask for a detail that this same piece conceals. Put details at a boundary in details, marked hidden if covered by this piece.
 If the body ends at a coat hem, assign clothing under it to the legs alone.
 End the body before the sleeves, shoulders or haunches that belong to moving limbs.
