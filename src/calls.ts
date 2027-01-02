@@ -308,12 +308,20 @@ export class Caller {
       journal?.removeJob(callKey!);
       this.budget.addPrior(journaled.record.costUsd ?? 0, `the journaled ${operation} call`);
       this.priorCredits(served.id, journaled.record);
+      if (journaled.emptyAttempt) this.keep(journaled.emptyAttempt);
       this.keep(journaled.record);
       scope?.onCall?.({ operation, reused: true });
       return { result: journaled.result as Result, record: journaled.record };
     }
-    if (this.replayFailures && callKey && journal?.failed(callKey))
-      throw new ProviderError(`The optional ${operation} call failed earlier in this run`);
+    if (this.replayFailures && callKey) {
+      const failure = journal?.failure(callKey);
+      if (failure) {
+        for (const record of failure.attempts ?? []) this.keep(record);
+        if (failure.emptyImage)
+          throw EmptyImageError.replay(failure.emptyImage, failure.attempts?.at(-1) ?? {});
+        throw new ProviderError(`The optional ${operation} call failed earlier in this run`);
+      }
+    }
     // Paid-ness is the adapter's: only a paid call needs a declared limit and reaches the ledger.
     const billing = billingOf(served.provider, kind);
     assertLimitDeclared(billing);
@@ -455,6 +463,7 @@ export class Caller {
         }),
       };
     };
+    const emptyAttempts: CallRecord[] = [];
     let result: Result;
     let reservation: Reservation;
     try {
@@ -505,7 +514,9 @@ export class Caller {
                 requestId: error.requestId ?? randomUUID(),
                 requestIdSource: error.requestId === undefined ? "local" : "provider",
               };
-              this.keep(makeRecord(receipt as Result, spent, failedCost));
+              const record = makeRecord(receipt as Result, spent, failedCost);
+              emptyAttempts.push(record);
+              this.keep(record);
               if (attempt !== 0 || !error.retryable) throw error;
               firstFailure = error;
               continue;
@@ -522,7 +533,15 @@ export class Caller {
       }
     } catch (error) {
       if (this.replayFailures && error instanceof ProviderError && journal && callKey) {
-        journal.markFailed(callKey);
+        journal.markFailed(
+          callKey,
+          emptyAttempts.length
+            ? {
+                attempts: emptyAttempts,
+                emptyImage: error instanceof EmptyImageError ? error.failure : undefined,
+              }
+            : undefined,
+        );
         await scope?.checkpoint?.(`calls/${callKey}.failed`);
       }
       throw error;
@@ -580,6 +599,7 @@ export class Caller {
         provider: served.id,
         model: route.model,
         record,
+        emptyAttempt: emptyAttempts[0],
         result,
       });
       // The answer is journaled: the job's record has served its purpose.

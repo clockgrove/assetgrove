@@ -52,6 +52,10 @@ function gatewayMeta(metadata: Metadata): Record<string, unknown> {
   return metadata?.["gateway"] ?? {};
 }
 
+function metadataRefused(metadata: Metadata): boolean {
+  return Object.values(metadata ?? {}).some((entry) => entry && pictureRefused(entry));
+}
+
 function requestId(...candidates: unknown[]): {
   requestId: string;
   requestIdSource: "provider" | "local";
@@ -252,18 +256,6 @@ export class VercelGateway implements GenerationProvider {
     try {
       return await call(gateway, ai);
     } catch (error) {
-      if (label === "image" && ai.NoImageGeneratedError.isInstance(error)) {
-        const gw = gatewayMeta(error.calls?.[0]?.providerMetadata as Metadata);
-        throw new EmptyImageError(
-          "gateway image",
-          {
-            ...requestId(gw["generationId"], error.responses?.[0]?.headers?.["x-vercel-id"]),
-            costUsd: toNumber(gw["cost"]),
-          },
-          gw["finishReason"],
-          pictureRefused(gw),
-        );
-      }
       throw providerFailure("gateway", label, error);
     }
   }
@@ -345,16 +337,29 @@ export class VercelGateway implements GenerationProvider {
     if (req.languageImage !== undefined) return this.#languageImage(req, req.languageImage);
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateImage({
-        // Image generation logs provider warnings globally. Strip them at the
-        // SDK boundary for in-memory callers without changing process settings.
-        model: this.#quiet
-          ? ai.wrapImageModel({
-              model: gateway.imageModel(req.model),
-              middleware: {
-                wrapGenerate: async ({ doGenerate }) => ({ ...(await doGenerate()), warnings: [] }),
-              },
-            })
-          : gateway.imageModel(req.model),
+        model: ai.wrapImageModel({
+          model: gateway.imageModel(req.model),
+          middleware: {
+            // NoImageGeneratedError drops the model's terminal retry flag.
+            wrapGenerate: async ({ doGenerate }) => {
+              const answer = await doGenerate();
+              if (answer.images.length === 0) {
+                const meta = answer.providerMetadata as Metadata;
+                const gw = gatewayMeta(meta);
+                throw new EmptyImageError(
+                  "gateway image",
+                  {
+                    ...requestId(gw["generationId"], answer.response.headers?.["x-vercel-id"]),
+                    costUsd: toNumber(gw["cost"]),
+                  },
+                  gw["finishReason"],
+                  answer.isRetryable === false || metadataRefused(meta),
+                );
+              }
+              return this.#quiet ? { ...answer, warnings: [] } : answer;
+            },
+          },
+        }),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,
         prompt:
@@ -469,7 +474,8 @@ export class VercelGateway implements GenerationProvider {
         `gateway image: ${req.model}`,
         { ...ids, costUsd: cost },
         result.finishReason,
-        pictureRefused(gw) || policyFinish(result.rawFinishReason ?? ""),
+        metadataRefused(result.providerMetadata as Metadata) ||
+          policyFinish(result.rawFinishReason ?? ""),
       );
     // The settings the provider reports it used, its thinking level among them.
     const reported = reportedImageSettings(result.providerMetadata);

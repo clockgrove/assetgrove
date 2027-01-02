@@ -4,6 +4,8 @@ import type { ProviderResult } from "./provider.ts";
 /** A completed picture request. Never infer this from a transport error or model prose. */
 export class EmptyImageError extends ProviderError {
   readonly retryable: boolean;
+  /** Safe to journal for optional calls. Never persist raw provider text. */
+  readonly failure: EmptyImageFailure;
 
   constructor(source: string, receipt: Partial<ProviderResult>, reason?: unknown, refused = false) {
     // Only expose finish codes, never arbitrary text returned instead of the picture.
@@ -21,7 +23,18 @@ export class EmptyImageError extends ProviderError {
       requestId: receipt.requestIdSource === "local" ? undefined : receipt.requestId,
     });
     this.retryable = retryable;
+    this.failure = { source, code, refused };
   }
+
+  static replay(failure: EmptyImageFailure, record: Partial<ProviderResult>): EmptyImageError {
+    return new EmptyImageError(failure.source, record, failure.code, failure.refused);
+  }
+}
+
+export interface EmptyImageFailure {
+  source: string;
+  code?: string;
+  refused: boolean;
 }
 
 /** A refusal can accompany a generic finish code. Ignore the text of the refusal. */

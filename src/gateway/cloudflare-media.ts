@@ -120,6 +120,12 @@ export const MEDIA_MODEL_ROUTES: Readonly<Record<string, Route>> = {
 const dataUri = (file: ImageInput) =>
   `data:${file.mediaType};base64,${Buffer.from(file.bytes).toString("base64")}`;
 
+export function nanoCostUsd(resolution: unknown, input: number, output: number): number {
+  const imageUsd = imageModel.sizeTiers.find((t) => t.tier === resolution)?.usd ?? 0.0336;
+  // The returned total includes the image tokens, billed at $30 per million.
+  return imageUsd + (input * 1.5 + Math.max(0, output - (imageUsd * 1e6) / 30) * 7.5) / 1e6;
+}
+
 function imageSettings(request: ImageRequest) {
   const settings =
     request.languageImage ??
@@ -257,19 +263,6 @@ export async function generateImage(
           output_format: "png",
         };
   const { result, metadata } = await run(request.model, input);
-  const tokens = metadata.tokens;
-  if (
-    settings &&
-    metadata.costUsd === undefined &&
-    tokens?.input !== undefined &&
-    tokens.output !== undefined
-  ) {
-    const imageUsd = imageModel.sizeTiers.find((t) => t.tier === settings.imageSize)?.usd ?? 0.0336;
-    // The returned total includes the image tokens, billed at $30 per million.
-    metadata.costUsd =
-      imageUsd +
-      (tokens.input * 1.5 + Math.max(0, tokens.output - (imageUsd * 1e6) / 30) * 7.5) / 1e6;
-  }
   return {
     ...metadata,
     estimateUsd,
