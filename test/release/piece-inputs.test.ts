@@ -89,7 +89,7 @@ test("sheet previews match the draw and repairs combine only missing description
   const { plan, inputs } = JSON.parse(dry.stdout);
   assert.ok(inputs["reference/bean/0"]);
   assert.equal(plan.firstPass.length, 2);
-  assert.equal(plan.maxReferences, 4);
+  assert.equal(plan.maxReferences, 5);
   assert.ok(plan.repair);
   assert.deepEqual(plan.firstPass[0].references, [style, ...subjects[0]!.references]);
   assert.deepEqual(plan.firstPass[1].references, [
@@ -102,7 +102,7 @@ test("sheet previews match the draw and repairs combine only missing description
   for (const i of [0, 1, 2]) {
     const { prompt, count } = JSON.parse(await readFile(join(dir, "sent" + i + ".json"), "utf8"));
     if (i < 2) assert.equal(prompt, plan.firstPass[i].prompt);
-    assert.equal(count, i + 2);
+    assert.equal(count, [2, 3, 5][i]);
     for (const shows of ["Two leaves.", "Leave out flowers."])
       assert.equal(prompt.includes(shows), i !== 1);
     assert.equal(prompt.includes("One stem."), i === 0);

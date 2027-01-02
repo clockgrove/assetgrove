@@ -500,7 +500,10 @@ async function stageWorld(paid: boolean) {
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
   await writeFile(spec, JSON.stringify(shelterSpec));
-  await writeStyleBible(bible, world.bible);
+  // Keep the six billed frame prompts on the character path.
+  await writeStyleBible(bible, world.bible, (b) => {
+    b.subjects!["fern"]!.kind = "character";
+  });
   await writeFile(profile, JSON.stringify(world.profile));
   const calls = join(world.dir, "calls.txt");
   const script = join(world.dir, "counting-script.mjs");

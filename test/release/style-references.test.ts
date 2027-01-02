@@ -251,6 +251,8 @@ test("OpenAI-vary sends the configured bible reference beside the candidate", as
   const [style] = writeRefs(join(w.bibleDir, "anchors"), 1);
   const anchor = `anchors/${style}`;
   await syntheticBibleMd(w, (b) => {
+    b.axes.proportions = "six heads tall";
+    b.subjects = { den: { kind: "structure", description: "a shelter" } };
     b.anchors.positive.push({ path: anchor, role: "style" });
     b.styleReferences = [{ anchor, rights: "own" }];
   });
@@ -281,6 +283,7 @@ test("OpenAI-vary sends the configured bible reference beside the candidate", as
   const provenance = JSON.parse(
     readFileSync(join(JSON.parse(result.stdout).runDir, "v1.provenance.json"), "utf8"),
   );
+  assert.ok(!provenance.prompt.includes("six heads tall"));
   const hashes = [join(w.dir, file), join(art, anchor)].map((path) => sha256(readFileSync(path)));
   assert.deepEqual(provenance.calls[0].referenceHashes, hashes);
   assert.deepEqual(provenance.referenceHashes, hashes);

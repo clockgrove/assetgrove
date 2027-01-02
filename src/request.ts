@@ -1,4 +1,4 @@
-import { figureNotes, isFigureNote } from "./proportions.ts";
+import { FIGURES_ONLY, figureNotes, isFigureNote, styleFigureScope } from "./proportions.ts";
 import { isLfsPointer } from "./library/lfs.ts";
 import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
@@ -330,17 +330,25 @@ function lookOf(spec: AssetSpec, bible: StyleBible): BibleLook | undefined {
 export function styleNotes(
   spec: AssetSpec,
   bible: StyleBible,
-  context?: "frame" | "pieces",
+  context?: "frame" | "pieces" | "piece",
 ): string[] {
   const notes = [...(bible.notes ?? []), ...(lookOf(spec, bible)?.notes ?? [])];
   if (context === "pieces") return notes.filter((note) => !isFigureNote(note));
-  const entry = bible.subjects?.[subjectOf(spec)];
-  if (entry?.kind && entry.kind !== "character") return notes;
-  return figureNotes(
+  const subject = subjectOf(spec);
+  const entry = bible.subjects?.[subject];
+  const scope =
+    context === "piece" && spec.fields?.["kind"] === "character"
+      ? "figure"
+      : styleFigureScope(bible, subject, spec.kind);
+  if (scope === "none" || (context === "piece" && scope === "unknown"))
+    return notes.filter((note) => !isFigureNote(note));
+  const scoped = figureNotes(
     notes,
     [entry?.description, spec.description].filter(Boolean).join("; "),
     context === "frame",
   );
+  if (scope === "figure") return scoped;
+  return scoped.map((note, i) => (isFigureNote(notes[i]!) ? `${FIGURES_ONLY} ${note}` : note));
 }
 
 function styleLines(spec: AssetSpec, bible: StyleBible, context?: "frame" | "pieces"): string[] {

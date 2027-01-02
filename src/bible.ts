@@ -1,4 +1,4 @@
-import { competingFigure, writtenBuild } from "./proportions.ts";
+import { competingFigure, figureScope, writtenBuild } from "./proportions.ts";
 import { isGitMarker } from "./git-marker.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
@@ -93,6 +93,16 @@ export function ownProportions(bible: ArtBible, subject: string) {
   )
     return {};
   return { proportions: value };
+}
+
+export function bibleFigureScope(bible: ArtBible, subject?: string, kind?: string) {
+  return figureScope(
+    kind,
+    subject === undefined
+      ? undefined
+      : (bible.subjects?.[subject]?.kind ?? bible.identities[subject]?.kind),
+    subject !== undefined && Object.hasOwn(bible.identities, subject),
+  );
 }
 
 export function figureDescription(bible: ArtBible, subject: string, picture?: string): string {

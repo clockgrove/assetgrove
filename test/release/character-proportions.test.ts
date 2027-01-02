@@ -181,6 +181,7 @@ test("body descriptions override a competing physique while keeping scale", asyn
       turnaroundPrompt(styleBibleOf(doc), "fern", 1, 1, 1),
       protectedFields(doc.data, [], "fern").proportions,
     ]) {
+      assert.ok(text !== undefined);
       assert.ok(!text.includes("athletic adult build"));
       assert.ok(text.includes("normal head size"));
     }
