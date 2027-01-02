@@ -9,7 +9,7 @@ import type { GeneratedCandidate, GeneratorContext } from "./generators/generato
 import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
 import { applyStability } from "./qa/stability.ts";
 import { sha256, styleText, subjectLine, withNote } from "./request.ts";
-import type { LoadedReference, Reason } from "./types.ts";
+import type { LoadedReference, Reason, Size } from "./types.ts";
 
 export const RELIGHT_ROUNDS = 2;
 
@@ -38,6 +38,7 @@ function faults(reasons: Reason[]) {
 export async function relight(
   ctx: GeneratorContext,
   first: GeneratedCandidate,
+  frame: Size,
   review: (
     image: ImageInput,
     prompt: string,
@@ -69,6 +70,7 @@ export async function relight(
     try {
       const { value, mismatches } = await collectOutputMismatches(() =>
         ctx.call.imageSent("edit", prompt, [original], ctx.seed + round, {
+          frame,
           opaque: true,
           omitStyleReferences: true,
         }),

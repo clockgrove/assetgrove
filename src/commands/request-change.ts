@@ -60,6 +60,7 @@ import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
 import { gaitReferenceReads } from "../model3d/rig/references.ts";
 import { declaresRig, rigReads } from "../model3d/rig/template.ts";
+import { frameSize } from "../frames.ts";
 import { imageSize } from "../model3d/scene.ts";
 import { turntableFiles } from "../model3d/render.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
@@ -103,7 +104,7 @@ import {
 } from "../runs/plan.ts";
 import { currentPromptPolicy, currentRunScope } from "../runs/journal.ts";
 import type { PlanJob } from "../runs/plan.ts";
-import { roleOf } from "../routes.ts";
+import { roleOf, shapedImageRoute } from "../routes.ts";
 import { estimateClause, estimatedUsd, ledgerFor } from "../spend.ts";
 import { projectDir } from "../tree/project.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
@@ -243,15 +244,15 @@ function hasSubject(original: Raster): boolean {
 function stillFrameOf(
   spec: AssetSpec,
   profile: TargetProfile,
-  bytes: Uint8Array,
+  size: Size | undefined,
 ): Size | undefined {
-  if (spec.kind !== stillGenerator.kind) return undefined;
-  const width = spec.frames?.width ?? profile.frames?.width;
-  const height = spec.frames?.height ?? profile.frames?.height;
-  if (width === undefined || height === undefined) return undefined;
-  const size = imageSize(bytes);
-  if (size === undefined || size.width !== width || size.height !== height) return undefined;
-  return { width, height };
+  if (
+    !size ||
+    (!profile.frames && (spec.frames?.width === undefined || spec.frames.height === undefined))
+  )
+    return undefined;
+  const frame = frameSize(spec, profile);
+  return size.width === frame.width && size.height === frame.height ? frame : undefined;
 }
 
 /**
@@ -367,6 +368,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       }
     | undefined;
   let palettes: Record<string, string> = {};
+  let editFrame: Size | undefined;
   let fit: Size | undefined;
   if (kind === "audio") {
     const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
@@ -454,7 +456,11 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       job = "fix-frame";
     } else {
       requireSeparateReader(source.spec, routes, "edit");
-      jobs = [jobOf("edit", route, candidates)];
+      if (source.spec.kind === stillGenerator.kind) {
+        editFrame = imageSize(bytes);
+        fit = stillFrameOf(source.spec, source.profile, editFrame);
+      }
+      jobs = [jobOf("edit", shapedImageRoute(route, editFrame), candidates)];
       job = providers.declares(route, "mask") ? "masked-edit" : "edit";
       const generator = generators.find((g) => g.kind === source.spec.kind);
       if (generator === undefined && kindExtension(source.spec.kind) !== undefined)
@@ -506,7 +512,6 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
           jobs.push(jobOf("vision", routes["vision"], candidates));
         }
       }
-      fit = stillFrameOf(source.spec, source.profile, bytes);
     }
     const color = source.profile.style?.color;
     const paletteStill = source.spec.kind === stillGenerator.kind && color?.rule === "palette";
@@ -645,6 +650,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     biblePath,
     choice,
     changeQa,
+    editFrame,
     fit,
     frameMasks,
     editStyle,
@@ -1207,7 +1213,7 @@ version is appended with answers naming the requests. The run that made the asse
                   prompt,
                   [current, ...refs],
                   seedOf(`${runId}:${index}`),
-                  { ...(mask !== undefined && { mask }) },
+                  { frame: prepared.editFrame, ...(mask !== undefined && { mask }) },
                 );
                 outcomes[index] = { image, decoded: decodeImage(image.bytes) };
               }

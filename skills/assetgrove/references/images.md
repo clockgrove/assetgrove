@@ -21,6 +21,8 @@ The perspective sample gives only eye height, angle and distance. A shared subje
 
 A passing full-frame still gets a lighting and shadow edit. The description and `--note` win over the look. Budget one extra `edit` call and review, plus one repeat if needed. Trials cost about $0.06 per edit before review. Check `estimate` for your routes. Show the original and attempts in the candidate’s `review.html`. Two failed edits leave the original as the candidate. Set `"relight": false` in the spec for flat art.
 
+Carry the requested shape into the still spec or the `plan` brief. Use `"aspectRatio": "16:9"` for a wide view or `"aspectRatio": "2:3"` for a tall lamp. The painter composes in the nearest available shape. The longer side comes from the profile unless you give matching `frames.width` and `frames.height` together. Without a frame size, a full-frame scene uses the requested ratio and keeps the returned dimensions. A cut-out still needs a size.
+
 For `stage` or `plan`, leave `likeness` at `exact` to match an existing design. To redraw an icon freely, name the features to keep in the bible subject description (for example, a brass lantern with a star cutout) and use `{"kind":"still","assetId":"lantern-icon","subject":"brass-lantern","likeness":"concept"}`. This frees the pose and composition. Locked subjects and animation frames require `exact`.
 
 | Need | Use |

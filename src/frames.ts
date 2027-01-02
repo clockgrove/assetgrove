@@ -175,14 +175,43 @@ export function withLayoutParameters(
   return parameters;
 }
 
+export const ASPECT_RATIO = z
+  .string()
+  .regex(/^[1-9]\d*:[1-9]\d*$/)
+  .refine((ratio) => ratio.split(":").every((part) => Number.isSafeInteger(Number(part))));
+
+export function stillRatio(aspectRatio: string) {
+  if (!ASPECT_RATIO.safeParse(aspectRatio).success)
+    throw new InputError("aspectRatio requires a still and two positive integers such as 16:9");
+  const [width, height] = aspectRatio.split(":").map(Number) as [number, number];
+  return { width, height };
+}
+
 /**
  * The frame size the spec gives, else the profile's. A painted profile has none, so with no
  * size from the spec either this is refused as `invalid_input`.
  */
 export function frameSize(
-  spec: Pick<AssetSpec, "frames"> | undefined,
+  spec: (Pick<AssetSpec, "frames" | "aspectRatio"> & { kind?: string }) | undefined,
   profile: Pick<TargetProfile, "frames">,
 ): { width: number; height: number } {
+  if (spec?.aspectRatio !== undefined) {
+    const { width: w, height: h } = stillRatio(spec.aspectRatio);
+    const width = spec.frames?.width;
+    const height = spec.frames?.height;
+    if ((width === undefined) !== (height === undefined))
+      throw new InputError("with aspectRatio give both frames.width and frames.height or neither");
+    const size = width !== undefined && height !== undefined ? { width, height } : profile.frames;
+    if (!size) throw new InputError("aspectRatio needs a frame size in the spec or profile");
+    const edge = Math.max(size.width, size.height);
+    const short = Math.max(1, Math.round((edge * Math.min(w, h)) / Math.max(w, h)));
+    const frame = w >= h ? { width: edge, height: short } : { width: short, height: edge };
+    if (width !== undefined && (width !== frame.width || height !== frame.height))
+      throw new InputError(
+        `frames ${width}x${height} disagree with aspectRatio ${spec.aspectRatio}`,
+      );
+    return frame;
+  }
   const width = spec?.frames?.width ?? profile.frames?.width;
   const height = spec?.frames?.height ?? profile.frames?.height;
   if (width === undefined || height === undefined)

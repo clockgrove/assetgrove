@@ -68,6 +68,7 @@ import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
 import {
   routeName,
+  shapedImageRoute,
   meshRoute,
   OPERATION_SENDS,
   RouteUnavailableError,
@@ -917,6 +918,7 @@ export class Caller {
        * route sends `prompt` and `references` flat.
        */
       layout?: PromptLayout;
+      frame?: { width: number; height: number };
       /** A full-frame still: the route's `background` options ask `opaque` for this call. */
       opaque?: boolean;
       /** A lighting edit takes its style from the finished scene alone. */
@@ -930,7 +932,7 @@ export class Caller {
     } = {},
   ): Promise<ImageInput> {
     const { mask } = options;
-    const own = this.route(operation);
+    const own = shapedImageRoute(this.route(operation), options.frame);
     const native =
       options.transparent === true && options.opaque !== true ? nativeAlphaRoute(own) : undefined;
     const route = options.opaque === true ? opaqueRoute(own) : (native ?? own);
@@ -1082,7 +1084,7 @@ export class Caller {
           prompt: sentPrompt,
           references: sent.slice(0, references.length).map(bytesOf),
           mask: mask === undefined ? undefined : bytesOf(sent[references.length]!),
-          size: r.size,
+          size: route.size,
           seed: sendSeed,
           providerOptions: sentOptions(r),
           output: output?.sent,

@@ -21,7 +21,9 @@ import {
 } from "../candidate-error.ts";
 import { Caller } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { decodeImage, encodePng, sizedTo } from "../image/raster.ts";
+import { decodeImage, encodePng } from "../image/raster.ts";
+import { coverFit } from "../full-frame.ts";
+import { resampleTo } from "../image/resample.ts";
 import { sameShape } from "../image/masked-edit.ts";
 import { sideBySide } from "../postprocess.ts";
 import { compareWeather, passesComparison, restoreWords } from "../image/weather.ts";
@@ -34,7 +36,7 @@ import { type RunRecord, type StagedCandidate, writeRun } from "../loop.ts";
 import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
 import type { ProviderSet } from "../providers/index.ts";
 import { bindProvenance } from "../provenance-binding.ts";
-import { loadReference, partReference, sha256 } from "../request.ts";
+import { compositionLine, loadReference, partReference, sha256 } from "../request.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import type { Provenance } from "../types.ts";
 import { classify, refusal } from "./result.ts";
@@ -160,6 +162,7 @@ export async function makeWeather(
     const prompt = [
       "Reference image 1 is the current version. Change only lighting and weather. Keep canvas dimensions, camera, shapes, positions, style and all painted words exactly. Add no text.",
       ...(references.length > 1 ? ["Use reference image 2 only for its palette."] : []),
+      compositionLine(before),
       description,
     ].join("\n");
     const seed = createHash("sha256")
@@ -176,7 +179,7 @@ export async function makeWeather(
     });
     let image;
     try {
-      image = await caller.image("edit", prompt, references, seed);
+      image = await caller.image("edit", prompt, references, seed, { frame: before });
     } catch (error) {
       if (!(error instanceof ProviderError)) throw error;
       errors.push(name + ": " + classify(error).message);
@@ -193,7 +196,8 @@ export async function makeWeather(
         continue;
       }
       step = "version styling";
-      const scaled = sizedTo(raw, before);
+      const { scale, left, top } = coverFit(raw, before);
+      const scaled = resampleTo(raw, scale, { x: -left, y: -top }, before, "crisp");
       const styled = set.style && styleEdit(scaled, set.style);
       const edited = styled?.raster ?? scaled;
       const steps = [...(candidate.provenance.steps ?? [])];

@@ -48,6 +48,7 @@ import {
 import {
   buildFramePrompt,
   buildStillPrompt,
+  compositionLine,
   frameLayout,
   stillLayout,
   frameGrid,
@@ -80,6 +81,7 @@ import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
+import { stillRatio } from "../frames.ts";
 import { groundColour } from "../image/ground.ts";
 import { relight, RELIGHT_ROUNDS } from "../relight.ts";
 import {
@@ -87,7 +89,12 @@ import {
   outputSettingsReason,
   nativeAlphaRoute,
 } from "../image-output.ts";
-import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
+import {
+  CUTOUT_OPERATION,
+  LANDMARK_OPERATION,
+  requestedImageShape,
+  shapedImageRoute,
+} from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type {
   AssetSpec,
@@ -166,10 +173,11 @@ const STILL_CHECKS = [
   },
 ];
 
-function plannedCall(routes: Routes, operation: string): PlannedCall {
+function plannedCall(routes: Routes, operation: string, frame?: FrameGrid["frame"]): PlannedCall {
   const route = routes[operation];
   if (!route) throw new InputError(`no model route for operation "${operation}"`);
-  return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
+  const { model, estimatedCostUsd } = shapedImageRoute(route, frame);
+  return { operation, model, estimatedCostUsd };
 }
 
 /** Default anchor: bottom centre of the frame, one pixel above the edge. */
@@ -400,7 +408,7 @@ export function fitEditedStill(
     const s = profile.style;
     const style = usesFrameStyle(s) ? resolveStyle(s, palette) : undefined;
     const { strip, step } = deliverFullFrame(image, {
-      frame: grid.frame,
+      frame: grid.unsized ? before : grid.frame,
       ...(style !== undefined && { style }),
       palette,
     });
@@ -652,8 +660,11 @@ function stillGrid(spec: AssetSpec, profile: TargetProfile): FrameGrid {
   if (fullFrameOf(spec) === undefined) return frameGrid(single, profile, 1);
   const width = spec.frames?.width ?? profile.frames?.width;
   const height = spec.frames?.height ?? profile.frames?.height;
-  if (width === undefined && height === undefined)
-    return { frame: { width: 0, height: 0 }, count: 1, unsized: true };
+  if (width === undefined && height === undefined) {
+    const frame =
+      spec.aspectRatio === undefined ? { width: 0, height: 0 } : stillRatio(spec.aspectRatio);
+    return { frame, count: 1, unsized: true };
+  }
   // A half-given size goes on to `frameGrid`, whose `frameSize` refuses it as for any other still.
   const { artHeight: _artHeight, ...grid } = frameGrid(single, profile, 1);
   return grid;
@@ -698,7 +709,7 @@ async function finishFullFrame(
   }).filter((r) => r.check !== "transparency");
   if (style?.color.rule === "full")
     deterministic = deterministic.filter((r) => r.check !== "palette");
-  deterministic.push(fullFrameReason(strip, why, flattened));
+  deterministic.push(fullFrameReason(strip, why, flattened, image));
   const bytes = encodePng(strip);
   const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
   const review = reviewPicture(ctx, strip, grid, candidate, refs, "scene", original);
@@ -835,6 +846,8 @@ export const stillGenerator: Generator = {
     const grid = stillGrid(spec, profile);
     const { artHeight } = grid;
     // Under an asked art height, each refinement round is reserved too.
+    const still = shapedImageRoute(routes.still, grid.frame);
+    const lightingFrame = grid.unsized ? requestedImageShape(still, grid.frame) : grid.frame;
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
     // A composition's landmarks are each located on every candidate.
     const landmarks = (spec.composition?.landmarks.length ?? 0) * LANDMARK_CALLS_PER_LANDMARK;
@@ -844,7 +857,11 @@ export const stillGenerator: Generator = {
       ...(spec.paintedWords ? [plannedCall(routes, "vision")] : []),
     ];
     return [
-      ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
+      ...Array.from({ length: 1 + refine }, () => ({
+        operation: "still",
+        model: still.model,
+        estimatedCostUsd: still.estimatedCostUsd,
+      })),
       // A full-frame still has no background removal, so no cut-out to judge.
       ...(full ? [] : [plannedCall(routes, CUTOUT_OPERATION)]),
       // A route that asks its model for transparency has its cut-out judged by `holes` too.
@@ -854,7 +871,7 @@ export const stillGenerator: Generator = {
       ...review,
       ...(full && spec.relight !== false
         ? Array.from({ length: RELIGHT_ROUNDS }, (_, i) =>
-            [plannedCall(routes, "edit"), ...review].map((call) => ({
+            [plannedCall(routes, "edit", lightingFrame), ...review].map((call) => ({
               ...call,
               purpose: i ? "relight retry" : "relight",
             })),
@@ -882,6 +899,7 @@ export const stillGenerator: Generator = {
     const paint = () =>
       collectCalls(stills, () =>
         ctx.call.imageSent("still", flat, refs, ctx.seed, {
+          frame: grid.frame,
           layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
           ...(whole !== undefined ? { opaque: true } : { transparent }),
         }),
@@ -905,11 +923,18 @@ export const stillGenerator: Generator = {
         Math.max(2, Math.ceil(((grid.artHeight ?? 0) * 1.25) / art.height)),
       );
       const redraw = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
-      const again = whole || composition ? redraw : [redraw, FIGURE_ROOM].join("\n");
+      const again = [
+        redraw,
+        compositionLine(grid.frame),
+        ...(whole || composition ? [] : [FIGURE_ROOM]),
+      ].join("\n");
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
         await collectCalls(stills, () =>
-          ctx.call.image("still", again, [coarse], ctx.seed + round + 1, { transparent }),
+          ctx.call.image("still", again, [coarse], ctx.seed + round + 1, {
+            transparent,
+            frame: grid.frame,
+          }),
         ),
         "still",
       );
@@ -937,7 +962,7 @@ export const stillGenerator: Generator = {
       const failed = outputSettingsReason(mismatches);
       if (failed) return { ...first, qa: combineQa(first.qa.reasons, [failed]) };
       if (!lighting) return first;
-      return relight(ctx, first, (image, editPrompt, original) =>
+      return relight(ctx, first, grid.frame, (image, editPrompt, original) =>
         review(asRaster(image, "relight"), editPrompt, original),
       );
     }

@@ -22,6 +22,7 @@ import {
   INTERACTIONS_IMAGE_MODELS,
   languageImageSettings,
   ownImageOption,
+  nearestRatio,
 } from "./image-model.ts";
 import { directedModel, stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
@@ -35,8 +36,9 @@ import {
 import { imagePricingForecastUsd } from "./image-output.ts";
 import type { ImagePricing, OutputOption } from "./image-output.ts";
 import type { Settings } from "./settings.ts";
-import type { OutputGrant } from "./types.ts";
+import type { OutputGrant, Size } from "./types.ts";
 
+const STILL_OPERATION = "still";
 export const IDENTITY_CAST_OPERATION = "identity-cast";
 export const LOOKDEV_OPERATION = "lookdev";
 /** The most references a look-dev restyle call sends beside its flat render. */
@@ -275,6 +277,8 @@ export interface Route {
    * shape; set by `resolveRoute`.
    */
   inputShaped?: boolean;
+  /** An explicit developer size takes precedence even when equal to the default. */
+  fixedSize?: boolean;
   /** Request transparency for cut-out stills, painted sheets, pieces and turnarounds on capable models. */
   nativeAlpha?: boolean;
 }
@@ -321,6 +325,57 @@ export function imageCallEstimateUsd(route: Route, references: number): number {
     ...(route.size !== undefined && { size: route.size }),
     ...(quality !== undefined && { quality }),
   });
+}
+
+/** An unsized scene keeps the returned pixels. Forecast its edits from the selected request. */
+export function requestedImageShape(route: Route, fallback: Size): Size {
+  if (route.imageModel) {
+    const sent = languageImageSettings(
+      route.model,
+      route.imageModel,
+      route.size,
+      route.providerOptions,
+    );
+    if ("settings" in sent && sent.settings.aspectRatio) {
+      const [width, height] = sent.settings.aspectRatio.split(":").map(Number) as [number, number];
+      return { width, height };
+    }
+  } else if (route.size) {
+    const [width, height] = route.size.split("x").map(Number);
+    if (width && height) return { width, height };
+  }
+  return fallback;
+}
+
+/** Compose for the destination at the route's existing resolution tier. */
+export function shapedImageRoute(route: Route, frame: Size | undefined): Route {
+  if (!frame || !frame.width || !frame.height || route.fixedSize) return route;
+  const { width, height } = frame;
+  const model = route.imageModel;
+  if (model) {
+    if (ownImageOption(route.model, route.providerOptions, "aspectRatio") !== undefined)
+      return route;
+    const sent = languageImageSettings(route.model, model, route.size, route.providerOptions);
+    if ("refused" in sent) return route;
+    const tier = model.sizeTiers.find((t) => t.tier === sent.settings.imageSize);
+    const ratio = nearestRatio(model, width, height);
+    if (!tier || !ratio || ratio === sent.settings.aspectRatio) return route;
+    const [w, h] = ratio.split(":").map(Number) as [number, number];
+    const scale = Math.floor(tier.edgePx / Math.sqrt(w * h));
+    return { ...route, size: `${w * scale}x${h * scale}` };
+  }
+  const sizes = { "3:2": "1536x1024", "1:1": "1024x1024", "2:3": "1024x1536" };
+  if (!route.size || !Object.values(sizes).includes(route.size)) return route;
+  const ratio = nearestRatio({ aspectRatios: Object.keys(sizes) }, width, height);
+  const size = sizes[ratio as keyof typeof sizes];
+  if (route.size === size) return route;
+  const shaped = { ...route, size };
+  if (route.imagePricing)
+    shaped.estimatedCostUsd = Math.max(
+      route.estimatedCostUsd,
+      imageCallEstimateUsd(shaped, route.imagePricing.maxReferences),
+    );
+  return shaped;
 }
 
 /** A model's token prices, and the most input tokens one image counts as. */
@@ -1776,6 +1831,14 @@ export function resolveRoute(
       google["imageConfig"] = { ...(typeof config === "object" && config), imageSize: "2K" };
     } else route.size = TURNAROUND_SQUARE;
   }
+  if (override?.size !== undefined) route.fixedSize = true;
+  else if (
+    route.imageModel &&
+    (operation === STILL_OPERATION || role === "edit") &&
+    (ownImageOption(route.model, route.providerOptions, "aspectRatio") !== undefined ||
+      ownImageOption(route.model, route.providerOptions, "imageSize") !== undefined)
+  )
+    delete route.size;
   withModelOutput(route, role);
   // A background named in settings takes precedence over the cut-out default.
   const background = override?.providerOptions?.["openai"]?.["background"];
