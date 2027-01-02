@@ -53,10 +53,14 @@ test("the prompt names the four views in a 2 x 2 grid and the bible's look", asy
 
 test("planTurnaround plans one sheet per candidate and one subject decision per view", () => {
   const plan = planTurnaround(defaultRoutes, 3);
-  assert.equal(plan.length, 15);
+  assert.equal(plan.length, 18);
   assert.deepEqual(
     plan.map((p) => p.operation),
-    [...Array(3).fill("turnaround"), ...Array(12).fill("turnaround-subject")],
+    [
+      ...Array(3).fill("turnaround"),
+      ...Array(12).fill("turnaround-subject"),
+      ...Array(3).fill("vision"),
+    ],
   );
   assert.equal(plan[0]?.estimatedCostUsd, defaultRoutes["turnaround"]?.estimatedCostUsd);
   assert.throws(() => planTurnaround(defaultRoutes, 0), /at least 1/);
@@ -163,9 +167,7 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
         setPixel(sheet, (cell % 2) * 96 + x, Math.floor(cell / 2) * 64 + y, [40, 36, 44, 255]);
   const requests: ImageRequest[] = [];
   const provider = new ScriptedProvider({
-    vision: () => {
-      throw new Error("a turnaround makes no vision call");
-    },
+    vision: () => ({ text: JSON.stringify({ facing: TURNAROUND_VIEWS, items: [] }), costUsd: 0 }),
     image: (request) => {
       requests.push(request);
       return {
@@ -257,9 +259,7 @@ async function arrange() {
   const photoPath = join(dir, "private-photo-name.png");
   await writeFile(photoPath, encodePng(drawSubject(64, 3)));
   const provider = new ScriptedProvider({
-    vision: () => {
-      throw new Error("a turnaround makes no vision call");
-    },
+    vision: () => ({ text: JSON.stringify({ facing: TURNAROUND_VIEWS, items: [] }), costUsd: 0 }),
     image: ({ prompt }) => ({
       images: [{ mediaType: "image/png", bytes: painted(prompt, sheetOf()) }],
       costUsd: 0.04,
@@ -540,9 +540,7 @@ test("pick writes the views, their provenance, the references and the identity l
 test("turnaround:not-subject rejects a candidate once its check qualifies", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
   const provider = new ScriptedProvider({
-    vision: () => {
-      throw new Error("a turnaround makes no vision call");
-    },
+    vision: () => ({ text: JSON.stringify({ facing: TURNAROUND_VIEWS, items: [] }), costUsd: 0 }),
     image: ({ prompt }) => ({
       images: [{ mediaType: "image/png", bytes: painted(prompt, sheetOf()) }],
       costUsd: 0.04,
@@ -584,7 +582,10 @@ test("turnaround:not-subject rejects a candidate once its check qualifies", asyn
   assert.equal(reason?.passed, false);
   assert.equal(reason.shadow, undefined);
   assert.ok(reason.reason.includes("front"));
-  assert.deepEqual(record.filtering, [{ check: NOT_SUBJECT_CHECK, state: "filtering" }]);
+  assert.deepEqual(record.filtering, [
+    { check: NOT_SUBJECT_CHECK, state: "filtering" },
+    { check: "turnaround:views", state: "advisory", cause: "no-entry" },
+  ]);
 });
 
 test("a flat subject gets a three-view sheet in three cells, and its lock takes those three", async () => {
@@ -609,9 +610,10 @@ test("a flat subject gets a three-view sheet in three cells, and its lock takes 
       for (let x = 16; x < 176; x++) setPixel(sheet, x, cell * 72 + y, [40, 36, 44, 255]);
   let judged = 0;
   const provider = new ScriptedProvider({
-    vision: () => {
-      throw new Error("a turnaround makes no vision call");
-    },
+    vision: () => ({
+      text: JSON.stringify({ facing: ["front", "three-quarter", "back"], items: [] }),
+      costUsd: 0,
+    }),
     image: (request) => ({
       images: [{ mediaType: "image/png", bytes: painted(request.prompt, sheet) }],
       costUsd: 0.04,
@@ -728,6 +730,7 @@ test("candidates and their view decisions run at once, and the record is a seria
   );
   for (const c of record.candidates) {
     const [sheet, ...views] = c.calls;
+    assert.equal(views.pop()?.operation, "vision");
     assert.equal(sheet?.operation, "turnaround");
     assert.ok(views.every((r) => r.operation === "turnaround-subject"));
     assert.deepEqual(

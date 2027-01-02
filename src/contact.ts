@@ -2,10 +2,8 @@
  * The contact sheet of a run (design section 10): `<run>/contact.png`, one numbered row per staged
  * candidate (and per filtered one `stage` kept, tinted and labelled with its filtering check). A still sits beside its references, a sprite strip shows a row of key frames (every
  * frame QA flagged, then frames spread evenly), a 3D character its turntable frames and an audio
- * candidate its waveform, one lane per channel. Numbers only: no text from any shared file or
- * request input is drawn (a filtered row's label is a check id fixed by code, in small type under
- * the row), so the sheet changes only when an image or a sample does. It reuses the raster code of
- * the sheet import (src/sheet/import.ts). Beside it, with references, each passing candidate gets
+ * candidate its waveform, one lane per channel. Turnarounds add short view findings under the
+ * affected row. Filtered rows show a check id fixed by code. With references, each passing candidate gets
  * `compare-c<n>.png`: its images larger, the references on the row below, to read on a phone.
  */
 import { readFile, writeFile } from "node:fs/promises";
@@ -67,6 +65,8 @@ export interface ContactRow {
   images: Raster[];
   /** The check id of the candidate's first filtering reason; set for a filtered candidate. */
   filteredBy?: string;
+  /** One short line per turnaround finding. */
+  captions?: string[];
 }
 
 export interface ContactCellBox {
@@ -118,8 +118,13 @@ export function renderContact(rows: ContactRow[], references: Raster[]): Contact
     references.length > 0
       ? referenceX + references.length * (CELL_PX + PAD)
       : imageX + Math.max(columns, 1) * (CELL_PX + PAD);
-  const rowH = CELL_PX + PAD;
-  const out = createRaster(Math.max(width, 1), Math.max(PAD + rows.length * rowH, 1));
+  const lineH = 16;
+  const captions = rows.flatMap((row) => row.captions ?? []);
+  const captionW = Math.max(0, ...captions.map((line) => imageX + textWidth(line, 2) + PAD));
+  const out = createRaster(
+    Math.max(width, captionW, 1),
+    PAD + rows.length * (CELL_PX + PAD) + captions.length * lineH,
+  );
   for (let i = 0; i < out.data.length; i += 4) out.data.set(BACKDROP, i);
   const cells: ContactCellBox[] = [];
   const place = (
@@ -140,8 +145,8 @@ export function renderContact(rows: ContactRow[], references: Raster[]): Contact
     );
     cells.push({ kind, number, x, y, width: CELL_PX, height: CELL_PX });
   };
-  rows.forEach((row, index) => {
-    const y = PAD + index * rowH;
+  let y = PAD;
+  rows.forEach((row) => {
     const label = String(row.number);
     const labelH = 5 * DIGIT_SCALE;
     drawDigits(out, label, PAD, y + Math.floor((CELL_PX - labelH) / 2), DIGIT_SCALE, INK);
@@ -180,6 +185,11 @@ export function renderContact(rows: ContactRow[], references: Raster[]): Contact
     references.forEach((reference, i) =>
       place(reference, "reference", row.number, referenceX + i * (CELL_PX + PAD), y),
     );
+    y += CELL_PX + PAD;
+    for (const line of row.captions ?? []) {
+      drawText(out, line, imageX, y, 2, INK);
+      y += lineH;
+    }
   });
   return { raster: out, cells };
 }
