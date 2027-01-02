@@ -88,6 +88,21 @@ export class Pairing {
     });
   }
 
+  // An older rig may use a conventional name for an independent state.
+  // A saved or planned counterpart on any joint using it takes precedence.
+  #inferLink(id: string, part: PlannedPart, ids: string[]) {
+    if (this.counterpart(id) || !id.startsWith("far_")) return;
+    const near = id.slice(4);
+    if (!ids.includes(near)) return;
+    const owners = this.#parts.filter(
+      (p) => isFar(p) && (p.name === part.name || p.pictures.includes(id)),
+    );
+    const paired = (key: string) => this.counterpart(key) === near;
+    if (owners.some((p) => p.pictures.some(paired))) return;
+    if (part.pictures.some((pic) => paired(pic.name))) return;
+    this.link(id, near);
+  }
+
   // Discover every use before generating any pictures. A cast can omit
   // redundant linked paint, but independent states always stay on their joint.
   uses(near: PlannedPart, plan: PlannedPart[], cast?: Set<string>) {
@@ -97,8 +112,7 @@ export class Pairing {
     for (const part of plan) {
       if (part.side !== "far") continue;
       for (const pic of part.pictures) {
-        if (!this.counterpart(pic.name) && ids.some((id) => pic.name === "far_" + id))
-          this.link(pic.name, pic.name.slice(4));
+        this.#inferLink(pic.name, part, ids);
         if (
           matches(pic.name) &&
           !this.#parts.some((p) => isFar(p) && p.pictures.includes(pic.name))
@@ -112,6 +126,12 @@ export class Pairing {
     const uses: Copy[] = [];
     for (const name of names) {
       if (cast && !cast.has(name)) continue;
+      // A single joint may collect states from several near plan entries.
+      const existing = this.copies.find((copy) => copy.name === name);
+      if (existing) {
+        uses.push(existing);
+        continue;
+      }
       const source = this.#parts.find((p) => p.name === name);
       const far = plan.find((p) => p.name === name);
       if (far && far.side !== "far") throw new InputError("Expected far side for " + name);
@@ -170,15 +190,21 @@ export class Pairing {
     for (const copy of this.copies) {
       const part = parts.find((p) => p.name === copy.name);
       const keys = copy.pictures.map((id) => this.counterpart(id)).filter((id) => id !== undefined);
-      const near = parts.find((p) => !isFar(p) && keys.every((id) => p.pictures.includes(id)));
-      if (!part || !near) throw new InputError("Missing pair for " + copy.name);
-      const pictures = this.ordered(copy, near.pictures);
+      const joints = parts.filter((p) => !isFar(p) && p.pictures.some((id) => keys.includes(id)));
+      const near = joints.find((p) => keys.every((id) => p.pictures.includes(id)));
+      // Prefer one matching joint. When states span joints, take each state
+      // once in near rig order, independently of the planner's grouping.
+      const order = near?.pictures ?? [...new Set(joints.flatMap((p) => p.pictures))];
+      if (!part || keys.some((id) => !order.includes(id)))
+        throw new InputError("Missing pair for " + copy.name);
+      const pictures = this.ordered(copy, order);
       const offsets: NonNullable<Part["offsets"]> = {};
       for (const far of pictures.slice(1)) {
         const id = this.counterpart(far);
         const previous = id && part.pictures.find((k) => this.counterpart(k) === id);
+        const owner = near ?? joints.find((p) => id && p.pictures.includes(id));
         const offset =
-          (id && near.offsets?.[id]) ??
+          (id && owner?.offsets?.[id]) ??
           part.offsets?.[far] ??
           (previous && part.offsets?.[previous]);
         if (offset) offsets[far] = offset;
