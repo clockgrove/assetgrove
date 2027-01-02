@@ -134,13 +134,16 @@ async function inputValidator(schema: CommandSpec["input"]): Promise<ValidateFun
     ]);
     // ajv-formats is CommonJS: its plugin is both module.exports and module.exports.default.
     const addFormats = formats.default.default;
-    ajv ??= new Ajv2020({
-      strict: false,
-      validateFormats: true,
-      validateSchema: false,
-      allErrors: true,
-    });
-    addFormats(ajv);
+    // Commands that start together both wait for the imports. Only the first adds the formats.
+    if (ajv === undefined) {
+      ajv = new Ajv2020({
+        strict: false,
+        validateFormats: true,
+        validateSchema: false,
+        allErrors: true,
+      });
+      addFormats(ajv);
+    }
   }
   return ajv.compile(schema);
 }
