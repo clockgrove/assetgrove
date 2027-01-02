@@ -24,7 +24,7 @@ ${edges}
 Use null for other parts and tops hidden behind clothes or hair. Include visible edges in the limb painting description.
 Say in each description which piece it joins and whether it tucks behind that piece or lies over it. One that tucks behind has a firm, complete root and never a soft or faded one. One that lies over has no outline across its top and thins softly there wherever the approved figure shows no edge.
 Describe only paint belonging to this piece. Never ask for a detail that this same piece conceals. Put details at a boundary in details, marked hidden if covered by this piece.
-If the body ends at a coat hem, assign clothing under it to the legs alone.
+If the body ends at the hem of a coat, jumper or other top worn over the trousers, it stops at that hem. The waistband, hips and seat below it belong to the legs alone, never to the body as well.
 End the body before the sleeves, shoulders or haunches that belong to moving limbs.
 Keep a grip and its object together if they always move together.
 Give a load that sways independently its own part.
