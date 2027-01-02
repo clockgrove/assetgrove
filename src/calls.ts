@@ -905,6 +905,8 @@ export class Caller {
       layout?: PromptLayout;
       /** A full-frame still: the route's `background` options ask `opaque` for this call. */
       opaque?: boolean;
+      /** A lighting edit takes its style from the finished scene alone. */
+      omitStyleReferences?: boolean;
       /**
        * A cut-out: on a route with `nativeAlpha` whose model draws a transparent
        * background, ask for one (`nativeAlphaRoute`); any other route asks as it always did. An
@@ -947,7 +949,11 @@ export class Caller {
         `route unavailable: ${route.model} takes at most ${route.imagePricing?.maxReferences} reference images`,
       );
     const styleSent: LoadedReference[] = [];
-    if (this.styleReferences?.operations.includes(operation) && (route.styleReferences ?? 0) > 0) {
+    if (
+      !options.omitStyleReferences &&
+      this.styleReferences?.operations.includes(operation) &&
+      (route.styleReferences ?? 0) > 0
+    ) {
       for (const ref of this.styleReferences.references) {
         if (styleSent.length >= Math.min(remaining, route.styleReferences ?? 0)) break;
         if (used.has(ref.sha256)) continue;

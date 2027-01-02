@@ -1,0 +1,134 @@
+import { posix } from "node:path";
+import type { ImageInput } from "./gateway/provider.ts";
+import type { GeneratedCandidate, GeneratorContext } from "./generators/generator.ts";
+import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
+import { applyStability } from "./qa/stability.ts";
+import { sha256, styleText, subjectLine, withNote } from "./request.ts";
+import type { LoadedReference, Reason } from "./types.ts";
+
+export const RELIGHT_ROUNDS = 2;
+
+function lightingPrompt({ spec, bible, note }: GeneratorContext) {
+  const look = styleText(spec, bible);
+  const scene = withNote(subjectLine(spec, bible), note);
+  return `Image 1 is a finished picture whose light is flat. Paint the same picture again and change only its light and shadow.
+<look>${look}</look>
+<scene>${scene}</scene>
+Where the look and scene disagree, the scene description wins, including any colours or light sources it rules out. The author's note overrides conflicting details in the description.
+Work the light out from the scene like a cinematographer, then paint it:
+- Sources: every light the scene gives, inside the picture or out of it, where it stands and which way it shines. Add none.
+- Lit and dark sides: each person and thing is bright on the side that faces a source and dark on the side away from it.
+- Cast shadows: each one in the light throws a shadow away from the source, along the ground and up what it meets. The shadow starts where the thing touches the ground.
+- Shaped light: bars, frames, leaves and doorways break the light that comes through them.
+- Falloff: brightest near the source, darkest far from it, in corners, hollows and under things.
+- Edges: light against dark parts a figure from what is behind it, with no pale outline drawn round it.
+Draw light and shadow only with the shading, colours and marks the look allows. Where it rules out greys, blends or soft edges, every shadow is a hard shape.
+Keep everything in the picture, its place, size, pose, face and line work, the camera, the border, and the picture's own colours and way of shading. What the scene rules out stays out.`;
+}
+
+function faults(reasons: Reason[]) {
+  return reasons.filter((r) => !r.passed && !r.shadow).map((r) => `${r.check}: ${r.reason}`);
+}
+
+export async function relight(
+  ctx: GeneratorContext,
+  first: GeneratedCandidate,
+  review: (
+    image: ImageInput,
+    prompt: string,
+    original: LoadedReference,
+  ) => Promise<GeneratedCandidate>,
+): Promise<GeneratedCandidate> {
+  // Apply the same advisory rules the staging loop uses to select the final picture.
+  const verdict = (picture: GeneratedCandidate) =>
+    applyStability(
+      picture.qa.reasons,
+      { vision: ctx.call.route("vision") },
+      { entries: ctx.stability },
+    );
+  const initial = verdict(first);
+  if (!initial.passed) return first;
+  const bytes = first.output.bytes;
+  const original = {
+    role: "original scene before lighting",
+    path: "original.png",
+    bytes,
+    mediaType: first.output.mediaType,
+    sha256: sha256(bytes),
+  };
+  const base = lightingPrompt(ctx);
+  let prompt = base;
+  const pictures = [{ picture: first, reasons: initial.reasons }];
+  let selected = 0;
+  for (let round = 1; round <= RELIGHT_ROUNDS; round++) {
+    const { value, mismatches } = await collectOutputMismatches(() =>
+      ctx.call.imageSent("still", prompt, [original], ctx.seed + round, {
+        opaque: true,
+        omitStyleReferences: true,
+      }),
+    );
+    const picture = await review(value.image, value.prompt, original);
+    const failed = outputSettingsReason(mismatches);
+    if (failed) picture.qa.reasons.push(failed);
+    const { passed, reasons } = verdict(picture);
+    pictures.push({ picture, reasons });
+    if (passed) {
+      selected = round;
+      break;
+    }
+    prompt = `${base}\nCorrect these faults from the previous lighting attempt:\n${faults(reasons).join("\n")}`;
+  }
+  return recordLighting(ctx.index, pictures, selected);
+}
+
+function recordLighting(
+  index: number,
+  pictures: { picture: GeneratedCandidate; reasons: Reason[] }[],
+  selected: number,
+) {
+  const kept = pictures[selected]!.picture;
+  const artifacts: NonNullable<GeneratedCandidate["artifacts"]> = [];
+  const id = `c${index + 1}`;
+  const directory = `${id}-still`;
+  const steps = pictures.map(({ picture, reasons }, i) => {
+    const name = i === 0 ? "original.png" : `lighting-${i}.png`;
+    if (i !== selected) artifacts.push({ name, bytes: picture.output.bytes });
+    return {
+      file: i === selected ? `${id}.png` : `${directory}/${name}`,
+      prompt: picture.prompt,
+      parameters: picture.parameters,
+      steps: picture.steps,
+      reasons,
+    };
+  });
+  const reason = selected
+    ? `Kept lighting attempt ${selected}.`
+    : `Kept the original because both lighting attempts failed. ${steps
+        .slice(1)
+        .map((s, i) => `${i + 1}: ${faults(s.reasons).join(", ")}`)
+        .join(". ")}`;
+  const page = `<!doctype html><meta charset="utf-8"><title>Lighting review</title>
+<style>body{font:1rem system-ui}main{display:flex;gap:1rem}figure{flex:1;margin:0}img{width:100%}</style>
+<h1>Lighting review</h1><main>${steps
+    .map(
+      ({ file, reasons }, i) =>
+        `<figure><h2>${i ? `Lighting ${i}` : "Original"}${i === selected ? " (candidate)" : ""}</h2><img src="${posix.relative(directory, file)}" alt="Scene"><figcaption>${faults(reasons).join(" • ").replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</figcaption></figure>`,
+    )
+    .join("")}</main>`;
+  artifacts.push({ name: "review.html", bytes: new TextEncoder().encode(page) });
+  return {
+    ...kept,
+    artifacts,
+    parameters: {
+      ...kept.parameters,
+      relight: { selected, steps, review: `${directory}/review.html` },
+    },
+    qa: {
+      ...kept.qa,
+      reasons: [
+        ...kept.qa.reasons,
+        { check: "relight", passed: true, source: "deterministic" as const, reason },
+      ],
+    },
+  };
+}

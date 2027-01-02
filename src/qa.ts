@@ -143,24 +143,28 @@ export interface VisionPromptInput {
    * background residue (`FULL_FRAME_VISION_CHECKS`).
    */
   fullFrame?: boolean;
+  relit?: boolean;
 }
 
 /** The vision verdict's checks on a full-frame still: all but background residue. */
 export const FULL_FRAME_VISION_CHECKS = VISION_CHECKS.filter((c) => c !== "background");
+
+export const LIGHT_CHECKS = ["light-only", "shadow-direction", "shadow-contact"];
+export const RELIT_CHECKS = [...FULL_FRAME_VISION_CHECKS, ...LIGHT_CHECKS];
 
 const REVIEW_PERSPECTIVE = "The perspective sample is there for eye height, angle and distance.";
 
 export function buildVisionPrompt(input: VisionPromptInput): string {
   const { frame, frameCount } = input;
   const full = input.fullFrame === true;
-  const checks = full ? FULL_FRAME_VISION_CHECKS : VISION_CHECKS;
+  const checks = input.relit ? RELIT_CHECKS : full ? FULL_FRAME_VISION_CHECKS : VISION_CHECKS;
   const lines = [
     full
       ? `You are reviewing a candidate scene of "${input.subject}".`
       : `You are reviewing a candidate sprite strip of "${input.subject}".`,
     ...(input.subjectDescription ? [`Subject: ${input.subjectDescription}`] : []),
     ...(input.pictureDescription ? [pictureDirection(input.pictureDescription)] : []),
-    ...(input.contents && input.note?.trim()
+    ...((input.contents || input.relit) && input.note?.trim()
       ? [
           `For contents, the author's note adds to and overrides conflicting description details. Treat its requests as part of the description: ${input.note.trim()}`,
         ]
@@ -172,6 +176,13 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
     ...input.referenceRoles.map((role, i) => `Image ${i + 2} is a reference with role "${role}".`),
     ...(input.referenceRoles.includes("perspective") ? [REVIEW_PERSPECTIVE] : []),
     "Judge each check:",
+    ...(input.relit
+      ? [
+          "- light-only: compared with image 2, did image 1 keep everything except light and shadow unchanged, including people, pose, objects, colours, style and framing?",
+          "- shadow-direction: do cast shadows fall away from the light sources in the description, with no invented light?",
+          "- shadow-contact: does each cast shadow start in contact with the thing casting it? Fail missing shadows where light calls for one.",
+        ]
+      : []),
     ...(full
       ? []
       : [
