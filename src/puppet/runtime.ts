@@ -34,6 +34,8 @@ export interface Cycle {
 export interface Rig {
   height: number;
   images: Record<string, string>;
+  /** Pictures finished with intact alpha for pose-dependent soft joints. */
+  liveSoft?: string[];
   parts: Part[];
   cycles: Record<string, Cycle>;
 }
@@ -72,6 +74,7 @@ function player() {
       !Number.isFinite(rig.height) ||
       rig.height <= 0 ||
       !record(rig.images) ||
+      (rig.liveSoft !== undefined && (!Array.isArray(rig.liveSoft) || !rig.liveSoft.every(id))) ||
       !record(rig.cycles) ||
       !Array.isArray(rig.parts) ||
       rig.parts.filter((p) => p.parent === null).length !== 1
@@ -488,7 +491,7 @@ function player() {
   /** Map a limb pixel to the current parent picture. Shared pictures have distinct placements. */
   function joint(rig: Rig, parts: Parts<Size>, placed: Layers, limb: Layers[number]) {
     const part = rig.parts.find((p) => p.name === limb.name);
-    if (!part?.soft || part.parent === null) return;
+    if (!part?.soft || part.parent === null || !rig.liveSoft?.includes(limb.picture)) return;
     const parent = placed.find((p) => p.name === part.parent);
     if (!parent) return;
     const { depth, middle } = inside(parts[limb.picture]!);

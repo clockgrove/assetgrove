@@ -133,8 +133,13 @@ function trim(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts
   return out;
 }
 
-/** The pictures the run painted, stretched and rounded off at bends. */
+/** Mark intact paint for live blending and return the stretched, rounded pictures. */
 export function finished(rig: Rig, parts: Parts<Raster>, painted: readonly string[]) {
+  // Older rigs have soft flags too, but their pictures already contain the fade.
+  if (painted.length) {
+    const intact = new Set([...(rig.liveSoft ?? []), ...painted]);
+    rig.liveSoft = Object.keys(rig.images).filter((key) => intact.has(key));
+  }
   const wide = widen(rig, parts, painted);
   return trim(rig, wide, painted);
 }
