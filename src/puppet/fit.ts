@@ -230,6 +230,14 @@ export function jointChanges(
     const values = (key: (typeof dimensions)[number]) =>
       new Set(group.map((p) => edits[p.name]?.[key]).filter((v) => v !== undefined));
     const contradictory = shared && dimensions.some((key) => values(key).size > 1);
+    // A far copy may be the one showing the fault. Apply a shared
+    // resize from either side, or refuse contradictory dimensions.
+    if (shared && !contradictory) {
+      for (const key of dimensions) {
+        const [value] = values(key);
+        if (value !== undefined) for (const p of group) (edits[p.name] ??= {})[key] = value;
+      }
+    }
     for (const old of group) {
       const edit = edits[old.name];
       if (!edit) continue;
@@ -261,14 +269,6 @@ export function jointChanges(
         (edit.rest ?? old.rest) !== old.rest
       )
         changes.faults.set(old.name, edit.jointFault);
-    }
-    // A far copy may be the one showing the fault. Apply a shared
-    // resize from either side, or refuse contradictory dimensions.
-    if (shared && !contradictory && group.some((p) => changes.faults.has(p.name))) {
-      for (const key of dimensions) {
-        const [value] = values(key);
-        if (value !== undefined) for (const p of group) (edits[p.name] ??= {})[key] = value;
-      }
     }
   }
   return changes;
@@ -314,7 +314,11 @@ export function fitStanding(
   review?: JointReview,
   prepared?: ReturnType<typeof prepareFit>,
 ): Match {
-  if (review) review.refused.push(...review.conflicts.values());
+  if (review?.conflicts.size) {
+    review.refused.push(...review.conflicts.values());
+    rig.height = review.before.height;
+    rig.cycles = structuredClone(review.before.cycles);
+  }
   const figure = prepared ? prepared.figure : silhouette(side);
   if (!figure) return { skipped: "ground" };
   const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
@@ -366,7 +370,9 @@ export function fitStanding(
     let reason: string | undefined;
     if (start.score < held.score || start.overlap < held.overlap)
       reason = "the standing match worsened";
-    if (!reason && !carryStance(baseline, rig, original, previous, review.authored))
+    // Discarded pose edits must not override stance adjustments for surviving joints.
+    const authored = review.conflicts.size ? undefined : review.authored;
+    if (!reason && !carryStance(baseline, rig, original, previous, authored))
       reason = "the movement could not follow the joint";
     if (reason) {
       // A retained picture offset can put the restored attachment off paint.

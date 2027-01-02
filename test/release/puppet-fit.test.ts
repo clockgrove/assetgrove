@@ -83,7 +83,15 @@ function drawing(legs: number, load = false) {
       })),
     };
   }
-  return { side, rig, parts, body, head, legParts, block };
+  function review(held: string[], change: Parameters<typeof corrected>[1], ratio?: number) {
+    const fitted = new Set(held);
+    const changes = jointChanges(rig, fitted, change.parts);
+    const next = corrected(rig, change, Object.keys(rig.cycles), false);
+    const refused: string[] = [];
+    fitStanding(next, parts, Object.keys(parts), side, { fitted, ratio }, { ...changes, refused });
+    return { next, refused };
+  }
+  return { side, rig, parts, body, head, legParts, block, review };
 }
 
 for (const [name, legs, load] of [
@@ -250,8 +258,8 @@ test("a supplied head stays open to correction across fits of the painted body",
 });
 
 test("a held copy prevents a partial joint resize", () => {
-  for (const fitted of [new Set(["leg0", "leg1"]), new Set(["leg1"])]) {
-    const { rig, parts, side } = drawing(2);
+  for (const held of [["leg0", "leg1"], ["leg1"]]) {
+    const { rig, review } = drawing(2, true);
     const edit = {
       parent: "head",
       size: 1.2,
@@ -261,35 +269,36 @@ test("a held copy prevents a partial joint resize", () => {
       rest: 2,
       jointFault: "gap",
     };
-    const changes = jointChanges(rig, fitted, { leg0: edit });
-    const next = corrected(rig, { parts: { leg0: edit } }, [], false);
-    const refused: string[] = [];
-    fitStanding(next, parts, Object.keys(parts), side, { fitted }, { ...changes, refused });
+    const cycles = { swing: { moments: { 0: { angles: { leg0: 40 } } } } };
+    const change = { parts: { leg0: edit }, height: 180, cycles };
+    const { next, refused } = review(held, change);
     assert.equal(refused.length, 1);
     for (const detail of ["leg0", "leg1", edit.jointFault]) assert.ok(refused[0]!.includes(detail));
     assert.deepEqual(next.parts, rig.parts);
+    assert.equal(next.height, rig.height);
+    assert.deepEqual(next.cycles, rig.cycles);
+  }
+});
+
+test("a shared resize from either unfitted copy must preserve the fitted outline", () => {
+  for (const name of ["leg0", "leg1"]) {
+    const { review } = drawing(2);
+    const other = name === "leg0" ? "leg1" : "leg0";
+    const parts = { [name]: { jointFault: "gap" }, [other]: { jointFault: "gap", size: 1.6 } };
+    const { next, refused } = review([name], { parts }, 1);
+    assert.ok(refused.some((line) => line.includes(name) && line.includes("gap")));
+    for (const part of next.parts) assert.equal(part.size ?? 1, 1);
   }
 });
 
 test("an independent shading change cannot hide a worse fitted head or veto a better one", () => {
   for (const improve of [false, true]) {
-    const { rig, body, head, parts, side } = drawing(0);
-    const fitted = new Set(["head"]);
+    const { body, head, review } = drawing(0);
     body.far = !improve;
     head.rest = improve ? 2 : 0;
     const edit = { rest: improve ? 0 : 2, jointFault: "bend" };
     const edits = { head: edit, body: { far: improve } };
-    const changes = jointChanges(rig, fitted, edits);
-    const next = corrected(rig, { parts: edits }, [], false);
-    const refused: string[] = [];
-    fitStanding(
-      next,
-      parts,
-      Object.keys(parts),
-      side,
-      { ratio: 1, fitted },
-      { ...changes, refused },
-    );
+    const { next, refused } = review(["head"], { parts: edits }, 1);
     assert.equal(refused.length, improve ? 0 : 1);
     assert.equal(next.parts[1]!.rest, 0);
     assert.equal(next.parts[0]!.far, improve);
@@ -297,21 +306,17 @@ test("an independent shading change cannot hide a worse fitted head or veto a be
 });
 
 test("each refused resize names its own held copy and leaves a valid bend correction intact", () => {
-  const { rig, parts, side, head, legParts } = drawing(4);
+  const { rig, parts, review, head, legParts } = drawing(4);
   rig.images.other = "other.png";
   parts.other = parts.upper!;
   for (const leg of legParts.slice(2)) leg.pictures = ["other"];
   head.rest = 2;
-  const fitted = new Set(["leg1", "leg3", "head"]);
   const edits = {
     leg0: { size: 1.2, jointFault: "gap" },
     leg2: { wide: 1.2, jointFault: "stump" },
     head: { rest: 0, jointFault: "bend" },
   };
-  const changes = jointChanges(rig, fitted, edits);
-  const next = corrected(rig, { parts: edits }, [], false);
-  const refused: string[] = [];
-  fitStanding(next, parts, Object.keys(parts), side, { fitted }, { ...changes, refused });
+  const { next, refused } = review(["leg1", "leg3", "head"], { parts: edits });
   assert.equal(refused.length, 2);
   for (const details of [
     ["leg0", "leg1", "gap"],
