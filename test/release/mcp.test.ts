@@ -164,7 +164,7 @@ export default {
     return { text: JSON.stringify({
       prompt: "A friendly round icon, flat cel shading, bold outlines.",
       negativePrompt: "No text or photographic textures.",
-      violations: [], clamps: [], styleScore: 1, passed: true, reason: "scripted match",
+      findings: [], violations: [], clamps: [], styleScore: 1, passed: true, reason: "scripted match",
       contents: { missing: [], forbidden: [], copied: [], differences: [] },
       checks: ${JSON.stringify(checks)}.map((check) => ({ check, passed: true, reason: "ok" })),
     }) };
@@ -531,6 +531,7 @@ const rows: Row[] = [
       world: "Synthetic Grove",
     }),
   },
+  { tool: "bible_check", prepare: async () => ({ bible: paths.bible() }) },
   { tool: "bible", prepare: async () => ({ action: "describe", bible: paths.bible() }) },
   {
     tool: "bible",

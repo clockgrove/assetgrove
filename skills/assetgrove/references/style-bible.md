@@ -2,6 +2,11 @@
 
 Read this to change what the game looks like, a subject's description or an existing spec, or to check that a subject's record agrees with its pictures. The bible is `.assetgrove/art-direction/BIBLE.md`; every field is in the [bible format](https://github.com/clockgrove/assetgrove/blob/main/skills/assetgrove-art-direction/references/bible-format.md), and the `assetgrove-art-direction` skill covers writing one. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
+## Contents
+
+- [Change the bible or a spec](#change-the-bible-or-a-spec)
+- [Commands](#commands)
+
 ## Change the bible or a spec
 
 Every later asset follows the bible, so a person agrees to each change.
@@ -71,6 +76,16 @@ look segment --image <file>[#xywh=…] [--exclude <x>,<y>,<w>,<h>]... [--include
 Writes a `#mask=` mask of the art without edge-connected `background`, one-colour `frame` and `--exclude` boxes (`--include` keeps; exclude wins). Prints `{mask, source, parts}`; source-image options take `source`. `--preview` dims the rest. Free.
 
 MCP tool: `look_segment`, arguments `image`, `exclude`, `include`, `out`, `preview`.
+
+### `bible check`
+
+```text
+bible check --bible <BIBLE.md> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+```
+
+One paid model call checks the axes and look overrides for individual traits. Each warning quotes the words to move. The check reports unverifiable quotes separately. The file stays unchanged.
+
+MCP tool: `bible_check`, arguments `bible`, `cap`, `workItem`, `runs`, `round`.
 
 ### `identity-check`
 

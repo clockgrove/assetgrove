@@ -4,6 +4,7 @@ import { applyCommand } from "./apply.ts";
 import { approveCommand, reviewCommand } from "./review.ts";
 import { cardAcceptCommand, cardDescribeCommand, cardEditCommand } from "./card.ts";
 import { auditCommand } from "./audit.ts";
+import { bibleCheckCommand } from "./bible-check.ts";
 import { bibleCommand } from "./bible.ts";
 import { catCommand, lsCommand } from "./browse.ts";
 import { compareCommand } from "./compare.ts";
@@ -95,6 +96,7 @@ import { writeFamiliesCommand } from "./write-families.ts";
 export const commands: readonly CommandSpec[] = [
   initCommand,
   bibleCommand,
+  bibleCheckCommand,
   planCommand,
   applyCommand,
   mcpCommand,

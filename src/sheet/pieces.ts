@@ -11,7 +11,8 @@ import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import { groundColour } from "../image/ground.ts";
-import { groundLine, sha256 } from "../request.ts";
+import { isFigureNote, FIGURE_PRIORITY } from "../proportions.ts";
+import { groundLine, sha256, styleNotes } from "../request.ts";
 import type { Route } from "../routes.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
@@ -73,7 +74,13 @@ export function recognitionPrompt(grid: Grid, pieces: AssetSpec[], restyle = fal
 }
 
 export function pieceLine(p: AssetSpec, bible: StyleBible) {
-  return `${p.subject} in state ${p.fields?.["state"]}. ${bible.subjects?.[p.subject!]?.description ?? ""} ${p.fields?.["shows"] ? "shows: " + p.fields["shows"] : ""}`.trimEnd();
+  const defaults = styleNotes(p, bible).filter(
+    (note) => isFigureNote(note) || note === FIGURE_PRIORITY,
+  );
+  return [
+    `${p.subject} in state ${p.fields?.["state"]}. ${bible.subjects?.[p.subject!]?.description ?? ""} ${p.fields?.["shows"] ? "shows: " + p.fields["shows"] : ""}`.trimEnd(),
+    ...defaults,
+  ].join(" ");
 }
 
 export function sheetPrompt(
