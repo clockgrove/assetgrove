@@ -75,6 +75,8 @@ Each sheet is cut on its layout's exact grid and each view is matted. A candidat
 
 The check is model-backed: it rejects only on a model it was measured on ([design decision](decisions/model-checks.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([design decision](decisions/turnaround.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`.
 
+**`turnaround:views`.** One `vision` call per generated sheet checks the direction each view faces and compares held and worn items. A missing item counts only where it should be visible. These findings are advisory until measured. The JSON answer lists them in the candidate's `reasons` with a `finding` giving the view and either its actual `facing` or the `missing` item, and `contact.png` shows them under its views. Passing sheets with no warnings come first. Pick by the original candidate number.
+
 It exits 0 when a candidate passes, else 5 `qa_found_nothing`.
 
 ## Files

@@ -25,7 +25,8 @@ import {
   outputSettingsReason,
   thinkingLevelOf,
 } from "./image-output.ts";
-import { writeContactRows } from "./contact.ts";
+import { judgeViews, type TurnaroundReason } from "./turnaround-views.ts";
+import { type ContactRow, writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import { CELL_MARGIN, FIGURE_ROOM } from "./figure-margin.ts";
 import { touchedSides } from "./figure-room.ts";
@@ -97,7 +98,7 @@ export interface TurnaroundCandidate {
   sheet: { file: string; sha256: string };
   views: Partial<Record<TurnaroundView, { file: string; sha256: string }>>;
   passed: boolean;
-  reasons: Reason[];
+  reasons: TurnaroundReason[];
   costUsd: number;
   calls: CallRecord[];
   error?: string;
@@ -381,7 +382,7 @@ export function turnaroundRoute<R extends Route>(
 }
 
 /**
- * One sheet per candidate and one subject decision per view of each; the sheet's bound follows the
+ * One sheet and vision read per candidate and one subject decision per view; the sheet's bound follows the
  * layout's size (`turnaroundRoute`) when the subject's declared bounds give one.
  */
 export function planTurnaround(
@@ -392,12 +393,13 @@ export function planTurnaround(
   if (!Number.isInteger(candidates) || candidates < 1)
     throw new InputError("candidates must be a whole number of at least 1");
   const calls: PlannedCall[] = [];
-  for (const operation of [TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION]) {
+  for (const operation of [TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION, "vision"]) {
     const declared = routes[operation];
     if (!declared) throw new InputError(`no model route for operation "${operation}"`);
     const route = operation === TURNAROUND_OPERATION ? turnaroundRoute(declared, layout) : declared;
     const thinkingLevel = thinkingLevelOf(route);
-    const perCandidate = operation === TURNAROUND_OPERATION ? 1 : layoutViews(layout).length;
+    const perCandidate =
+      operation === TURNAROUND_SUBJECT_OPERATION ? layoutViews(layout).length : 1;
     for (let i = 0; i < candidates * perCandidate; i++)
       calls.push({
         operation,
@@ -760,7 +762,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     await checkpoint?.(TURNAROUND_FILE, runDir);
     return record;
   }
-  const rows: { number: number; images: Raster[] }[] = [];
+  const rows: ContactRow[] = [];
   const ground = nativeAlphaRoute(call.route(TURNAROUND_OPERATION))
     ? undefined
     : await turnaroundGround(bible, photos);
@@ -790,7 +792,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       };
       const calls: CallRecord[] = [];
       let states: FilteringState[] = [];
-      let row: { number: number; images: Raster[] } | undefined;
+      let row: ContactRow | undefined;
       try {
         // Other settings than asked fail the candidate's `output-settings` check.
         const { value: image, mismatches } = await collectOutputMismatches(() =>
@@ -810,23 +812,46 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
             maxHaloFraction: options.maxHaloFraction,
           }),
         });
-        const judged = await collectCalls(calls, () =>
-          judgeSubject(call, {
-            subject,
-            description: entry?.description,
-            cells: turnaroundCells(sheet, layout),
-            views: layoutViews(layout),
-          }),
+        const views = layoutViews(layout);
+        const [subjectReasons, viewReasons] = await collectCalls(calls, () =>
+          concurrentCalls<TurnaroundReason[]>([
+            async () => [
+              await judgeSubject(call, {
+                subject,
+                description: entry?.description,
+                cells: turnaroundCells(sheet, layout),
+                views,
+              }),
+            ],
+            () =>
+              judgeViews(
+                call,
+                {
+                  role: "turnaround sheet",
+                  path: candidate.sheet.file,
+                  sha256: candidate.sheet.sha256,
+                  bytes: image.bytes,
+                  mediaType: image.mediaType,
+                },
+                layout,
+                views,
+              ),
+          ]),
         );
         const stable = applyStability(
-          [...cut.reasons, judged, ...(failedOutput !== undefined ? [failedOutput] : [])],
+          [
+            ...cut.reasons,
+            ...subjectReasons!,
+            ...viewReasons!,
+            ...(failedOutput !== undefined ? [failedOutput] : []),
+          ],
           runRoutes,
           { ...(options.stability !== undefined && { entries: options.stability }) },
         );
         states = stable.filtering;
         candidate.reasons = stable.reasons;
         const shown: Raster[] = [];
-        for (const view of layoutViews(layout)) {
+        for (const view of views) {
           const raster = cut.views[view];
           if (!raster) continue;
           const bytes = encodePng(raster);
@@ -834,8 +859,13 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
           candidate.views[view] = { file: `${id}/${view}.png`, sha256: sha256(bytes) };
           shown.push(raster);
         }
-        if (shown.length > 0) row = { number: i, images: shown };
-        candidate.passed = stable.passed && layoutViews(layout).every((v) => cut.views[v]);
+        if (shown.length > 0)
+          row = {
+            number: i,
+            images: shown,
+            captions: viewReasons!.filter((r) => !r.passed).map((r) => r.reason),
+          };
+        candidate.passed = stable.passed && views.every((v) => cut.views[v]);
       } catch (error) {
         if (!(error instanceof ProviderError)) throw error;
         candidate.error = error.message;
@@ -856,6 +886,10 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       return { candidate, states, row };
     }),
   );
+  // Keep candidate numbers for picks even when a later sheet looks better.
+  const rank = ({ candidate, row }: (typeof ran)[number]) =>
+    candidate.passed ? (row?.captions?.length ? 1 : 0) : 2;
+  ran.sort((a, b) => rank(a) - rank(b));
   // Only a passing candidate can be picked, so only its comparison picture is written.
   const passing = new Set<number>();
   for (const { candidate, row } of ran) {

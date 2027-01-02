@@ -158,8 +158,12 @@ export function defaultRoutePrices(): RoutePrice[] {
     const routes = adapter.defaultRoutes ?? {};
     for (const [operation, route] of Object.entries(routes)) {
       const price = routePrice(operation, adapter.id, route);
-      if (operation === TURNAROUND_OPERATION && routes[TURNAROUND_SUBJECT_OPERATION]) {
-        // planTurnaround reads only the two turnaround operations, which `routes` holds.
+      if (
+        operation === TURNAROUND_OPERATION &&
+        routes[TURNAROUND_SUBJECT_OPERATION] &&
+        routes.vision
+      ) {
+        // planTurnaround reads only the three planned operations, which `routes` holds.
         const calls = planTurnaround(routes as Routes, DEFAULT_TURNAROUND_CANDIDATES);
         price.callsPerRun = calls.length;
         price.runUsd = usd(calls.reduce((sum, c) => sum + c.estimatedCostUsd, 0));

@@ -41,13 +41,19 @@ export default {
     request.operation === "holes"
       ? { answer: { type: "boolean", probability: 0 } }
       : { answer: { type: "score", score: 3 }, confidence: 0.7 },
-  vision: () => ({
-    text:
-      "```json\n" +
-      JSON.stringify({
-        contents: { missing: [], forbidden: [], copied: [] },
-        checks: CHECKS.map((check) => ({ check, passed: true, reason: "ok" })),
-      }) +
-      "\n```",
-  }),
+  vision: (request: { prompt: string }) =>
+    request.prompt.includes("turnaround grid")
+      ? {
+          text: JSON.stringify({ facing: ["front", "three-quarter", "side", "back"], items: [] }),
+          costUsd: 0,
+        }
+      : {
+          text:
+            "```json\n" +
+            JSON.stringify({
+              contents: { missing: [], forbidden: [], copied: [] },
+              checks: CHECKS.map((check) => ({ check, passed: true, reason: "ok" })),
+            }) +
+            "\n```",
+        },
 };
