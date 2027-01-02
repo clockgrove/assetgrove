@@ -1,5 +1,5 @@
 import { decodePng, parseHex, type Raster } from "./image/raster.ts";
-import { convertShades } from "./relight-shades.ts";
+import { convertShades, Shade } from "./relight-shades.ts";
 import type { Reason } from "./types.ts";
 
 // Ignore small RGB fluctuations in a painted fill or in existing paper grain.
@@ -49,6 +49,33 @@ const directions = [
   [1, -1],
 ] as const;
 
+// A thin line may consist entirely of blends. Restore its centre ink
+// where there are no supporting fills. Each new fill can obscure a more
+// distant endpoint, so revisit the pixels that can see it, once per fill.
+function checkEdges(frame: Raster, fill: Uint8Array, mask: Uint8Array, endpoints: Uint8Array) {
+  const { data, width, height } = frame;
+  const changed: number[] = [];
+  function check(p: number) {
+    if (!mask[p] || fill[p] || softEdge(frame, fill, p)) return;
+    data.set(endpoints.subarray(4 * p, 4 * p + 3), 4 * p);
+    fill[p] = 1;
+    changed.push(p);
+  }
+  for (let p = 0; p < mask.length; p++) check(p);
+  while (changed.length) {
+    const p = changed.pop()!;
+    const x = p % width,
+      y = Math.floor(p / width);
+    // Only an adjacent pixel can lose sight of a fill two steps away.
+    for (const [dx, dy] of directions)
+      for (const sign of [-1, 1]) {
+        const u = x + sign * dx,
+          v = y + sign * dy;
+        if (u >= 0 && u < width && v >= 0 && v < height) check(v * width + u);
+      }
+  }
+}
+
 function bin(data: Uint8Array, i: number) {
   return ((data[i]! >> 3) << 10) | ((data[i + 1]! >> 3) << 5) | (data[i + 2]! >> 3);
 }
@@ -95,9 +122,11 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
         before[bin(flat.data, i)]!++;
         hasGrain = true;
       }
-      if (!fill[i / 4] && !softEdge(frame, fill, i / 4)) {
+      if (fill[i / 4]) continue;
+      if (softEdge(frame, fill, i / 4)) mask[i / 4] = Shade.edge;
+      else {
         after[bin(data, i)]!++;
-        mask[i / 4] = 1;
+        mask[i / 4] = Shade.sparse;
       }
     }
     let added = 0;
@@ -114,13 +143,14 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
   }
 
   return {
-    convert(frame: Raster) {
+    convert(frame: Raster, mapToPalette = false) {
       const { added, mask, after } = shades(frame);
       if (!added) return false;
       for (let p = 0; p < mask.length; p++) {
-        if (mask[p] && !after[bin(frame.data, p * 4)]) mask[p] = 0;
+        if (mask[p] === Shade.sparse && after[bin(frame.data, p * 4)]) mask[p] = Shade.added;
       }
-      convertShades(frame, mask, inks, TOLERANCE);
+      const endpoints = convertShades(frame, mask, inks, TOLERANCE, mapToPalette);
+      if (endpoints) checkEdges(frame, fills(frame), mask, endpoints);
       return true;
     },
     compare(lit: Uint8Array): Reason {

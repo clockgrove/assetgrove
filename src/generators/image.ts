@@ -687,7 +687,7 @@ async function finishFullFrame(
   delivered?: (
     strip: Raster,
   ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
-  beforeStyle?: (frame: Raster) => void,
+  beforeStyle?: (frame: Raster, mapToPalette: boolean) => void,
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
@@ -962,7 +962,7 @@ export const stillGenerator: Generator = {
         picture: Raster,
         sent: string,
         original?: LoadedReference,
-        beforeStyle?: (frame: Raster) => void,
+        beforeStyle?: (frame: Raster, mapToPalette: boolean) => void,
       ) => finishFullFrame(ctx, grid, picture, qaRefs, sent, whole, original, located, beforeStyle);
       const first = await review(raster, prompt);
       const failed = outputSettingsReason(mismatches);

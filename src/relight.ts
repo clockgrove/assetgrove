@@ -59,7 +59,7 @@ export async function relight(
     image: ImageInput,
     prompt: string,
     original: LoadedReference,
-    beforeStyle?: (frame: Raster) => void,
+    beforeStyle?: (frame: Raster, mapToPalette: boolean) => void,
   ) => Promise<GeneratedCandidate>,
 ): Promise<GeneratedCandidate> {
   // Apply the same advisory rules the staging loop uses to select the final picture.
@@ -99,8 +99,8 @@ export async function relight(
         value.prompt,
         original,
         inks &&
-          ((frame) => {
-            if (inks.convert(frame)) source.painted = value.image;
+          ((frame, mapToPalette) => {
+            if (inks.convert(frame, mapToPalette)) source.painted = value.image;
           }),
       );
       const failed = outputSettingsReason(mismatches);
