@@ -1,7 +1,7 @@
 import { assessments } from "./repaint.ts";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
-import { soft, stretch } from "./cast.ts";
+import { keepEdges, soft, stretch } from "./cast.ts";
 import type { Rig } from "./runtime.ts";
 
 const pin = z
@@ -23,6 +23,7 @@ const part = z
     offsets: z.record(name, pin),
     far: z.boolean(),
     soft,
+    keepEdges,
     bends: z.boolean(),
   })
   .partial();
