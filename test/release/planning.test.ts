@@ -1351,7 +1351,14 @@ test("planning reconciles profile palette constraints and mattes opaque backgrou
     spec: { ...spec, frames: { width: 8, height: 8 } },
     profile: syntheticProfile({ style: { color: { rule: "palette", palette }, edges: "crisp" } }),
   });
-  assert.ok(plan.prompts.generation.includes('"colorRule":"palette"'));
+  assert.equal(f.data.colorRule, "full");
+  for (const prompt of [plan.prompts.generation, plan.prompts.qa]) {
+    const constitution = JSON.parse(
+      prompt.split("\n").find((line) => line.startsWith("{") && line.includes('"colorRule"'))!,
+    );
+    assert.equal(constitution.colorRule, "palette");
+    assert.deepEqual(constitution.palette, palette);
+  }
   const opaque = createRaster(8, 8);
   for (let y = 0; y < 8; y++)
     for (let x = 0; x < 8; x++) setPixel(opaque, x, y, [255, 255, 255, 255]);

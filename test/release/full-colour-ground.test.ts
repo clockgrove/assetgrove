@@ -1,23 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getPixel, parseHex } from "../../src/image/raster.ts";
-import { resolveStyle } from "../../src/style.ts";
-import { cutTurnaround } from "../../src/turnaround.ts";
-import { figures } from "../fixtures/turnaround-ground.ts";
+import { figures, generate, requested } from "../fixtures/turnaround-ground.ts";
 
-test("a small green badge on a full-colour turnaround survives a green key", () => {
-  const badge = parseHex("#9acd32");
-  const sheet = figures([0, 255, 0], (x, y) =>
-    x < 8 && y >= 20 && y < 28 ? badge : [196, 155, 112],
+test("a green badge in a full-colour photo rules out a green turnaround background", async () => {
+  // Green alone has no excess in this palette, so palette-only selection would choose it.
+  const palette = ["#884444", "#444488", "#884488", "#888844", "#448888"];
+  const photo = figures([255, 255, 255], (x, y) =>
+    x < 8 && y >= 20 && y < 28 ? [0, 255, 0] : [128, 128, 128],
   );
-  const cut = cutTurnaround(sheet, resolveStyle(undefined), {
-    ground: "#00FF00",
-    palette: ["#292433", "#c49b70", "#7c93a8"],
-    colorRule: "full",
-  });
-  assert.ok(
-    cut.reasons.every((r) => r.passed),
-    JSON.stringify(cut.reasons.filter((r) => !r.passed)),
+  const { candidate } = await generate(
+    palette,
+    (ground) => figures(ground, () => [128, 128, 128]),
+    photo,
   );
-  assert.deepEqual(getPixel(cut.views.front!, 7, 26), [...badge, 255]);
+  assert.notDeepEqual(requested(candidate.calls[0]!.prompt), [0, 255, 0]);
 });

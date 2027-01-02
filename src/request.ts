@@ -14,13 +14,14 @@ import { lfsPullCommand } from "./library/lfs.ts";
 import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
 import type { LoadedComposition } from "./composition.ts";
-import { pixelRendering } from "./style.ts";
+import { appliedColors, pixelRendering } from "./style.ts";
 import type {
   AssetSpec,
   BibleLook,
   LoadedReference,
   Size,
   StyleBible,
+  StyleProfile,
   TargetProfile,
 } from "./types.ts";
 import type { LocalImage } from "./local-use.ts";
@@ -357,7 +358,11 @@ const FULL_COLOUR =
 export const FULL_COLOUR_CHECK =
   "The palette sets the mood. A named colour outside it is correct. A different hue in its place, such as grey or brown instead of yellow-green, is a fault.";
 
-export function paletteLine(bible: Pick<StyleBible, "palette" | "colorRule">): string {
+export function paletteLine(
+  source: Pick<StyleBible, "palette" | "colorRule">,
+  color?: StyleProfile["color"],
+): string {
+  const bible = appliedColors(source, color);
   const colours = bible.palette.join(", ");
   return bible.colorRule === "full"
     ? `Palette (${colours}): ${FULL_COLOUR}`

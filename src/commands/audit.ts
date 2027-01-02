@@ -207,6 +207,7 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
   const sends = Object.values(reads).map((path) => ({ path }));
   for (const m of loudness) reads[`member/${m.address}`] = m.audio!.path;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
+  const restrictPalette = bible && project.profile?.style?.color?.rule === "palette";
   const work = await buildWorkPlan(auditCommand, args, {
     spendProfile: () => project.profile,
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -215,11 +216,12 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
     reads,
     sends,
     // The spread every set is judged within is the profile's, so a changed spread is a new request.
-    ...(loudness.length > 0 && {
-      hashes: {
+    hashes: {
+      ...(loudness.length > 0 && {
         "profile/audio.setSpreadLu": sha256Hex(canonicalJson(audioSetSpread(project.profile))),
-      },
-    }),
+      }),
+      ...(restrictPalette && { "profile/style.color.rule": sha256Hex("palette") }),
+    },
     jobs,
     capUsd,
     capSource,
@@ -233,7 +235,9 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
     members,
     scored,
     loudness,
-    bible,
+    bible: restrictPalette
+      ? { ...bible, data: { ...bible.data, colorRule: "palette" as const } }
+      : bible,
     anchors,
     locked,
     providers,

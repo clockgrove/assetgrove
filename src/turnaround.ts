@@ -74,7 +74,7 @@ import { isCutOut } from "./postprocess.ts";
 import { sliceSheet } from "./sheet/slice.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
-import { resolveStyle } from "./style.ts";
+import { appliedColors, resolveStyle } from "./style.ts";
 import type { ResolvedStyle } from "./style.ts";
 import type {
   CallRecord,
@@ -606,7 +606,6 @@ export function cutTurnaround(
   options: {
     ground?: string;
     palette?: string[];
-    colorRule?: StyleBible["colorRule"];
     maxHaloFraction?: number;
     layout?: Pick<TurnaroundLayout, "columns" | "rows" | "views">;
   } = {},
@@ -658,11 +657,7 @@ export function cutTurnaround(
     }
     const matted = matteFigure(figure, style, {
       ...(!sourceAlpha && {
-        turnaround: {
-          ...(ground && { ground }),
-          palette: options.palette ?? [],
-          fullColour: options.colorRule === "full",
-        },
+        turnaround: { ...(ground && { ground }), palette: options.palette ?? [] },
       }),
       preserveSolidEdges: true,
     });
@@ -731,9 +726,10 @@ export interface RunTurnaroundOptions {
 }
 
 export async function runTurnaround(options: RunTurnaroundOptions): Promise<TurnaroundRecord> {
-  const { subject, photos, bible, profile, routes, runDir, candidates } = options;
+  const { subject, photos, profile, routes, runDir, candidates } = options;
   requireSubject(subject);
-  const style = resolveStyle(profile.style, bible.palette);
+  const style = resolveStyle(profile.style, options.bible.palette);
+  const bible = appliedColors(options.bible, style.color);
   const entry = bible.subjects?.[subject];
   const route = routes[TURNAROUND_OPERATION];
   const layout = turnaroundLayout(entry?.bounds, route);
@@ -832,7 +828,6 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         const cut = cutTurnaround(sheet, style, {
           ...(ground && { ground }),
           palette: bible.palette,
-          colorRule: bible.colorRule,
           layout,
           ...(options.maxHaloFraction !== undefined && {
             maxHaloFraction: options.maxHaloFraction,

@@ -78,7 +78,7 @@ import {
   requireFullFrameKind,
 } from "../full-frame.ts";
 import { requireInsideProject } from "../bible.ts";
-import { pixelRendering, resolveStyle } from "../style.ts";
+import { appliedColors, pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
 import { stillRatio } from "../frames.ts";
@@ -320,6 +320,11 @@ function frameColor(profile: TargetProfile, biblePalette: string[]): ResolvedSty
     : { rule: "palette", palette: biblePalette };
 }
 
+function pictureContext(ctx: GeneratorContext): GeneratorContext {
+  const color = frameColor(ctx.profile, ctx.bible.palette);
+  return { ...ctx, bible: appliedColors(ctx.bible, color) };
+}
+
 /**
  * A candidate's frames fitted to its grid, as `stage` delivers them: under a styled profile, the
  * matte, crop, common scale and `apply-style` of {@link styleFrames}; otherwise the matte, fit and
@@ -456,8 +461,7 @@ function reviewPicture(
   const checks = original ? RELIT_CHECKS : fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
   const images = [candidate, ...refs];
   const visionPrompt = buildVisionPrompt({
-    colorRule:
-      frameColor(ctx.profile, bible.palette).rule === "palette" ? "palette" : bible.colorRule,
+    ...(bible.colorRule && { colorRule: bible.colorRule }),
     subject,
     subjectDescription,
     pictureDescription,
@@ -883,7 +887,8 @@ export const stillGenerator: Generator = {
         : []),
     ];
   },
-  async generate(ctx) {
+  async generate(source) {
+    const ctx = pictureContext(source);
     const whole = fullFrameOf(ctx.spec);
     let grid = stillGrid(ctx.spec, ctx.profile);
     const composition = await loadComposition(ctx.spec, ctx.specDir);
@@ -970,8 +975,13 @@ export const stillGenerator: Generator = {
       const failed = outputSettingsReason(mismatches);
       if (failed) return { ...first, qa: combineQa(first.qa.reasons, [failed]) };
       if (!lighting) return first;
-      return relight(ctx, first, grid.frame, (image, editPrompt, original, beforeStyle) =>
-        review(asRaster(image, "relight"), editPrompt, original, beforeStyle),
+      // Named lighting inks and their comparison belong to the original bible, before remapping.
+      return relight(
+        source.bible.inkNames ? source : ctx,
+        first,
+        grid.frame,
+        (image, editPrompt, original, beforeStyle) =>
+          review(asRaster(image, "relight"), editPrompt, original, beforeStyle),
       );
     }
     // Whether the request of the image kept (the last image call, a redraw or the first) asked a
@@ -1040,7 +1050,8 @@ export const spriteStripGenerator: Generator = {
       plannedCall(routes, "vision"),
     ];
   },
-  async generate(ctx) {
+  async generate(source) {
+    const ctx = pictureContext(source);
     const { spec, bible } = ctx;
     requireAnimationFamily(spec);
     const grid = frameGrid(spec, ctx.profile, 1);

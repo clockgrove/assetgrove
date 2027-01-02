@@ -170,7 +170,7 @@ export function iconsFamilyKind(context: ExtensionContext): AssetKind {
       const prompt = context.prompt.withNote(
         [
           `A single UI icon of ${subject}, centred, on a transparent background, readable at ${size}px.`,
-          context.prompt.paletteLine(ctx.bible),
+          context.prompt.paletteLine(ctx.bible, style.color),
           ...context.prompt.styleNotes(ctx.spec, ctx.bible).map((n) => `Style note: ${n}`),
         ].join("\n"),
         ctx.note,

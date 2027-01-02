@@ -1,5 +1,15 @@
 import { InputError } from "./errors.ts";
-import type { StyleProfile } from "./types.ts";
+import type { StyleBible, StyleProfile } from "./types.ts";
+
+/** Keep a strict bible binding and show the inks delivery will actually use. */
+export function appliedColors<T extends Pick<StyleBible, "palette" | "colorRule">>(
+  bible: T,
+  color: StyleProfile["color"],
+): T {
+  return color?.rule === "palette"
+    ? { ...bible, colorRule: "palette", palette: color.palette ?? bible.palette }
+    : bible;
+}
 
 /** A style profile with every default filled in. */
 export interface ResolvedStyle {

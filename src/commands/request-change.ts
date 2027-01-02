@@ -53,7 +53,7 @@ import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/ra
 import { isCutOut, STAGE_BACKGROUND_TOLERANCE } from "../postprocess.ts";
 import { speckBound, wholeImageFigure } from "../sheet/slice.ts";
 import { fullFrameOf } from "../full-frame.ts";
-import { alphaThreshold, resolveStyle, type ResolvedStyle } from "../style.ts";
+import { alphaThreshold, appliedColors, resolveStyle, type ResolvedStyle } from "../style.ts";
 import { compositeMasked, sameShape, spliceMasked } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
@@ -1147,7 +1147,7 @@ version is appended with answers naming the requests. The run that made the asse
         regions,
         job === "masked-edit",
         args.keepRest === true,
-        prepared.bible?.value,
+        prepared.bible && appliedColors(prepared.bible.value, source.profile.style?.color),
       );
       const outcomes: Array<Done | undefined> = new Array(candidates);
       // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.

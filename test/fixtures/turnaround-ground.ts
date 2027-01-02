@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBible } from "../../src/bible.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -35,14 +35,20 @@ export function figures(ground: Rgb, pixel: (x: number, y: number) => Rgb) {
   });
 }
 
-export async function generate(palette: string[], draw: (ground: Rgb) => Raster) {
+export async function generate(
+  palette: string[],
+  draw: (ground: Rgb) => Raster,
+  fullColourPhoto?: Raster,
+) {
   const w = await syntheticWorld();
   const doc = await loadBible(await syntheticBibleMd(w));
   await mkdir(w.runsDir);
+  const photo = join(w.bibleDir, "refs/fern-sheet.png");
+  if (fullColourPhoto) await writeFile(photo, encodePng(fullColourPhoto));
   const record = await runTurnaround({
     subject: "fern",
-    photos: await loadPhotos([join(w.bibleDir, "refs/fern-sheet.png")]),
-    bible: { ...w.bible, palette },
+    photos: await loadPhotos([photo]),
+    bible: { ...w.bible, palette, ...(fullColourPhoto && { colorRule: "full" }) },
     biblePath: doc.path,
     bibleSha256: doc.hash,
     profile: w.profile,

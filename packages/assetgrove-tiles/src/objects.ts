@@ -214,7 +214,7 @@ export function tilesObjectsKind(context: ExtensionContext): AssetKind {
       const prompt = context.prompt.withNote(
         objectsPrompt(
           objects,
-          ctx.bible.palette.length ? context.prompt.paletteLine(ctx.bible) : "",
+          ctx.bible.palette.length ? context.prompt.paletteLine(ctx.bible, style.color) : "",
           context.prompt.styleNotes(ctx.spec, ctx.bible),
         ),
         ctx.note,

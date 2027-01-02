@@ -6,6 +6,7 @@ import { Pairing } from "../puppet/pairs.ts";
 import { copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
+import { appliedColors } from "../style.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import { provenanceOf } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
@@ -86,7 +87,7 @@ async function prepare(args: Args, ctx: RunContext) {
     loadProfile(args.profile),
     providerSet(args.providerScript, ctx),
   ]);
-  const bible = styleBibleOf(doc);
+  const bible = appliedColors(styleBibleOf(doc), profile.value.style?.color);
 
   const subjects =
     args.like !== undefined ? args.subject.split(",").map((s) => s.trim()) : [args.subject];

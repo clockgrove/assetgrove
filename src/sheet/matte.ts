@@ -15,7 +15,6 @@ import {
   broadSpill,
   despill,
   interiorKey,
-  solidPatch,
   type PaintKey,
   settledAlpha,
   spills,
@@ -393,6 +392,29 @@ function reclaimMarkings(
   return { mask: out, flat, reclaimed };
 }
 
+// A flat outline can lie exactly on a blend line. Look for the same paint
+// across the rim, not just along it (a one-pixel antialiased edge repeats too).
+function solidPatch({ width, height, data }: Raster, p: number) {
+  const x = p % width,
+    y = Math.floor(p / width);
+  for (let top = Math.max(0, y - 2); top <= Math.min(y, height - 3); top++) {
+    square: for (let left = Math.max(0, x - 2); left <= Math.min(x, width - 3); left++) {
+      for (let row = top; row < top + 3; row++)
+        for (let col = left; col < left + 3; col++) {
+          const q = row * width + col;
+          if (
+            data[4 * q] !== data[4 * p] ||
+            data[4 * q + 1] !== data[4 * p + 1] ||
+            data[4 * q + 2] !== data[4 * p + 2]
+          )
+            continue square;
+        }
+      return true;
+    }
+  }
+  return false;
+}
+
 function blendError(c: Rgb, bg: Rgb, data: Raster["data"], q: number) {
   const fg: Rgb = [data[4 * q]!, data[4 * q + 1]!, data[4 * q + 2]!];
   const a = projection(c, bg, fg);
@@ -542,7 +564,7 @@ export function matteFigure(
     tolerance?: number;
     strands?: boolean;
     key?: PaintKey;
-    turnaround?: { ground?: string; palette: string[]; fullColour?: boolean };
+    turnaround?: { ground?: string; palette: string[] };
     /** A hard edge can repeat a solid coat colour even where nearby strands shift the mean. */
     preserveSolidEdges?: boolean;
   } = {},
@@ -566,7 +588,7 @@ export function matteFigure(
   const key =
     options.key ??
     (edge && options.turnaround
-      ? interiorKey(figure, edge, options.turnaround.palette, ground, options.turnaround.fullColour)
+      ? interiorKey(figure, edge, options.turnaround.palette, ground)
       : undefined);
   const { mask, reclaimed, ...reclaim } = hasAlpha
     ? { mask: figure.mask, reclaimed: 0, flat: undefined }
