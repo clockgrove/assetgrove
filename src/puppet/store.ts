@@ -249,7 +249,9 @@ export async function puppetPick(args: { run: string; target?: string; candidate
         writeFile(join(target, "puppet.js"), source),
         ...images.map((key, i) => writeFile(join(target, key + ".png"), parts[i]!)),
       ]);
-      await rememberSplit(stateDir, run, state.provenance);
+      if (["tty", "terminal", "elicitation", "github"].includes(confirmation.method)) {
+        await rememberSplit(stateDir, run, state.provenance);
+      }
       return { target, candidate: "c1", confirmation };
     },
   };

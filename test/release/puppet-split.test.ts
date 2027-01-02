@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { test } from "node:test";
+import { pickCommand } from "../../src/commands/pick.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { loadSettings } from "../../src/settings.ts";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
@@ -11,7 +14,7 @@ import { readPuppet } from "../../src/puppet/store.ts";
 import { checked, plan } from "../fixtures/painted-script.ts";
 import { setup } from "../fixtures/painted-setup.ts";
 
-test("new rounds plan freely until a pick and reuse the latest matching pick after run removal", async (t) => {
+test("new rounds plan freely until a human pick and reuse the latest matching pick after run removal", async (t) => {
   const { w, command, run } = await setup(undefined, "walk", true);
   const side = createRaster(64, 64);
   for (let x = 20; x < 35; x++)
@@ -78,14 +81,33 @@ test("new rounds plan freely until a pick and reuse the latest matching pick aft
   ];
   const build = (round: number, movement = walk) => run(...args(round, movement));
   const good = await build(1);
+  await run("pick", "--candidate", "c1", "--run", good.runDir, "--target", join(w.dir, "headless"));
   const worse = await build(2);
   assert.equal(proposals, 2);
   assert.equal(good.split.reason, "no-pick");
   assert.equal(worse.split.reason, "no-pick");
   assert.equal(good.matches.at(-1).after, 1);
   assert.ok(worse.matches.at(-1).after < 1);
-  const pick = (dir: string, target: string) =>
-    run("pick", "--candidate", "c1", "--run", dir, "--target", join(w.dir, target));
+  const pick = async (run: string, target: string, delegated = false) => {
+    const result = await runCommand(
+      pickCommand,
+      { run, candidate: "c1", target: join(w.dir, target) },
+      {
+        settings: {
+          ...loadSettings(),
+          mode: "attended",
+          ...(delegated && { delegation: { by: "dev:example", scopes: ["pick"] } }),
+        },
+        log: () => {},
+        prompt: { method: "tty", confirm: async () => true },
+      },
+    );
+    assert.equal(result.exitCode, 0, result.error?.message);
+    assert.equal(
+      (result.fields?.["confirmation"] as { method: string }).method,
+      delegated ? "delegated" : "tty",
+    );
+  };
   await run("puppet-edit", "--run", good.runDir, "--path", "parts.1.rest", "--value", "2");
   assert.deepEqual((await readPuppet(good.runDir)).matches, []);
   await pick(good.runDir, "first");
@@ -100,6 +122,7 @@ test("new rounds plan freely until a pick and reuse the latest matching pick aft
     first.rig.parts.map((p: { name: string }) => p.name),
     ["leg", "foot"],
   );
+  await pick(good.runDir, "delegated", true);
   await rm(worse.runDir, { recursive: true });
   for (const round of [4, 5]) {
     const result = await build(round);

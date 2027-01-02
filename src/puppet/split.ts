@@ -29,7 +29,7 @@ export function splitSummary(report: SplitReport) {
   if ("source" in report) return "Reused the picked part split from " + report.source;
   return report.reason === "resume"
     ? "Resumed the run's own part plan."
-    : "No picked build of this figure matches these views and movements yet. The new split may differ from the last round.";
+    : "No person has picked a build of this figure with these views and movements yet. The new split may differ from the last round.";
 }
 
 function pickPath(
