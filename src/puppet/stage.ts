@@ -126,6 +126,8 @@ export async function project(args: {
   if (rig) {
     delete rig.provenance;
     delete rig.confirmation;
+    // An explicit picture directory replaces the rig's own paint.
+    if (args.pictures) delete rig.liveSoft;
   }
   const supplied: Record<string, DigitalSourceType> = {};
   const names = args.cycles?.split(",").map((s) => s.trim());
@@ -706,6 +708,7 @@ export async function makePuppet(
     const cycles = Object.fromEntries(Object.keys(requested).map((k) => [k, info.cycles[k]!]));
     const next: Rig = {
       images,
+      ...(fixed?.liveSoft && { liveSoft: fixed.liveSoft }),
       height: info.height,
       parts: info.parts,
       cycles: { ...input.rig?.cycles, ...cycles },
