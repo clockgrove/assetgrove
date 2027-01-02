@@ -161,7 +161,12 @@ for (const palette of [["#5a78a0"], ["#5a78a0", "#fa0a0a"]]) {
     const s = await script(p.dir);
     const biblePath = join(p.dir, BIBLE_PATH);
     await mkdir(dirname(biblePath), { recursive: true });
-    await writeStyleBible(biblePath, { version: "synthetic-1", palette, references: [] });
+    await writeStyleBible(biblePath, {
+      version: "synthetic-1",
+      colorRule: "palette",
+      palette,
+      references: [],
+    });
     await inProject(p.dir, async () => {
       const outcome = await runCommand(
         requestChangeCommand,
