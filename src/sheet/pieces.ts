@@ -561,10 +561,14 @@ export async function drawPieces(request: Request) {
         firstSheet ??= reference;
         // Recognition can find unexpected subjects. Keep their siblings available,
         // but never compare new states against originals being replaced together.
-        const replacing = new Set(links.map(({ own }) => own));
+        const replacing = new Set(pass === 2 ? wanted.map((p) => p.assetId) : []);
         const comparisons = new Set<number>();
         for (const [i, p] of pieces.entries())
-          if (!replacing.has(i + 1) && found.has(p.assetId) && subjects.get(p.subject)!.length > 1)
+          if (
+            !replacing.has(p.assetId) &&
+            found.has(p.assetId) &&
+            subjects.get(p.subject)!.length > 1
+          )
             comparisons.add(i + 1);
         const images: LoadedReference[] = [reference];
         if (comparisons.size) images.push(statePicture(pieces, found, comparisons));

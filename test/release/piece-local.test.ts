@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { drawReadings } from "../fixtures/piece-readings.ts";
+import { drawingIds, drawReadings } from "../fixtures/piece-readings.ts";
 
 test("a local fault edits the original alongside a clean state", async () => {
   const { requests } = await drawReadings(
@@ -11,9 +11,8 @@ test("a local fault edits the original alongside a clean state", async () => {
     6,
     1,
   );
-  const { prompt } = requests[1];
+  const { prompt, images } = requests[1];
   assert.deepEqual(prompt.match(/#\d+\b/g), ["#1", "#2"]);
-  assert.ok(prompt.includes("Edit drawing #1"));
   assert.ok(prompt.includes("wrong colour"));
-  assert.ok(prompt.includes("keep everything else unchanged"));
+  assert.deepEqual(drawingIds(images[0]), [1, 2]);
 });

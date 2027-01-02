@@ -3,7 +3,7 @@ import { approve } from "./env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
 import { useSigning } from "./signing.ts";
@@ -39,7 +39,12 @@ export async function drawReadings(
       for (let y = 8; y < 24; y++)
         for (let x = 8; x < (count === 2 && i === 1 ? 35 : 24); x++) {
           const column = (i % 3) * 32 + x;
-          setPixel(image, column, Math.floor(i / 3) * 32 + y, [40 + column, 80, 120, 255]);
+          setPixel(image, column, Math.floor(i / 3) * 32 + y, [
+            40 + column,
+            80,
+            120 + Math.floor(i / 3),
+            255,
+          ]);
         }
     return Buffer.from(encodePng(image)).toString("base64");
   }
@@ -50,7 +55,8 @@ export async function drawReadings(
     appendFileSync(new URL("./requests", import.meta.url), JSON.stringify({prompt,images:references.map(r=>Buffer.from(r.bytes).toString("base64"))})+"\\n");
     appendFileSync(new URL("./draws", import.meta.url),"x");
     return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${sheet(repairCells)}":"${sheet(6)}","base64")}]};},
-  vision:({prompt,maxOutputTokens})=>{
+  vision:({prompt,maxOutputTokens,images})=>{
+    appendFileSync(new URL("./comparisons", import.meta.url),JSON.stringify(images[1] ? Buffer.from(images[1].bytes).toString("base64") : null)+"\\n");
     appendFileSync(new URL("./limits", import.meta.url),maxOutputTokens+"\\n");
     appendFileSync(new URL("./readings", import.meta.url),JSON.stringify(prompt)+"\\n");
     const i = readFileSync(new URL("./readings", import.meta.url),"utf8").trim().split("\\n").length - 1;
@@ -87,5 +93,29 @@ export async function drawReadings(
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line));
-  return { ...result, requests, targetDir, readings, states, resume: run, limits, dry, args };
+  const comparisons = (await readFile(join(dir, "comparisons"), "utf8"))
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
+  return {
+    ...result,
+    comparisons,
+    requests,
+    targetDir,
+    readings,
+    states,
+    resume: run,
+    limits,
+    dry,
+    args,
+  };
+}
+
+// Each 128px contact sheet cell carries its source column in red and row in blue.
+export function drawingIds(encoded: string) {
+  const picture = decodePng(Buffer.from(encoded, "base64"));
+  return Array.from({ length: picture.width / 128 }, (_, i) => {
+    const [red, , blue] = getPixel(picture, i * 128 + 64, 52);
+    return (blue - 120) * 3 + Math.floor((red - 40) / 32) + 1;
+  });
 }
