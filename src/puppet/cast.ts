@@ -4,7 +4,7 @@ import { digestOf } from "../confirm/index.ts";
 import type { Raster } from "../image/raster.ts";
 import { validate, type Cycle, type Part, type Parts, type Rig } from "./runtime.ts";
 
-import { checkCastCopy, isFar, replacePictures, retainedParts, type Copy } from "./pairs.ts";
+import { isFar, Pairing } from "./pairs.ts";
 import type { Picture } from "./paint.ts";
 const name = z
   .string()
@@ -131,14 +131,14 @@ export function adapt(
   source: Rig,
   value: z.output<typeof delta>,
   pictures: Picture[],
-  copies: Copy[] = [],
+  pairs = new Pairing([], source),
 ) {
   const { add, remove } = value;
   const rig = structuredClone(source);
   const parents = new Map(source.parts.map((p) => [p.name, p.parent]));
   for (const key of remove)
     if (!parents.get(key)) throw new InputError("Cannot remove root or unknown part " + key);
-  rig.parts = retainedParts(rig.parts, remove);
+  rig.parts = rig.parts.filter((p) => !remove.includes(p.name));
   for (const p of rig.parts)
     while (p.parent && remove.includes(p.parent)) p.parent = parents.get(p.parent)!;
   const lists = new Map(rig.parts.filter((p) => !p.far).map((p) => [p.name, p.pictures]));
@@ -153,28 +153,33 @@ export function adapt(
     const index = after === null ? -1 : rig.parts.findIndex((existing) => existing.name === after);
     if ((after !== null && index < 0) || parents.has(p.name))
       throw new InputError("Invalid new part " + p.name);
-    const pictures = copies.some((c) => c.name === p.name) ? [] : partPictures(lists, p);
+    const pictures = pairs.copies.some((c) => c.name === p.name) ? [] : partPictures(lists, p);
     rig.parts.splice(index + 1, 0, { ...p, pictures });
   }
   for (const part of rig.parts) {
     if (!isFar(part)) continue;
-    const copy = copies.find((c) => c.name === part.name);
+    const copy = pairs.copies.find((c) => c.name === part.name);
     const shared = part.pictures.some((id) =>
       rig.parts.some((other) => !isFar(other) && other.pictures.includes(id)),
     );
     if (shared && !copy) throw new InputError("Unclassified cast copy " + part.name);
-    if (copy) checkCastCopy(part, copy);
   }
-  replacePictures(rig.parts, copies);
+  pairs.replacePictures(rig.parts);
   const ids = pictureIds(rig);
   if (
     ids.length !== pictures.length ||
     pictures.some(
-      (p) => !rig.parts.some((part) => part.name === p.part && part.pictures.includes(p.id)),
+      (p) =>
+        !rig.parts.some(
+          (part) =>
+            (part.name === p.part || (isFar(part) && pairs.links.has(p.id))) &&
+            part.pictures.includes(p.id),
+        ),
     )
   )
     throw new InputError("Expected a plan for each cast picture");
   rig.images = Object.fromEntries(ids.map((id) => [id, id + ".png"]));
+  pairs.save(rig);
   if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length)
     throw new InputError("Expected distinct picture IDs");
   for (const [key, cycle] of Object.entries(rig.cycles)) {

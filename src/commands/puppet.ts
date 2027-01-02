@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mkdir } from "node:fs/promises";
 import { runConcurrently } from "../concurrent.ts";
+import { Pairing } from "../puppet/pairs.ts";
 import { copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
@@ -177,22 +178,18 @@ async function prepare(args: Args, ctx: RunContext) {
     .filter((id) => !input.parts[id]);
   // All planned copies share the sheet and its check. These slots cover isolated repairs only.
   const farSlots = painting
-    ? template.rig.parts
-        .filter(
-          (p) =>
-            p.name.startsWith("far_") &&
-            template.rig.parts.some((near) => near.name === p.name.slice(4)),
-        )
-        .flatMap((p) => p.pictures.map((id) => p.name + "/" + id))
-    : input.specs
-      ? input.specs
-          .filter(
-            (p) =>
-              !p.name.startsWith("far_") &&
-              !input.specs!.some((other) => other.name === "far_" + p.name),
-          )
-          .flatMap((p) => Object.keys(p.pictures).map((id) => "far_" + id))
-      : ["far"];
+    ? Pairing.farRepairs(template.rig, true)
+    : input.rig
+      ? Pairing.farRepairs(input.rig, false)
+      : input.specs
+        ? input.specs
+            .filter(
+              (p) =>
+                !p.name.startsWith("far_") &&
+                !input.specs!.some((other) => other.name === "far_" + p.name),
+            )
+            .flatMap((p) => Object.keys(p.pictures).map((id) => "far_" + id))
+        : ["far"];
   const each = ({ raster }: (typeof ready)[number]) => [
     ...(input.joint || input.paint
       ? [{ ...jobOf("puppet-facing", providers.routes["puppet-facing"]!), purpose: "facing" }]

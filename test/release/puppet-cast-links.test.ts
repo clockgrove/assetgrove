@@ -10,10 +10,16 @@ test("a cast can drop or replace a removed hand's picture link", () => {
   const parts = [
     { ...joint, name: "body", pictures: ["body"], parent: null },
     { ...joint, name: "hand", pictures: ["hand"] },
-    { ...far, nearPictures: { far_hand: "hand" } },
+    far,
   ];
   const images = Object.fromEntries(parts.map(({ name }) => [name, name + ".png"]));
-  const schema = castPlanning({ parts, images, height: 24, cycles: {} });
+  const schema = castPlanning({
+    nearPictures: { far_hand: "hand" },
+    parts,
+    images,
+    height: 24,
+    cycles: {},
+  });
   for (const link of [null, "hook"]) {
     const add = link ? [{ ...joint, name: link, after: "body", soft: false, bends: false }] : [];
     const ids = ["body", "far_hand", ...add.map((p) => p.name)];
@@ -26,9 +32,6 @@ test("a cast can drop or replace a removed hand's picture link", () => {
         comparison: { appearance: "different", outer: "hook", inner: "palm" },
       });
     const { rig } = schema.parse({ ...data, add, remove: ["hand"] });
-    assert.deepEqual(
-      rig.parts.find((p) => p.far)?.nearPictures,
-      link ? { far_hand: link } : undefined,
-    );
+    assert.deepEqual(rig.nearPictures, link ? { far_hand: link } : undefined);
   }
 });

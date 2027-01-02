@@ -35,7 +35,7 @@ ${boundaries}`;
 export const differences = `Keep useful parts of the picked rig, including far copies.
 Only add missing parts and remove unnecessary ones.
 A new part takes its name as picture ID unless it shares a near picture.
-List shared pictures once under the near part. Keep nearPictures links and list every extra far state without a counterpart.
+List each picture ID once, even if several joints use it. List shared pictures under the near part. Keep the rig’s nearPictures links. List every unlinked far picture as an extra state unless it shares the near ID or you can identify its counterpart.
 For shared copies classify the near part again for this figure. Code adds far_ pictures for different surfaces. Reuse existing separate IDs for different surfaces. Omit redundant far pictures for matching surfaces.
 Use the picked pictures only for structure and joint ends.
 Take all appearance from the approved figure.

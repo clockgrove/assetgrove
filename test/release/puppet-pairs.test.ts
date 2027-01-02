@@ -41,6 +41,6 @@ test("a partially shared cast hand keeps its resting state and fist offset in ei
     const copy = rig.parts[1]!;
     assert.deepEqual(copy.pictures, ["far_open", "far_fist"]);
     assert.deepEqual(copy.offsets, { far_fist: [3, 4] });
-    assert.deepEqual(copy.nearPictures, { far_open: "open", far_fist: "fist" });
+    assert.deepEqual(rig.nearPictures, { far_open: "open", far_fist: "fist" });
   }
 });
