@@ -9,8 +9,9 @@ export interface Part {
   size?: number;
   offsets?: Parts<Pin>;
   far: boolean;
-  /** Its top is faded into the parent: a furry haunch, which has no edge of its own. */
+  /** Blend the top into its parent except along the selected painted edges. */
   soft?: boolean;
+  keepEdges?: ("left" | "top" | "right" | "bottom")[];
   /** While the run corrects it: how much to stretch its painted picture across. */
   wide?: number;
   /** It bends where it meets its parent: a knee or an elbow. Both pieces end round there. */
@@ -102,6 +103,9 @@ function player() {
         !validPin(attach) ||
         !Number.isFinite(rest) ||
         (part.size !== undefined && (!Number.isFinite(part.size) || part.size <= 0)) ||
+        (part.keepEdges !== undefined &&
+          (!Array.isArray(part.keepEdges) ||
+            part.keepEdges.some((edge) => !["left", "top", "right", "bottom"].includes(edge)))) ||
         typeof far !== "boolean" ||
         !Array.isArray(pictures) ||
         !pictures.length ||
@@ -565,6 +569,7 @@ function player() {
   function joint(rig: Rig, parts: Parts<Size>, placed: Layers, limb: Layers[number]) {
     const part = rig.parts.find((p) => p.name === limb.name);
     if (!part?.soft || part.parent === null || !rig.liveSoft?.includes(limb.picture)) return;
+    const edges = part.keepEdges;
     const parent = placed.find((p) => p.name === part.parent);
     if (!parent) return;
     const { depth, middle } = inside(parts[limb.picture]!);
@@ -582,6 +587,28 @@ function player() {
     // Leave room for the rotated texel and bilinear filtering at the silhouette.
     const inset = Math.SQRT2 * (ratio + 1);
     const span = Math.max(1, middle * ratio - inset);
+    // Use directions from the pin so tufts cannot turn a whole strip of the fade.
+    // Blend all sides at the pin over the local thickness, even if a load is wider.
+    const centre = edges?.length ? Math.max(2, depth(-limb.left, -limb.top)) : 0;
+    function keep(u: number, v: number) {
+      if (!edges?.length) return 0;
+      // Below the pin the sides continue down the limb. Hold the blend at
+      // half the local radius, where bottom covers the centre and sides cover the rims.
+      const down = Math.min(v, centre / 2);
+      const x = Math.abs(u),
+        y = Math.abs(down);
+      const span = Math.max(x, y, centre) - Math.max(0, down);
+      const left = smooth(0.5 + (-u - y) / span);
+      const right = smooth(0.5 + (u - y) / span);
+      const top = smooth(0.5 + (-down - x) / span);
+      const bottom = smooth(0.5 + (down - x) / span);
+      const kept =
+        (edges.includes("left") ? left : 0) +
+        (edges.includes("right") ? right : 0) +
+        (edges.includes("top") ? top : 0) +
+        (edges.includes("bottom") ? bottom : 0);
+      return kept / (left + right + top + bottom);
+    }
     function alpha(x: number, y: number, paint: number) {
       const u = x + 0.5 + limb.left,
         v = y + 0.5 + limb.top;
@@ -590,7 +617,10 @@ function player() {
       if (over <= inset) return paint;
       const down = smooth(Math.hypot(u, v) / middle - 2);
       const hidden =
-        smooth((over - inset) / span) * (1 - smooth(depth(x, y) / middle)) * (1 - down);
+        smooth((over - inset) / span) *
+        (1 - smooth(depth(x, y) / middle)) *
+        (1 - down) *
+        (1 - keep(u, v));
       return Math.round(paint * (1 - hidden));
     }
     return { alpha, radius };

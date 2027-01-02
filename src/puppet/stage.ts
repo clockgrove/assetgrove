@@ -37,9 +37,11 @@ import {
 } from "./prompts.ts";
 import {
   adapt,
+  classifyTops,
   correct,
   delta,
   fit,
+  keepEdges,
   orderSoftLimbs,
   partPictures,
   pictureIds,
@@ -294,6 +296,7 @@ const planning = z.strictObject({
     .array(
       z.strictObject({
         name: id.describe("Part ID."),
+        keepEdges: keepEdges.nullable(),
         comparison: z
           .strictObject({
             outer: sentence.describe(
@@ -406,7 +409,13 @@ function unpack(
         pairs.listed.add(name);
         let target = plan.parts.find((part) => part.name === copy.name && part.side === "far");
         if (!target) {
-          target = { name: copy.name, side: "far", comparison: null, pictures: [] };
+          target = {
+            name: copy.name,
+            side: "far",
+            keepEdges: null,
+            comparison: null,
+            pictures: [],
+          };
           plan.parts.push(target);
         }
         target.pictures.push({ ...pic, name, nearPicture: near });
@@ -423,7 +432,13 @@ function unpack(
         pairs.listed.add(id);
         let target = plan.parts.find((p) => p.name === part.name);
         if (!target) {
-          target = { name: part.name, side: "far", comparison: null, pictures: [] };
+          target = {
+            name: part.name,
+            side: "far",
+            keepEdges: null,
+            comparison: null,
+            pictures: [],
+          };
           plan.parts.push(target);
         }
         target.pictures.push({
@@ -691,6 +706,10 @@ export async function makePuppet(
         match.after >= 0.95 &&
         match.overlap >= 0.95;
       if (!close) return false;
+      // The sampled score cannot see a faded rim. Give both new and cast
+      // joints their first visual review, including an empty edge list.
+      if (matches.length === 1 && rig.parts.some((p) => p.parent && !isFar(p) && p.soft))
+        return false;
       // A cast may have lost a planted part. Even an exact standing
       // silhouette cannot settle that movement correction.
       try {
@@ -783,6 +802,7 @@ export async function makePuppet(
             return { ...part, pictures };
           });
           if (missing.size) throw new InputError("Missing parts " + [...missing].join(", "));
+          if (planned) classifyTops(parts, planned.parts);
           pairs.replacePictures(parts);
           return { ...info, parts };
         });

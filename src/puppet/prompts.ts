@@ -13,12 +13,15 @@ export function reading(task: string, rules: string, data?: unknown) {
   ].join("\n");
 }
 
+const edges = `For each near limb (including unpaired limbs), inspect where its top lies over the body in the approved figure. Imagine the figure facing right and the limb hanging straight down. List in keepEdges every side of that join with a visible outline, light rim or shading, even on identical fur or cloth. A haunch outlined in front but continuous into the back keeps right and fades top. Use [] when the whole join flows together, as with seamless trousers.`;
 const boundaries = `Describe what each piece is, where it begins and ends and what to leave out.
 Mark every part with a far counterpart as near even when the counterpart is fully hidden. For every near part compare the two surfaces visible to this camera. Facing right, the near copy shows its outer surface and the far copy its inner surface.
 Infer each from the part's structure and the approved views, including one-sided markings. Occlusion is no evidence of sameness. Imagine moving the hidden copy into view without rotating it.
 Describe each surface separately in comparison, including what to omit. Choose same only if one painting works in both places. Use null only for single and far parts.
 For every separate far picture set nearPicture to the matching near picture ID, even when their names differ. Use null for extra states without a counterpart and for all other pictures.
 Keep picture descriptions common to both copies and put side-specific details in comparison.
+${edges}
+Use null for other parts and tops hidden behind clothes or hair. Include visible edges in the limb painting description.
 Describe only paint belonging to this piece. Never ask for a detail that this same piece conceals. Put details at a boundary in details, marked hidden if covered by this piece.
 If the body ends at a coat hem, assign clothing under it to the legs alone.
 End the body before the sleeves, shoulders or haunches that belong to moving limbs.
@@ -62,7 +65,9 @@ Check all parts for gaps, stumps, bad layering, missing paint, misaligned altern
 For holdGeometry names, check only these remaining faults. Keep fitted size, width, pins, attachment and resting bend unchanged.
 Only for checkGeometry names, check misplaced pins and compare thickness, length, taper and bend at rest against the red approved outline at the same scale. Correct size, width, pins, attachment and rest as needed. Use the approved figure directly if its outline is missing or wrong.
 Never move a neighbour to fill a gap.
-Keep limb tops behind overhanging hair or clothes with soft false. Where trousers continue from the waist, set soft true and put the near limb in front of its parent.`;
+Compare each standing limb top directly with the approved picture, including holdGeometry parts. Correct lost shoulders or haunches and invented seams by replacing keepEdges and setting soft true, without moving fitted joints.
+${edges}
+${limbTops}`;
 export const fitting = `${reviewParts}
 Correct only what needs changing.
 Replace a cycle in full only when movement does not fit, with a reason.
