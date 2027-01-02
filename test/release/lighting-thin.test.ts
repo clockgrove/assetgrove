@@ -13,3 +13,12 @@ test("a narrow shadow keeps a dark fill for the ink check", () => {
     assert.deepEqual(getPixel(frame, 4, 8), [0, 0, 0, 255]);
   }
 });
+
+test("an edge pixel off the blend of two inks is no shaded area, a tinted block is", () => {
+  const edge = lightingFill(16, (x) =>
+    x < 8 ? [240, 120, 0] : x === 8 ? [90, 90, 90] : [0, 0, 0],
+  );
+  assert.ok(edge.check.compare(encodePng(edge.frame)).passed);
+  const block = lightingFill(16, (x, y) => (x < 8 && y < 8 ? [120, 60, 0] : [240, 120, 0]));
+  assert.ok(!block.check.compare(encodePng(block.frame)).passed);
+});

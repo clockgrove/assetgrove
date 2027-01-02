@@ -107,7 +107,7 @@ Use this same comparison to locate new tints on the fitted frame before style ma
 
 On grainy paper require a local shift in average colour so a shadow cannot recruit matching grain elsewhere. Include near-ink samples surrounded by the new tint. Connect similar median-filtered shades, then average nearby patches of the same noisy fill. Measure noise five pixels apart because resizing correlates immediate neighbours. Keep local shading on gradients and wherever the filtered colour differs from the patch average so a soft edge cannot erase a small shadow.
 
-Before palette mapping, write the chosen endpoint because a blend can map to a third ink. Otherwise sample coverage on a 3×3 grid and keep blends only where the ink check finds supporting fills. Keep the painted source in the review and check the delivered result again because the target style can change colours. An ink fault rules out that edit and stays in the lighting review so staging can still return the original.
+Before palette mapping, write the chosen endpoint because a blend can map to a third ink. Otherwise sample coverage on a 3×3 grid and keep blends only where the ink check finds supporting fills. Keep the painted source in the review and check the delivered result again because the target style can change colours. That check counts shaded areas. A pixel within two of an ink is part of that ink's edge. An ink fault rules out that edit and stays in the lighting review so staging can still return the original.
 
 ## Stage keeps Nano Banana 3's own transparency
 

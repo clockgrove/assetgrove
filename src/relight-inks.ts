@@ -49,6 +49,16 @@ const directions = [
   [1, -1],
 ] as const;
 
+// An area has shade all around it. Next to an ink it is that ink's edge.
+function inArea({ width, height }: Raster, fill: Uint8Array, pixel: number) {
+  const x = pixel % width;
+  const y = Math.floor(pixel / width);
+  for (let v = Math.max(0, y - 2); v <= Math.min(height - 1, y + 2); v++)
+    for (let u = Math.max(0, x - 2); u <= Math.min(width - 1, x + 2); u++)
+      if (fill[v * width + u]) return false;
+  return true;
+}
+
 // A thin line may consist entirely of blends. Restore its centre ink
 // where there are no supporting fills. Each new fill can obscure a more
 // distant endpoint, so revisit the pixels that can see it, once per fill.
@@ -102,7 +112,7 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
 
   const original = fills(flat);
 
-  function shades(frame: Raster) {
+  function shades(frame: Raster, areasOnly = false) {
     const { data } = frame;
     const fill = fills(frame);
     const mask = new Uint8Array(fill.length);
@@ -123,7 +133,8 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
         hasGrain = true;
       }
       if (fill[i / 4]) continue;
-      if (softEdge(frame, fill, i / 4)) mask[i / 4] = Shade.edge;
+      if (softEdge(frame, fill, i / 4) || (areasOnly && !inArea(frame, fill, i / 4)))
+        mask[i / 4] = Shade.edge;
       else {
         after[bin(data, i)]!++;
         mask[i / 4] = Shade.sparse;
@@ -194,7 +205,7 @@ export function lightingInks(bytes: Uint8Array, palette: string[]) {
       return true;
     },
     compare(lit: Uint8Array): Reason {
-      const { added } = shades(decodePng(lit));
+      const { added } = shades(decodePng(lit), true);
       return {
         check: "lighting-inks",
         passed: added === 0,
