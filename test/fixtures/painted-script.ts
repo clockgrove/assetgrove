@@ -31,9 +31,10 @@ export function plan(list: { name: string; pictures: Record<string, string> }[] 
     parts: list.map((p) => ({
       name: p.name,
       side: "single",
-      pictures: Object.entries(p.pictures).map(([name, value]) => ({
+      pictures: Object.entries(p.pictures).map(([name, value], i) => ({
         name,
         value,
+        shown: !i,
         box: { left: 0, top: 0, right: 1, bottom: 1 },
       })),
     })),
