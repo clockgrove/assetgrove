@@ -64,9 +64,9 @@ export function orderSoftLimbs(rig: Rig) {
   const byName = new Map(rig.parts.map((part) => [part.name, part]));
   const placed = new Set<Part>();
   const far = (part: Part) => part.far || part.name.startsWith("far_");
-  // A far limb stays behind the body. Further down, its joints layer like the near ones.
+  // Only a far limb on a near parent, such as the body, stays behind.
   const ahead = (part: Part) =>
-    part.soft && part.parent !== null && far(part) === far(byName.get(part.parent)!);
+    part.soft && part.parent !== null && (!far(part) || far(byName.get(part.parent)!));
 
   function placeChildren(parent: Part) {
     if (placed.has(parent)) return;
@@ -84,7 +84,7 @@ export function orderSoftLimbs(rig: Rig) {
     for (const part of behind) {
       let ancestor = part;
       while (ancestor.parent && !limbs.has(ancestor)) ancestor = byName.get(ancestor.parent)!;
-      if (limbs.has(ancestor) && far(part) === far(ancestor)) moved.push(part);
+      if (limbs.has(ancestor) && (!far(part) || far(ancestor))) moved.push(part);
       else kept.push(part);
     }
     rig.parts = [...kept, parent, ...moved, ...rig.parts.slice(at + 1)];

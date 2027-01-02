@@ -36,7 +36,7 @@ Start from a picked side view. A puppet copies its picture, so fix a wrong pose,
 Two fields decide how a limb meets the body:
 
 - `soft` fades a limb's top where the same surface runs on across the joint: bare skin at an elbow, fur at a haunch, trousers from waist to thigh. Leave it off where a cuff, sleeve, pad or hem ends there, and for a leg under a coat, skirt or loose shirt.
-- The order of `parts` is the drawing order, back to front. The run puts a near `soft` limb just in front of its parent and keeps the limb's own order. It never reorders a rig you supply or edit.
+- The order of `parts` is the drawing order, back to front. The run puts a `soft` limb just in front of its parent and keeps the limb's own order. Only a far limb on the body stays behind it. It never reorders a rig you supply or edit.
 
 The [puppet guide](https://github.com/clockgrove/assetgrove/blob/main/docs/puppet.md) explains each check, the rig format and the page.
 
