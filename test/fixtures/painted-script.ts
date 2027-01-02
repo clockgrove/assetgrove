@@ -81,8 +81,9 @@ export default {
       return checked(2);
     }
     const planning = (responseSchema?.["required"] as string[] | undefined)?.includes("writing");
+    const comparing = images.length === 4;
     const field =
-      !planning && images.length === 3
+      !planning && (images.length === 3 || comparing)
         ? "change"
         : planning
           ? "parts"
@@ -90,12 +91,16 @@ export default {
             ? "labels"
             : "cycles";
     assert.ok((responseSchema?.["required"] as string[])?.includes(field));
-    if (!planning && images.length === 3) {
-      assert.deepEqual(responseSchema?.["required"], ["faults", "change"]);
+    if (!planning && (images.length === 3 || comparing)) {
+      assert.deepEqual(
+        responseSchema?.["required"],
+        comparing ? ["faults", "change", "paintChoice"] : ["faults", "change"],
+      );
       assert.ok(responseSchema?.["properties"]);
       const rest = prompt.includes('"rest":15') ? 20 : 15;
       return {
         text: JSON.stringify({
+          ...(comparing && { paintChoice: "replacement" }),
           faults: ["Check tilt"],
           change: {
             parts: { bud: { rest, size: 0.9 } },

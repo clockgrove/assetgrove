@@ -18,7 +18,20 @@ const fit = { picture: "dial", fault: "rotating frame", omit: "frame", remedy: "
 
 async function build(
   t: TestContext,
-  mode: "clean" | "better" | "worse" | "failed" | "invalid" | "cast" | "repair" | "unknown",
+  mode:
+    | "clean"
+    | "better"
+    | "worse"
+    | "failed"
+    | "invalid"
+    | "cast"
+    | "repair"
+    | "unknown"
+    | "more"
+    | "fewer"
+    | "higher"
+    | "same"
+    | "badChoice",
   template?: Parameters<typeof makePuppet>[6],
 ) {
   const dir = await mkdtemp(join(tmpdir(), "repaint-"));
@@ -39,15 +52,23 @@ async function build(
   });
   const paints: string[] = [];
   const calls: string[] = [];
+  const reviews: {
+    roles: string[];
+    faults: unknown;
+    assembly: string;
+    original?: string | undefined;
+  }[] = [];
   const side = decodePng(drawing());
   const result = await makePuppet(
     input,
     side,
     dir,
-    async (_prompt, images, schema, kind) => {
+    async (prompt, images, schema, kind) => {
       calls.push(kind);
       const first = paints.length === 1;
       const both = first || !template;
+      const extraNote = mode === "more" || mode === "higher";
+      const stillFaulty = first || mode === "worse" || extraNote;
       if (!paints.length) return schema.parse(template ? { ...data, add: [], remove: [] } : data);
       if (images[1]?.role === "shapes")
         return schema.parse({
@@ -62,13 +83,17 @@ async function build(
               ? [{ ...label, remedy: mode === "clean" ? "overlap" : "paint" }]
               : [],
           warnings:
-            first && mode === "worse" ? ["thin brim"] : !first && template ? ["dull rim"] : [],
+            first && mode === "worse"
+              ? ["thin brim"]
+              : !first && (template || extraNote)
+                ? ["dull rim"]
+                : [],
           faults: [],
         });
       if (images[0]?.role === "cutouts") {
         const reply = JSON.parse(checked(both && (first || mode !== "repair") ? 2 : 1).text);
         if (mode === "repair" && first) reply.readings[0].writing = "mirrored";
-        if (!template && mode !== "unknown" && (first || mode === "worse"))
+        if (!template && mode !== "unknown" && stillFaulty)
           reply.readings[0].assessments = [
             { ...check, remedy: mode === "clean" ? "rig" : "paint" },
           ];
@@ -78,7 +103,7 @@ async function build(
         const assessments =
           mode === "unknown"
             ? [{ ...fit, picture: "unlisted" }]
-            : mode !== "repair" && (first || mode === "worse")
+            : mode !== "repair" && stillFaulty
               ? [
                   {
                     ...fit,
@@ -87,7 +112,28 @@ async function build(
                   },
                 ]
               : [];
-        return schema.parse(template ? { assessments } : { assessments, faults: [], change: {} });
+        reviews.push({
+          roles: images.map((i) => i.role),
+          faults: JSON.parse(prompt.split("<data>")[1]!.split("</data>")[0]!).repaintFaults,
+          assembly: images[2]!.sha256,
+          original: images[3]?.sha256,
+        });
+        const paintChoice =
+          mode === "worse" || mode === "fewer"
+            ? "original"
+            : mode === "same" || mode === "higher"
+              ? "same"
+              : mode === "badChoice"
+                ? "both"
+                : "replacement";
+        return schema.parse({
+          assessments,
+          ...(images[3] && { paintChoice }),
+          ...(!template && {
+            faults: !first && mode === "more" && images[3] ? ["tilt"] : [],
+            change: {},
+          }),
+        });
       }
       if (!first && mode === "invalid") throw new InvalidReading("bad placement");
       return schema.parse({
@@ -97,7 +143,7 @@ async function build(
           name,
           parent: i ? "body" : null,
           pin: [0.5, 0.5],
-          attach: mode === "repair" ? [0.1, 0.5] : [0.5, 0.5],
+          attach: mode === "repair" || (mode === "higher" && !first) ? [0.1, 0.5] : [0.5, 0.5],
           rest: 0,
           size: null,
           offsets: null,
@@ -135,6 +181,7 @@ async function build(
   );
   return {
     result,
+    reviews,
     paints,
     calls,
     dial: input.parts["dial"]!,
@@ -224,4 +271,49 @@ test("an unknown paint target stays in the report without guessing a picture", a
   const { paints, result } = await build(t, "unknown");
   assert.equal(paints.length, 1);
   assert.ok(result.warnings.some((note) => note.includes("unlisted") && note.includes(fit.fault)));
+});
+
+test("comparison shows the finished original and ordered faults only on first repaint review", async (t) => {
+  const { reviews } = await build(t, "more");
+  assert.deepEqual(
+    reviews.map((r) => r.roles.slice(2)),
+    [["assembly"], ["assembly", "original"], ["assembly"]],
+  );
+  assert.equal(reviews[1]!.original, reviews[0]!.assembly);
+  assert.deepEqual(
+    reviews.map((r) => r.faults),
+    [
+      undefined,
+      {
+        case: [label, check].map((a) => a.fault + ". Leave out: " + a.omit),
+        dial: [fit.fault + ". Leave out: " + fit.omit],
+      },
+      undefined,
+    ],
+  );
+});
+
+test("reviewer keeps a replacement with equal flagged pictures and more notes", async (t) => {
+  const { red, result } = await build(t, "more");
+  assert.equal(red, false);
+  assert.ok(result.reviewNotes.includes("dull rim"));
+  for (const a of [check, fit]) assert.ok(result.reviewNotes.some((n) => n.includes(a.fault)));
+});
+
+test("reviewer rejects a replacement with fewer flagged pictures", async (t) => {
+  const { red, result } = await build(t, "fewer");
+  assert.equal(red, true);
+  assert.ok(result.reviewNotes.some((n) => n.includes(label.fault)));
+});
+
+test("same choice keeps the original on an equal standing match", async (t) => {
+  assert.equal((await build(t, "same")).red, true);
+});
+
+test("an invalid choice keeps the original", async (t) => {
+  assert.equal((await build(t, "badChoice")).red, true);
+});
+
+test("same choice favours a higher replacement standing match", async (t) => {
+  assert.equal((await build(t, "higher")).red, false);
 });

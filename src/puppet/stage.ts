@@ -62,7 +62,7 @@ import {
   prepareFit,
   type Match,
 } from "./fit.ts";
-import { paintFaults, type Assessment } from "./repaint.ts";
+import { paintChoice, paintComparison, paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
 
@@ -689,11 +689,20 @@ export async function makePuppet(
     parts: Parts<Raster>,
     requests: Assessment[],
     reviewNotes: string[],
-    retryPaint = false,
+    repaint?: { original: ReturnType<typeof image>; faults: Record<string, string[]> },
   ) {
     const warnings: string[] = [];
     const matches: Match[] = [];
     let assembled = parts;
+    let choice: z.output<typeof paintChoice> | undefined;
+    const comparison = repaint && {
+      fit: fit.extend({ paintChoice }),
+      correction: correction.extend({ paintChoice }),
+      images: [repaint.original],
+      data: { repaintFaults: repaint.faults },
+      rules: paintComparison,
+    };
+    const ordinary = { fit, correction, images: [], data: {}, rules: "" };
     function candidate(rig: Rig, notes: string[]) {
       pairs.save(rig);
       const faults = paintFaults(requests);
@@ -711,6 +720,7 @@ export async function makePuppet(
         remaining,
         faults,
         score,
+        choice,
         partEdges: edges(rig, images),
       };
     }
@@ -751,7 +761,7 @@ export async function makePuppet(
       concerns.push(...refused);
       warnings.push(...refused);
       const close =
-        !retryPaint &&
+        !repaint &&
         !paintFaults(requests).size &&
         !reviewNotes.length &&
         !edit?.fault &&
@@ -790,6 +800,7 @@ export async function makePuppet(
       let valid = !faults.length;
       const close = valid && measure(rig, initial);
       for (let look = 0; !close && look < 2; look++) {
+        const compare = !choice && comparison ? comparison : ordinary;
         const assembly = partReference(
           {
             role: "assembly",
@@ -799,22 +810,28 @@ export async function makePuppet(
           {},
         );
         const result = await vision(
-          readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
+          readingPrompt("Check the adapted puppet for remaining faults.", fitting + compare.rules, {
+            ...compare.data,
             ...correctionScope(rig, fitState.fitted),
             partEdges: edges(rig, assembled),
             rig,
             dimensions,
             faults: retry ? [...faults, ...reviewNotes, retry] : [...faults, ...reviewNotes],
           }) + gait,
-          [reference, pictures, assembly],
-          fit.transform((value) => {
+          [reference, pictures, assembly, ...compare.images],
+          compare.fit.transform((value) => {
             const changes = jointChanges(rig, fitState.fitted, value.parts, {
               height: value.height,
               moment: (name, i) =>
                 Object.hasOwn(value.cycles, name) ? result.rig.cycles[name]!.moments[i] : undefined,
             });
             const result = correct(rig, parts, value);
-            return { ...result, changes, prepared: checkedPictures(result.rig) };
+            return {
+              ...result,
+              choice: "paintChoice" in value ? value.paintChoice : undefined,
+              changes,
+              prepared: checkedPictures(result.rig),
+            };
           }),
           "correction",
           { rejected: look > 0 && valid, attachmentMiss: !look },
@@ -836,6 +853,7 @@ export async function makePuppet(
           warnings.push("Rejected second fit: " + error.message);
         });
         if (!result) continue;
+        choice ??= result.choice;
         valid = true;
         requests.push(...resolve(result.assessments, result.rig));
         warnings.push(...result.faults);
@@ -906,6 +924,7 @@ export async function makePuppet(
       return {
         ...placement(next),
         changes: undefined,
+        choice: undefined,
         assessments: [],
         notes: info.warnings,
         report: info.warnings,
@@ -913,13 +932,14 @@ export async function makePuppet(
       };
     });
     let rig: Rig | undefined;
-    let reviewed = false;
     let retry = "";
     let concerns: string[] = [];
     for (let round = 0; round < 3; round++) {
       const current: Rig | undefined = rig;
+      const compare = !choice && comparison ? comparison : ordinary;
       const schema = current
-        ? correction.transform(({ faults, change, assessments }) => {
+        ? compare.correction.transform((value) => {
+            const { faults, change, assessments } = value;
             const changes = jointChanges(current, fitState.fitted, change.parts, {
               height: change.height,
               moment: (name, i) => change.cycles?.[name]?.moments?.[i],
@@ -935,6 +955,7 @@ export async function makePuppet(
                 changes.faults.size || changes.conflicts.size || change.cycles
                   ? changes
                   : undefined,
+              choice: "paintChoice" in value ? value.paintChoice : undefined,
               assessments: assessments ?? [],
               notes: faults,
               report,
@@ -945,16 +966,21 @@ export async function makePuppet(
       if (current && fixed) assembled = finished(current, parts, missing);
       const reading = await vision(
         (current
-          ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
-              ...correctionScope(current, fitState.fitted),
-              partEdges: edges(current, assembled),
-              ...context,
-              round,
-              rootHeights: bodyHeights(current, assembled, Object.keys(requested)),
-              rig: current,
-              concerns: [...concerns, ...reviewNotes],
-              retry,
-            })
+          ? readingPrompt(
+              "Correct visible faults in the assembled puppet.",
+              correctPrompt + compare.rules,
+              {
+                ...compare.data,
+                ...correctionScope(current, fitState.fitted),
+                partEdges: edges(current, assembled),
+                ...context,
+                round,
+                rootHeights: bodyHeights(current, assembled, Object.keys(requested)),
+                rig: current,
+                concerns: [...concerns, ...reviewNotes],
+                retry,
+              },
+            )
           : readingPrompt("Place joints and animate the requested movements.", jointPrompt, {
               ...context,
               retry,
@@ -971,6 +997,7 @@ export async function makePuppet(
                 },
                 {},
               ),
+              ...compare.images,
             ]
           : [reference, pictures],
         schema,
@@ -986,12 +1013,12 @@ export async function makePuppet(
           )
         )
           throw error;
-        if (!current && (retryPaint || round === 2)) throw error;
+        if (!current && (repaint || round === 2)) throw error;
         warnings.push("Rejected joint reading " + (round + 1) + ": " + error.message);
         retry = error.message;
       });
       if (!reading) continue;
-      if (current) reviewed = true;
+      choice ??= reading.choice;
       retry = "";
       requests.push(...resolve(reading.assessments, reading.next));
       warnings.push(...reading.report);
@@ -1000,7 +1027,6 @@ export async function makePuppet(
       const close = measure(rig, reading.prepared, reading.changes, concerns);
       if (!concerns.length && (reading.clean || close)) break;
     }
-    if (retryPaint && !reviewed) throw new InputError("No valid review of replacement");
     return candidate(rig!, concerns);
   }
 
@@ -1010,7 +1036,34 @@ export async function makePuppet(
   if (sheet && replace.size) {
     try {
       const skipped = await withRepaint(async () => {
-        const replacement = await sheet.repaint(replace);
+        const comparison = {
+          original: partReference(
+            {
+              role: "original",
+              path: "original.png",
+              bytes: review(first.rig, first.images, raster, []),
+            },
+            {},
+          ),
+          faults: Object.fromEntries([...replace].map(([id, lines]) => [id, [...lines]])),
+        };
+        // A supplied rig without new motion has no fitting review.
+        const replacement = await sheet.repaint(
+          replace,
+          input.joint
+            ? undefined
+            : (images) => {
+                const rig = structuredClone(first.rig);
+                const assembly = review(rig, finished(rig, images, missing), raster, []);
+                return {
+                  ...comparison,
+                  assembly: partReference(
+                    { role: "assembly", path: "review.png", bytes: assembly },
+                    {},
+                  ),
+                };
+              },
+        );
         const added = [...new Set(replacement.warnings)].filter(
           (note) => !reviewNotes.includes(note),
         );
@@ -1018,14 +1071,12 @@ export async function makePuppet(
           replacement.images,
           [...replacement.requests, ...sheet.requests.filter((r) => !replace.has(r.picture))],
           [...reviewNotes, ...added],
-          true,
+          comparison,
         );
+        const choice = replacement.choice ?? second.choice;
+        if (!choice) throw new InputError("No valid review of replacement");
         validate(second.rig, second.images);
-        const improvement =
-          first.faults.size - second.faults.size ||
-          first.remaining.length - second.remaining.length ||
-          second.score - first.score;
-        if (improvement > 0) {
+        if (choice === "replacement" || (choice === "same" && second.score > first.score)) {
           best = second;
           warnings.push(...added);
         }
