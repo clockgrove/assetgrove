@@ -20,7 +20,7 @@ import {
 } from "../metadata.ts";
 import type { ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { attachmentPrefix, attachmentWarnings } from "./attachments.ts";
-import type { SplitReport } from "./split.ts";
+import { rememberSplit, type SplitReport } from "./split.ts";
 import type { Match } from "./fit.ts";
 import { animation, review } from "./review.ts";
 import { browserSource, validate, type Parts, type Rig } from "./runtime.ts";
@@ -30,7 +30,6 @@ interface Puppet {
   warnings: string[];
   reviewNotes?: string[];
   matches?: Match[];
-  planMatch?: Match;
   split?: SplitReport;
   profile: TargetProfile;
   profilePath: string;
@@ -161,8 +160,6 @@ export async function editPuppet(dir: string, change: Rig | ((rig: Rig) => void)
       typeof change === "function" ? undefined : change,
     );
     if (typeof change === "function") change(rig);
-    const last = state.matches?.at(-1);
-    if (last) state.planMatch = last;
     return await stagePuppet(dir, { ...state, matches: [], rig }, parts, side, true);
   } finally {
     lock.release();
@@ -232,7 +229,7 @@ export async function puppetPick(args: { run: string; target?: string; candidate
   };
   return {
     request,
-    async write(confirmation: ConfirmationRecord) {
+    async write(confirmation: ConfirmationRecord, stateDir: string) {
       const bundle = {
         ...result.rig,
         provenance,
@@ -252,6 +249,7 @@ export async function puppetPick(args: { run: string; target?: string; candidate
         writeFile(join(target, "puppet.js"), source),
         ...images.map((key, i) => writeFile(join(target, key + ".png"), parts[i]!)),
       ]);
+      await rememberSplit(stateDir, run, state.provenance);
       return { target, candidate: "c1", confirmation };
     },
   };

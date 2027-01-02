@@ -1,16 +1,17 @@
 import "../fixtures/command-directory.ts";
 import assert from "node:assert/strict";
-import { rename, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { readPuppet } from "../../src/puppet/store.ts";
 import { checked, plan } from "../fixtures/painted-script.ts";
 import { setup } from "../fixtures/painted-setup.ts";
 
-test("new rounds use the better measured limb split for the same art and movements", async (t) => {
+test("new rounds plan freely until a pick and reuse the latest matching pick after run removal", async (t) => {
   const { w, command, run } = await setup(undefined, "walk", true);
   const side = createRaster(64, 64);
   for (let x = 20; x < 35; x++)
@@ -18,9 +19,11 @@ test("new rounds use the better measured limb split for the same art and movemen
   await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), encodePng(side));
   let proposals = 0;
   let supplied = false;
+  let interrupt = false;
   let painted: string[] = [];
   let names: string[] = [];
   t.mock.method(ScriptedProvider.prototype, "generateImage", async (request: ImageRequest) => {
+    if (interrupt) throw new Error("interrupted");
     const count = request.prompt.includes("upper") && !supplied ? 3 : 2;
     const sheet = createRaster(120, 64);
     for (let i = 0; i < count; i++)
@@ -68,33 +71,48 @@ test("new rounds use the better measured limb split for the same art and movemen
     });
   });
   const walk = JSON.stringify({ walk: "Trudge through a blizzard" });
-  const build = (round: number, movement = walk) =>
-    run(...command.map((s) => (s === "walk" ? movement : s)), "--round", String(round));
-  // Independent builds can finish before either sees the other.
+  const args = (round: number, movement = walk) => [
+    ...command.map((s) => (s === "walk" ? movement : s)),
+    "--round",
+    String(round),
+  ];
+  const build = (round: number, movement = walk) => run(...args(round, movement));
   const good = await build(1);
-  assert.equal(good.split.reason, "no-compatible-plan");
-  await run("puppet-edit", "--run", good.runDir, "--path", "parts.1.rest", "--value", "2");
-  assert.deepEqual((await readPuppet(good.runDir)).matches, []);
-  const saved = join(w.dir, "saved");
-  await rename(good.runDir, saved);
   const worse = await build(2);
-  await rename(saved, join(w.runsDir, basename(good.runDir)));
+  assert.equal(proposals, 2);
+  assert.equal(good.split.reason, "no-pick");
+  assert.equal(worse.split.reason, "no-pick");
   assert.equal(good.matches.at(-1).after, 1);
   assert.ok(worse.matches.at(-1).after < 1);
-  for (const round of [3, 4]) {
+  const pick = (dir: string, target: string) =>
+    run("pick", "--candidate", "c1", "--run", dir, "--target", join(w.dir, target));
+  await run("puppet-edit", "--run", good.runDir, "--path", "parts.1.rest", "--value", "2");
+  assert.deepEqual((await readPuppet(good.runDir)).matches, []);
+  await pick(good.runDir, "first");
+  interrupt = true;
+  assert.notEqual((await cli(args(3))).code, 0);
+  interrupt = false;
+  const expected = (await readPuppet(worse.runDir)).provenance.answers[0];
+  await pick(worse.runDir, "latest");
+  const first = await build(3);
+  assert.equal(first.split.source, basename(good.runDir));
+  assert.deepEqual(
+    first.rig.parts.map((p: { name: string }) => p.name),
+    ["leg", "foot"],
+  );
+  await rm(worse.runDir, { recursive: true });
+  for (const round of [4, 5]) {
     const result = await build(round);
     assert.deepEqual(
       result.rig.parts.map((p: { name: string }) => p.name),
-      ["leg", "foot"],
+      ["upper", "lower", "foot"],
     );
     assert.equal(proposals, 2);
-    assert.equal(result.split.score, 1);
-    if (round === 3) assert.equal(result.split.source, basename(good.runDir));
-    const { provenance } = await readPuppet(result.runDir);
-    assert.deepEqual(provenance.answers[0], (await readPuppet(good.runDir)).provenance.answers[0]);
+    assert.equal(result.split.source, basename(worse.runDir));
+    assert.deepEqual((await readPuppet(result.runDir)).provenance.answers[0], expected);
   }
-  const changed = await build(5, JSON.stringify({ walk: "Lift the foot high" }));
-  assert.equal(changed.split.reason, "no-compatible-plan");
+  const changed = await build(6, JSON.stringify({ walk: "Lift the foot high" }));
+  assert.equal(changed.split.reason, "no-pick");
   assert.equal(proposals, 3);
   const file = join(w.dir, "parts.json");
   await writeFile(
@@ -111,9 +129,10 @@ test("new rounds use the better measured limb split for the same art and movemen
   const mixed = await run(...separate, "--parts", file, "--pictures", join(good.runDir, "parts"));
   supplied = false;
   assert.ok(mixed.matches.length);
-  assert.equal((await run(...separate, "--round", "2")).split.reason, "no-compatible-plan");
+  await pick(mixed.runDir, "mixed");
+  assert.equal((await run(...separate, "--round", "2")).split.source, basename(worse.runDir));
   setPixel(side, 25, 20, [0, 0, 255, 255]);
   await writeFile(join(w.bibleDir, "refs/fern-sheet.png"), encodePng(side));
-  assert.equal((await build(6)).split.reason, "no-compatible-plan");
-  assert.equal(proposals, 6);
+  assert.equal((await build(7)).split.reason, "no-pick");
+  assert.equal(proposals, 5);
 });
