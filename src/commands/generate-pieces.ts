@@ -105,7 +105,7 @@ function planSheets(
       reference
         ? wanted.map((p) => ({
             ...(repairing && { own: pieces.length }),
-            ...((repairing ? hasStates : subjects.get(p.subject)!.length > 1) && {
+            ...((repairing ? hasStates : subjects.get(p.subject!)!.length > 1) && {
               sibling: pieces.length,
             }),
           }))
