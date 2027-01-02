@@ -93,14 +93,14 @@ export async function relight(
           omitStyleReferences: true,
         }),
       );
-      let converted = false;
+      const source: Pick<Attempt, "painted"> = {};
       const picture = await review(
         value.image,
         value.prompt,
         original,
         inks &&
           ((frame) => {
-            converted = inks.convert(frame);
+            if (inks.convert(frame)) source.painted = value.image;
           }),
       );
       const failed = outputSettingsReason(mismatches);
@@ -109,7 +109,7 @@ export async function relight(
       // Keep the comparison on the attempt. It must never reject the fallback at staging.
       const comparison = inks?.compare(picture.output.bytes);
       if (comparison) reasons.push(comparison);
-      pictures.push({ picture, reasons, ...(converted && { painted: value.image }) });
+      pictures.push({ picture, reasons, ...source });
       if (reasons.some((reason) => reason.notMade)) break;
       if (passed && (!comparison || comparison.passed)) {
         selected = round;
