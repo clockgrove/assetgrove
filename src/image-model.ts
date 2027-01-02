@@ -110,7 +110,11 @@ function modelRatio(model: ImageModel, w: number, h: number) {
 }
 
 /** The model's ratio nearest `w:h` (by the log of the ratio), so an edit keeps its input's shape. */
-function nearestRatio(model: ImageModel, w: number, h: number): string | undefined {
+export function nearestRatio(
+  model: Pick<ImageModel, "aspectRatios">,
+  w: number,
+  h: number,
+): string | undefined {
   const distance = (r: string) => {
     const [rw, rh] = r.split(":").map(Number) as [number, number];
     return Math.abs(Math.log(rw / rh) - Math.log(w / h));

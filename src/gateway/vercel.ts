@@ -13,7 +13,7 @@ import { flattenOnMatte, hasTransparency } from "../image/masked-edit.ts";
 import { createRaster, decodeImage, encodeModelPng, setPixel, sizedTo } from "../image/raster.ts";
 import { maskInside } from "../regions.ts";
 import type { LanguageImageSettings } from "../image-model.ts";
-import { visionOptions, jsonText } from "./structured.ts";
+import { visionOptions, jsonText, userMessage } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
 import { reportedImageSettings } from "./provider.ts";
 import type {
@@ -587,19 +587,7 @@ export class VercelGateway implements GenerationProvider {
         model: gateway.languageModel(req.model),
         maxRetries: 0,
         ...(req.json && { output: jsonText(ai.Output, req.responseSchema) }),
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: req.prompt },
-              ...req.images.map((i) => ({
-                type: "file" as const,
-                data: i.bytes,
-                mediaType: i.mediaType,
-              })),
-            ],
-          },
-        ],
+        messages: userMessage(req.prompt, req.images),
         ...(options !== undefined && {
           providerOptions: options as Record<string, never>,
         }),

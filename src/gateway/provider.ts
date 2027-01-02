@@ -157,7 +157,7 @@ export interface ImageResult extends ProviderResult {
 export interface VisionRequest {
   model: string;
   prompt: string;
-  images: ImageInput[];
+  images: (ImageInput & { caption?: string })[];
   /** The route's provider options, passed to the provider as given. */
   providerOptions?: Record<string, Record<string, unknown>>;
   /**

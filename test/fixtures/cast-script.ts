@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { decodePng } from "../../src/image/raster.ts";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
-import { drawing } from "./painted-script.ts";
+import { drawing, plan, checked, specs } from "./painted-script.ts";
 
 const both = Promise.withResolvers<void>();
 const seen = new Set<number>();
@@ -11,22 +11,26 @@ export default {
     return { answer: { type: "choice", choice: "right" } };
   },
   image({ references, prompt }: ImageRequest) {
-    assert.equal(references.length, 2);
+    assert.equal(references.length, 1);
     const width = decodePng(references[0]!.bytes).width;
-    assert.equal(decodePng(references[1]!.bytes).width, 768);
+
     assert.equal(prompt.includes("tail"), width === 81);
     return { images: [{ mediaType: "image/png", bytes: drawing() }] };
   },
   async vision({ images, prompt }: VisionRequest) {
     const width = decodePng(images[0]!.bytes).width;
-    if (images.length === 1) {
+    if (images.length === 1)
+      return checked(width === 768 && decodePng(images[0]!.bytes).height > 416 ? 3 : 2);
+    if (images[1]?.caption?.includes("cast")) {
+      assert.equal(decodePng(images[1]!.bytes).width, 768);
       if (width === 83) throw Error("failed member");
       seen.add(width);
       if (seen.size === 2) both.resolve();
       await both.promise;
       return reply({
         remove: [],
-        descriptions: [],
+        ...plan(width === 81 ? [{ name: "tail", pictures: { tail: "tail" } }, ...specs] : specs),
+        writing: ["27"],
         add:
           width === 81
             ? [
@@ -54,7 +58,7 @@ export default {
         faults: [],
       });
     assert.equal(images.length, 3);
-    const { rig, faults } = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
+    const { rig, faults } = JSON.parse(prompt.split("<data>")[1]!.split("</data>")[0]!);
     assert.equal(rig.parts.at(-1).rest, 20);
     if (width === 82 && !faults.length)
       return reply({

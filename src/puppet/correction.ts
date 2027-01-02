@@ -18,7 +18,7 @@ const part = z
     attach: pin,
     rest: z.number(),
     size: z.number(),
-    wide: stretch,
+    wide: stretch.describe("Width multiplier on a single picture, shared by its far copy"),
     offsets: z.record(name, pin),
     far: z.boolean(),
     soft: z.boolean(),
@@ -43,14 +43,14 @@ const changes = z
   .strictObject({
     height: z.number(),
     parts: z.record(name, part),
-    order: z.array(name),
+    order: z.array(name).describe("All part IDs back to front if order changes"),
     cycles: z.record(name, cycle),
   })
   .partial();
 
 export const correction = z.strictObject({
-  faults: z.array(z.string().trim().min(1)),
-  change: changes,
+  faults: z.array(z.string().trim().min(1)).describe("Short visible faults, empty when clean"),
+  change: changes.describe("Sparse rig edits by part name, cycle name and zero-based moment index"),
 });
 
 export function corrected(

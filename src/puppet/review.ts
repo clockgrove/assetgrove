@@ -187,13 +187,7 @@ function overlay(out: Raster, side: Raster, standing: ReturnType<typeof frame>) 
     }
 }
 
-export function review(
-  rig: Rig,
-  parts: Parts<Raster>,
-  side: Raster,
-  labels: string[],
-  aligned = side,
-) {
+export function review(rig: Rig, parts: Parts<Raster>, side: Raster, labels: string[]) {
   const cycles = Object.keys(rig.cycles);
   const frames = [
     { name: "standing", layers: frame(rig, parts, null, 0) },
@@ -240,7 +234,7 @@ export function review(
     x: width / 2 - (box.x + box.width / 2) * fit,
     y: baseline - (box.y + box.height) * fit,
   });
-  overlay(out, aligned, frames[0]!.layers);
+  overlay(out, side, frames[0]!.layers);
   frames.forEach(({ name, layers }, i) => {
     const col = i === 0 ? width : ((i - 1) % 4) * width,
       row = Math.ceil(i / 4) * height;

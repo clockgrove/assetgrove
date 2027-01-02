@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { digestOf } from "../confirm/index.ts";
@@ -11,22 +11,32 @@ import {
 } from "../metadata.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { decodeImage, encodePng, type Raster } from "../image/raster.ts";
+import { hasTransparency } from "../sheet/slice.ts";
 import { readJson } from "../json.ts";
 import { partReference, sha256 } from "../request.ts";
-import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
-import { hasTransparency } from "../sheet/slice.ts";
 import {
-  adapt,
-  correct,
-  delta,
-  fit,
+  image,
+  box,
+  paintParts,
+  restoreWriting,
+  texts,
+  type Vision,
+  type Paint,
+  type Picture,
+} from "./paint.ts";
+import {
+  reading as readingPrompt,
+  planParts,
+  supplied,
   differences,
   fitting,
-  partPictures,
-  pictureIds,
-  secondReference,
-} from "./cast.ts";
-import { combine, numbered, shapes } from "./cut.ts";
+  gaitNote,
+  jointPrompt,
+  correctPrompt,
+  outlineNote,
+} from "./prompts.ts";
+import { adapt, correct, delta, fit, partPictures, pictureIds, soft } from "./cast.ts";
+import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
 import { review, silhouette } from "./review.ts";
@@ -230,22 +240,6 @@ function checkRig(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, pend
     throw new InputError(String(e));
   }
 }
-export const planParts = `This figure becomes a jointed cut-out puppet for a game: flat painted parts, pinned together, seen from the side, facing right, that stands, talks and does the requested movements. Look at its real build and clothes and decide which parts it needs, for those movements to look right: a limb is cut wherever its outline shows a bend in them, as at a trousered knee, an elbow or an animal's heel, and only there. A joint that only clothes hide still bends. So a walking person's leg is always a thigh, a lower leg and a foot, under a long skirt, gown or coat too, or the boot that shows can only slide. A joint buried in one thick mass of the body's own, like an animal's knee inside its furry thigh, shows no bend: that mass is one part with its own taper, from its top down to the bend that does show. A limb begins where its own mass begins: an animal's haunch or shoulder, with the fur on it, is the top of its leg and turns with it, so say so in that part's description, and say in the body's that the body is painted without it. No parts beyond that: what hangs loose over the legs (a coat, a gown, hair long enough to cover them) belongs to the body and hides where the legs turn. Only a long skirt whose top a shawl, apron, belt or jacket covers is a part of its own, in front of the legs, hung at the waist under that cover, so that it sways. And a part that never moves alone is not a part of its own. What the figure carries (a pole, a sack, a basket) is a part of its own, never painted into the body, because it has its own weight and sways. Limbs that come in pairs are listed once; the game draws the far one behind. Only where the far one does something else, as a hand that grips a pole while the near hand hangs, list that piece as well, its name starting with far_. If it has a mouth, include the head twice, with the mouth closed and open. Return {"warnings":[],"parts":[{"name":"id","pictures":[{"name":"unique_id","value":"one sentence saying what it shows, where it begins and ends and what to leave out"}]}]}. Group alternatives under the same part, default first. Use unique ASCII letters, digits, underscores or hyphens for IDs.`;
-export const paintPrompt = `The separate parts of ONE jointed cut-out puppet on a fully transparent background: no ground, shadow, words or frame. Wide gaps, nothing touching. The puppet is exactly the figure in the picture: same face, proportions, colours, clothes or coat, and the same way of painting, line and light. Everything in side view facing RIGHT. Every part is drawn once, all to ONE scale, so that laid over each other they give the figure back. Each limb part hangs straight down and ends in a full round end at each joint, longer than what shows, so two parts can overlap there. The round end is exactly as wide as the limb is just there, so that no lump shows at a bent knee or elbow. Where a limb runs into the body with no edge of its own in the picture, as a haunch into a flank, its top thins out softly to nothing, hair by hair, so it melts into the body it lies on. No pins, holes, strings or discs. Paint what other parts hid. Against the body, every part is exactly as thick and as long as in the picture, with the same taper, and the body's lower edge runs where the picture's belly or hem runs, no lower. Alternatives of one part have identical joint ends. Left to right in two rows:`;
-export const labelPrompt = `Name every numbered shape on the second image using the requested picture IDs. Several shapes can make one picture. Report missing pictures, shapes joining different pictures and extra shapes as faults. Return {"labels":[{"name":"picture_id","value":[1,2]}],"faults":[],"warnings":[]} with faults and appearance warnings as strings.`;
-export const jointPrompt = `The first image is the approved figure. The second shows its numbered pictures. Use the supplied pixel dimensions, not thumbnail sizes. Return {"height":100,"parts":[{"name":"id","parent":null,"pin":[0.5,0.5],"attach":[0,0],"rest":0,"size":1,"offsets":null,"far":false,"soft":false,"bends":false}],"cycles":[{"name":"cycle_id","value":{"travels":true,"moments":[{"angles":[{"name":"id","value":0}],"height":null,"rise":null,"contact":{"part":"id","pin":[0.5,1]}}]}}],"warnings":[]}. Order parts back to front. A coat, gown or hair that hangs loose over a limb in the approved figure goes in front of that limb, near side too, so it hides the limb's top. A near limb whose own top can be seen on the body, like a sleeve on a coat or an animal's haunch, goes in front of the body, so that the whole limb is seen to turn. Set soft true on a limb that grows out of its parent with no edge of its own in the approved figure, as a furry haunch grows out of a flank, and on its far copy: the program then fades its top into the parent. A sleeve, a trouser leg or any part whose own edge shows is not soft. Set bends true on a lower limb where it turns against the limb above it, at a knee, elbow, heel, ankle or wrist, and on its far copy: the program then cuts both pictures to a round end at that joint, so put the pin and attach exactly where the joint bends, even if the paint runs on past it. Only for a part whose picture hangs down from that joint. A head, a tail or a thing carried does not. If fixedParts are supplied, return only requested cycles with warnings, retaining those names and pins. Otherwise use each listed part name exactly once. Keep the exact name of a separately listed far limb. Only for an unlisted far copy of a paired limb prefix its name with far_ and set far true. The program supplies pictures from the list. One root with null parent, other parents by name. Pin and attach are fractions from top left in the first picture of the part and parent respectively. Align every alternative at the same joint ends: set offsets on the part, e.g. [{"name":"open","value":[-10,0]}], giving each alternative crop's top left in pixels relative to the first (negative for extra paint on the left or above). Leave size at 1 unless a part was painted at the wrong size. This positive multiplier scales its picture and attachment points, never its children. Rest and all moment angles are local clockwise degrees relative to parent. Height is pixels above ground to root pin at rest. Make each requested cycle at evenly spaced moments (one moment for a pose), every angle keyed by part name. For locomotion use a travelling cycle, with alternating contacts if applicable. Ground contact holds until next moment, moving backwards relative to root for net forward travel. Use null for absent offsets. A cycle that never touches the ground gives every moment a null contact and its height. In any other cycle leave height null: the program works it out from the foot that stands. Where both feet are in the air, set contact to null from the moment the last foot leaves until the next one lands. The angles of that first moment still have the foot on the ground, for the contact before it holds until then. Give that moment the rise of the flight in pixels: how far its arc goes above a straight line from leaving to landing. A knee can only bend the lower leg backward, an elbow only forward. Its head's pin is the base of its neck, drawn behind a collar or hood that should cover the neck's end. If the figure does not walk as people do, say in warnings how you made it move. The walk suits this figure's own build, clothes, load and character: a body that carries weight keeps the lean that balances it, with shorter steps and softer knees, and the load sways a little behind the step.`;
-export const correctPrompt = `The third image shows your assembly at rest and in each cycle. Look hard for what a viewer would see at once: a limb pinned in the wrong place, a gap or a stump, a part at the wrong size, a limb in front that belongs behind, a knee or elbow bent the wrong way, a stride that does not suit this figure. Keep the top of a limb hidden wherever a coat, gown or hair hangs loose over it in the approved figure, even on the near side, and flag its outline showing on top of that covering as a fault. If too little of such a limb shows, move its attachment point and keep the drawing order. A near limb whose own top shows on the approved figure's body, such as a haunch, is a fault when it is hidden behind the body, or when the body keeps still a shape that should turn with the limb. At rest every limb is as thick, as long and as bent as the approved figure's. Wide stretches a painted picture across only, for a limb of the right length that is too thin or too thick. Set it on the near part, as its far copy shares the picture. It does nothing for a part with several pictures. Return only {"faults":[],"change":{}}. Give short visible faults for the picker, no explanations. If none, leave both empty. Correct only differing values, nested as in the supplied rig, with parts keyed by name and moments by zero-based index, e.g. {"parts":{"shin":{"size":0.9,"wide":1.2}},"cycles":{"walk":{"moments":{"1":{"angles":{"shin":10}}}}}}. Replace pins as pairs. Only to change drawing order give order as all part names back to front. Leave size at 1 unless painted at the wrong size. Never change supplied fixed parts or cycles outside requested.`;
-
-/**
- * Leg angles of 42 adults on level ground (doi 10.7717/peerj.4640) and the tilt of the trunk of 20
- * (doi 10.1186/1743-0003-7-9), as local clockwise degrees. Then the legs and hips of 25 runners
- * (doi 10.6084/m9.figshare.4543435), and the thighs and trunk in a sprint
- * (doi 10.3389/fspor.2025.1535798, PMC13690675).
- */
-export const gaitNote = `How people walk, measured on 42 adults: eight even moments from the landing of a foot, in local clockwise degrees, facing right. Thigh -21, -18, -4, 9, 18, 12, -13, -22. Lower leg 1, 16, 11, 4, 8, 36, 63, 29. Foot -1, -1, -8, -12, -13, 9, -1, -6. The other leg does the same four moments later. These are the legs' numbers only. The body keeps the lean it has on the approved figure all through the walk, and leans a little further under a load: it never straightens up to walk. Nor does it hang still: around that lean it tips 1, 2, 0, -2 degrees and then the same again, most forward just after each foot lands, while the head turns back by most of that and stays nearly level. Arms swing against the legs, the elbow bending more as the arm comes forward. Subtract the body's angle of that moment from the thighs, not a lean already painted into its picture, and add to a foot what its painted angle needs to stand flat. So the heel lands ahead of the body, the thigh trails well behind it until the toes push off, the knee folds deeply as the foot leaves the ground, and only then does the thigh come forward. Any figure on two legs like a person's walks like this, a child too, also where clothes hide the thigh. Start from these numbers and keep their order. For someone old, tired, heavily loaded or in a tight skirt make all joints smaller together, seldom below two thirds, never the thigh or the knee alone. But the foot that swings forward clears the ground at every moment: for that the knee keeps more of its bend at the sixth, seventh and eighth. A skirt that is its own part turns a few degrees with the steps, its hem trailing as a foot lands and coming through as the legs pass, so it does not hang like a bell. What the request says about a movement comes before all of this, however far it is from these numbers. Leave them too for a build or a character that plainly moves another way.
-Pace changes these numbers step by step. Those above are a comfortable walk, 1.25 metres a second. The same people in a slow walk, 0.9 metres a second: thigh -18, -13, -2, 7, 15, 11, -11, -20, lower leg 1, 9, 6, 4, 7, 31, 58, 28. In a fast walk, 1.6 metres a second: thigh -23, -21, -5, 11, 21, 13, -12, -23, lower leg 2, 20, 13, 3, 7, 41, 63, 31. So a faster walk takes longer steps and gives more at the knee as a foot lands, and the rest of its speed is how fast the game plays it. Place the pace a request asks for between the nearest two, here and for the runs below.
-How people run, measured in the same way on 25 runners at 4.5 metres a second. Thigh -25, -19, 13, 30, 17, -13, -39, -35. Lower leg 16, 46, 27, 22, 74, 115, 97, 40. Foot -1, -22, -9, 27, 24, 8, -1, -4. Each foot stands for two moments only and then both are in the air for two: contact at the ball of the near foot on the first and second moments, null on the third and fourth, the far foot on the fifth and sixth, null on the last two. A run is flat: the hips go up and down by only about 4 percent of the figure's height, lowest as the knee gives just after a foot lands, highest in the air, and the rise of a flight is about 2 percent. Jogging at 2.5 metres a second, they bounce more, by about 5 percent, and stay on the ground longer: each foot stands for three moments and only one is in the air, null on the fourth and the eighth. Thigh -17, -19, 1, 19, 13, -7, -26, -23. Lower leg 14, 44, 33, 17, 47, 87, 83, 34. Foot -3, -22, -22, 12, 17, 6, -5, -5. In a sprint the thigh reaches about 65 ahead and 34 behind, and the body leans 14 to 20 degrees, more only while it speeds up. The elbows stay bent near a right angle. The rules for the body's angle, the foot, small steps and what the request says hold for a run too.`;
-
 /** How high the root pin is through each requested cycle, so that a hop or a drop shows as numbers. */
 function bodyHeights(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, names: string[]) {
   const top = Math.min(
@@ -260,26 +254,10 @@ function bodyHeights(rig: Rig, parts: Parts<Pick<Raster, "width" | "height">>, n
       return Math.round((root.y / top) * 1000) / 10;
     }),
   ]);
-  return (
-    "Measured on your assembly, the root pin above ground at sixteen even times through each cycle, in percent of the figure's height. Correct a drop, a jump or a hop that the movement does not ask for: " +
-    JSON.stringify(Object.fromEntries(heights))
-  );
+  return Object.fromEntries(heights);
 }
 
-export const outlineNote = `The last panel of the top row lays the approved figure's outline in red over the standing puppet, both at one scale. Follow it limb by limb: each is as thick, as long and as bent as the approved one, and narrows at the same height, so that a thick thigh is not cut short by a heavy lower leg and does not become a thin column. Correct with size, wide, pins and rest whatever stands inside or outside the outline. Every part still grows from the place it grows from on the approved figure: where a part's own paint falls short of the outline, resize that part or name the fault, and never move a neighbour, such as a tail or a head, to fill the gap. If the outline itself is plainly wrong, compare with the approved figure instead.`;
-
-export function image(raster: Raster, path: string) {
-  return partReference({ role: path, path: path + ".png", bytes: encodePng(raster) }, {});
-}
 export class InvalidReading extends InputError {}
-type Vision = <T>(
-  prompt: string,
-  images: ReturnType<typeof image>[],
-  schema: z.ZodType<T>,
-  kind: "short" | "joints" | "correction",
-  replayRejected?: boolean,
-) => Promise<T>;
-
 // Native structured output needs closed objects. Keep arbitrary names in
 // arrays on the wire, then restore the maps used by the project and player.
 function named<T>(value: z.ZodType<T>) {
@@ -293,14 +271,58 @@ function nullable<T>(value: z.ZodType<T>) {
 }
 const notes = z.array(sentence);
 const planning = z.strictObject({
-  warnings: notes,
-  parts: z.array(z.strictObject({ name: id, pictures: named(sentence) })).transform(checkList),
+  warnings: notes.describe("Visible concerns for the picker."),
+  biped: z.boolean().describe("Walks or runs on two legs like a person."),
+  writing: texts.describe(
+    "Transcribe each inscription including repeated texts and digits in any script from the original unmirrored picture. Empty list if none.",
+  ),
+  parts: z
+    .array(
+      z.strictObject({
+        name: id.describe("Part ID."),
+        side: z
+          .enum(["near", "far", "single"])
+          .describe(
+            "Near for the camera side or a shared pair, far for a separately painted opposite part, single for an unpaired part.",
+          ),
+        pictures: z
+          .array(
+            z.strictObject({
+              name: id.describe("Unique picture ID."),
+              value: sentence.describe("What this piece is, its boundaries and exclusions."),
+              box,
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .min(1),
 });
-const labels = z.strictObject({
-  labels: named(z.array(z.number().int())),
-  faults: notes,
-  warnings: notes,
-});
+function unpack(plan: z.output<typeof planning>, fixed?: ReturnType<typeof checkList>) {
+  const pictures: Picture[] = plan.parts.flatMap((p) =>
+    p.pictures.map((pic) => ({ ...pic, id: pic.name, part: p.name, side: p.side })),
+  );
+  const specs = checkList(
+    plan.parts.map((p) => ({
+      name: p.name,
+      pictures: Object.fromEntries(p.pictures.map((pic) => [pic.name, pic.value])),
+    })),
+  );
+  if (new Set(pictures.map((p) => p.id)).size !== pictures.length)
+    throw new InputError("Duplicate planned picture");
+  if (fixed) {
+    const expected = fixed.flatMap((p) => Object.keys(p.pictures).map((id) => [p.name, id]));
+    if (
+      expected.length !== pictures.length ||
+      expected.some(([part, id]) => !pictures.some((p) => p.part === part && p.id === id))
+    )
+      throw new InputError("Changed supplied picture list");
+  }
+  if (fixed)
+    for (const pic of pictures)
+      pic.value = fixed.find((p) => p.name === pic.part)!.pictures[pic.id]!;
+  return { ...plan, pictures, specs: fixed ?? specs };
+}
 const pair = z
   .array(z.number())
   .length(2)
@@ -308,119 +330,61 @@ const pair = z
 const jointParts = z.array(
   z.strictObject({
     name: id,
-    parent: id.nullable(),
-    pin: pair,
-    attach: pair,
-    rest: z.number(),
-    size: nullable(z.number()),
-    offsets: nullable(named(pair)),
-    far: z.boolean(),
-    soft: z.boolean(),
-    bends: z.boolean(),
+    parent: id.nullable().describe("Parent ID or null for the single root"),
+    pin: pair.describe("Joint fractions from top left on first picture"),
+    attach: pair.describe("Joint fractions on parent"),
+    rest: z.number().describe("Local clockwise degrees at rest"),
+    size: nullable(z.number()).describe("Positive scale of this picture alone"),
+    offsets: nullable(named(pair)).describe(
+      "Alternative top left positions in pixels relative to first",
+    ),
+    far: z.boolean().describe("Darken a far copy"),
+    soft,
+    bends: z
+      .boolean()
+      .describe("Round the joint of a hanging lower limb at knee, elbow, heel, ankle or wrist"),
   }),
 );
 const motion = z.strictObject({
   warnings: notes,
   cycles: named(
     z.strictObject({
-      travels: z.boolean(),
+      travels: z.boolean().describe("Ground contact slides back relative to root during travel"),
       moments: z.array(
         z.strictObject({
-          angles: named(z.number()),
-          contact: nullable(z.strictObject({ part: id, pin: pair })),
-          height: nullable(z.number()),
-          rise: nullable(z.number()),
+          angles: named(z.number()).describe("Local clockwise degrees by part"),
+          contact: nullable(z.strictObject({ part: id, pin: pair })).describe(
+            "Grounded part and fractional pin until next moment, null in flight",
+          ),
+          height: nullable(z.number()).describe(
+            "Root height in pixels only for cycles without ground contact",
+          ),
+          rise: nullable(z.number()).describe("Flight arc height in pixels at takeoff only"),
         }),
       ),
     }),
   ),
 });
-const joints = motion.extend({ height: z.number(), parts: jointParts });
-// Sheet labels also have numbers. Require evidence of a printed mark before
-// changing the reference, splitting a limb or spending the repaint.
-function writing(description: string) {
-  const text = description.replace(
-    /\b(?:shapes?|pictures?|parts?|labels?) (?:numbers? )?#?\d+(?: (?:and |to )?#?\d+)*/gi,
-    "",
-  );
-  return (
-    /\b(?:writing|lettering|numerals?|monogram|inscription|wordmark|slogan|printed digits?)\b/i.test(
-      text,
-    ) ||
-    /\b(?:jersey|shirt|chest|sleeve|uniform|printed|embroidered|painted|stitched) (?:numbers?|letters?|digits?|text)\b/i.test(
-      text,
-    ) ||
-    /\b(?:numbers?|letters?|digits?|text|\d+) (?:printed |embroidered |painted )?(?:on|across) (?:the |its |his |her )?(?:jersey|shirt|chest|sleeve|uniform|back|arm|torso)\b/i.test(
-      text,
-    ) ||
-    /\b(?:numbered (?:jersey|shirt|uniform)|(?:jersey|shirt|chest|sleeve) (?:with |bearing )?(?:a )?(?:large |bold |white |black )*["'“#]?\d+\b(?!\s*(?:°|%|px|cm|degrees?|pixels?|buttons?|stripes?)))/i.test(
-      text,
-    )
-  );
-}
-const emblem =
-  /\b(?:badge|logo|emblem|tattoo|insignia|one-sided mark|(?:sleeve|embroidered) patch)\b/i;
-const limb = /arm|sleeve|hand|glove|leg|thigh|shin|boot|foot|shoe/i;
-
-function marked(text: string) {
-  return writing(text) || emblem.test(text);
-}
-
-// The usual far copy shares its paint. Give a marked limb two pictures so the
-// painter can put the badge on just the anatomical side that wears it.
-function separateMarks(specs: ReturnType<typeof checkList>, cast?: Rig) {
-  const result = [...specs];
-  for (const spec of specs) {
-    const descriptions = Object.entries(spec.pictures);
-    if (!descriptions.some(([, text]) => marked(text))) continue;
-    // A cast lists one spec per picture under the first part in drawing
-    // order, often the far arm. Find both owners before splitting it.
-    const owners = cast?.parts.filter((p) => p.pictures.includes(descriptions[0]![0]));
-    const near = owners?.find((p) => !p.far);
-    const far = owners?.find((p) => p.far);
-    if (cast && (!near || !far)) continue;
-    const paired = near?.name ?? spec.name;
-    if (paired.startsWith("far_") || !limb.test(paired)) continue;
-    const name = far?.name ?? "far_" + paired;
-    if (!cast && specs.some((p) => p.name === name)) continue;
-    spec.name = paired;
-    const pictures: Record<string, string> = {};
-    for (const [id, text] of descriptions) {
-      let key = "far_" + id;
-      while (
-        result.some((p) =>
-          Object.keys(p.pictures).some((k) => k.toLowerCase() === key.toLowerCase()),
-        )
-      )
-        key = "far_" + key;
-      spec.pictures[id] = "Near (right) limb. Source description: " + text;
-      pictures[key] = "Far (left) limb. Source description: " + text;
-      if (far && cast) {
-        far.pictures = far.pictures.map((k) => (k === id ? key : k));
-        cast.images[key] = key + ".png";
-        if (far.offsets?.[id]) {
-          far.offsets[key] = far.offsets[id];
-          delete far.offsets[id];
-        }
-      }
-    }
-    result.push({ name, pictures });
-  }
-  return result;
-}
-
+const joints = motion.extend({
+  height: z.number().describe("Standing root height in pixels"),
+  parts: jointParts,
+});
 export async function makePuppet(
   input: Awaited<ReturnType<typeof project>>,
   side: Raster,
   dir: string,
   vision: Vision,
-  paint: (prompt: string, reference: ReturnType<typeof image>) => Promise<Uint8Array>,
+  paint: Paint,
   nativeAlpha: boolean,
-  template: Rig | undefined,
-  source: Raster,
+  template: { rig: Rig; sheet: ReturnType<typeof image> } | undefined,
+  original: Raster | undefined,
+  forecastRepairs: (count: number) => void,
 ) {
   const aligned = image(side, "approved");
-  const outline = silhouette(side) ? [outlineNote] : [];
+  const originals = original ? [image(original, "original")] : [];
+  const sourceRule = original
+    ? "\nUse the original picture only for writing.\nLocate all boxes on picture 1."
+    : "";
   const warnings: string[] = [];
   const reviewNotes: string[] = [];
   const { parts, hashes, requested } = input;
@@ -428,27 +392,71 @@ export async function makePuppet(
   if (replaced.length) warnings.push("Replaced the rig's own " + replaced.join(", "));
   const inherited = template
     ? await vision(
-        differences + "\n" + JSON.stringify(template.parts),
-        [aligned],
-        delta.transform((value) => adapt(template, value)),
+        readingPrompt(
+          "Plan the differences needed to fit the picked puppet to the approved figure.",
+          differences + sourceRule,
+          {
+            parts: template.rig.parts,
+            pictures: pictureIds(template.rig),
+            cycles: template.rig.cycles,
+          },
+        ),
+        [aligned, template.sheet, ...originals],
+        planning.extend(delta.shape).transform((value) => {
+          const plan = unpack(value);
+          const result = adapt(template.rig, value, plan.pictures);
+          return { ...result, plan };
+        }),
         "short",
       )
     : undefined;
-  if (inherited) warnings.push(...inherited.changes);
   const planned =
-    input.specs || inherited
-      ? undefined
-      : await vision(
-          planParts + "\n" + JSON.stringify({ requested }),
-          [aligned],
-          planning,
+    inherited?.plan ??
+    (input.paint || input.joint
+      ? await vision(
+          readingPrompt(
+            "Plan the cut-out parts for the requested movements.",
+            (input.specs ? supplied : planParts) + sourceRule,
+            { requested, specs: input.specs },
+          ),
+          [aligned, ...originals],
+          planning.transform((value) => unpack(value, input.specs)),
           "short",
-        );
+        )
+      : undefined);
+  if (inherited) warnings.push(...inherited.changes);
   if (planned) reviewNotes.push(...planned.warnings);
   warnings.push(...reviewNotes);
-  const specs = input.specs ?? separateMarks(inherited?.specs ?? planned!.parts, inherited?.rig);
+  const writingSource = planned?.writing.length ? originals[0] : undefined;
+  const edit =
+    writingSource && hasTransparency(side)
+      ? await restoreWriting(side, [aligned, writingSource], planned!.writing, paint, vision)
+      : undefined;
+  if (edit?.fault) warnings.push("Using original for writing. " + edit.fault);
+  const raster = edit?.raster ?? side;
+  const reference = edit?.reference ?? aligned;
+  const outline = silhouette(raster) ? [outlineNote] : [];
+  const gait = planned?.biped ? gaitNote : "";
+  const specs = input.specs ?? planned!.specs;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
+  if (missing.length)
+    await paintParts(
+      planned!.pictures.filter((p) => missing.includes(p.id)),
+      planned!.writing,
+      raster,
+      reference,
+      edit?.raster ? undefined : writingSource,
+      dir,
+      vision,
+      paint,
+      nativeAlpha,
+      parts,
+      hashes,
+      warnings,
+      reviewNotes,
+      forecastRepairs,
+    );
   function finish(rig: Rig) {
     for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
       if (raster === parts[key]) continue;
@@ -458,101 +466,6 @@ export async function makePuppet(
     // It corrected this painting alone. The next one, here or in a cast, must start at its own width.
     for (const part of rig.parts) delete part.wide;
   }
-  const lines = specs
-    .flatMap((p) =>
-      Object.entries(p.pictures)
-        .filter(([key]) => missing.includes(key))
-        .map(([key, text]) => p.name + " / " + key + ": " + text),
-    )
-    .map((line, i) => i + 1 + ". " + line)
-    .join("\n");
-  const detail =
-    "Turn the figure to face RIGHT. Copy lettering and digits left to right from the approved image, never mirrored. Trust that image over any transcription in the right-facing plan. For one-sided designs the near limb is the figure's right and the far limb its left. A mark visible only on the source-facing side belongs on the " +
-    (source === side ? "near" : "far") +
-    " limb alone. Omit it from the opposite side and from shared pictures. This takes precedence over repeated descriptions.";
-  let preserve =
-    specs.some((p) => Object.values(p.pictures).some(marked)) || reviewNotes.some(marked);
-  const original = () => (source === side ? aligned : image(source, "approved"));
-  let reference = preserve ? original() : aligned;
-  const key = nativeAlpha ? undefined : liftKey(side);
-  const background = key
-    ? paintPrompt.replace(
-        "fully transparent background",
-        "solid flat " + key.colour + " background",
-      )
-    : paintPrompt;
-  let faults: string[] = [];
-  for (let attempt = 1; missing.length && attempt <= 2; attempt++) {
-    const bytes = await paint(
-      [
-        ...(template ? [secondReference] : []),
-        ...(preserve ? [detail, background.replace("words", "added captions")] : [background]),
-        lines,
-        ...faults.map((f) => "Correct this fault: " + f),
-      ].join("\n"),
-      reference,
-    );
-    await writeFile(join(dir, "sheet-" + attempt + ".png"), bytes);
-    const sheet = decodeImage(bytes);
-    for (let i = 3; i < sheet.data.length; i += 4) sheet.data[i] = settledAlpha(sheet.data[i]!);
-    // Transparency is cached by raster identity. Probe a separate view before mutating alpha.
-    if (key && !hasTransparency({ ...sheet })) despill(sheet, key);
-    const cuts = shapes(sheet);
-    const answer = await vision(
-      labelPrompt +
-        (preserve
-          ? "\n" +
-            detail +
-            " Flag reversed or missing writing and misplaced designs as faults. Check each separate limb even if hidden in assembly. Expect a plain opposite limb or shared picture."
-          : "") +
-        "\n" +
-        lines,
-      [reference, image(numbered(cuts.map((c) => c.image)), "shapes")],
-      labels,
-      "short",
-    );
-    warnings.push(...answer.warnings);
-    faults = answer.faults;
-    for (const warning of answer.warnings) {
-      if (
-        writing(warning) &&
-        !/\b(no|not|never|without)\b/i.test(warning) &&
-        /\b(mirrored|backwards?|reversed|missing|omitted|illegible)\b/i.test(warning)
-      )
-        faults.push(warning);
-    }
-    if (!preserve && faults.some(marked)) {
-      preserve = true;
-      reference = original();
-    }
-    if (!hasTransparency(sheet)) faults.push("Separate all pictures from the background");
-    const used = new Set<number>();
-    for (const [key, indices] of Object.entries(answer.labels)) {
-      if (!missing.includes(key)) faults.push("Extra picture " + key);
-      for (const i of indices) {
-        if (i < 1 || i > cuts.length || used.has(i))
-          faults.push("Joined or invalid shape " + i + " for " + key);
-        used.add(i);
-      }
-    }
-    for (const key of missing) if (!answer.labels[key]?.length) faults.push("Missing " + key);
-    cuts.forEach((_, i) => {
-      if (!used.has(i + 1)) faults.push("Extra shape " + (i + 1));
-    });
-    if (faults.length) {
-      if (attempt === 2)
-        throw new InputError("Puppet sheet failed twice in " + dir + ": " + faults.join(", "));
-      warnings.push("Repaint: " + faults.join(", "));
-      continue;
-    }
-    reviewNotes.push(...answer.warnings);
-    for (const key of missing) {
-      parts[key] = combine(answer.labels[key]!.map((i) => cuts[i - 1]!));
-      hashes[key] = sha256(encodePng(parts[key]!));
-    }
-    break;
-  }
-  const raster = preserve ? source : side;
   if (!input.joint && input.rig) {
     checkRig(input.rig, parts);
     finish(input.rig);
@@ -569,16 +482,20 @@ export async function makePuppet(
         {
           role: "assembly",
           path: "review.png",
-          bytes: review(rig, finished(rig, parts, missing), raster, [], side),
+          bytes: review(rig, finished(rig, parts, missing), raster, []),
         },
         {},
       );
       const result = await vision(
-        [fitting, ...outline].join("\n") + "\n" + JSON.stringify({ rig, dimensions, faults }),
+        readingPrompt("Fit the inherited rig to this figure.", [fitting, ...outline].join("\n"), {
+          rig,
+          dimensions,
+          faults,
+        }) + gait,
         [reference, pictures, assembly],
         fit.transform((value) => correct(rig, parts, value)),
         "correction",
-        look > 0,
+        { rejected: look > 0 },
       ).catch((error: unknown) => {
         if (
           !look ||
@@ -600,13 +517,15 @@ export async function makePuppet(
     finish(rig);
     return { raster, rig, warnings, reviewNotes: [...faults, ...reviewNotes] };
   }
-  const context = JSON.stringify({
-    specs,
+  const context = {
+    specs: specs.map((spec) => ({
+      ...spec,
+      side: planned?.parts.find((p) => p.name === spec.name)?.side,
+    })),
     requested,
     pictures: ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]),
     ...(input.rig && { fixedParts: input.rig.parts, height: input.rig.height }),
-  });
-  const prompt = [jointPrompt, gaitNote, context].join("\n");
+  };
   const fixed = input.rig;
   const reply = fixed
     ? motion.transform((info) => ({ ...info, height: fixed.height, parts: fixed.parts }))
@@ -650,16 +569,21 @@ export async function makePuppet(
       : readingSchema;
     const reading = await vision(
       (current
-        ? [
-            correctPrompt,
-            gaitNote,
-            ...(fixed ? [] : outline),
-            "Review " + round,
-            context,
-            bodyHeights(current, parts, Object.keys(requested)),
-            JSON.stringify(current),
-          ].join("\n")
-        : prompt) + retry,
+        ? readingPrompt(
+            "Correct visible faults in the assembled puppet.",
+            [correctPrompt, ...(fixed ? [] : outline)].join("\n"),
+            {
+              ...context,
+              round,
+              rootHeights: bodyHeights(current, parts, Object.keys(requested)),
+              rig: current,
+              retry,
+            },
+          )
+        : readingPrompt("Place joints and animate the requested movements.", jointPrompt, {
+            ...context,
+            retry,
+          })) + gait,
       current
         ? [
             reference,
@@ -668,7 +592,7 @@ export async function makePuppet(
               {
                 role: "assembly",
                 path: "review.png",
-                bytes: review(current, finished(current, parts, missing), raster, [], side),
+                bytes: review(current, finished(current, parts, missing), raster, []),
               },
               {},
             ),
@@ -678,7 +602,7 @@ export async function makePuppet(
       current ? "correction" : "joints",
       // A rejection determines the next prompt. Only replace it if no rig
       // survived and this is the final opportunity to produce one.
-      round < 2 || !!current,
+      { rejected: round < 2 || !!current },
     ).catch((error: unknown) => {
       if (
         !(
@@ -689,7 +613,7 @@ export async function makePuppet(
         throw error;
       if (!current && round === 2) throw error;
       warnings.push("Rejected joint reading " + (round + 1) + ": " + error.message);
-      retry = "\nRetry " + (round + 1) + ". Previous error: " + error.message;
+      retry = error.message;
     });
     if (!reading) continue;
     retry = "";

@@ -23,6 +23,38 @@ export function drawing() {
   return encodePng(sheet);
 }
 export const specs = [{ name: "bud", pictures: { shut: "closed", wide: "open" } }];
+export function plan(list: { name: string; pictures: Record<string, string> }[] = specs) {
+  return {
+    writing: [],
+    biped: true,
+    warnings: [],
+    parts: list.map((p) => ({
+      name: p.name,
+      side: "single",
+      pictures: Object.entries(p.pictures).map(([name, value]) => ({
+        name,
+        value,
+        box: { left: 0, top: 0, right: 1, bottom: 1 },
+      })),
+    })),
+  };
+}
+export function checked(count: number) {
+  return {
+    text: JSON.stringify({
+      readings: Array.from({ length: count }, (_, i) => ({
+        number: i + 1,
+        what: "bud",
+        points: "none",
+        pair: false,
+        shows: "",
+        side: "none",
+        writing: "absent",
+        texts: [],
+      })),
+    }),
+  };
+}
 export default {
   decide() {
     return { answer: { type: "choice", choice: "left" } };
@@ -38,10 +70,16 @@ export default {
   vision({ images, prompt, model, responseSchema, json }: VisionRequest) {
     assert.equal(model, "anthropic/claude-opus-5.6");
     assert.equal(json, true);
+    if (images[0]?.caption?.includes("cutouts")) {
+      assert.equal(images.length, 1);
+      assert.deepEqual(responseSchema?.["required"], ["readings"]);
+      return checked(2);
+    }
+    const planning = images.length === 1 || images[1]?.caption?.includes("original");
     const field =
       images.length === 3
         ? "change"
-        : images.length === 1
+        : planning
           ? "parts"
           : prompt.includes("labels")
             ? "labels"
@@ -63,15 +101,10 @@ export default {
     }
     checkRequiredKeys(responseSchema);
     const reply = (data: unknown) => ({ text: JSON.stringify(data) });
-    if (images.length === 1) {
-      assert.ok(prompt.includes(JSON.stringify({ requested: { walk: "walk", wave: "wave" } })));
-      return reply({
-        warnings: [],
-        parts: specs.map((p) => ({
-          name: p.name,
-          pictures: Object.entries(p.pictures).map(([name, value]) => ({ name, value })),
-        })),
-      });
+    if (planning) {
+      const data = JSON.parse(prompt.split("<data>")[1]!.split("</data>")[0]!);
+      if (!data.specs) assert.deepEqual(data.requested, { walk: "walk", wave: "wave" });
+      return reply(plan(data.specs));
     }
     if (prompt.includes("joined-fixture"))
       return reply({

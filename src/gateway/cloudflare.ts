@@ -350,12 +350,15 @@ export class CloudflareProvider implements GenerationProvider {
           role: "user",
           content: [
             { type: "text", text: req.prompt },
-            ...req.images.map((image) => ({
-              type: "image_url",
-              image_url: {
-                url: `data:${image.mediaType};base64,${Buffer.from(image.bytes).toString("base64")}`,
+            ...req.images.flatMap((image) => [
+              ...(image.caption ? [{ type: "text", text: image.caption }] : []),
+              {
+                type: "image_url",
+                image_url: {
+                  url: `data:${image.mediaType};base64,${Buffer.from(image.bytes).toString("base64")}`,
+                },
               },
-            })),
+            ]),
           ],
         },
       ],
