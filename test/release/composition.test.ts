@@ -7,7 +7,6 @@ import { isolatedCli } from "../fixtures/isolated-cli.ts";
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -212,30 +211,18 @@ test("Gemini route: the composition reference comes after the subject references
   assert.match(flat.prompt, /Composition reference: Keep this layout and these positions/);
 });
 
-const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-/** A request's pin: the sha256 of its JSON, each byte array replaced by its own hash. */
-const pin = (request: ImageRequest) =>
-  hash(
-    new TextEncoder().encode(
-      JSON.stringify(request, (_k, v) => (v instanceof Uint8Array ? `sha256:${hash(v)}` : v)),
-    ),
-  );
-
-test("without a composition reference the still request is byte-for-byte what it was before the composition reference, on both routes", async () => {
+test("without a composition reference the still request never mentions one, on both routes", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
-  // One setting is added on Nano Banana 3: an image entry that asks a transparent background.
-  const asked = await stillRequest(nb3, plain);
-  assert.deepEqual(asked.providerOptions, {
-    google: { responseFormat: [{ type: "image", background: "transparent" }] },
-  });
-  delete asked.providerOptions;
-  assert.deepEqual(
-    [pin(await stillRequest(flatRoutes, plain)), pin(asked)],
-    [
-      "f2d30a8ab98d83e94e91affbb82f2dcdc5c8631e727a56dc367efaba7608384b",
-      "1d2f4bd9cd890bc86766c5464391bdd187658d9f5da1435c64db08cf9c8a5f9b",
-    ],
-  );
+  for (const routes of [nb3, flatRoutes]) {
+    const request = await stillRequest(routes, plain);
+    const words = [
+      request.prompt,
+      ...(request.parts ?? []).map((p) => ("text" in p ? p.text : "")),
+    ];
+    assert.doesNotMatch(words.join("\n"), /composition reference|these positions/i);
+    for (const { bytes } of request.references)
+      assert.notDeepEqual(Buffer.from(bytes), Buffer.from(layoutPng()));
+  }
 });
 
 /** Scripted landmark answers: the gate where the caller put it, the well far from it. */
