@@ -79,6 +79,10 @@
                       "type": "string",
                       "pattern": "^[\\w-][\\w.:-]*$"
                     },
+                    "complexity": {
+                      "type": "string",
+                      "pattern": "^[\\w-][\\w.:-]*$"
+                    },
                     "background": {
                       "type": "string",
                       "pattern": "^[\\w-][\\w.:-]*$"

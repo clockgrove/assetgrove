@@ -40,6 +40,29 @@ const result = await make({
 
 On success, `result.value` has `bytes` and `mediaType`. Its `provenance` is on the result alongside `costUsd`. Pass ordered `references` with bytes, media type, optional label and role. Use `piece` for identity, `style` for rendering and `layout` to preserve positions. The prompt labels them in order.
 
+For a portrait made during play, you can trade some detail for a shorter wait.
+
+```js
+const portrait = await make({
+  kind: "image",
+  prompt: "Portrait of the merchant the player just met, wearing a crimson scarf",
+  route: {
+    gateway: "vercel",
+    model: "openai/gpt-image-2.6-sunburst",
+    maxCostUsd: 1,
+    quality: "medium",
+    complexity: "low",
+    outputFormat: "webp",
+  },
+}, context);
+```
+
+These optional route fields apply to OpenAI images on Vercel. Unsupported choices return `invalid` before submission.
+
+- `quality` sets the detail budget. Lower tiers can finish sooner and reserve less. Choose `low`, `medium`, `high` (default), `xhigh`, `max` or `auto` (model chooses, reserves at max).
+- `complexity` sets planning on GPT Image 2.6. Use `low` or `medium` to save time on simpler scenes. Omit it to leave planning to the model (currently `high`).
+- `outputFormat` defaults to lossless `png`. For opaque pictures, `jpeg` can be faster. `webp` can shrink the download. Both compressed choices may lose fine detail.
+
 References and read-back pictures travel as stored, stripped of private metadata with any source declaration restored. Supply images the container cleaner can read. Convert other inputs first. Reference provenance gives the original `sha256` and a `sentSha256` when the bytes changed.
 
 For audio use `sound-effect`, `ambience` or `music` and optional `durationS`. Describe the desired length in the prompt for models that choose their own duration. For a new kind use `kind: { name: "jingle", output: "audio" }`. An output of `"custom"` lets a replacement provider supply another media type.

@@ -102,6 +102,12 @@ export async function gatewayCall(
       const image = GATEWAY_MODEL_ROUTES[canonical];
       const pricing = image?.imagePricing;
       const outputSize = size ?? (pricing && image?.size);
+      const openai = {
+        ...OPENAI_IMAGE_OUTPUT.openai,
+        quality: route.quality ?? OPENAI_IMAGE_OUTPUT.openai.quality,
+        outputFormat: route.outputFormat ?? OPENAI_IMAGE_OUTPUT.openai.outputFormat,
+        ...(route.complexity !== undefined && { complexity: route.complexity }),
+      };
       if (pricing) {
         if (references.length > pricing.maxReferences) throw new Error("too many references");
         reserve(
@@ -110,7 +116,7 @@ export async function gatewayCall(
             references: references.length,
             size: outputSize,
             // Only Vercel forwards the OpenAI quality option.
-            ...(route.gateway === "vercel" && { quality: OPENAI_IMAGE_OUTPUT.openai.quality }),
+            ...(route.gateway === "vercel" && { quality: openai.quality }),
           }),
         );
       }
@@ -136,7 +142,11 @@ export async function gatewayCall(
         languageImage,
         ...(pricing && {
           model: canonical,
-          providerOptions: { ...common.providerOptions, ...image?.providerOptions },
+          providerOptions: {
+            ...common.providerOptions,
+            ...image?.providerOptions,
+            ...(route.gateway === "vercel" && { openai }),
+          },
         }),
       });
       await checkEstimate(request, operation);

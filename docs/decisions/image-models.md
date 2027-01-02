@@ -6,6 +6,10 @@ Repeat `stage --model <id>` to stage a run per image model in argument order. Th
 
 The Vercel gateway measured one high-quality 1024×1024 PNG from `openai/gpt-image-2.6-sunburst` at 1,756 output tokens ($0.0528 total) on 2026-12-27. Use the same quality bounds as the direct adapter (2,000 tokens at high) to cover variation between calls and reserve separately for prompt and reference inputs. Record the gateway’s `output_format` as `outputFormat` in provenance so the returned format can be checked.
 
+## OpenAI pictures during play
+
+Keep high quality, opaque PNG and implicit planning for `make()` unless the caller opts in. Only Vercel forwards these settings in the package. Use the sent quality for the reservation because it determines the output token bound. Planning is independent and only GPT Image 2.6 supports it. Keep explicit complexity in CLI provider options so replay distinguishes different planning requests.
+
 ## Nano Banana 3 is the default for still, sheet and edit
 
 `still`, `sheet` and `edit` run on `google/gemini-nano-banana-3`. The rule: switch to a model where it passes at least as often; cost breaks a tie. Each model ran on its best settings; the repository's checks score every candidate, and a two-order head-to-head on `perplexity/pplx-decider-v1.2` judges each subject. No person judges a candidate during a run. Passes and cost per pass ([bench README](../../bench/best-vs-best/README.md#results)):

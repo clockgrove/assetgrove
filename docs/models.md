@@ -94,6 +94,24 @@ Use the name below on an `openai` role, or prefix it with `openai/` on Vercel. B
 
 Flexible sizes have edges divisible by 16 up to 3,840 px, a ratio from 1:3 to 3:1 and 655,360 to 8,294,400 pixels. The default is 1024×1024 (1536×1024 for sheets), high quality and PNG. Set `providerOptions.openai.quality` to change quality. Unknown values and `auto` reserve at max.
 
+For a portrait drawn when a player meets a merchant, put this on the image role in developer settings (use the name of your Vercel provider).
+
+```json
+{
+  "provider": "vercel",
+  "model": "openai/gpt-image-2.6-sunburst",
+  "providerOptions": {
+    "openai": { "quality": "medium", "complexity": "low" }
+  }
+}
+```
+
+Lower `quality` spends fewer output tokens on fine detail and can shorten the wait. On GPT Image 2.6, `complexity` controls planning independently. Choose `low` for a simple subject, `medium` for more planning or `high` (the model default) for intricate layouts. The plan and call record include explicit choices.
+
+Keep the default PNG for CLI stills and sheets. It preserves detail and transparency, and the CLI cannot decode WebP.
+
+In [make()](../packages/assetgrove-make/README.md), set `quality`, `complexity` and `outputFormat` directly on the Vercel route. For a smaller download, try `outputFormat: "webp"`. JPEG can arrive faster than PNG but loses transparency. Both WebP and JPEG can lose fine detail.
+
 ## Direct routes (Anthropic and OpenAI)
 
 The `anthropic` and `openai` adapters call each provider's own API through `@ai-sdk/anthropic` and `@ai-sdk/openai`. Their endpoints are fixed. Both are paid and report no usage to an ordinary key, so each call settles at what it reserved. Typed decisions use structured output (`decision.decisionSource: "structured-output"`). Each default grants the customer ownership (`LicenseRef-anthropic-api` or `LicenseRef-openai-api`, plan `api`).
