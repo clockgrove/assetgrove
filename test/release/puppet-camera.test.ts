@@ -4,6 +4,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { Journal } from "../../src/runs/journal.ts";
+import { runIdOfDir } from "../../src/runs/dir.ts";
+import { ProviderError } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { VisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
 import { fill } from "../../src/contact.ts";
@@ -30,6 +33,9 @@ for (const scenario of [
   "wrong edit digits",
   "outline retry",
   "digit retry",
+  "resume invalid reading",
+  "resume failed edit",
+  "resume fallback",
   "gradient",
   "wrong part digits",
   "quadruped",
@@ -39,7 +45,10 @@ for (const scenario of [
     const path = "refs/fern-sheet.png";
     const badEdit = scenario === "wrong edit digits";
     const outline = scenario === "outline retry";
-    const retry = scenario === "digit retry";
+    const resume = scenario.startsWith("resume");
+    const failedEdit = scenario === "resume failed edit";
+    const failedChecks = scenario === "resume fallback";
+    const retry = scenario === "digit retry" || resume;
     const gradient = scenario === "gradient";
     const digits = gradient || badEdit || retry || outline || scenario === "wrong part digits";
     const writing = scenario === "四文字" || digits;
@@ -83,7 +92,7 @@ for (const scenario of [
     const inscription = digits ? "27" : "四文字";
     const flip = scenario === "local flip";
     const aligned = flipHorizontal(original);
-    const fallback = gradient || badEdit;
+    const fallback = gradient || badEdit || failedChecks;
     const edited = decodePng(encodePng(aligned));
     if (writing) setPixel(edited, 90, 9, [0, 0, 0, 255]);
     const approved = fallback ? aligned : edited;
@@ -119,8 +128,9 @@ for (const scenario of [
       assert.equal(req.size, edit ? "1024x1536" : "1536x1024");
       if (edit && calls.length === 2) {
         assert.notEqual(req.prompt, calls[0]!.prompt);
-        if (!outline) assert.ok(req.prompt.includes("21"));
+        if (!outline && !resume) assert.ok(req.prompt.includes("21"));
       }
+      if (failedEdit && calls.length === 1) throw new ProviderError("busy", { status: 503 });
       samePixels(req.references[0]!.bytes, edit ? aligned : approved);
       const board = !edit && (far || repair);
       assert.equal(req.references.length, 1 + Number(board) + Number(edit || fallback));
@@ -154,6 +164,9 @@ for (const scenario of [
         const required = responseSchema?.["required"] as string[];
         if (required.includes("texts")) {
           editChecks++;
+          if (failedChecks) throw new ProviderError("unavailable");
+          if (scenario === "resume invalid reading" && editChecks === 1)
+            return { requestId: "invalid", text: "{" };
           assert.ok(!prompt.includes("<data>"));
           assert.equal(images.length, 1);
           samePixels(images[0]!.bytes, edited);
@@ -168,7 +181,7 @@ for (const scenario of [
                   ]
                 : [
                     {
-                      text: badEdit || (retry && editChecks === 1) ? "21" : inscription,
+                      text: badEdit || (retry && !resume && editChecks === 1) ? "21" : inscription,
                       covered: false,
                     },
                   ],
@@ -257,6 +270,7 @@ for (const scenario of [
         assert.equal(prompt.includes("<measurements>"), scenario !== "quadruped");
         if (required.includes("change")) return reply({ faults: [], change: {} });
         joints++;
+        if (resume && joints === 1) throw new Error("interrupted");
         samePixels(
           images[1]!.bytes,
           numbered([flip || both ? flipHorizontal(first) : first, second]),
@@ -300,9 +314,14 @@ for (const scenario of [
       (sum: number, c: { estimatedCostUsd: number }) => sum + c.estimatedCostUsd,
       0,
     );
-    const result = await cli([...args, "--cap", String(plan.estimateUsd + (both ? extra : 0))]);
+    const command = [...args, "--cap", String(plan.estimateUsd + (both ? extra : 0))];
+    if (resume) {
+      assert.notEqual((await cli(command)).code, 0);
+      assert.equal(joints, 1);
+    }
+    const result = await cli(command);
     const data = JSON.parse(result.stdout);
-    assert.equal(editChecks, edits - Number(outline), result.stderr.slice(-500));
+    assert.equal(editChecks, edits - Number(outline || failedEdit), result.stderr.slice(-500));
     if (scenario === "second failure") {
       assert.notEqual(result.code, 0);
       assert.ok(
@@ -312,7 +331,11 @@ for (const scenario of [
       assert.equal(joints, 0);
     } else {
       assert.equal(result.code, 0, result.stderr.slice(-500));
-      assert.equal(joints, 1);
+      assert.equal(joints, resume ? 2 : 1);
+      if (resume) {
+        const journal = new Journal(data.runDir, runIdOfDir(data.runDir));
+        assert.ok(Math.abs(data.spentUsd - journal.spentUsd()) < 1e-9);
+      }
       if (badEdit)
         assert.ok(data.warnings.some((w: string) => w.includes("21") && w.includes("27")));
       samePixels(await readFile(join(data.runDir, "parts", names[1] + ".png")), second);

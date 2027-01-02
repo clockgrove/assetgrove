@@ -495,7 +495,7 @@ export async function makePuppet(
         [reference, pictures, assembly],
         fit.transform((value) => correct(rig, parts, value)),
         "correction",
-        look > 0,
+        { rejected: look > 0 },
       ).catch((error: unknown) => {
         if (
           !look ||
@@ -602,7 +602,7 @@ export async function makePuppet(
       current ? "correction" : "joints",
       // A rejection determines the next prompt. Only replace it if no rig
       // survived and this is the final opportunity to produce one.
-      round < 2 || !!current,
+      { rejected: round < 2 || !!current },
     ).catch((error: unknown) => {
       if (
         !(

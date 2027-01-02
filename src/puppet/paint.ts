@@ -21,7 +21,7 @@ export type Vision = <T>(
   images: ReturnType<typeof image>[],
   schema: z.ZodType<T>,
   kind: "short" | "joints" | "correction",
-  replayRejected?: boolean,
+  replay?: { rejected: boolean; failures?: boolean },
 ) => Promise<T>;
 export type Paint = (
   prompt: string,
@@ -112,6 +112,7 @@ export async function restoreWriting(
         [reference],
         z.strictObject({ writing: direction, texts: inscriptions }),
         "short",
+        { rejected: true, failures: true },
       );
       if (result.writing === "right" && sameInscriptions(result.texts, expected))
         return { raster, reference };

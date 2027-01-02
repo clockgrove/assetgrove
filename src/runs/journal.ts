@@ -165,6 +165,17 @@ export class Journal {
     return occurrence === 0 ? base : callKey({ ...input, occurrence });
   }
 
+  // Optional calls can fail without an answer and still determine later prompts.
+  // Keep these markers separate from answers so the ledger counts unanswered spend.
+  failed(key: string): boolean {
+    return existsSync(join(this.dir, `${key}.failed`));
+  }
+
+  markFailed(key: string): void {
+    mkdirSync(this.dir, { recursive: true });
+    writeFileSync(join(this.dir, `${key}.failed`), "");
+  }
+
   validatorCheckpoint(): ValidatorCheckpoint | undefined {
     const path = join(this.dir, "validator.json");
     return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;

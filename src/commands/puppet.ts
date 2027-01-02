@@ -485,7 +485,7 @@ export const puppetCommand = defineCommand<Args>({
           input,
           aligned,
           runDir,
-          async (prompt, images, schema, kind, replayRejected) => {
+          async (prompt, images, schema, kind, replay) => {
             function read(text: string) {
               try {
                 const data: unknown = JSON.parse(
@@ -498,13 +498,16 @@ export const puppetCommand = defineCommand<Args>({
                 );
               }
             }
-            const text = await caller.vision("puppet-joints", prompt, images, {
+            const reader = replay?.failures
+              ? new Caller({ ...options, replayFailures: true })
+              : caller;
+            const text = await reader.vision("puppet-joints", prompt, images, {
               captionImages: true,
               responseSchema: z.toJSONSchema(schema, { io: "input" }),
               reading: kind,
               sparseResponse: kind === "correction",
               requireComplete: true,
-              replayRejected,
+              replayRejected: replay?.rejected,
               accept(text) {
                 try {
                   read(text);
@@ -525,6 +528,7 @@ export const puppetCommand = defineCommand<Args>({
             const painter = writing
               ? new Caller({
                   ...options,
+                  replayFailures: true,
                   routes: { ...options.routes, "puppet-paint": writingRoute(route, aligned) },
                 })
               : caller;

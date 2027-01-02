@@ -126,6 +126,7 @@ export class Caller {
   /** The candidate or frame index these calls are for, part of each call's journal key. */
   readonly index: number | undefined;
   private readonly videoDecode: VideoDecode | undefined;
+  private readonly replayFailures: boolean;
   private readonly polling: Required<JobPolling>;
   private readonly plannedCalls: Map<string, number> | undefined;
   private readonly styleReferences:
@@ -148,10 +149,13 @@ export class Caller {
     plannedCalls?: ReadonlyMap<string, number>;
     /** How a queued job is polled; tests shorten it. */
     jobPolling?: JobPolling;
+    /** Only for optional calls whose provider failure selects a paid fallback. */
+    replayFailures?: boolean;
     videoDecode?: VideoDecode;
     /** The request's chosen style references, ranked; sent on `image` calls of these operations only. */
     styleReferences?: { operations: readonly string[]; references: readonly LoadedReference[] };
   }) {
+    this.replayFailures = options.replayFailures ?? false;
     this.videoDecode = options.videoDecode;
     this.styleReferences = options.styleReferences;
     this.provider = options.provider;
@@ -306,6 +310,8 @@ export class Caller {
       scope?.onCall?.({ operation, reused: true });
       return { result: journaled.result as Result, record: journaled.record };
     }
+    if (this.replayFailures && callKey && journal?.failed(callKey))
+      throw new ProviderError(`The optional ${operation} call failed earlier in this run`);
     // Paid-ness is the adapter's: only a paid call needs a declared limit and reaches the ledger.
     const billing = billingOf(served.provider, kind);
     assertLimitDeclared(billing);
@@ -383,53 +389,61 @@ export class Caller {
     const startedAt = this.now().toISOString();
     let result: Result;
     let reservation: Reservation;
-    if (jobs !== undefined) {
-      ({ result, reservation } = await this.job(jobs, sent, {
-        operation,
-        provider: served.id,
-        reserve,
-        ...(callKey !== undefined && { callKey }),
-        ...(journal !== undefined && { journal }),
-        ...(scope?.signal !== undefined && { signal: scope.signal }),
-        ...(scope?.spendHold !== undefined && billing.paid && { spendHold: scope.spendHold }),
-        ...(billing.reconcile === "lookup" &&
-          billing.callCost !== undefined && { failedCost: billing.callCost }),
-        ...(billing.callCredits !== undefined && { failedCredits: billing.callCredits }),
-        settlesReported: billing.settle === "reported",
-        ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-      }));
-    } else {
-      for (let attempt = 0; ; attempt++) {
-        reservation = await reserve();
-        try {
-          result = await direct(served.provider, sent);
-          break;
-        } catch (error) {
-          // A failed call may still have been billed: it settles at the cost the provider reports for
-          // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
-          // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
-          // failed request goes with it, so reconcile can look its cost up; a cost above the route's
-          // estimate holds later paid runs as a successful call's does.
-          const failed = error instanceof ProviderError ? error : undefined;
-          const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
-          const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-          const hold = this.budget.settle(reservation, spent, {
-            requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
-            ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-          });
-          if (hold !== undefined)
-            this.log(
-              `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
-            );
-          const failure = providerError(operation, error);
-          if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
-            throw failure;
-          const delay = retryDelay(failure, attempt);
-          if (delay === undefined) throw failure;
-          firstFailure ??= failure;
-          await this.polling.sleep(delay);
+    try {
+      if (jobs !== undefined) {
+        ({ result, reservation } = await this.job(jobs, sent, {
+          operation,
+          provider: served.id,
+          reserve,
+          ...(callKey !== undefined && { callKey }),
+          ...(journal !== undefined && { journal }),
+          ...(scope?.signal !== undefined && { signal: scope.signal }),
+          ...(scope?.spendHold !== undefined && billing.paid && { spendHold: scope.spendHold }),
+          ...(billing.reconcile === "lookup" &&
+            billing.callCost !== undefined && { failedCost: billing.callCost }),
+          ...(billing.callCredits !== undefined && { failedCredits: billing.callCredits }),
+          settlesReported: billing.settle === "reported",
+          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+        }));
+      } else {
+        for (let attempt = 0; ; attempt++) {
+          reservation = await reserve();
+          try {
+            result = await direct(served.provider, sent);
+            break;
+          } catch (error) {
+            // A failed call may still have been billed: it settles at the cost the provider reports for
+            // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
+            // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
+            // failed request goes with it, so reconcile can look its cost up; a cost above the route's
+            // estimate holds later paid runs as a successful call's does.
+            const failed = error instanceof ProviderError ? error : undefined;
+            const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
+            const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
+            const hold = this.budget.settle(reservation, spent, {
+              requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
+              ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+            });
+            if (hold !== undefined)
+              this.log(
+                `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
+              );
+            const failure = providerError(operation, error);
+            if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
+              throw failure;
+            const delay = retryDelay(failure, attempt);
+            if (delay === undefined) throw failure;
+            firstFailure ??= failure;
+            await this.polling.sleep(delay);
+          }
         }
       }
+    } catch (error) {
+      if (this.replayFailures && error instanceof ProviderError && journal && callKey) {
+        journal.markFailed(callKey);
+        await scope?.checkpoint?.(`calls/${callKey}.failed`);
+      }
+      throw error;
     }
     // `reported` settles at the cost in the result, `declared` (or none reported) at the reservation.
     const reported = billing.settle === "reported" ? result.costUsd : undefined;
