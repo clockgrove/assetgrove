@@ -19,6 +19,7 @@ for (const [name, outer, inner, repair] of [
   ["boot", "plain leather", "plain leather", false],
   ["shoe", "outer star", "no mark", false],
   ["paw", "fur", "pads", false],
+  ["glove", "seam", "lining", false],
   ["grip", "cloth", "cloth", false],
   ["hand", "bare knuckles", "open palm", true],
   ["hand", "bare knuckles", "open palm", "both"],
@@ -39,17 +40,23 @@ for (const [name, outer, inner, repair] of [
       { name: "body", pictures: { body: "body" } },
       { name, pictures: { [name]: name } },
     ];
-    const supplied = name === "shoe" || repair === "both";
+    const far = name === "glove" ? "back_glove" : "far_" + name;
+    if (name === "glove") specs.push({ name: far, pictures: { [far]: "lining" } });
+    const supplied = name === "shoe" || name === "glove" || repair === "both";
     if (supplied) await writeFile(list, JSON.stringify(specs));
     const input = await project(supplied ? { parts: list } : {});
     const distinct = outer !== inner;
     const split = (distinct && !repair) || name === "grip";
-    const far = "far_" + name;
+
     const ids = ["body", name, ...(split ? [far] : [])];
     const names = ["body", name, far];
     const angles = names.map((name) => ({ name, value: 0 }));
     const value = { travels: false, moments: [{ angles, contact: null, height: 24, rise: null }] };
     const data = plan(specs);
+    if (name === "glove") {
+      data.parts[2]!.side = "far";
+      data.parts[2]!.pictures[0]!.nearPicture = name;
+    }
     if (name === "grip")
       data.parts.push({
         ...plan([{ name: far, pictures: { [far]: "held object" } }]).parts[0]!,

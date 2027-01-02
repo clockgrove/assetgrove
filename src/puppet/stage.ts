@@ -42,10 +42,10 @@ import {
   fit,
   orderSoftLimbs,
   partPictures,
-  replacePictures,
   pictureIds,
   soft,
 } from "./cast.ts";
+import { copyPictures, findCopy, fixedCopies, replacePictures, type Copy } from "./pairs.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
@@ -310,6 +310,9 @@ const planning = z.strictObject({
           .array(
             z.strictObject({
               name: id.describe("Unique picture ID."),
+              nearPicture: id
+                .nullable()
+                .describe("Near picture ID for a far state, otherwise null."),
               value: sentence.describe("What this piece is, its boundaries and exclusions."),
               shown: z
                 .boolean()
@@ -356,43 +359,47 @@ function unpack(
     for (const p of plan.parts) p.pictures.sort((a, b) => Number(b.shown) - Number(a.shown));
   }
   const shared = new Set<string>();
-  const derived = new Map<string, string>();
-  for (const p of [...plan.parts]) {
+  const copies: Copy[] = [];
+  const original = [...plan.parts];
+  const retained = rig?.parts.filter((part) => !cast || cast.has(part.name));
+  const fixedPairs = rig && !cast && paint ? fixedCopies(rig.parts) : undefined;
+  for (const p of original) {
     if (!paint) continue;
     if ((p.side === "near") !== !!p.comparison)
       throw new InputError("Expected a surface comparison for each near part: " + p.name);
     if (!p.comparison) continue;
-    const name = "far_" + p.name;
-    if (cast && !cast.has(name)) continue;
-    const far = plan.parts.find((other) => other.name === name);
-    if (far && far.side !== "far") throw new InputError("Expected far side for " + name);
-    if (far) continue;
-    const copies = rig
-      ? p.pictures.filter((pic) =>
-          rig.parts.some(
-            (part) =>
-              (part.far || part.name.startsWith("far_")) &&
-              part.pictures.includes(pic.name) &&
-              rig.parts.some((other) => other !== part && other.pictures.includes(pic.name)),
-          ),
-        )
-      : p.pictures;
-    if (!copies.length) continue;
-    if (p.comparison.appearance === "same") {
-      for (const pic of copies) shared.add(pic.name);
-      continue;
+    const { copy, source, far } = findCopy(p, original, retained);
+    if (cast && !cast.has(copy.name)) continue;
+    const fixedPair = fixedPairs?.find((c) => c.name === copy.name);
+    if (fixedPairs && !fixedPair) continue;
+    let target = far;
+    for (const pic of p.pictures) {
+      if (copy.links.has(pic.name)) continue;
+      if (fixedPair && fixedPair.links.get(pic.name) !== pic.name) continue;
+      if (p.comparison.appearance === "same") {
+        shared.add(pic.name);
+        copy.links.set(pic.name, pic.name);
+      } else {
+        const name =
+          source?.pictures.find(
+            (id) => source.nearPictures?.[id] === pic.name && id !== pic.name,
+          ) ?? "far_" + pic.name;
+        copy.links.set(pic.name, name);
+        if (!target) {
+          target = { name: copy.name, side: "far", comparison: null, pictures: [] };
+          plan.parts.push(target);
+        }
+        target.pictures.push({ ...pic, name, nearPicture: pic.name });
+      }
     }
-    plan.parts.push({
-      name,
-      side: "far",
-      comparison: null,
-      pictures: copies.map((pic) => {
-        const name = "far_" + pic.name;
-        derived.set(pic.name, name);
-        return { ...pic, name };
-      }),
-    });
+    if (fixedPair) {
+      for (const [id, far] of copy.links) fixedPair.links.set(id, far);
+    } else if (copy.links.size) copies.push(copy);
   }
+  if (fixedPairs) copies.push(...fixedPairs);
+  const counterparts = new Map<string, string>();
+  for (const copy of copies)
+    for (const [near, far] of copy.links) if (near !== far) counterparts.set(far, near);
   const pictures: Picture[] = plan.parts.flatMap((p) =>
     p.pictures.map(({ shown: _shown, ...pic }) => ({
       ...pic,
@@ -410,10 +417,13 @@ function unpack(
   if (pictures.length !== specs.flatMap((p) => Object.keys(p.pictures)).length)
     throw new InputError("Duplicate planned picture");
   for (const pic of pictures) {
-    const near = plan.parts.find(
-      (p) => p.name === (pic.side === "far" ? pic.part.slice(4) : pic.part),
-    );
-    const comparison = near?.comparison;
+    const near = counterparts.get(pic.id);
+    if (paint && pic.nearPicture && pic.nearPicture !== near)
+      throw new InputError("Unknown near picture for " + pic.id);
+    if (near) pic.nearPicture = near;
+    const comparison = plan.parts.find((p) =>
+      p.pictures.some((k) => k.name === (pic.nearPicture ?? pic.id)),
+    )?.comparison;
     if (pic.side === "far") {
       pic.value +=
         ". Far left copy, show the inner surface" + (comparison ? ": " + comparison.inner : ".");
@@ -424,8 +434,19 @@ function unpack(
         : ". Near right copy, show the outer surface: " + comparison.outer;
     }
   }
-  return { ...plan, pictures, specs, derived };
+  return { ...plan, pictures, specs, copies };
 }
+export function castPlanning(rig: Rig) {
+  return planning.extend(delta.shape).transform((value) => {
+    const cast = new Set(
+      [...rig.parts.filter((p) => !value.remove.includes(p.name)), ...value.add].map((p) => p.name),
+    );
+    const plan = unpack(value, { cast, rig });
+    const result = adapt(rig, value, plan.pictures, plan.copies);
+    return { ...result, plan };
+  });
+}
+
 const pair = z
   .array(z.number())
   .length(2)
@@ -512,16 +533,7 @@ export async function makePuppet(
           },
         ),
         [aligned, template.sheet, ...originals, ...views],
-        planning.extend(delta.shape).transform((value) => {
-          const cast = new Set(
-            [...template.rig.parts.filter((p) => !value.remove.includes(p.name)), ...value.add].map(
-              (p) => p.name,
-            ),
-          );
-          const plan = unpack(value, { cast });
-          const result = adapt(template.rig, value, plan.pictures, plan.derived);
-          return { ...result, plan };
-        }),
+        castPlanning(template.rig),
         "short",
       )
     : undefined;
@@ -555,7 +567,7 @@ export async function makePuppet(
   const specs = planned?.specs ?? input.specs!;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
-  const replacements = new Map<string, string>();
+  const copies = planned?.copies ?? [];
   if (missing.length)
     await paintParts(
       planned!.pictures.filter((p) => missing.includes(p.id)),
@@ -573,48 +585,31 @@ export async function makePuppet(
       reviewNotes,
       forecastRepairs,
       (near) => {
-        const id = "far_" + near.id;
+        const copy = copies.find((c) => c.links.get(near.id) === near.id)!;
+        const previous = template?.rig.parts.find((p) => p.name === copy.name);
+        const id =
+          previous?.pictures.find((k) => k !== near.id && previous.nearPictures?.[k] === near.id) ??
+          "far_" + near.id;
         if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
           throw new InputError("Duplicate picture " + id);
-        replacements.set(near.id, id);
+        copy.links.set(near.id, id);
         ids.push(id);
         missing.push(id);
         return {
           id,
-          part: "far_" + near.part,
+          part: copy.name,
+          nearPicture: near.id,
           side: "far",
           box: near.box,
           value: near.shared + ". Far left copy, show the inner surface, even if hidden.",
         };
       },
     );
-  // Keep unaffected alternatives shared, in the same order and with the same offsets.
-  const farLists = new Map<string, string[]>();
-  for (const spec of specs) {
-    const keys = Object.keys(spec.pictures);
-    if (!keys.some((k) => replacements.has(k))) continue;
-    const name = "far_" + spec.name;
-    const list = keys.map((k) => replacements.get(k) ?? k);
-    farLists.set(name, list);
-    if (inherited) {
-      const part = inherited.rig.parts.find((p) => p.name === name);
-      if (!part) throw new InputError("Missing far copy " + name);
-      replacePictures(
-        part,
-        part.pictures.map((id) => replacements.get(id) ?? id),
-      );
-      for (const k of list) inherited.rig.images[k] = k + ".png";
-    }
-  }
-  if (input.rig && input.paint) {
-    for (const part of input.rig.parts) {
-      if (!part.far && !part.name.startsWith("far_")) continue;
-      replacePictures(
-        part,
-        part.pictures.map((id) => replacements.get(id) ?? planned!.derived.get(id) ?? id),
-      );
-    }
-    for (const id of ids) input.rig.images[id] = id + ".png";
+  const farLists = new Map(copies.map((copy) => [copy.name, copyPictures(copy, ids)]));
+  const paintedRig = inherited?.rig ?? input.rig;
+  if (paintedRig && input.paint) {
+    replacePictures(paintedRig.parts, copies);
+    for (const id of ids) paintedRig.images[id] = id + ".png";
   }
   function finish(rig: Rig) {
     for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
@@ -693,7 +688,7 @@ export async function makePuppet(
         const lists = new Map(specs.map((spec) => [spec.name, Object.keys(spec.pictures)]));
         for (const [name, list] of farLists) lists.set(name, list);
         const missing = new Set(lists.keys());
-        for (const p of planned?.pictures ?? []) if (p.shared) missing.add("far_" + p.part);
+
         const parts = info.parts.map((part) => {
           if (input.paint && !lists.has(part.name) && !missing.has(part.name))
             throw new InputError("Unclassified copy " + part.name);
@@ -702,6 +697,7 @@ export async function makePuppet(
           return { ...part, pictures };
         });
         if (missing.size) throw new InputError("Missing parts " + [...missing].join(", "));
+        replacePictures(parts, copies);
         return { ...info, parts };
       });
   const readingSchema = reply.transform((info) => {

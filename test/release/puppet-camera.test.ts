@@ -261,7 +261,7 @@ for (const scenario of [
                 (both || flip) && !i
                   ? { appearance: "different", outer: "back", inner: "palm" }
                   : null,
-              pictures: [{ name, value: name, shown: true, box }],
+              pictures: [{ name, value: name, nearPicture: null, shown: true, box }],
             })),
           });
         }

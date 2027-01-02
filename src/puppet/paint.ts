@@ -224,6 +224,7 @@ export type Picture = {
   id: string;
   part: string;
   shared?: string;
+  nearPicture?: string | null;
   value: string;
   side: "near" | "far" | "single";
   box: z.output<typeof box>;

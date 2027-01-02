@@ -35,6 +35,7 @@ export function plan(list: { name: string; pictures: Record<string, string> }[] 
       pictures: Object.entries(p.pictures).map(([name, value], i) => ({
         name,
         value,
+        nearPicture: null as string | null,
         shown: !i,
         box: { left: 0, top: 0, right: 1, bottom: 1 },
       })),

@@ -15,6 +15,7 @@ const boundaries = `Describe what each piece is, where it begins and ends and wh
 Mark every part with a far counterpart as near even when the counterpart is fully hidden. For every near part compare the two surfaces visible to this camera. Facing right, the near copy shows its outer surface and the far copy its inner surface.
 Infer each from the part's structure and the approved views, including one-sided markings. Occlusion is no evidence of sameness. Imagine moving the hidden copy into view without rotating it.
 Describe each surface separately in comparison, including what to omit. Choose same only if one painting works in both places. Use null only for single and far parts.
+For every separate far picture set nearPicture to the matching near picture ID, even when their names differ. Use null for extra states without a counterpart and for all other pictures.
 Keep picture descriptions common to both copies and put side-specific details in comparison.
 End the body before the sleeves, shoulders or haunches that belong to moving limbs.
 Keep a grip and its object together if they always move together.
@@ -34,7 +35,7 @@ ${boundaries}`;
 export const differences = `Keep useful parts of the picked rig, including far copies.
 Only add missing parts and remove unnecessary ones.
 A new part takes its name as picture ID unless it shares a near picture.
-List shared pictures once under the near part.
+List shared pictures once under the near part. Keep nearPictures links and list every extra far state without a counterpart.
 For shared copies classify the near part again for this figure. Code adds far_ pictures for different surfaces. Reuse existing separate IDs for different surfaces. Omit redundant far pictures for matching surfaces.
 Use the picked pictures only for structure and joint ends.
 Take all appearance from the approved figure.
@@ -56,7 +57,7 @@ ${limbTops}
 Put a near limb whose top shows in front of the body.
 Keep fixed parts unchanged and supply only requested cycles.
 Use every listed part name exactly once and keep separately listed far names.
-Include the far_ copy of each near part. Set far true for shared copies.
+Use the names and states in farCopies for opposite parts. Set far true for these copies.
 Align alternatives at the same joint ends.
 Use size 1 unless the painting is the wrong size.
 Space moments evenly and key every angle by part name.

@@ -4,6 +4,7 @@ import { digestOf } from "../confirm/index.ts";
 import type { Raster } from "../image/raster.ts";
 import { validate, type Cycle, type Part, type Parts, type Rig } from "./runtime.ts";
 
+import { checkCastCopy, replacePictures, type Copy } from "./pairs.ts";
 import type { Picture } from "./paint.ts";
 const name = z
   .string()
@@ -126,23 +127,11 @@ export function partPictures(lists: Map<string, string[]>, part: { name: string;
   return pictures;
 }
 
-export function replacePictures(part: Part, ids: string[]) {
-  if (ids.length !== part.pictures.length)
-    throw new InputError("Expected matching alternatives for " + part.name);
-  if (part.offsets) {
-    const offsets = part.offsets;
-    part.offsets = Object.fromEntries(
-      part.pictures.flatMap((id, i) => (offsets[id] ? [[ids[i]!, offsets[id]]] : [])),
-    );
-  }
-  part.pictures = ids;
-}
-
 export function adapt(
   source: Rig,
   value: z.output<typeof delta>,
   pictures: Picture[],
-  derived = new Map<string, string>(),
+  copies: Copy[] = [],
 ) {
   const { add, remove } = value;
   const rig = structuredClone(source);
@@ -164,33 +153,19 @@ export function adapt(
     const index = after === null ? -1 : rig.parts.findIndex((existing) => existing.name === after);
     if ((after !== null && index < 0) || parents.has(p.name))
       throw new InputError("Invalid new part " + p.name);
-    const pictures = partPictures(lists, p);
+    const pictures = copies.some((c) => c.name === p.name) ? [] : partPictures(lists, p);
     rig.parts.splice(index + 1, 0, { ...p, pictures });
   }
   for (const part of rig.parts) {
-    const own = pictures.filter((p) => p.part === part.name);
-    if (part.name.startsWith("far_") && !own.length) {
-      const near = rig.parts.find((other) => other.name === part.name.slice(4));
-      if (!near || near.pictures.some((id) => !pictures.some((p) => p.id === id && p.shared)))
-        throw new InputError("Unclassified cast copy " + part.name);
-      if (!part.pictures.every((id) => near.pictures.includes(id)))
-        replacePictures(part, [...near.pictures]);
-    } else if (
-      (part.far || part.name.startsWith("far_")) &&
-      own.length &&
-      own.every((p) => p.side === "far") &&
-      part.pictures.some((id) =>
-        rig.parts.some((other) => other !== part && other.pictures.includes(id)),
-      )
-    ) {
-      replacePictures(
-        part,
-        part.pictures.every((id) => derived.has(id))
-          ? part.pictures.map((id) => derived.get(id)!)
-          : own.map((p) => p.id),
-      );
-    }
+    if (!part.far && !part.name.startsWith("far_")) continue;
+    const copy = copies.find((c) => c.name === part.name);
+    const shared = part.pictures.some((id) =>
+      rig.parts.some((other) => other !== part && other.pictures.includes(id)),
+    );
+    if (shared && !copy) throw new InputError("Unclassified cast copy " + part.name);
+    if (copy) checkCastCopy(part, copy);
   }
+  replacePictures(rig.parts, copies);
   const ids = pictureIds(rig);
   if (
     ids.length !== pictures.length ||
