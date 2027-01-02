@@ -14,6 +14,7 @@ export type Match = { before: number; after: number; overlap: number } | { skipp
 interface FitState {
   ratio?: number;
   fitted?: Set<string>;
+  placed?: Set<string>;
 }
 
 type Sizes = Parts<Pick<Raster, "width" | "height">>;
@@ -390,10 +391,8 @@ export function fitStanding(
         : 1;
   }
   const score = measure(side, figure, state.ratio);
-  let visible = new Set<string>();
-  let start = score(rig, original, original, visible);
   if (review?.faults.size) {
-    // Keep drawing order, fades and unrelated part edits identical on both sides.
+    // Reconstruct the prior stance with unrelated review edits intact for movement and rollback.
     const baseline = structuredClone({
       ...rig,
       height: review.before.height,
@@ -416,37 +415,39 @@ export function fitStanding(
         part.wide = old.wide;
       }
     const previous = finished(baseline, parts, painted);
-    const priorVisible = new Set<string>();
-    const held = score(baseline, previous, previous, priorVisible);
-    let reason: string | undefined;
-    if (start.score < held.score || start.overlap < held.overlap)
-      reason = "the standing match worsened";
     // Discarded pose edits must not override stance adjustments for surviving joints.
     const authored = review.conflicts.size ? undefined : review.authored;
-    if (!reason && !carryStance(baseline, rig, original, previous, authored))
-      reason = "the movement could not follow the joint";
-    if (reason) {
+    if (carryStance(baseline, rig, original, previous, authored)) {
+      const placed = (state.placed ??= new Set());
+      for (const name of review.faults.keys()) placed.add(name);
+    } else {
       // A retained picture offset can put the restored attachment off paint.
       const misses = attachmentWarnings(baseline, previous);
       if (misses.length) {
         review.refused.push("Restored the previous assembly: " + misses.join(", "));
         Object.assign(rig, structuredClone(review.before));
         original = fitPictures(rig, parts, painted);
-        visible = new Set();
-        start = score(rig, original, original, visible);
       } else {
         Object.assign(rig, baseline);
         original = previous;
-        visible = priorVisible;
-        start = held;
       }
       if (prepared) prepared.images = original;
       for (const [name, fault] of review.faults)
-        review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
+        review.refused.push(
+          "Kept fitted joint " +
+            name +
+            " because the movement could not follow the joint: " +
+            fault,
+        );
     }
   }
+  const visible = new Set<string>();
+  const start = score(rig, original, original, visible);
   const fixed = (p: Part) =>
-    supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);
+    supplied(p) ||
+    state.placed?.has(p.name) ||
+    review?.faults.has(p.name) ||
+    review?.conflicts.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
   // both orders from the same pose, comparing the finished drawings.
   let winner = rig;

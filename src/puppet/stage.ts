@@ -715,7 +715,10 @@ export async function makePuppet(
       };
     }
 
-    const fitState: { fitted: Set<string>; ratio?: number } = { fitted: new Set() };
+    const fitState: { fitted: Set<string>; placed: Set<string>; ratio?: number } = {
+      fitted: new Set(),
+      placed: new Set(),
+    };
     function edges(rig: Rig, images: Parts<Raster>) {
       return partEdges(rig, images, planned?.pictures ?? [], raster, figure, fitState.ratio);
     }
