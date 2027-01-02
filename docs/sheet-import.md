@@ -309,6 +309,10 @@ pnpm assetgrove generate-pieces --spec pieces.json --bible BIBLE.md --profile pr
 
 Check each sheet’s prompt, references and the repair allowance before removing `--dry-run`. Later sheets use the first for style and scale. Even the fullest repair must fit the route’s picture limit, including the old set and palette when supplied. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
 
+As it identifies each drawing, vision checks the description and compares states of a subject as one object. Spell out what matters in `shows`, such as “three seeds, no soil”. An unspecified handle shape is a matter of taste. Missing pieces and pieces with explicit differences share one budgeted repair pass.
+
+A recognised repair replaces a usable original only when it has fewer differences. Check the last report’s `differences` by asset ID and open `display.review` to see them beside the drawings, even without a display profile. A set with all pieces present is complete and ready for human review even if differences remain.
+
 In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined. For set scale it also returns `drawHeight`. Choose one pixels-per-unit value for the scene. Draw the atlas rectangle at height `drawHeight * pixelsPerUnit` and width `height * frame.w / frame.h`, with its bottom centre on the ground. The PNG keeps its registered resolution.
 
 Before release, generate at least 20 pieces on the default image route and have a person inspect the states, style, transparency and alignment.
