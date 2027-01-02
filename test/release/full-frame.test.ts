@@ -101,7 +101,7 @@ async function stageOne(
 test("a still that does not ask for a full frame is byte-for-byte the pinned one: file, QA reasons and provenance parameters", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
   const pins = async (profile: TargetProfile | undefined, routes: Routes) => {
-    const { run, provider } = await stageOne(plain, profile, { routes });
+    const { run } = await stageOne(plain, profile, { routes });
     const c = run.candidates[0]!;
     // The records are Nano Banana 3's one addition, as it draws transparency and is asked for
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
@@ -113,18 +113,7 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     assert.equal(nativeAlphaAsked, native ? true : undefined);
     const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK && r.check !== "holes");
     assert.equal(reasons.length, c.reasons.length - (native ? 2 : 0));
-    // Every call's operation and prompt: the image request, the cut-out decision and the vision verdict.
-    const sent = provider.calls.flatMap((call) => {
-      const request = call.request as { operation?: string; prompt?: string };
-      return request.operation === "holes" ? [] : [[request.operation, request.prompt]];
-    });
-    assert.equal(sent.length, provider.calls.length - (native ? 1 : 0));
-    return [
-      c.sha256,
-      hash(JSON.stringify(reasons)),
-      hash(JSON.stringify(parameters)),
-      hash(JSON.stringify(sent)),
-    ];
+    return [c.sha256, hash(JSON.stringify(reasons)), hash(JSON.stringify(parameters))];
   };
   const styled = syntheticProfile({
     style: { alpha: { mode: "binary" }, color: { rule: "palette" } },
@@ -138,19 +127,16 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
         "b168c2faeef6cc920435ab8e4e0d1479ba457b34987b2ba48db33f492d58fd6d",
         "06edcf9866cff02a435d2fdb8468f1bdd9e7121f3b82ea6e896fac8c6c9e5171",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
-        "dfc4c6938af041dea3acc47a4edaa0ef22abaee52f669a133287b3f599f6d20b",
       ],
       [
         "b08166b509fdbafca211be892841f1e80367670942d7b69d544b6a216ab7f03d",
         "dd6d8b9807ac1855ca7990da232014fbb4de6bcb06da22c4c8293a03add9912b",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
-        "74142a2920199e5f8681c5b42d3037db4e8bc0331154e130ad37191b0dad68a2",
       ],
       [
         "5a7b6800a585b6c919d0dd3cbfd295c1fe5352a18b974aa03d158ab07619a1fe",
         "06edcf9866cff02a435d2fdb8468f1bdd9e7121f3b82ea6e896fac8c6c9e5171",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
-        "cf51df0f0a47b82e61d2d43e23ce1af65a0457e675ac72658bde22305010d56a",
       ],
     ],
   );

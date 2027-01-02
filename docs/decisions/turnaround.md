@@ -17,7 +17,7 @@ For every opaque reply, extract strands using the measured background, even when
 
 ## Keep the painted ground clear of coat colours
 
-On routes without native alpha, muted grounds can make a solid outline indistinguishable from a half-covered hair. Choose the pure lift key with the least channel excess in the palette. Break ties by counting visible photo pixels with positive excess, then by lift order. One pixel of grass or sky should have little influence.
+On routes without native alpha, muted grounds can make a solid outline indistinguishable from a half-covered hair. Choose the pure lift key with the least channel excess in the palette. Break ties by counting visible photo pixels with positive excess, then by lift order. For full colour, consider every key clear of declared paint and prefer the fewest matching photo pixels, since the subject can wear other colours.
 
 Check each opaque cell's border median against the request (`ground-colour`). On a pure key, cut every pixel within the slice tolerance, including enclosed gaps between tufts. On muted grounds, compare the interior median of an opening with the measured border noise. When the border’s 99th percentile deviation is zero, allow three levels per channel so small shifts in the ground leave the opening clear, including its rim. Muted imports still recover markings and fail `ground-overlap` when they do.
 

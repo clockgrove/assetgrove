@@ -11,7 +11,7 @@ import { InputError, ProviderError } from "../errors.ts";
 import { FIGURE_ROOM } from "../figure-margin.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
-import { resolveStyle } from "../style.ts";
+import { appliedColors, resolveStyle } from "../style.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import { groundColour } from "../image/ground.ts";
 import { decodeImage } from "../image/raster.ts";
@@ -34,6 +34,7 @@ import {
   PERSPECTIVE_ONLY,
   scaledLine,
   sha256,
+  paletteLine,
   styleNotes,
   styleText,
   subjectLine,
@@ -320,7 +321,7 @@ export function buildSheetPrompt(
       : pixelAskLines(grid, true)),
     `Reference images, in order: ${roles.join(", ")}. Match the identity to the subject references and the camera angle to the perspective sample.`,
     PERSPECTIVE_ONLY,
-    `Palette: ${bible.palette.join(", ")}.`,
+    paletteLine(bible),
     "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
     ...styleNotes(spec, bible).map((note) => `Style note: ${note}`),
@@ -433,7 +434,8 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   spentUsd: number;
   contactSheet?: string;
 }> {
-  const { spec, bible, profile, routes } = options;
+  const { spec, profile, routes } = options;
+  const bible = appliedColors(options.bible, profile.style?.color);
   // planSheet refuses a spec without an animationFamily, so it is set below.
   const plan = planSheet(spec, profile, routes);
   const grid = frameGrid(spec, profile, 1);

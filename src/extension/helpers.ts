@@ -34,6 +34,7 @@ import {
   buildStillPrompt,
   frameGrid,
   paletteSwatch,
+  paletteLine,
   styleNotes,
   subjectOf,
   withNote,
@@ -99,6 +100,7 @@ export const qa = Object.freeze({
 export const prompt = Object.freeze({
   still: buildStillPrompt,
   frame: buildFramePrompt,
+  paletteLine,
   styleNotes,
   subjectOf,
   withNote,

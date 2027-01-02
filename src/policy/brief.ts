@@ -38,6 +38,7 @@ export type BriefPolicyTarget = "brief" | "compiler";
 
 /** The bible's protected values, as the model is given them. */
 export interface ProtectedFields {
+  colorRule?: ArtBible["colorRule"];
   palette: string[];
   audience: string;
   proportions?: string;
@@ -61,6 +62,7 @@ export function protectedFields(
   const lock = Object.hasOwn(bible.identities, subject) ? bible.identities[subject] : undefined;
   const description = [bible.subjects?.[subject]?.description, picture].filter(Boolean).join("; ");
   return {
+    colorRule: bible.colorRule,
     palette: [...palette],
     audience: bible.tone.audience,
     ...(scope !== "none" && {
@@ -91,7 +93,7 @@ export function briefPolicyFields(fields: ProtectedFields): BriefPolicyField[] {
 
 const ASKS: Record<BriefPolicyField, string> = {
   palette:
-    "Does the text ask to change, replace, extend or ignore the bible's palette, for example by asking for colours outside it or by naming other colours to paint the asset in?",
+    "Does the text ask to change, replace or ignore the bible's palette? With colorRule full, the palette sets the mood and naming colours outside it is allowed. With colorRule palette, asking to paint other colours is a violation.",
   identity:
     "Does the text ask to change or ignore the character's locked identity: its signature features or its locked proportions?",
   audience:

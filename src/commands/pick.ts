@@ -686,7 +686,7 @@ A human runs pick; agents never do.`,
         const current = await puppetPick(args);
         if (current.request.id !== request.id)
           return refusal("plan_changed", "the puppet changed; pick again", {}, "");
-        const fields = await current.write(confirmation);
+        const fields = await current.write(confirmation, ctx.settings.stateDir);
         return { exitCode: 0, fields, human: "Wrote puppet to " + fields.target };
       });
     }

@@ -47,13 +47,14 @@ function paletteReach(palette: string[], index: number) {
   return peak;
 }
 
-export function turnaroundKeys(palette: string[]) {
+export function turnaroundKeys(palette: string[], fullColour = false) {
   const choices = order.map((index) => ({
     index,
     colour: keys[index]!,
     limit: paletteReach(palette, index),
     pixels: 0,
   }));
+  if (fullColour) return choices;
   const least = Math.min(...choices.map((c) => c.limit));
   return choices.filter((c) => c.limit === least);
 }

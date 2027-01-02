@@ -48,17 +48,17 @@ export const objectsGrid = (tileSize: number): SheetGrid => ({
   spacing: 0,
 });
 
-/** The prompt for `objects` in cell order, held to `palette`; `notes` are the bible's style notes. */
+/** The prompt for `objects` in cell order, with the bible’s palette guidance; `notes` are the bible's style notes. */
 export function objectsPrompt(
   objects: readonly string[],
-  palette: readonly string[],
+  palette: string,
   notes: readonly string[] = [],
 ): string {
   return [
     `A sprite sheet of ${objects.length} game objects for a top-down 2D game: ${objects.join(", ")}.`,
     `Exactly ${OBJECTS_COLUMNS} columns and ${OBJECTS_ROWS} rows of equal square cells, one object centred in each cell, in that order from the top left. Each object sits wholly inside its cell with empty space around it; nothing crosses from one cell into another.`,
     `A flat solid ${OBJECTS_BACKGROUND} background everywhere that is not an object. No grid lines, no borders, no labels, no text, no shadows on the background.`,
-    ...(palette.length > 0 ? [`Palette, use only these colours: ${palette.join(", ")}.`] : []),
+    ...(palette.length > 0 ? [palette] : []),
     ...notes.map((n) => `Style note: ${n}`),
   ].join("\n");
 }
@@ -212,7 +212,11 @@ export function tilesObjectsKind(context: ExtensionContext): AssetKind {
       const style = raster.resolveStyle(ctx.profile.style, ctx.bible.palette);
       const { width, height } = sheetSize(sheet.grid);
       const prompt = context.prompt.withNote(
-        objectsPrompt(objects, ctx.bible.palette, context.prompt.styleNotes(ctx.spec, ctx.bible)),
+        objectsPrompt(
+          objects,
+          ctx.bible.palette.length ? context.prompt.paletteLine(ctx.bible, style.color) : "",
+          context.prompt.styleNotes(ctx.spec, ctx.bible),
+        ),
         ctx.note,
       );
       const image = await ctx.call.image(OBJECTS_OPERATION, prompt, [], ctx.seed);

@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { mkdir } from "node:fs/promises";
 import { runConcurrently } from "../concurrent.ts";
+import { chooseSplit, splitSummary, type SplitReport } from "../puppet/split.ts";
 import { Pairing } from "../puppet/pairs.ts";
 import { copyCycle } from "../puppet/cast.ts";
 import { digestOf } from "../confirm/index.ts";
 import { join, resolve } from "node:path";
+import { appliedColors } from "../style.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import { provenanceOf } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
@@ -40,7 +42,7 @@ import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
 import { localMarkOf } from "../local-use.ts";
-import { loadReference } from "../request.ts";
+import { loadReference, paletteLine } from "../request.ts";
 import { imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import {
@@ -85,7 +87,7 @@ async function prepare(args: Args, ctx: RunContext) {
     loadProfile(args.profile),
     providerSet(args.providerScript, ctx),
   ]);
-  const bible = styleBibleOf(doc);
+  const bible = appliedColors(styleBibleOf(doc), profile.value.style?.color);
 
   const subjects =
     args.like !== undefined ? args.subject.split(",").map((s) => s.trim()) : [args.subject];
@@ -313,7 +315,7 @@ async function prepare(args: Args, ctx: RunContext) {
           : input.paint || input.joint
             ? [supplied]
             : []),
-      ...(input.paint ? [paintPrompt, labelPrompt, checkPrompt] : []),
+      ...(input.paint ? [paintPrompt, paletteLine(bible), labelPrompt, checkPrompt] : []),
       ...((input.paint || input.joint) && ready.some((m) => hasTransparency(m.raster))
         ? [writingEdit, writingCheck]
         : []),
@@ -349,9 +351,11 @@ async function prepare(args: Args, ctx: RunContext) {
 }
 
 function summary(staged: Awaited<ReturnType<typeof currentPuppet>>) {
-  return [`puppet c1, review ${staged.review}, play ${staged.animation}`, ...staged.warnings].join(
-    "\n",
-  );
+  return [
+    `puppet c1, review ${staged.review}, play ${staged.animation}`,
+    ...(staged.split ? [splitSummary(staged.split)] : []),
+    ...staged.warnings,
+  ].join("\n");
 }
 
 type Member = { subject: string } & (
@@ -539,6 +543,7 @@ export const puppetCommand = defineCommand<Args>({
       let caller = new Caller(options);
       const answers: unknown[] = [];
       const prompts: string[] = [];
+      let splitReport: SplitReport | undefined;
       const assembly = await collectCalls(calls, async () => {
         let left = leftView;
         if (jobs.length) {
@@ -573,6 +578,24 @@ export const puppetCommand = defineCommand<Args>({
                   error instanceof SyntaxError ? "Invalid puppet vision JSON" : String(error),
                 );
               }
+            }
+            if (!template && !input.specs && answers.length === 0) {
+              const split = await chooseSplit(
+                runDir,
+                ctx.settings.stateDir,
+                subject,
+                side.sha256,
+                prompt,
+                images.map((image) => image.sha256),
+                (answer) => schema.parse(answer),
+              );
+              if ("result" in split) {
+                calls.push(split.call);
+                answers.push(split.answer);
+                splitReport = { source: split.run };
+                return split.result;
+              }
+              splitReport = split;
             }
             const reader = replay?.failures
               ? new Caller({ ...options, replayFailures: true })
@@ -609,6 +632,7 @@ export const puppetCommand = defineCommand<Args>({
                   routes: { ...options.routes, "puppet-paint": shapedImageRoute(route, aligned) },
                 })
               : caller;
+            if (!writing) prompt = `${prompt}\n${paletteLine(bible)}`;
             prompts.push(prompt);
             return (
               await painter.image("puppet-paint", prompt, references, undefined, {
@@ -742,6 +766,7 @@ export const puppetCommand = defineCommand<Args>({
           warnings,
           reviewNotes,
           matches,
+          ...(splitReport && { split: splitReport }),
           profile: profile.value,
           profilePath: resolve(args.profile),
           provenance,
