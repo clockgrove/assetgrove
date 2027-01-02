@@ -46,7 +46,8 @@ export async function drawReadings(
   await writeFile(
     script,
     `import {appendFileSync,readFileSync} from "node:fs";
-  export default {paid:true,image:(_,i)=>{
+  export default {paid:true,image:({prompt,references},i)=>{
+    appendFileSync(new URL("./requests", import.meta.url), JSON.stringify({prompt,images:references.map(r=>Buffer.from(r.bytes).toString("base64"))})+"\\n");
     appendFileSync(new URL("./draws", import.meta.url),"x");
     return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${sheet(repairCells)}":"${sheet(6)}","base64")}]};},
   vision:({prompt,maxOutputTokens})=>{
@@ -82,5 +83,9 @@ export async function drawReadings(
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line));
-  return { ...result, targetDir, readings, states, resume: run, limits, dry, args };
+  const requests = (await readFile(join(dir, "requests"), "utf8"))
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
+  return { ...result, requests, targetDir, readings, states, resume: run, limits, dry, args };
 }

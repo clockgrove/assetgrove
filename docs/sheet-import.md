@@ -313,7 +313,7 @@ Check each sheet’s prompt, references and the repair allowance before removing
 
 Vision compares states on the sheet and against earlier drawings, including during repair. It flags changes in shape, viewpoint or fittings and amounts in the wrong order. Spell out what matters in `shows`, such as “half full, no tap”.
 
-Missing and differing pieces share one repair pass. The painter gets a state of the same subject with no reported differences when available. For a correction it also gets the original drawing and instructions to change only the reported details. The forecast includes the reference pictures. Each sheet starts with one draw and one reading.
+Missing and differing pieces share one repair pass. If vision sees a different object, the painter starts from a clean drawing of the same subject and changes it to the requested state. For a local fault or when no clean state exists, the painter edits the original drawing, using a clean state for comparison when available. The forecast includes the reference pictures. Each sheet starts with one draw and one reading.
 
 The longest measured thinking took 9,416 tokens. A reading allows 16,384 for thinking plus 128 per cell. If the answer stops early, `unchecked` lists the `sheet` and `cell` of each piece drawn but not checked. Run the same command again to reread the saved sheet without repainting it, allowing 24,576 tokens plus 128 per cell. Earlier checks survive where the new answer stops short. Missing blank padding needs no retry. The forecast uses the larger limit from the start.
 
