@@ -36,7 +36,7 @@ for (const [name, outer, inner, repair] of [
     const side = decodePng(drawing());
     const view = image(side, "turnaround");
     const list = join(dir, "parts.json");
-    const specs = [
+    const specs: Parameters<typeof plan>[0] = [
       { name: "body", pictures: { body: "body" } },
       { name, pictures: { [name]: name } },
     ];

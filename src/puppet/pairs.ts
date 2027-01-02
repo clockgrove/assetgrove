@@ -43,7 +43,7 @@ export function fixedCopies(parts: Part[]) {
   return copies;
 }
 
-export function findCopy(near: PlannedPart, parts: PlannedPart[], rig?: Part[]) {
+export function findCopy<T extends PlannedPart>(near: T, parts: T[], rig?: Part[]) {
   const ids = near.pictures.map((p) => p.name);
   const conventional = "far_" + near.name;
   const explicit = parts.filter((p) => p.side === "far");
