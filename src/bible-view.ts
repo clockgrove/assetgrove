@@ -7,7 +7,7 @@
 import { resolve } from "node:path";
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import { LOOK_QUALIFIER } from "./proportions.ts";
-import { biblePalette, ownProportions } from "./bible.ts";
+import { bibleInkNames, biblePalette, ownProportions } from "./bible.ts";
 import { realIfExists } from "./real-path.ts";
 import type { BibleReference, StyleBible, StyleReference, StyleSubject } from "./types.ts";
 
@@ -183,6 +183,7 @@ export function styleBibleOf(doc: BibleDocument): StyleBible {
     version: bible.version,
     ...(bible.referenceLicense !== undefined && { referenceLicense: bible.referenceLicense }),
     palette: biblePalette(bible),
+    ...(bible.colorRule === "palette" && { inkNames: bibleInkNames(bible) }),
     ...referencesOf(doc),
     ...(bible.perspective !== undefined && { perspective: bible.perspective }),
     ...(bible.perspectiveDescription !== undefined && {
