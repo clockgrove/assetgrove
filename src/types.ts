@@ -445,6 +445,8 @@ export interface QaResult {
 
 /** One provider call as recorded in provenance. */
 export interface CallRecord {
+  /** For extension operations whose role may be unavailable when credits are rebuilt. */
+  makesMedia?: boolean;
   useLimits?: import("./use-limits.ts").UseLimit[];
   modelDeclarations?: import("./model-declarations.ts").ModelDeclarationRecord;
   operation: string;

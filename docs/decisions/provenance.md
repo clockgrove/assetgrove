@@ -18,7 +18,7 @@ Hand-off can omit the separate file wherever a manifest embeds the whole record.
 
 ## Call routes
 
-Journals, approvals and grants compare `provider:operation:model` verbatim. Any field can contain colons, so reports remove the exact `:operation:model` suffix using the recorded call and take the gateway vendor from its model. Credits name the first call’s provider. Incomplete records retain the previous best-effort reading of the route text.
+Journals, approvals and grants compare `provider:operation:model` verbatim. Any field can contain colons, so reports remove the exact `:operation:model` suffix using the recorded call and take the gateway vendor from its model. Credits and the manifest’s `maker` use the last call that made media because an edit, rig or animation can replace an earlier output. Vision, planning and decisions only read or guide the work. Extension calls record whether they make media so rebuilding credits needs no extension installed. With no identifiable maker, credits retain the first call and route fallbacks.
 
 ## Provenance is bound to its media
 

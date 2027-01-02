@@ -68,6 +68,7 @@ import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
 import {
+  roleOf,
   routeName,
   shapedImageRoute,
   meshRoute,
@@ -409,6 +410,9 @@ export class Caller {
         modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
         ...(route.useLimits && { useLimits: structuredClone(route.useLimits) }),
         operation,
+        ...(roleOf(operation) === undefined && {
+          makesMedia: kind !== "vision" && kind !== "decide",
+        }),
         model: route.model,
         route: name,
         prompt,

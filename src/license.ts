@@ -5,7 +5,7 @@
 import { InputError } from "./errors.ts";
 import { termsProblems } from "./origin.ts";
 import type { TermsPermission, TermsProblem } from "./origin.ts";
-import { roleOf, routeFields } from "./routes.ts";
+import { READING_ROLES, roleOf, routeFields } from "./routes.ts";
 import type { CallRecord, OutputGrant, Provenance, TargetProfile } from "./types.ts";
 
 /**
@@ -186,12 +186,6 @@ export function requireGrants(
     );
   });
 }
-
-/**
- * The roles whose calls read media and make none. A call of any other role, or of an operation no
- * table names, counts as generating from the media.
- */
-const READING_ROLES = new Set(["vision", "decisions", "planning"]);
 
 /**
  * Throws a LicenseError when the provenance's third-party origin has terms that do not allow its

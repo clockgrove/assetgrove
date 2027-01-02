@@ -161,6 +161,9 @@ export function readCallRoute(call: unknown) {
   return { provider, model: rest.length ? rest.join(":") : undefined };
 }
 
+/** Calls in these roles read or plan work without making media. */
+export const READING_ROLES: ReadonlySet<string> = new Set(["vision", "decisions", "planning"]);
+
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
   /** Smaller vision responses on the same route (planning and labels). */
