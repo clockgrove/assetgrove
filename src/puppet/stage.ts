@@ -53,6 +53,7 @@ import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
 import { review } from "./review.ts";
 import { fitStanding, type Match } from "./fit.ts";
+import { paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
 
@@ -317,7 +318,20 @@ const planning = z.strictObject({
               nearPicture: id
                 .nullable()
                 .describe("Near picture ID for a far state, otherwise null."),
-              value: sentence.describe("What this piece is, its boundaries and exclusions."),
+              value: sentence.describe(
+                "Piece, boundaries and exclusions, without optional details.",
+              ),
+              details: z.preprocess(
+                (v) => v ?? [],
+                z.array(
+                  z.strictObject({
+                    detail: sentence,
+                    hidden: z
+                      .boolean()
+                      .describe("Concealed by this very piece, so must not be painted on it."),
+                  }),
+                ),
+              ),
               shown: z
                 .boolean()
                 .describe(
@@ -355,12 +369,19 @@ function unpack(
       part.pictures = Object.entries(pictures).map(([id, value]) => {
         const pic = part.pictures.find((pic) => pic.name === id);
         if (!pic) throw new InputError("Changed supplied picture list");
-        return { ...pic, value };
+        return { ...pic, value, details: [] };
       });
       return part;
     });
   } else if (!cast) {
     for (const p of plan.parts) p.pictures.sort((a, b) => Number(b.shown) - Number(a.shown));
+  }
+  for (const part of plan.parts) {
+    for (const picture of part.pictures) {
+      for (const { detail, hidden } of picture.details) {
+        picture.value += hidden ? ". Leave out: " + detail : ". Include: " + detail;
+      }
+    }
   }
   const original = [...plan.parts];
   const pairs = new Pairing(original, rig);
@@ -424,6 +445,7 @@ function unpack(
           name: id,
           nearPicture: null,
           shown: false,
+          details: [],
           value: "Independent state " + id + " of " + part.name,
           box: { left: 0, top: 0, right: 1, bottom: 1 },
         });
@@ -600,256 +622,338 @@ export async function makePuppet(
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
   const pairs = planned?.pairs ?? new Pairing([], input.rig);
-  if (missing.length)
-    await paintParts(
-      planned!.pictures.filter((p) => missing.includes(p.id)),
-      planned!.writing,
-      raster,
-      reference,
-      edit?.raster ? undefined : writingSource,
-      dir,
-      vision,
-      paint,
-      nativeAlpha,
-      parts,
-      hashes,
-      warnings,
-      reviewNotes,
-      forecastRepairs,
-      (near) => {
-        const { id, part } = pairs.split(near.id);
-        if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
-          throw new InputError("Duplicate picture " + id);
-        ids.push(id);
-        missing.push(id);
-        return {
-          id,
-          part,
-          nearPicture: near.id,
-          side: "far",
-          box: near.box,
-          value: near.shared + ". Far left copy, show the inner surface, even if hidden.",
-        };
-      },
-    );
+  function resolve(readings: Assessment[], rig?: Rig) {
+    return readings.map((item) => {
+      const name = item.picture.trim();
+      if (ids.includes(name)) return { ...item, picture: name };
+      const pictures =
+        rig?.parts.find((p) => p.name === name)?.pictures ??
+        pairs.copies.find((p) => p.name === name)?.pictures ??
+        Object.keys(specs.find((p) => p.name === name)?.pictures ?? {});
+      return pictures.length === 1 ? { ...item, picture: pictures[0]! } : item;
+    });
+  }
+  const sheet = missing.length
+    ? await paintParts(
+        planned!.pictures.filter((p) => missing.includes(p.id)),
+        planned!.writing,
+        raster,
+        reference,
+        edit?.raster ? undefined : writingSource,
+        dir,
+        vision,
+        paint,
+        nativeAlpha,
+        parts,
+        hashes,
+        warnings,
+        reviewNotes,
+        forecastRepairs,
+        (items) => resolve(items, inherited?.rig ?? input.rig),
+        (near) => {
+          const { id, part } = pairs.split(near.id);
+          if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
+            throw new InputError("Duplicate picture " + id);
+          ids.push(id);
+          missing.push(id);
+          return {
+            id,
+            part,
+            nearPicture: near.id,
+            side: "far",
+            box: near.box,
+            value: near.shared + ". Far left copy, show the inner surface, even if hidden.",
+          };
+        },
+      )
+    : undefined;
   const farLists = new Map(pairs.copies.map((copy) => [copy.name, pairs.ordered(copy, ids)]));
   const paintedRig = inherited?.rig ?? input.rig;
   if (paintedRig && input.paint) {
     pairs.replacePictures(paintedRig.parts);
     for (const id of ids) paintedRig.images[id] = id + ".png";
   }
-  const matches: Match[] = [];
-  const fitState = { fitted: new Set<string>() };
-  function measure(rig: Rig) {
-    if (input.rig || !missing.length) return false;
-    const match = fitStanding(rig, parts, missing, raster, fitState);
-    matches.push(match);
-    const close =
-      !reviewNotes.length &&
-      !edit?.fault &&
-      "after" in match &&
-      match.after >= 0.95 &&
-      match.overlap >= 0.95;
-    if (!close) return false;
-    // The sampled score cannot see a faded rim. Give both new and cast
-    // joints their first visual review, including an empty edge list.
-    if (matches.length === 1 && rig.parts.some((p) => p.parent && !isFar(p) && p.soft))
-      return false;
-    // A cast may have lost a planted part. Even an exact standing
-    // silhouette cannot settle that movement correction.
-    try {
-      validate(rig, finished(rig, parts, missing));
-      return true;
-    } catch {
-      return false;
+  async function assemble(
+    parts: Parts<Raster>,
+    requests: Assessment[],
+    reviewNotes: string[],
+    retryPaint = false,
+  ) {
+    const warnings: string[] = [];
+    const matches: Match[] = [];
+    function candidate(rig: Rig, notes: string[]) {
+      pairs.save(rig);
+      const faults = paintFaults(requests);
+      const remaining = [...notes, ...reviewNotes];
+      const last = matches.at(-1);
+      const score = last && "after" in last ? last.after : 0;
+      const images = finished(rig, parts, missing);
+      for (const part of rig.parts) delete part.wide;
+      return { rig, images, warnings, matches, remaining, faults, score };
     }
-  }
-  function finish(rig: Rig) {
-    pairs.save(rig);
-    for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
-      if (raster === parts[key]) continue;
-      parts[key] = raster;
-      hashes[key] = sha256(encodePng(raster));
+
+    const fitState = { fitted: new Set<string>() };
+    function measure(rig: Rig) {
+      if (input.rig || !missing.length) return false;
+      const match = fitStanding(rig, parts, missing, raster, fitState);
+      matches.push(match);
+      const close =
+        !retryPaint &&
+        !paintFaults(requests).size &&
+        !reviewNotes.length &&
+        !edit?.fault &&
+        "after" in match &&
+        match.after >= 0.95 &&
+        match.overlap >= 0.95;
+      if (!close) return false;
+      // The sampled score cannot see a faded rim. Give both new and cast
+      // joints their first visual review, including an empty edge list.
+      if (matches.length === 1 && rig.parts.some((p) => p.parent && !isFar(p) && p.soft))
+        return false;
+      // A cast may have lost a planted part. Even an exact standing
+      // silhouette cannot settle that movement correction.
+      try {
+        validate(rig, finished(rig, parts, missing));
+        return true;
+      } catch {
+        return false;
+      }
     }
-    // It corrected this painting alone. The next one, here or in a cast, must start at its own width.
-    for (const part of rig.parts) delete part.wide;
-  }
-  if (!input.joint && input.rig) {
-    checkRig(input.rig, parts);
-    finish(input.rig);
-    return { raster, rig: input.rig, warnings, reviewNotes, matches };
-  }
-  const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
-  const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
-  if (inherited) {
-    let rig = inherited.rig;
-    let faults: string[] = [];
-    const dimensions = ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]);
-    const close = measure(rig);
-    for (let look = 0; !close && look < 2; look++) {
-      const assembly = partReference(
-        {
-          role: "assembly",
-          path: "review.png",
-          bytes: review(rig, finished(rig, parts, missing), raster, []),
-        },
-        {},
+    if (!input.joint && input.rig) {
+      checkRig(input.rig, parts);
+      return candidate(structuredClone(input.rig), []);
+    }
+    const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
+    const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
+    if (inherited) {
+      let rig = structuredClone(inherited.rig);
+      let faults: string[] = [];
+      const dimensions = ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]);
+      const close = measure(rig);
+      for (let look = 0; !close && look < 2; look++) {
+        const assembly = partReference(
+          {
+            role: "assembly",
+            path: "review.png",
+            bytes: review(rig, finished(rig, parts, missing), raster, []),
+          },
+          {},
+        );
+        const result = await vision(
+          readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
+            ...correctionScope(rig, fitState.fitted),
+            rig,
+            dimensions,
+            faults: [...faults, ...reviewNotes],
+          }) + gait,
+          [reference, pictures, assembly],
+          fit.transform((value) => correct(rig, parts, value)),
+          "correction",
+          { rejected: look > 0 },
+        ).catch((error: unknown) => {
+          if (
+            !look ||
+            !(
+              error instanceof InvalidReading ||
+              (error instanceof ProviderError && error.providerCode === "length")
+            )
+          )
+            throw error;
+          warnings.push("Rejected second fit: " + error.message);
+        });
+        if (!result) break;
+        requests.push(...resolve(result.assessments, result.rig));
+        rig = result.rig;
+        measure(rig);
+        if (result.reason) warnings.push(result.reason);
+        faults = result.faults;
+        if (!faults.length) break;
+        warnings.push(...faults);
+      }
+      return candidate(rig, faults);
+    }
+    const context = {
+      specs: specs.map((spec) => ({
+        ...spec,
+        side: planned?.parts.find((p) => p.name === spec.name)?.side,
+      })),
+      farCopies: Object.fromEntries(farLists),
+      requested,
+      pictures: ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]),
+      ...(input.rig && { fixedParts: input.rig.parts, height: input.rig.height }),
+    };
+    const fixed = input.rig;
+    const reply = fixed
+      ? motion.transform((info) => ({
+          ...info,
+          height: fixed.height,
+          parts: structuredClone(fixed.parts),
+        }))
+      : joints.transform((info) => {
+          const lists = new Map(specs.map((spec) => [spec.name, Object.keys(spec.pictures)]));
+          for (const [name, list] of farLists) lists.set(name, list);
+          const missing = new Set(lists.keys());
+
+          const parts = info.parts.map((part) => {
+            if (input.paint && !lists.has(part.name) && !missing.has(part.name))
+              throw new InputError("Unclassified copy " + part.name);
+            const pictures = partPictures(lists, part);
+            missing.delete(part.name);
+            return { ...part, pictures };
+          });
+          if (missing.size) throw new InputError("Missing parts " + [...missing].join(", "));
+          if (planned) classifyTops(parts, planned.parts);
+          pairs.replacePictures(parts);
+          return { ...info, parts };
+        });
+    const readingSchema = reply.transform((info) => {
+      const rest = Object.fromEntries(info.parts.map((p) => [p.name, p.rest]));
+      const cycles = Object.fromEntries(
+        Object.keys(requested).map((k) => {
+          const cycle = info.cycles[k];
+          if (!cycle) throw new InputError("Missing cycle " + k);
+          const moments = cycle.moments.map((m) => ({ ...m, angles: { ...rest, ...m.angles } }));
+          return [k, { ...cycle, moments }];
+        }),
       );
-      const result = await vision(
-        readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
-          ...correctionScope(rig, fitState.fitted),
-          rig,
-          dimensions,
-          faults: [...faults, ...reviewNotes],
-        }) + gait,
-        [reference, pictures, assembly],
-        fit.transform((value) => correct(rig, parts, value)),
-        "correction",
-        { rejected: look > 0 },
+      const next: Rig = {
+        images,
+        ...(fixed?.liveSoft && { liveSoft: fixed.liveSoft }),
+        height: info.height,
+        parts: info.parts,
+        cycles: { ...input.rig?.cycles, ...cycles },
+      };
+      checkRig(next, parts);
+      return { next, assessments: [], notes: info.warnings, report: info.warnings, clean: false };
+    });
+    let rig: Rig | undefined;
+    let reviewed = false;
+    let retry = "";
+    let concerns: string[] = [];
+    for (let round = 0; round < 3; round++) {
+      const current: Rig | undefined = rig;
+      const schema = current
+        ? correction.transform(({ faults, change, assessments }) => {
+            const next = corrected(current, change, Object.keys(requested), !!fixed);
+            checkRig(next, parts);
+            const report =
+              faults.length || Object.keys(change).length
+                ? [`Correction ${round}: ${faults.join(", ")} ${JSON.stringify(change)}`]
+                : [];
+            return {
+              next,
+              assessments: assessments ?? [],
+              notes: faults,
+              report,
+              clean: !faults.length,
+            };
+          })
+        : readingSchema;
+      const assembled = current && finished(current, parts, missing);
+      const reading = await vision(
+        (current
+          ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
+              ...correctionScope(current, fitState.fitted),
+              ...context,
+              round,
+              rootHeights: bodyHeights(current, assembled!, Object.keys(requested)),
+              rig: current,
+              concerns: [...concerns, ...reviewNotes],
+              retry,
+            })
+          : readingPrompt("Place joints and animate the requested movements.", jointPrompt, {
+              ...context,
+              retry,
+            })) + gait,
+        current
+          ? [
+              reference,
+              pictures,
+              partReference(
+                {
+                  role: "assembly",
+                  path: "review.png",
+                  bytes: review(current, assembled!, raster, []),
+                },
+                {},
+              ),
+            ]
+          : [reference, pictures],
+        schema,
+        current ? "correction" : "joints",
+        // A rejection determines the next prompt. Only replace it if no rig
+        // survived and this is the final opportunity to produce one.
+        { rejected: round < 2 || !!current },
       ).catch((error: unknown) => {
         if (
-          !look ||
           !(
             error instanceof InvalidReading ||
             (error instanceof ProviderError && error.providerCode === "length")
           )
         )
           throw error;
-        warnings.push("Rejected second fit: " + error.message);
+        if (!current && (retryPaint || round === 2)) throw error;
+        warnings.push("Rejected joint reading " + (round + 1) + ": " + error.message);
+        retry = error.message;
       });
-      if (!result) break;
-      rig = result.rig;
-      measure(rig);
-      if (result.reason) warnings.push(result.reason);
-      faults = result.faults;
-      if (!faults.length) break;
-      warnings.push(...faults);
+      if (!reading) continue;
+      if (current) reviewed = true;
+      retry = "";
+      requests.push(...resolve(reading.assessments, reading.next));
+      warnings.push(...reading.report);
+      concerns = reading.notes;
+      rig = reading.next;
+      if (!fixed) orderSoftLimbs(rig);
+      const close = measure(rig);
+      if (reading.clean || (close && !concerns.length)) break;
     }
-    finish(rig);
-    return { raster, rig, warnings, matches, reviewNotes: [...faults, ...reviewNotes] };
+    if (retryPaint && !reviewed) throw new InputError("No valid review of replacement");
+    return candidate(rig!, concerns);
   }
-  const context = {
-    specs: specs.map((spec) => ({
-      ...spec,
-      side: planned?.parts.find((p) => p.name === spec.name)?.side,
-    })),
-    farCopies: Object.fromEntries(farLists),
-    requested,
-    pictures: ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]),
-    ...(input.rig && { fixedParts: input.rig.parts, height: input.rig.height }),
-  };
-  const fixed = input.rig;
-  const reply = fixed
-    ? motion.transform((info) => ({ ...info, height: fixed.height, parts: fixed.parts }))
-    : joints.transform((info) => {
-        const lists = new Map(specs.map((spec) => [spec.name, Object.keys(spec.pictures)]));
-        for (const [name, list] of farLists) lists.set(name, list);
-        const missing = new Set(lists.keys());
 
-        const parts = info.parts.map((part) => {
-          if (input.paint && !lists.has(part.name) && !missing.has(part.name))
-            throw new InputError("Unclassified copy " + part.name);
-          const pictures = partPictures(lists, part);
-          missing.delete(part.name);
-          return { ...part, pictures };
-        });
-        if (missing.size) throw new InputError("Missing parts " + [...missing].join(", "));
-        if (planned) classifyTops(parts, planned.parts);
-        pairs.replacePictures(parts);
-        return { ...info, parts };
-      });
-  const readingSchema = reply.transform((info) => {
-    const rest = Object.fromEntries(info.parts.map((p) => [p.name, p.rest]));
-    const cycles = Object.fromEntries(
-      Object.keys(requested).map((k) => {
-        const cycle = info.cycles[k];
-        if (!cycle) throw new InputError("Missing cycle " + k);
-        const moments = cycle.moments.map((m) => ({ ...m, angles: { ...rest, ...m.angles } }));
-        return [k, { ...cycle, moments }];
-      }),
-    );
-    const next: Rig = {
-      images,
-      ...(fixed?.liveSoft && { liveSoft: fixed.liveSoft }),
-      height: info.height,
-      parts: info.parts,
-      cycles: { ...input.rig?.cycles, ...cycles },
-    };
-    checkRig(next, parts);
-    return { next, notes: info.warnings, report: info.warnings, clean: false };
-  });
-  let rig: Rig | undefined;
-  let retry = "";
-  let concerns: string[] = [];
-  for (let round = 0; round < 3; round++) {
-    const current: Rig | undefined = rig;
-    const schema = current
-      ? correction.transform(({ faults, change }) => {
-          const next = corrected(current, change, Object.keys(requested), !!fixed);
-          checkRig(next, parts);
-          const report =
-            faults.length || Object.keys(change).length
-              ? [`Correction ${round}: ${faults.join(", ")} ${JSON.stringify(change)}`]
-              : [];
-          return { next, notes: faults, report, clean: !faults.length };
-        })
-      : readingSchema;
-    const assembled = current && finished(current, parts, missing);
-    const reading = await vision(
-      (current
-        ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
-            ...correctionScope(current, fitState.fitted),
-            ...context,
-            round,
-            rootHeights: bodyHeights(current, assembled!, Object.keys(requested)),
-            rig: current,
-            concerns: [...concerns, ...reviewNotes],
-            retry,
-          })
-        : readingPrompt("Place joints and animate the requested movements.", jointPrompt, {
-            ...context,
-            retry,
-          })) + gait,
-      current
-        ? [
-            reference,
-            pictures,
-            partReference(
-              {
-                role: "assembly",
-                path: "review.png",
-                bytes: review(current, assembled!, raster, []),
-              },
-              {},
-            ),
-          ]
-        : [reference, pictures],
-      schema,
-      current ? "correction" : "joints",
-      // A rejection determines the next prompt. Only replace it if no rig
-      // survived and this is the final opportunity to produce one.
-      { rejected: round < 2 || !!current },
-    ).catch((error: unknown) => {
-      if (
-        !(
-          error instanceof InvalidReading ||
-          (error instanceof ProviderError && error.providerCode === "length")
-        )
-      )
-        throw error;
-      if (!current && round === 2) throw error;
-      warnings.push("Rejected joint reading " + (round + 1) + ": " + error.message);
-      retry = error.message;
-    });
-    if (!reading) continue;
-    retry = "";
-    warnings.push(...reading.report);
-    concerns = reading.notes;
-    rig = reading.next;
-    if (!fixed) orderSoftLimbs(rig);
-    const close = measure(rig);
-    if (reading.clean || (close && !concerns.length)) break;
+  const first = await assemble(parts, sheet?.requests ?? [], reviewNotes);
+  let best = first;
+  const replace = new Map([...first.faults].filter(([id]) => missing.includes(id)));
+  if (sheet && replace.size) {
+    try {
+      const replacement = await sheet.repaint(replace);
+      const added = [...new Set(replacement.warnings)].filter(
+        (note) => !reviewNotes.includes(note),
+      );
+      const second = await assemble(
+        replacement.images,
+        [...replacement.requests, ...sheet.requests.filter((r) => !replace.has(r.picture))],
+        [...reviewNotes, ...added],
+        true,
+      );
+      validate(second.rig, second.images);
+      const improvement =
+        first.faults.size - second.faults.size ||
+        first.remaining.length - second.remaining.length ||
+        second.score - first.score;
+      if (improvement > 0) {
+        best = second;
+        warnings.push(...added);
+      }
+      warnings.push(
+        "Review repaint " +
+          [...replace.keys()].join(", ") +
+          (best === first ? ": kept original" : ": kept replacement"),
+      );
+    } catch (error) {
+      warnings.push(
+        "Kept original after failed review repaint: " +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
   }
-  finish(rig!);
-  return { raster, rig: rig!, warnings, matches, reviewNotes: [...concerns, ...reviewNotes] };
+  const { rig, images, matches, remaining, faults } = best;
+  const unresolved = [...faults].map(([id, lines]) => id + ": " + [...lines].join("; "));
+  warnings.push(...best.warnings, ...unresolved);
+  for (const [key, raster] of Object.entries(images)) {
+    if (raster === parts[key]) continue;
+    parts[key] = raster;
+    hashes[key] = sha256(encodePng(raster));
+  }
+  return { raster, rig, warnings, matches, reviewNotes: [...unresolved, ...remaining] };
 }

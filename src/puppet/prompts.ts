@@ -22,6 +22,8 @@ For every separate far picture set nearPicture to the matching near picture ID, 
 Keep picture descriptions common to both copies and put side-specific details in comparison.
 ${edges}
 Use null for other parts and tops hidden behind clothes or hair. Include visible edges in the limb painting description.
+Describe only paint belonging to this piece. Never ask for a detail that this same piece conceals. Put details at a boundary in details, marked hidden if covered by this piece.
+If the body ends at a coat hem, assign clothing under it to the legs alone.
 End the body before the sleeves, shoulders or haunches that belong to moving limbs.
 Keep a grip and its object together if they always move together.
 Give a load that sways independently its own part.
@@ -56,7 +58,10 @@ export function correctionScope(rig: Rig, fitted: ReadonlySet<string>) {
   return { holdGeometry, checkGeometry };
 }
 
-const reviewParts = `Check all parts for gaps, stumps, bad layering, missing paint, misaligned alternatives, backward bends and unsuitable strides.
+export const paintReview = `In assessments flag paint that belongs to another moving piece, duplicated contours, or other faults in the picture itself. Name the fault and what to omit. Use paint only when new paint is necessary. Use rig for anything moving, scaling or turning can cure, overlap for the small overlap needed at a joint. Return [] when clear.`;
+const reviewParts = `${paintReview}
+Inspect the standing and moving figure. Keep paint requests out of rig faults.
+Check all parts for gaps, stumps, bad layering, missing paint, misaligned alternatives, backward bends and unsuitable strides.
 For holdGeometry names, check only these remaining faults. Keep fitted size, width, pins, attachment and resting bend unchanged.
 Only for checkGeometry names, check misplaced pins and compare thickness, length, taper and bend at rest against the red approved outline at the same scale. Correct size, width, pins, attachment and rest as needed. Use the approved figure directly if its outline is missing or wrong.
 Never move a neighbour to fill a gap.
@@ -70,7 +75,8 @@ Report specific faults still visible after correction.`;
 export const labelPrompt = `Assign the numbered shapes to picture IDs in labels.
 Several shapes can make one picture.
 Report only missing, joined or extra shapes as faults.
-Leave appearance concerns in warnings.`;
+Leave other appearance concerns in warnings.
+${paintReview}`;
 export const jointPrompt = `Use the given pixel dimensions, not thumbnail sizes.
 Order parts back to front.
 ${limbTops}

@@ -1,0 +1,72 @@
+import "./command-directory.ts";
+import { approve } from "./env.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { sampleProfile } from "../../src/testing/samples.ts";
+import { useSigning } from "./signing.ts";
+import { syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
+
+export async function drawReadings(answers: unknown[], size = 6) {
+  const sheetRoute = {
+    provider: "scripted" as const,
+    model: "test-grid",
+    size: "96x64",
+    estimatedCostUsd: 0.1,
+    outputGrant: { license: "MIT", plan: "fixture", commercial: true, relabel: true },
+  };
+  await useSigning({ routes: { sheet: sheetRoute } });
+  const world = await syntheticWorld();
+  const { dir, targetDir, runsDir } = world;
+  const spec = join(dir, "set.json"),
+    profile = join(targetDir, "profile.json"),
+    script = join(dir, "draw.mjs");
+  const states = ["three seeds", "no soil", "two leaves", "bud", "flower", "stem and fruit", "pod"]
+    .slice(0, size)
+    .map((shows, i) => ({ name: "stage" + i, shows }));
+  await writeFile(spec, JSON.stringify({ subjects: [{ name: "bean", states }] }));
+  await writeFile(profile, JSON.stringify(sampleProfile({ frames: { width: 32, height: 32 } })));
+  const sheet = createRaster(96, 64);
+  for (let y = 0; y < 64; y++)
+    for (let x = 0; x < 96; x++)
+      if (x % 32 >= 8 && x % 32 < 24 && y % 32 >= 8 && y % 32 < 24)
+        setPixel(sheet, x, y, [40 + x, 80, 120, 255]);
+  await writeFile(
+    script,
+    `import {appendFileSync,readFileSync} from "node:fs";
+  export default {paid:true,image:()=>{
+    appendFileSync(new URL("./draws", import.meta.url),"x");
+    return {images:[{mediaType:"image/png",bytes:Buffer.from("${Buffer.from(encodePng(sheet)).toString("base64")}","base64")}]};},
+  vision:({prompt})=>{
+    appendFileSync(new URL("./readings", import.meta.url),JSON.stringify(prompt)+"\\n");
+    const i = readFileSync(new URL("./readings", import.meta.url),"utf8").trim().split("\\n").length - 1;
+    const answer = ${JSON.stringify(answers)}[i];
+    if(answer === 503) throw new Error("503 unavailable");
+    return {text:JSON.stringify(answer)};
+  }}`,
+  );
+  approve(script);
+  const args = ["generate-pieces", "--spec", spec, "--profile", profile];
+  args.push("--bible", await syntheticBibleMd(world), "--target", targetDir);
+  args.push("--runs", runsDir, "--provider-script", script, "--json");
+  const forecast = JSON.parse((await cli([...args, "--dry-run"])).stdout).forecastUsd;
+  let initial: string | undefined;
+  async function run(code = 0) {
+    const result = await cli(args);
+    assert.equal(result.code, code, result.stdout + result.stderr);
+    const draws = await readFile(join(dir, "draws"), "utf8");
+    initial ??= draws;
+    assert.equal(draws, initial);
+    return JSON.parse(result.stdout);
+  }
+  const result = await run();
+  assert.ok(result.spentUsd <= forecast);
+  assert.equal(result.complete, true);
+  const readings = (await readFile(join(dir, "readings"), "utf8"))
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
+  return { ...result, targetDir, readings, states, resume: run };
+}

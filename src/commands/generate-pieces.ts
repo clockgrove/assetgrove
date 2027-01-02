@@ -30,6 +30,7 @@ import {
 import { pickedPieces, type PickedPieces } from "../sheet/picked-pieces.ts";
 import {
   drawPieces,
+  correctionBytes,
   previewSheets,
   gridFor,
   pieceLine,
@@ -74,7 +75,13 @@ function planSheets(
     sheet.imageModel && settings ? minimumImageSize(sheet.imageModel, settings) : sheet.size;
   const grid = gridFor(size, frame, pieces.length);
   const sheets = Math.ceil(pieces.length / grid.capacity);
-  const job = (wanted: AssetSpec[], reference: boolean, count: number, pictures: Picture[]) => {
+  const job = (
+    wanted: AssetSpec[],
+    reference: boolean,
+    count: number,
+    pictures: Picture[],
+    extraBytes = 0,
+  ) => {
     const result = jobOf("sheet", sheet, count);
     // A repair subset is unknown until recognition, but every ground hex costs seven bytes.
     const ground = nativeAlphaRoute(sheet) ? undefined : "#000000";
@@ -92,7 +99,7 @@ function planSheets(
     const references = layout.labels.length;
     if (sheet.imageModel && settings) {
       result.estimatedCostUsd = imageForecastUsd(sheet.imageModel, {
-        promptBytes: Buffer.byteLength([...layout.labels, prompt].join("\n")),
+        promptBytes: Buffer.byteLength([...layout.labels, prompt].join("\n")) + extraBytes,
         references,
         ...(settings.imageSize && { imageSize: settings.imageSize }),
       });
@@ -101,7 +108,7 @@ function planSheets(
         sheet.estimatedCostUsd,
         imagePricingForecastUsd(sheet.imagePricing, {
           ...requestedOutput(sheet),
-          promptBytes: Buffer.byteLength(prompt),
+          promptBytes: Buffer.byteLength(prompt) + extraBytes,
           references,
         }),
       );
@@ -128,7 +135,7 @@ function planSheets(
     .sort((a, b) => b.bytes - a.bytes)
     .slice(0, grid.capacity)
     .map((x) => x.piece);
-  jobs.push(job(longest, true, sheets, repair));
+  jobs.push(job(longest, true, sheets, repair, longest.length * correctionBytes));
   return { grid, sheets, jobs, maxReferences };
 }
 
@@ -154,9 +161,9 @@ async function prepare(args: Args, ctx: RunContext) {
     jobs: sheetJobs,
     maxReferences,
   } = planSheets(sheet, frame, inputs, style, bible.value, picked);
-  const recognition = recognitionPrompt(grid, pieces, !!picked);
+  const recognition = recognitionPrompt(grid, pieces, bible.value, !!picked);
   // Reasoning counts against the limit, and it took 611 tokens for 24 cells.
-  const maxOutputTokens = 4096 + grid.capacity * 16;
+  const maxOutputTokens = 4096 + grid.capacity * 80;
   const sizing = setScale ? heightPlan(pieces, inputs.heights) : undefined;
   const jobs = [
     ...sheetJobs,
@@ -229,7 +236,7 @@ export const generatePiecesCommand = defineCommand<Args>({
   tool: "generate_pieces",
   summary: "make a set of pieces, or redraw a set in a new look with --restyle",
   details:
-    "Draws a uniform grid per sheet, identifies its contents and retries missing states once. The forecast includes both passes. Review the pieces before pick --batch.",
+    "Draws a uniform grid per sheet, identifies its contents and retries missing or mismatched pieces once. The forecast includes both passes. Review the pieces before pick --batch.",
   input: {
     type: "object",
     properties: {
@@ -271,7 +278,7 @@ export const generatePiecesCommand = defineCommand<Args>({
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) {
       const firstPass = await previewSheets(request, providers.routes.sheet);
-      const repair = `Repair adds up to ${sheets} sheet(s) with recognition. Only missing pieces are requested, with their references, the first sheet for style and scale${request.picked ? " and a rebuilt grid of picks" : ""} (up to ${request.maxReferences} images per sheet).`;
+      const repair = `Repair adds up to ${sheets} sheet(s) with recognition. Missing pieces and those with reported differences are requested, with their references, the first sheet for style and scale${request.picked ? " and a rebuilt grid of picks" : ""} (up to ${request.maxReferences} images per sheet).`;
       const preview = firstPass.map(
         ({ prompt, references }, i) =>
           `Sheet ${i + 1}\n${prompt}\nReferences: ${references.map(({ role, path }) => role + " " + path).join(", ") || "none"}`,

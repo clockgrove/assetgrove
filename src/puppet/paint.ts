@@ -12,7 +12,8 @@ import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { combine, numbered, shapes } from "./cut.ts";
-import { reading, labelPrompt } from "./prompts.ts";
+import { assessment, assessments, paintFaults, type Assessment } from "./repaint.ts";
+import { reading, labelPrompt, paintReview } from "./prompts.ts";
 
 export function image(raster: Raster, path: string) {
   return partReference({ role: path, path: path + ".png", bytes: encodePng(raster) }, {});
@@ -165,9 +166,11 @@ function restoreFrame(edited: Raster, side: Raster, to: Box) {
   return result;
 }
 
-function matchScale(replacement: Raster, original: Raster) {
-  const scale =
-    Math.max(original.width, original.height) / Math.max(replacement.width, replacement.height);
+function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
+  // Removing a protrusion can shorten either edge. Fit inside the original bounds.
+  const scale = mayTrim
+    ? Math.min(original.width / replacement.width, original.height / replacement.height)
+    : Math.max(original.width, original.height) / Math.max(replacement.width, replacement.height);
   if (scale === 1) return replacement;
   return resampleTo(
     replacement,
@@ -188,15 +191,18 @@ Use one scale so the pieces together give the figure back.
 Hang each limb straight down.
 Give each joint a full round end as wide as the limb there and slightly longer than what shows.
 Thin the top softly where a limb runs into the body without an edge.
-Complete what other parts hide.
+Complete this piece where another part covers it, with only a small joint overlap.
+Never include what this piece itself hides. Its boundary and leave-out instructions override any other description or reference.
 Give alternatives the same joint ends.`;
 export const checkPrompt = reading(
   "Classify each numbered cut-out of one figure from its picture alone.",
   `One camera films the figure from its side.
 Read each part as that camera sees it. Independently consider using the very same paint on the near outer and far inner surfaces. Identify evidence that rules out either use, including one-sided markings.
-Ignore the board's number above each cut-out.`,
+Ignore the board's number above each cut-out.
+${paintReview}`,
 );
 const classification = z.strictObject({
+  assessments: assessment,
   number: z.number().int().positive().describe("Printed cut-out number."),
   what: z.string().trim().min(1).describe("What it shows in a few words."),
   points: z.enum(["left", "right", "none"]).describe("Edge its front points to, none if no front."),
@@ -264,6 +270,7 @@ export async function paintParts(
   warnings: string[],
   reviewNotes: string[],
   forecastRepairs: (count: number) => void,
+  resolve: (items: Assessment[]) => Assessment[],
   split: (near: Picture) => Picture,
 ) {
   const key = nativeAlpha ? undefined : liftKey(side);
@@ -307,6 +314,7 @@ export async function paintParts(
     pictures.filter((p) => p.side === "far"),
   );
   const labels = z.strictObject({
+    assessments,
     labels: z.array(
       z.strictObject({
         name: z.string().describe("Requested picture ID"),
@@ -316,23 +324,20 @@ export async function paintParts(
     faults: z.array(z.string()).describe("Sheet layout failures only."),
     warnings: z.array(z.string()).describe("Appearance concerns for review."),
   });
-  const ids = pictures.map((p) => p.id);
-  let faults: string[] = [];
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const sheet = await sheetPaint("sheet-" + attempt, faults);
+  async function group(sheet: Raster, list: Picture[]) {
+    const ids = list.map((p) => p.id);
     const cuts = shapes(sheet);
     const answer = await vision(
       reading(
         "Match numbered shapes to requested pictures.",
         labelPrompt,
-        pictures.map(({ id, part, value }) => ({ id, part, value })),
+        list.map(({ id, part, value }) => ({ id, part, value })),
       ),
       [approved, image(numbered(cuts.map((c) => c.image)), "shapes")],
       labels,
       "short",
     );
-    warnings.push(...answer.warnings);
-    faults = answer.faults;
+    const faults = answer.faults;
     if (!hasTransparency(sheet)) faults.push("Separate all pictures from the background");
     const used = new Set<number>();
     const groups = new Map<string, number[]>();
@@ -349,6 +354,15 @@ export async function paintParts(
     cuts.forEach((_, i) => {
       if (!used.has(i + 1)) faults.push("Extra shape " + (i + 1));
     });
+    return { ...answer, cut: (id: string) => combine(groups.get(id)!.map((i) => cuts[i - 1]!)) };
+  }
+  let requests: Assessment[] = [];
+  let faults: string[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const sheet = await sheetPaint("sheet-" + attempt, faults);
+    const answer = await group(sheet, pictures);
+    warnings.push(...answer.warnings);
+    faults = answer.faults;
     if (faults.length) {
       if (attempt === 2)
         throw new InputError("Puppet sheet failed twice in " + dir + ": " + faults.join(", "));
@@ -356,10 +370,11 @@ export async function paintParts(
       continue;
     }
     reviewNotes.push(...answer.warnings);
-    for (const id of ids) parts[id] = combine(groups.get(id)!.map((i) => cuts[i - 1]!));
+    requests = resolve(answer.assessments);
+    for (const { id } of pictures) parts[id] = answer.cut(id);
     break;
   }
-  async function check(list: Picture[]) {
+  async function check(list: Picture[], images = parts) {
     const schema = z
       .strictObject({ readings: z.array(classification).length(list.length) })
       .refine(
@@ -369,7 +384,7 @@ export async function paintParts(
       );
     const { readings } = await vision(
       checkPrompt,
-      [image(numbered(list.map((p) => parts[p.id]!)), "cutouts")],
+      [image(numbered(list.map((p) => images[p.id]!)), "cutouts")],
       schema,
       "short",
     );
@@ -387,7 +402,7 @@ export async function paintParts(
         let side = r.side;
         if (r.points === "left") {
           if (r.writing === "absent" && !r.texts.length) {
-            parts[p.id] = flipHorizontal(parts[p.id]!);
+            images[p.id] = flipHorizontal(images[p.id]!);
             if (side === "left") side = "right";
             else if (side === "right") side = "left";
           } else faults.push("points left");
@@ -398,9 +413,15 @@ export async function paintParts(
         if (p.side === "near" && wrongNear) faults.push("wrong near side " + side + " " + r.shows);
         if ((p.side === "far" || p.shared) && wrongFar)
           faults.push("wrong far side " + side + " " + r.shows);
-        return { faults, separate, wrongNear };
+        return {
+          faults,
+          separate,
+          wrongNear,
+          assessments: r.assessments.map((item) => ({ ...item, picture: p.id })),
+        };
       });
   }
+  const targets = new Map(pictures.map((p) => [p.id, p]));
   const wrong = await check(pictures);
   forecastRepairs(wrong.filter(({ faults }) => faults.length).length);
   for (const [i, p] of pictures.entries()) {
@@ -409,26 +430,33 @@ export async function paintParts(
     // keep a valid use and give the other use its own repair.
     for (let attempt = 0; reading.faults.length; attempt++) {
       const { faults, separate, wrongNear } = reading;
+      const old = [...requests.filter((item) => item.picture === p.id), ...reading.assessments];
+      requests = requests.filter((item) => item.picture !== p.id);
+      const concerns = paintFaults(old).get(p.id);
       const far = separate ? split(p) : undefined;
-      const target = far
-        ? wrongNear
-          ? {
-              ...p,
-              shared: undefined,
-              value: p.shared + ". Near right copy, show the outer surface.",
-            }
-          : far
-        : p;
-      if (far) parts[far.id] = parts[p.id]!;
+      let target = p;
+      if (far) {
+        const near = {
+          ...p,
+          shared: undefined,
+          value: p.shared + ". Near right copy, show the outer surface.",
+        };
+        parts[far.id] = parts[p.id]!;
+        targets.set(far.id, far);
+        targets.set(p.id, near);
+        target = wrongNear ? near : far;
+        const kept = wrongNear ? far : near;
+        requests.push(...old.map((item) => ({ ...item, picture: kept.id })));
+      }
       warnings.push("Repaint " + target.part + " / " + target.id + ": " + faults.join(", "));
-      const sheet = await painter(
-        [target],
-        [target],
-      )("repair-" + (i + 1) + (attempt ? "-split" : ""));
+      const sheet = await painter([target], [target])(
+        "repair-" + (i + 1) + (attempt ? "-split" : ""),
+        [...faults, ...(concerns ?? [])],
+      );
       const cuts = shapes(sheet);
       if (!cuts.length || !hasTransparency(sheet))
         throw new InputError("Invalid replacement for " + target.id + ": " + faults.join(", "));
-      parts[target.id] = matchScale(combine(cuts), parts[p.id]!);
+      parts[target.id] = matchScale(combine(cuts), parts[p.id]!, !!concerns);
       reading = (await check([target]))[0]!;
       if (!attempt && reading.separate) {
         forecastRepairs(1);
@@ -445,6 +473,30 @@ export async function paintParts(
         );
       if (far) hashes[far.id] = sha256(encodePng(parts[far.id]!));
     }
+    requests.push(...reading.assessments);
     hashes[p.id] = sha256(encodePng(parts[p.id]!));
   }
+  async function repaint(faults: Map<string, Set<string>>) {
+    const list = [...targets.values()]
+      .filter((p) => faults.has(p.id))
+      .map((p) => ({
+        ...p,
+        value: p.value + ". Correct this fault: " + [...faults.get(p.id)!].join(". "),
+      }));
+    const sheet = await painter(list, list)("review-repaint");
+    const answer = await group(sheet, list);
+    if (answer.faults.length) throw new InputError(answer.faults.join(", "));
+    const images = { ...parts };
+    for (const { id } of list) images[id] = matchScale(answer.cut(id), parts[id]!, true);
+    const checks = await check(list, images);
+    for (const check of checks) {
+      if (check.faults.length) throw new InputError(check.faults.join(", "));
+    }
+    return {
+      images,
+      warnings: answer.warnings,
+      requests: [...resolve(answer.assessments), ...checks.flatMap((c) => c.assessments)],
+    };
+  }
+  return { requests, repaint };
 }
