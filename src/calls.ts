@@ -1,3 +1,4 @@
+import { EmptyImageError } from "./gateway/empty-image.ts";
 import type { VideoDecode } from "./silent-video.ts";
 import { checkLastFrame, museVideo } from "./muse-video.ts";
 import { checkAudioDuration } from "./audio/duration.ts";
@@ -387,7 +388,73 @@ export class Caller {
       | undefined;
     // A provider whose models differ (Stable Audio 2.5 direct, 3.0 queued) declines a request.
     const jobs = offered?.serves?.(sent) === false ? undefined : offered;
-    const startedAt = this.now().toISOString();
+    let startedAt = this.now().toISOString();
+    const makeRecord = (
+      result: Result,
+      costUsd: number,
+      reported: number | undefined,
+      overrun?: CallRecord["overrun"],
+    ): CallRecord => {
+      const usedSeed = result.seed ?? seed;
+      const output = outputOf?.(result);
+      return {
+        modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
+        ...(route.useLimits && { useLimits: structuredClone(route.useLimits) }),
+        operation,
+        model: route.model,
+        route: name,
+        prompt,
+        parameters,
+        referenceHashes: references.map((r) => r.sha256),
+        ...(audioInputs !== undefined &&
+          audioInputs.files.length > 0 && {
+            inputAudio: audioInputs.files.map((f) => ({
+              role: f.role,
+              sha256: f.sha256,
+              mediaType: f.mediaType,
+            })),
+          }),
+        ...(audioInputs?.edit !== undefined && { edit: audioInputs.edit }),
+        ...(styleSent !== undefined &&
+          styleSent.length > 0 && {
+            styleReferences: styleSent.map(recordedReference),
+          }),
+        ...(promptLayout !== undefined && { promptLayout }),
+        ...(output !== undefined && { output }),
+        ...(usedSeed !== undefined && { seed: usedSeed }),
+        requestId: result.requestId,
+        requestIdSource: result.requestIdSource ?? "provider",
+        startedAt,
+        finishedAt: this.now().toISOString(),
+        costUsd: !billing.paid && route.codexSound ? null : costUsd,
+        costSource:
+          !billing.paid && route.codexSound
+            ? "plan"
+            : reported === undefined
+              ? "estimate"
+              : "provider",
+        ...(result.sound && { sound: result.sound }),
+        ...(result.credits !== undefined && { credits: result.credits }),
+        ...(result.tokens !== undefined && { tokens: result.tokens }),
+        ...(result.upstream !== undefined && { upstream: result.upstream }),
+        ...(result.description !== undefined && { description: result.description }),
+        ...(overrun !== undefined && { overrun }),
+        ...(route.providerTerms !== undefined && { providerTerms: route.providerTerms }),
+        ...(route.providerTermsAsOf !== undefined && {
+          providerTermsAsOf: route.providerTermsAsOf,
+        }),
+        ...(route.outputGrant !== undefined && {
+          // The plan the account was on when it made the output (an ElevenLabs tier) is the grant's.
+          outputGrant: {
+            ...structuredClone(route.outputGrant),
+            ...(result.plan !== undefined && { plan: result.plan }),
+          },
+        }),
+        ...(route.trainingOptOut !== undefined && {
+          trainingOptOut: { ...route.trainingOptOut, source: "declared by the developer" as const },
+        }),
+      };
+    };
     let result: Result;
     let reservation: Reservation;
     try {
@@ -408,9 +475,12 @@ export class Caller {
         }));
       } else {
         for (let attempt = 0; ; attempt++) {
+          if (attempt > 0) startedAt = this.now().toISOString();
           reservation = await reserve();
           try {
             result = await direct(served.provider, sent);
+            if (kind === "image" && !(result as CallTypes["image"][1]).images.length)
+              throw new EmptyImageError(`the ${operation} call`, result);
             break;
           } catch (error) {
             // A failed call may still have been billed: it settles at the cost the provider reports for
@@ -429,6 +499,17 @@ export class Caller {
               this.log(
                 `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
               );
+            if (kind === "image" && error instanceof EmptyImageError) {
+              const receipt: CallTypes["image"][1] = {
+                images: [],
+                requestId: error.requestId ?? randomUUID(),
+                requestIdSource: error.requestId === undefined ? "local" : "provider",
+              };
+              this.keep(makeRecord(receipt as Result, spent, failedCost));
+              if (attempt !== 0 || !error.retryable) throw error;
+              firstFailure = error;
+              continue;
+            }
             const failure = providerError(operation, error);
             if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
               throw failure;
@@ -478,65 +559,7 @@ export class Caller {
       this.log(
         `overrun: the ${operation} call on ${overrun.model} settled at $${costUsd.toFixed(4)}, above its $${overrun.reservedUsd.toFixed(4)} reservation; route ${name}'s forecast is wrong`,
       );
-    const usedSeed = result.seed ?? seed;
-    const output = outputOf?.(result);
-    const record: CallRecord = {
-      modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
-      ...(route.useLimits && { useLimits: structuredClone(route.useLimits) }),
-      operation,
-      model: route.model,
-      route: name,
-      prompt,
-      parameters,
-      referenceHashes: references.map((r) => r.sha256),
-      ...(audioInputs !== undefined &&
-        audioInputs.files.length > 0 && {
-          inputAudio: audioInputs.files.map((f) => ({
-            role: f.role,
-            sha256: f.sha256,
-            mediaType: f.mediaType,
-          })),
-        }),
-      ...(audioInputs?.edit !== undefined && { edit: audioInputs.edit }),
-      ...(styleSent !== undefined &&
-        styleSent.length > 0 && {
-          styleReferences: styleSent.map(recordedReference),
-        }),
-      ...(promptLayout !== undefined && { promptLayout }),
-      ...(output !== undefined && { output }),
-      ...(usedSeed !== undefined && { seed: usedSeed }),
-      requestId: result.requestId,
-      requestIdSource: result.requestIdSource ?? "provider",
-      startedAt,
-      finishedAt: this.now().toISOString(),
-      costUsd: !billing.paid && route.codexSound ? null : costUsd,
-      costSource:
-        !billing.paid && route.codexSound
-          ? "plan"
-          : reported === undefined
-            ? "estimate"
-            : "provider",
-      ...(result.sound && { sound: result.sound }),
-      ...(result.credits !== undefined && { credits: result.credits }),
-      ...(result.tokens !== undefined && { tokens: result.tokens }),
-      ...(result.upstream !== undefined && { upstream: result.upstream }),
-      ...(result.description !== undefined && { description: result.description }),
-      ...(overrun !== undefined && { overrun }),
-      ...(route.providerTerms !== undefined && { providerTerms: route.providerTerms }),
-      ...(route.providerTermsAsOf !== undefined && {
-        providerTermsAsOf: route.providerTermsAsOf,
-      }),
-      ...(route.outputGrant !== undefined && {
-        // The plan the account was on when it made the output (an ElevenLabs tier) is the grant's.
-        outputGrant: {
-          ...structuredClone(route.outputGrant),
-          ...(result.plan !== undefined && { plan: result.plan }),
-        },
-      }),
-      ...(route.trainingOptOut !== undefined && {
-        trainingOptOut: { ...route.trainingOptOut, source: "declared by the developer" as const },
-      }),
-    };
+    const record = makeRecord(result, costUsd, reported, overrun);
     if (kind === "video" && route.model === museVideo.model) {
       const clip = (result as VideoResult).video;
       const { silentVideo } = await import("./silent-video.ts");

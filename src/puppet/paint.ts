@@ -1,3 +1,4 @@
+import { EmptyImageError } from "../gateway/empty-image.ts";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -118,6 +119,7 @@ export async function restoreWriting(
         return { raster, reference };
       fault = `Writing ${result.writing}, expected ${JSON.stringify(expected)}, read ${JSON.stringify(result.texts)}`;
     } catch (error) {
+      if (error instanceof EmptyImageError) return { fault: error.message };
       if (error instanceof OutputSettingsError)
         fault = "The returned picture did not match the requested canvas settings.";
       else if (error instanceof ProviderError || error instanceof InputError)
