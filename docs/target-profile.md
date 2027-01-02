@@ -26,6 +26,7 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 - `keyPose` (required for `sprite-strip`) is the approved image every frame is edited from. To make one, stage a `still` of the pose and name the chosen file.
 - `composition` (`still`): a layout image and its `landmarks` ([design decision](decisions/stills.md#a-still-keeps-a-callers-layout-and-landmarks)).
 - `fullFrame` (`still`): a whole opaque scene. Default: `true` with a `composition` ([design decision](decisions/stills.md#a-still-can-be-a-whole-opaque-scene)).
+- `relight` (full-frame stills only) defaults to `true`. After review, an edit repaints light and shadow. Allow for an extra image call and full review, twice if the first edit fails. Set `"relight": false` for flat art such as title cards or patterns.
 - `fields` holds extra values the manifest template reads as `{{spec.fields.*}}`.
 - `tierClass` (3D) names the class whose limits apply when `model3d` nests tiers or budgets by class. A class-nested tier on a `character-3d` spec needs `tierClass` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
 

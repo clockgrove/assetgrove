@@ -19,6 +19,8 @@ For a still, write a concrete `description`, for example “A cold hearth with g
 
 The perspective sample gives only eye height, angle and distance. A shared subject anchor still supplies identity. The contents judge follows `--note` when it changes the description. Use `stage` with `fullFrame: true` for an opaque scene. When the spec or bible describes the still, check the `contents` reason. Missing things, forbidden additions and unrequested things copied from the sample fail. Requested things can match the sample. Show the chooser any smaller differences such as pose or shade even when the check passes.
 
+A passing full-frame still gets a lighting and shadow edit. The description and `--note` win over the look. Budget one extra still call and review, plus one repeat if needed. Trials cost about $0.06 per edit before review. Check `estimate` for your routes. Show the original and attempts in the candidate’s `review.html`. Two failed edits leave the original as the candidate. Set `"relight": false` in the spec for flat art.
+
 For `stage` or `plan`, leave `likeness` at `exact` to match an existing design. To redraw an icon freely, name the features to keep in the bible subject description (for example, a brass lantern with a star cutout) and use `{"kind":"still","assetId":"lantern-icon","subject":"brass-lantern","likeness":"concept"}`. This frees the pose and composition. Locked subjects and animation frames require `exact`.
 
 | Need | Use |

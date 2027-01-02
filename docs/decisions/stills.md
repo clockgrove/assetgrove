@@ -91,6 +91,12 @@ A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for 
 - **Unchanged.** A still without one is pinned byte for byte (`test/release/full-frame.test.ts`).
 - **Measured** live: the seed layout on `google/gemini-nano-banana-3` ([full-frame.md](../../bench/composition/full-frame.md)).
 
+### Light a passing scene separately
+
+A flat reference can outweigh written lighting directions. Use only the passing scene as the image input on the same still route, with the look in words. The scene and author’s note take precedence over the look. Set `"relight": false` to keep flat art.
+
+Budget two edits with complete reviews per scene. Compare each with the original and require closed answers on preserving everything else, shadow direction and contact. Missing answers fail. Retry once from the original with the faults so changes cannot accumulate. After two failures keep the original and report why. The candidate’s `review.html` and provenance (`parameters.relight`) identify the selected picture and retain the attempts.
+
 ## Stage keeps Nano Banana 3's own transparency
 
 Through the gateway, Nano Banana 3's `responseFormat` image entry takes `background: "transparent"`: both probe calls returned RGBA PNGs, 65% and 73% clear ([results](../../bench/nb3-transparency/results.json)). `TRANSPARENT` gets HTTP 400. No direct Google adapter is needed.
