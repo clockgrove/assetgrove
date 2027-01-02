@@ -55,6 +55,11 @@ interface OptionalFailure {
   attempts?: CallRecord[];
 }
 
+export interface PriorReading {
+  text: string;
+  record: CallRecord;
+}
+
 /** One journaled call: its key, the record the `Caller` kept and the provider's result. */
 export interface JournalEntry {
   callKey: string;
@@ -64,6 +69,8 @@ export interface JournalEntry {
   record: CallRecord;
   /** Provenance only. The ledger already counts this unanswered attempt. */
   emptyAttempt?: CallRecord;
+  /** Earlier answers covering cells a reread may miss. Provenance only, never billed again. */
+  priorReadings?: PriorReading[];
   /** The provider result, each byte array replaced by `{ "$media": "<sha256>" }`. */
   result: unknown;
 }

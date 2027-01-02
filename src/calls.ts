@@ -66,7 +66,7 @@ import type { OutputRecord } from "./image-output.ts";
 import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
-import type { JobEntry, Journal } from "./runs/journal.ts";
+import type { JobEntry, Journal, PriorReading } from "./runs/journal.ts";
 import {
   roleOf,
   routeName,
@@ -222,7 +222,11 @@ export class Caller {
     request: (route: Route, sent: LoadedReference[]) => CallTypes[K][0],
     direct: (provider: GenerationProvider, request: CallTypes[K][0]) => Promise<CallTypes[K][1]>,
     keyedParameters?: KeyedCallParameters | AudioParameters | { voice: import("./make.ts").Voice },
-    accept?: (result: CallTypes[K][1], previous: CallRecord) => boolean | { forecastUsd: number },
+    accept?: (
+      result: CallTypes[K][1],
+      previous: CallRecord,
+      prior: PriorReading[],
+    ) => boolean | { forecastUsd?: number; priorReadings?: PriorReading[] },
     styleSent?: LoadedReference[],
     /** The call's own forecast, in place of its route's estimate (`visionForecastUsd`). */
     forecastUsd?: number,
@@ -304,9 +308,11 @@ export class Caller {
     });
     const journaled = callKey === undefined ? undefined : journal?.read(callKey);
     const replay =
-      journaled && accept ? accept(journaled.result as Result, journaled.record) : true;
+      journaled && accept
+        ? accept(journaled.result as Result, journaled.record, journaled.priorReadings ?? [])
+        : true;
     if (journaled !== undefined && replay !== true) {
-      if (replay) forecastUsd = replay.forecastUsd;
+      if (replay && replay.forecastUsd !== undefined) forecastUsd = replay.forecastUsd;
       // The ledger's per-key reconciliation subtracts the journal's recorded cost, so the refused
       // answer's spend would otherwise go uncounted in this run.
       this.budget.addPrior(
@@ -618,6 +624,9 @@ export class Caller {
         model: route.model,
         record,
         emptyAttempt: emptyAttempts[0],
+        ...(replay &&
+          replay !== true &&
+          replay.priorReadings && { priorReadings: replay.priorReadings }),
         result,
       });
       // The answer is journaled: the job's record has served its purpose.
@@ -1526,7 +1535,11 @@ export class Caller {
       responseSchema?: Record<string, unknown>;
       reading?: "short" | "correction" | "joints";
       sparseResponse?: boolean;
-      accept?: (text: string, previous: CallRecord) => boolean;
+      accept?: (
+        text: string,
+        previous: CallRecord,
+        prior: PriorReading[],
+      ) => boolean | { priorReadings: PriorReading[] };
       /** Increase a rejected journaled reading's allowance within the confirmed forecast. */
       retryTokens?: number;
       requireComplete?: boolean;
@@ -1593,15 +1606,18 @@ export class Caller {
       (provider, request) => callMedia(provider, "vision", request),
       undefined,
       !options?.replayRejected && (options?.accept || options?.requireComplete)
-        ? (answer, previous) => {
-            if (
-              !(options.requireComplete && answer.finishReason === "length") &&
-              (options.accept?.(answer.text, previous) ?? true)
-            )
-              return true;
-            if (!options.retryTokens || maxOutputTokens === undefined) return false;
+        ? (answer, previous, prior) => {
+            const decision =
+              options.requireComplete && answer.finishReason === "length"
+                ? false
+                : (options.accept?.(answer.text, previous, prior) ?? true);
+            if (decision === true || !options.retryTokens || maxOutputTokens === undefined)
+              return decision;
             parameters.maxOutputTokens = options.retryTokens;
-            return { forecastUsd: readingForecast(parameters.maxOutputTokens)! };
+            return {
+              ...(decision || {}),
+              forecastUsd: readingForecast(parameters.maxOutputTokens)!,
+            };
           }
         : undefined,
       undefined,

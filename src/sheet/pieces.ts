@@ -16,7 +16,7 @@ import { groundColour } from "../image/ground.ts";
 import { isFigureNote, FIGURE_PRIORITY } from "../proportions.ts";
 import { groundLine, sha256, styleNotes } from "../request.ts";
 import type { Route } from "../routes.ts";
-import { currentRunScope } from "../runs/journal.ts";
+import { currentRunScope, type PriorReading } from "../runs/journal.ts";
 import { redact } from "../redact.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
@@ -548,10 +548,22 @@ export async function drawPieces(request: Request) {
             comparisons.add(i + 1);
         const images: LoadedReference[] = [reference];
         if (comparisons.size) images.push(statePicture(pieces, found, comparisons));
-        function inspect(text: string) {
+        function inspect(text: string, prior: PriorReading[]) {
           const parsed = identify(text, pieces.length);
-          if (!parsed) return null;
-          const { readings, truncated } = parsed;
+          const readings = parsed?.readings ?? [];
+          const fresh = parsed && readings.length;
+          const sources: PriorReading[] = [];
+          // Newest first. Each retained answer must extend the checked prefix,
+          // so even repeated empty retries keep at most one source per cell.
+          for (const source of prior) {
+            const older = identify(source.text, pieces.length);
+            if (older && older.readings.length > readings.length) {
+              readings.push(...older.readings.slice(readings.length));
+              sources.push(source);
+            }
+          }
+          if (!parsed && !sources.length) return null;
+          const truncated = !!parsed?.truncated || sources.length > 0;
           const ids = readings.map(({ id }) => id);
           // An overhang into an omitted blank cell belongs to its neighbour.
           // pieceShapes still detects any independent shapes in the suffix.
@@ -560,52 +572,52 @@ export async function drawPieces(request: Request) {
             : ids;
           const shapes = pieceShapes(sheet, sourceAlpha, grid, style, labels);
           const incomplete = truncated && shapes.slice(ids.length).some(Boolean);
-          return { readings, ids, shapes, truncated, incomplete };
+          return { readings, ids, shapes, truncated, incomplete, sources, fresh };
         }
         let replay: ReturnType<typeof inspect> = null;
-        let fallback:
-          | { reading: NonNullable<ReturnType<typeof inspect>>; record: CallRecord }
-          | undefined;
-        let retryFailure: { error: unknown; record: CallRecord } | undefined;
+        let priorReadings: PriorReading[] = [];
+        let retryFailure: { error: unknown } | undefined;
         const inspected = await caller
           .vision("vision", request.recognition, images, {
             maxOutputTokens: request.maxOutputTokens,
             retryTokens: request.retryLimit,
-            accept(text, record) {
-              const prior = inspect(text);
-              if (prior?.incomplete) {
-                fallback = { reading: prior, record };
-                return false;
-              }
-              replay = prior;
-              return !!prior;
+            accept(text, record, prior) {
+              replay = inspect(text, prior);
+              if (!replay) return false;
+              if (!replay.incomplete) return true;
+              priorReadings = replay.sources.slice();
+              if (replay.fresh) priorReadings.unshift({ text, record });
+              return { priorReadings };
             },
           })
-          .then(
-            (answer) => replay ?? inspect(answer),
-            (error: unknown) => {
-              if (
-                !fallback ||
-                error instanceof JobStoppedError ||
-                error instanceof ConcurrentStopError
-              )
-                throw error;
-              // Apply the journaled corrections before reporting the failed retry.
-              retryFailure = { error, record: fallback.record };
-              return fallback.reading;
-            },
-          );
-        if (!inspected)
-          throw new ProviderError(
-            "The recognition answer is not a complete JSON array. Rerun to retry the reading and reuse the sheets.",
-          );
+          .then((answer) => {
+            if (replay && !replay.incomplete) return replay;
+            const reading = inspect(answer, priorReadings);
+            if (!reading || reading.fresh === null)
+              throw new ProviderError(
+                "The recognition answer is not a complete JSON array. Rerun to retry the reading and reuse the sheets.",
+              );
+            return reading;
+          })
+          .catch((error: unknown) => {
+            if (
+              !replay?.incomplete ||
+              error instanceof JobStoppedError ||
+              error instanceof ConcurrentStopError
+            )
+              throw error;
+            // Apply the journaled corrections before reporting the failed retry.
+            retryFailure = { error };
+            return replay;
+          });
         const { readings, ids, shapes, truncated, incomplete } = inspected;
         if (incomplete) {
           const scope = currentRunScope();
           if (scope) scope.incompleteChecks = true;
         }
         const calls = caller.records.slice(first);
-        if (retryFailure) calls.push(retryFailure.record);
+        for (const source of retryFailure ? priorReadings : inspected.sources)
+          calls.push(source.record);
         const width = Math.floor(sheet.width / columns),
           height = Math.floor(sheet.height / rows);
         let retained: string | undefined;
