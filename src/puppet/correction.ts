@@ -1,7 +1,7 @@
 import { assessments } from "./repaint.ts";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
-import { keepEdges, soft, stretch } from "./cast.ts";
+import { jointFault, keepEdges, soft, stretch } from "./cast.ts";
 import type { Rig } from "./runtime.ts";
 
 const pin = z
@@ -14,6 +14,7 @@ const name = z
   .refine((s) => !Object.hasOwn(Object.prototype, s));
 const part = z
   .strictObject({
+    jointFault,
     parent: name.nullable(),
     pin,
     attach: pin,
@@ -70,7 +71,7 @@ export function corrected(
   for (const [key, patch] of Object.entries(change.parts ?? {})) {
     const target = parts.get(key);
     if (!target) throw new InputError("Unknown part " + key);
-    const { offsets, ...fields } = patch;
+    const { offsets, jointFault: _fault, ...fields } = patch;
     Object.assign(target, fields);
     if (offsets) target.offsets = { ...target.offsets, ...offsets };
   }

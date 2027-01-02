@@ -29,7 +29,13 @@ export const soft = z
   .describe(
     "Blend a continuous surface such as fur or trousers except along keepEdges. Set false where a cuff, sleeve, pad or hem ends or a leg emerges from under a coat, skirt or loose shirt.",
   );
+export const jointFault = z
+  .string()
+  .trim()
+  .optional()
+  .describe("Visible joint fault on this part, empty if none");
 const adjustment = z.object({
+  jointFault,
   soft: soft.optional(),
   keepEdges: keepEdges.optional(),
   pin: pair.optional().describe("Joint fractions on the part"),
@@ -245,7 +251,7 @@ export function correct(current: Rig, parts: Parts<Raster>, patch: z.output<type
   for (const [key, changes] of Object.entries(patch.parts)) {
     const part = rig.parts.find((p) => p.name === key);
     if (!part) throw new InputError("Unknown part " + key);
-    const { offsets, ...fields } = changes;
+    const { offsets, jointFault: _fault, ...fields } = changes;
     Object.assign(part, fields);
     if (offsets) part.offsets = { ...part.offsets, ...offsets };
   }

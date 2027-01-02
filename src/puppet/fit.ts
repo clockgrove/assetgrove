@@ -1,9 +1,9 @@
 import type { Raster } from "../image/raster.ts";
-import { covered, paintedPixel } from "./attachments.ts";
+import { attachmentWarnings, covered, paintedPixel } from "./attachments.ts";
 import { finished } from "./finish.ts";
 import { silhouette } from "./review.ts";
 import { joint, pose, type Part, type Parts, type Rig } from "./runtime.ts";
-import { carryStance, paintBounds } from "./stance.ts";
+import { type AuthoredPose, carryStance, paintBounds } from "./stance.ts";
 
 export type Match = { before: number; after: number; overlap: number } | { skipped: "ground" };
 
@@ -205,12 +205,86 @@ function copies(rig: Rig) {
   return groups;
 }
 
+export interface JointChanges {
+  before: Rig;
+  faults: Map<string, string>;
+  conflicts: Map<string, string>;
+  authored: AuthoredPose;
+}
+
+/** Filter sparse edits before validation. A general concern cannot release a joint. */
+export function jointChanges(
+  rig: Rig,
+  fitted: ReadonlySet<string>,
+  edits: Record<string, Partial<Part> & { jointFault?: string }> = {},
+  authored: AuthoredPose = { moment: () => undefined },
+) {
+  const changes: JointChanges = { before: rig, faults: new Map(), conflicts: new Map(), authored };
+  for (const group of copies(rig).values()) {
+    const held = group.find((p) => fitted.has(p.name) && !edits[p.name]?.jointFault);
+    const dimensions = ["size", "wide"] as const;
+    const shared =
+      !held &&
+      group.length > 1 &&
+      group.some((p) => fitted.has(p.name) && edits[p.name]?.jointFault);
+    const values = (key: (typeof dimensions)[number]) =>
+      new Set(group.map((p) => edits[p.name]?.[key]).filter((v) => v !== undefined));
+    const contradictory = shared && dimensions.some((key) => values(key).size > 1);
+    // A far copy may be the one showing the fault. Apply a shared
+    // resize from either side, or refuse contradictory dimensions.
+    if (shared && !contradictory) {
+      for (const key of dimensions) {
+        const [value] = values(key);
+        if (value !== undefined) for (const p of group) (edits[p.name] ??= {})[key] = value;
+      }
+    }
+    for (const old of group) {
+      const edit = edits[old.name];
+      if (!edit) continue;
+      const resize = dimensions.some((key) => (edit[key] ?? old[key] ?? 1) !== (old[key] ?? 1));
+      if (held || contradictory) {
+        delete edit.size;
+        delete edit.wide;
+      }
+      if (resize && edit.jointFault && (held || contradictory)) {
+        const reason = held
+          ? "dimensions are shared with held part " + held.name
+          : "copies requested different dimensions";
+        changes.conflicts.set(
+          old.name,
+          "Kept joint " + old.name + " because " + reason + ": " + edit.jointFault,
+        );
+      } else if (!fitted.has(old.name)) continue;
+      delete edit.parent;
+      if (!edit.jointFault || changes.conflicts.has(old.name)) {
+        delete edit.pin;
+        delete edit.attach;
+        delete edit.rest;
+        continue;
+      }
+      if (
+        resize ||
+        edit.pin?.some((v, i) => v !== old.pin[i]) ||
+        edit.attach?.some((v, i) => v !== old.attach[i]) ||
+        (edit.rest ?? old.rest) !== old.rest
+      )
+        changes.faults.set(old.name, edit.jointFault);
+    }
+  }
+  return changes;
+}
+
+interface JointReview extends JointChanges {
+  refused: string[];
+}
+
 function fitPictures(rig: Rig, parts: Parts<Raster>, painted: string[]) {
   // As in finishing, the near copy owns shared dimensions. Establish
   // this constraint before taking the baseline for the search.
-  const fixed = (p: Part) => p.pictures.some((key) => !painted.includes(key));
-  for (const group of copies(rig).values()) {
-    if (group.some(fixed)) continue;
+  const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
+  const groups = copies(rig);
+  for (const group of groups.values()) {
+    if (group.some(supplied)) continue;
     for (const p of group.slice(1)) {
       if (p.size !== group[0]!.size) p.size = group[0]!.size;
       if (p.wide !== group[0]!.wide) p.wide = group[0]!.wide;
@@ -237,12 +311,18 @@ export function fitStanding(
   painted: string[],
   side: Raster,
   state: FitState = {},
+  review?: JointReview,
   prepared?: ReturnType<typeof prepareFit>,
 ): Match {
+  if (review?.conflicts.size) {
+    review.refused.push(...review.conflicts.values());
+    rig.height = review.before.height;
+    rig.cycles = structuredClone(review.before.cycles);
+  }
   const figure = prepared ? prepared.figure : silhouette(side);
   if (!figure) return { skipped: "ground" };
-  const fixed = (p: Part) => p.pictures.some((key) => !painted.includes(key));
-  const original = prepared?.images ?? fitPictures(rig, parts, painted);
+  const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
+  let original = prepared?.images ?? fitPictures(rig, parts, painted);
   if (state.ratio === undefined) {
     // The paint sheet and reference may have been made at different resolutions.
     const { left, right, top, bottom } = paintBounds(rig, original);
@@ -259,8 +339,63 @@ export function fitStanding(
         : 1;
   }
   const score = measure(side, figure, state.ratio);
-  const visible = new Set<string>();
-  const start = score(rig, original, original, visible);
+  let visible = new Set<string>();
+  let start = score(rig, original, original, visible);
+  if (review?.faults.size) {
+    // Keep drawing order, fades and unrelated part edits identical on both sides.
+    const baseline = structuredClone({
+      ...rig,
+      height: review.before.height,
+      cycles: review.before.cycles,
+    });
+    const prior = new Map(review.before.parts.map((p) => [p.name, p]));
+    const resized = new Set<string>();
+    for (const name of review.faults.keys()) {
+      const old = prior.get(name)!;
+      const part = baseline.parts.find((p) => p.name === name)!;
+      part.pin = old.pin;
+      part.attach = old.attach;
+      part.rest = old.rest;
+      if (part.size !== old.size || part.wide !== old.wide) resized.add(old.pictures[0]!);
+    }
+    for (const part of baseline.parts)
+      if (resized.has(part.pictures[0]!)) {
+        const old = prior.get(part.name)!;
+        part.size = old.size;
+        part.wide = old.wide;
+      }
+    const previous = finished(baseline, parts, painted);
+    const priorVisible = new Set<string>();
+    const held = score(baseline, previous, previous, priorVisible);
+    let reason: string | undefined;
+    if (start.score < held.score || start.overlap < held.overlap)
+      reason = "the standing match worsened";
+    // Discarded pose edits must not override stance adjustments for surviving joints.
+    const authored = review.conflicts.size ? undefined : review.authored;
+    if (!reason && !carryStance(baseline, rig, original, previous, authored))
+      reason = "the movement could not follow the joint";
+    if (reason) {
+      // A retained picture offset can put the restored attachment off paint.
+      const misses = attachmentWarnings(baseline, previous);
+      if (misses.length) {
+        review.refused.push("Restored the previous assembly: " + misses.join(", "));
+        Object.assign(rig, structuredClone(review.before));
+        original = fitPictures(rig, parts, painted);
+        visible = new Set();
+        start = score(rig, original, original, visible);
+      } else {
+        Object.assign(rig, baseline);
+        original = previous;
+        visible = priorVisible;
+        start = held;
+      }
+      if (prepared) prepared.images = original;
+      for (const [name, fault] of review.faults)
+        review.refused.push("Kept fitted joint " + name + " because " + reason + ": " + fault);
+    }
+  }
+  const fixed = (p: Part) =>
+    supplied(p) || review?.faults.has(p.name) || review?.conflicts.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
   // both orders from the same pose, comparing the finished drawings.
   let winner = rig;

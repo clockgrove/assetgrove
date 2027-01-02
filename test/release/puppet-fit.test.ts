@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, sizedTo, setPixel, type Raster } from "../../src/image/raster.ts";
+import { attachmentWarnings } from "../../src/puppet/attachments.ts";
+import { silhouette } from "../../src/puppet/review.ts";
+import { corrected } from "../../src/puppet/correction.ts";
 import { finished } from "../../src/puppet/finish.ts";
-import { fitStanding } from "../../src/puppet/fit.ts";
+import { fitStanding, jointChanges, prepareFit } from "../../src/puppet/fit.ts";
 import { correctionScope } from "../../src/puppet/prompts.ts";
 import { type Part, type Parts, type Rig, pose, validate } from "../../src/puppet/runtime.ts";
 
@@ -80,7 +83,15 @@ function drawing(legs: number, load = false) {
       })),
     };
   }
-  return { side, rig, parts, body, head, legParts, block };
+  function review(held: string[], change: Parameters<typeof corrected>[1], ratio?: number) {
+    const fitted = new Set(held);
+    const changes = jointChanges(rig, fitted, change.parts);
+    const next = corrected(rig, change, Object.keys(rig.cycles), false);
+    const refused: string[] = [];
+    fitStanding(next, parts, Object.keys(parts), side, { fitted, ratio }, { ...changes, refused });
+    return { next, refused };
+  }
+  return { side, rig, parts, body, head, legParts, block, review };
 }
 
 for (const [name, legs, load] of [
@@ -244,4 +255,95 @@ test("a supplied head stays open to correction across fits of the painted body",
       checkGeometry: ["head"],
     });
   }
+});
+
+test("a held copy prevents a partial joint resize", () => {
+  for (const held of [["leg0", "leg1"], ["leg1"]]) {
+    const { rig, review } = drawing(2, true);
+    const edit = {
+      parent: "head",
+      size: 1.2,
+      wide: 1.1,
+      pin: [0.3, 0.4] as [number, number],
+      attach: [0.6, 0.5] as [number, number],
+      rest: 2,
+      jointFault: "gap",
+    };
+    const cycles = { swing: { moments: { 0: { angles: { leg0: 40 } } } } };
+    const change = { parts: { leg0: edit }, height: 180, cycles };
+    const { next, refused } = review(held, change);
+    assert.equal(refused.length, 1);
+    for (const detail of ["leg0", "leg1", edit.jointFault]) assert.ok(refused[0]!.includes(detail));
+    assert.deepEqual(next.parts, rig.parts);
+    assert.equal(next.height, rig.height);
+    assert.deepEqual(next.cycles, rig.cycles);
+  }
+});
+
+test("a shared resize from either unfitted copy must preserve the fitted outline", () => {
+  for (const name of ["leg0", "leg1"]) {
+    const { review } = drawing(2);
+    const other = name === "leg0" ? "leg1" : "leg0";
+    const parts = { [name]: { jointFault: "gap" }, [other]: { jointFault: "gap", size: 1.6 } };
+    const { next, refused } = review([name], { parts }, 1);
+    assert.ok(refused.some((line) => line.includes(name) && line.includes("gap")));
+    for (const part of next.parts) assert.equal(part.size ?? 1, 1);
+  }
+});
+
+test("an independent shading change cannot hide a worse fitted head or veto a better one", () => {
+  for (const improve of [false, true]) {
+    const { body, head, review } = drawing(0);
+    body.far = !improve;
+    head.rest = improve ? 2 : 0;
+    const edit = { rest: improve ? 0 : 2, jointFault: "bend" };
+    const edits = { head: edit, body: { far: improve } };
+    const { next, refused } = review(["head"], { parts: edits }, 1);
+    assert.equal(refused.length, improve ? 0 : 1);
+    assert.equal(next.parts[1]!.rest, 0);
+    assert.equal(next.parts[0]!.far, improve);
+  }
+});
+
+test("each refused resize names its own held copy and leaves a valid bend correction intact", () => {
+  const { rig, parts, review, head, legParts } = drawing(4);
+  rig.images.other = "other.png";
+  parts.other = parts.upper!;
+  for (const leg of legParts.slice(2)) leg.pictures = ["other"];
+  head.rest = 2;
+  const edits = {
+    leg0: { size: 1.2, jointFault: "gap" },
+    leg2: { wide: 1.2, jointFault: "stump" },
+    head: { rest: 0, jointFault: "bend" },
+  };
+  const { next, refused } = review(["leg1", "leg3", "head"], { parts: edits });
+  assert.equal(refused.length, 2);
+  for (const details of [
+    ["leg0", "leg1", "gap"],
+    ["leg2", "leg3", "stump"],
+  ])
+    assert.ok(refused.some((line) => details.every((value) => line.includes(value))));
+  assert.equal(next.parts[1]!.rest, 0);
+});
+
+test("a rollback that misses alternate paint restores the previous assembly", () => {
+  const { rig, parts, body, side } = drawing(0);
+  body.pictures.push("turn");
+  rig.images.turn = "turn.png";
+  parts.turn = parts.body!;
+  const fitted = new Set(["head"]);
+  const edits = {
+    body: { offsets: { turn: [80, 0] as [number, number] } },
+    head: { attach: [0.8, 12 / 156] as [number, number], jointFault: "gap" },
+  };
+  const changes = jointChanges(rig, fitted, edits);
+  const next = corrected(rig, { parts: edits }, [], false);
+  const painted = Object.keys(parts);
+  const prepared = prepareFit(next, parts, painted, silhouette(side));
+  assert.deepEqual(attachmentWarnings(next, prepared.images), []);
+  const refused: string[] = [];
+  fitStanding(next, parts, painted, side, { fitted }, { ...changes, refused }, prepared);
+  assert.ok(refused.some((line) => line.includes("gap")));
+  assert.deepEqual(attachmentWarnings(next, prepared.images), []);
+  assert.deepEqual(next.parts, rig.parts);
 });
