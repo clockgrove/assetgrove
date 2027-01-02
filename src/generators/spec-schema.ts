@@ -4,6 +4,7 @@
  * preflight checks unread keys once it knows the profile.
  */
 import { z } from "zod";
+import { ASPECT_RATIO } from "../frames.ts";
 import { FACINGS } from "../animation/facing.ts";
 
 /** The spec fields every core kind reads, typed; any other field is kept. */
@@ -33,6 +34,7 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
     })
     .optional(),
   paintedWords: z.array(z.string().regex(/^\S+$/u)).min(1).optional(),
+  aspectRatio: ASPECT_RATIO.optional(),
   fullFrame: z.boolean().optional(),
   fields: z.record(z.string(), z.unknown()).optional(),
 });

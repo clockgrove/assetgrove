@@ -56,6 +56,8 @@ export interface AssetSpec {
    * decision chooses (docs/animation.md).
    */
   template?: string;
+  /** A still’s width to height, e.g. "16:9". */
+  aspectRatio?: string;
   frames?: {
     count?: number;
     /** Finished raster strip cells in playback order, indexed from zero across rows. */
@@ -409,6 +411,8 @@ export interface TargetProfile {
 }
 
 export interface Reason {
+  /** Scale and centered trim in delivered pixels. */
+  fit?: { scale: number; left: number; right: number; top: number; bottom: number };
   /** Number of partially transparent pixels rejected by the binary alpha rule. */
   partialAlphaPixels?: number;
   /** First empty frame (one-based) and expected strip length. */

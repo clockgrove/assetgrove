@@ -40,6 +40,8 @@ export function fullFrameOf(spec: AssetSpec): { reason: string } | undefined {
 
 /** Refuses `fullFrame` on any kind but a single-frame one, the still, as a composition is. */
 export function requireFullFrameKind(spec: AssetSpec, frames: FramesTrait | undefined): void {
+  if (spec.aspectRatio !== undefined && frames !== "single")
+    throw new InputError("aspectRatio requires a single-frame kind");
   if (spec.fullFrame !== undefined && frames !== "single")
     throw new InputError(`fullFrame applies to a still; a ${spec.kind} spec takes none`);
 }
@@ -56,10 +58,10 @@ export function opaqueFrame(
 ): { frame: Raster; flattened: number } {
   const { frame: flat, flattened } = flatten(image);
   if (image.width === size.width && image.height === size.height) return { frame: flat, flattened };
-  const scale = Math.max(size.width / image.width, size.height / image.height);
+  const { scale, left, top } = coverFit(image, size);
   const offset = {
-    x: (size.width - image.width * scale) / 2,
-    y: (size.height - image.height * scale) / 2,
+    x: -left,
+    y: -top,
   };
   const frame = resampleTo(flat, scale, offset, size, edges);
   // A cover scale leaves no output pixel outside the source. A pixel at the edge, where a filter
@@ -82,16 +84,32 @@ export function flatten(image: Raster): { frame: Raster; flattened: number } {
   return { frame, flattened };
 }
 
+export function coverFit(image: Size, size: Size) {
+  const scale = Math.max(size.width / image.width, size.height / image.height);
+  const left = Math.max(0, (image.width * scale - size.width) / 2);
+  const top = Math.max(0, (image.height * scale - size.height) / 2);
+  return { scale, left, right: left, top, bottom: top };
+}
+
 /** The `full-frame` reason: why the still was kept whole, what did not run, and its opacity. */
-export function fullFrameReason(image: Raster, why: { reason: string }, flattened: number): Reason {
+export function fullFrameReason(
+  image: Raster,
+  why: { reason: string },
+  flattened: number,
+  source: Size,
+): Reason {
+  const fit = coverFit(source, image);
+  const px = (n: number) => Number(n.toFixed(2));
   let open = 0;
   for (let i = 3; i < image.data.length; i += 4) if (image.data[i] !== 255) open++;
   const total = image.width * image.height;
   return {
     check: FULL_FRAME_CHECK,
+    fit,
     passed: open === 0,
     reason:
       `kept full-frame because ${why.reason}: ${FULL_FRAME_SKIPPED.join(", ")} did not run; ` +
+      `scaled by ${Number(fit.scale.toPrecision(5))}×, trimmed ${px(fit.left)} px each from left and right and ${px(fit.top)} px each from top and bottom. ` +
       (open === 0
         ? `all ${total} pixels have alpha 255`
         : `${open} of ${total} pixels are not opaque`) +

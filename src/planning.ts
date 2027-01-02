@@ -48,6 +48,7 @@ import { groundColour } from "./image/ground.ts";
 import { combineQa, CONCEPT_IDENTITY } from "./qa.ts";
 import {
   CONCEPT_DIRECTION,
+  compositionLine,
   PERSPECTIVE_ONLY,
   pictureDirection,
   checkLikeness,
@@ -68,6 +69,7 @@ import { pixelRendering, resolveStyle, type ResolvedStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
   routeName,
+  shapedImageRoute,
   IDENTITY_CAST_OPERATION,
   IDENTITY_CHECK_OPERATION,
   BRIEF_CLAMP_OPERATION,
@@ -129,6 +131,7 @@ import {
 import type { BriefPolicyVerdict, LabelledText, ProtectedFields } from "./policy/brief.ts";
 
 export interface GenerationBrief {
+  aspectRatio?: string;
   purpose?: string;
   appearsIn?: string;
   neighbouringAssets?: string[];
@@ -493,6 +496,15 @@ async function prepare(
   }
   const runOptions = runOptionsOf(await optionalFile(options.runOptionsPath, "run-options"));
   const suppliedBrief = await optionalFile<GenerationBrief>(options.briefPath, "brief");
+  if (suppliedBrief?.aspectRatio !== undefined) {
+    if (spec.aspectRatio !== undefined && spec.aspectRatio !== suppliedBrief.aspectRatio)
+      throw new InputError(
+        `spec aspectRatio ${spec.aspectRatio} disagrees with brief aspectRatio ${suppliedBrief.aspectRatio}`,
+      );
+    spec.aspectRatio = suppliedBrief.aspectRatio;
+  }
+  if (spec.aspectRatio !== undefined && !single)
+    throw new InputError("aspectRatio requires a single-frame kind");
   const originalBrief = suppliedBrief === undefined ? {} : suppliedBrief;
   const loadedProfile =
     options.profilePath === undefined
@@ -568,16 +580,16 @@ async function prepare(
   const strip = isStripKind(spec.kind, kinds);
   checkLikeness(spec, !strip, Object.hasOwn(doc.data.identities, subjectOf(spec)));
   const generationOperation = strip ? "edit" : "still";
-  const generationRoute = route(routes[generationOperation], "generation");
+  const baseRoute = route(routes[generationOperation], "generation");
   const compilerRoute = route(optionalRoute(routes, "compiler") ?? routes.vision, "compiler");
   const verdictRoute = route(routes[STYLE_VERDICT_OPERATION], STYLE_VERDICT_OPERATION);
   const { usd: capUsd, source: capSource } = resolveRunCap({
     ...(runOptions.capUsd !== undefined && { committed: runOptions.capUsd }),
     settings: { caps: { runUsd: options.runCapUsd ?? DEFAULT_CAP_USD } },
   });
-  if (runOptions.seed !== undefined && !generationRoute.supportsSeed)
+  if (runOptions.seed !== undefined && !baseRoute.supportsSeed)
     throw new InputError(
-      `generation route ${routeName(generationRoute.provider ?? "provider", generationOperation, generationRoute.model)} does not support the requested seed: ${generationRoute.imageModel?.noSeed ?? "the route does not set supportsSeed"}`,
+      `generation route ${routeName(baseRoute.provider ?? "provider", generationOperation, baseRoute.model)} does not support the requested seed: ${baseRoute.imageModel?.noSeed ?? "the route does not set supportsSeed"}`,
     );
   const { brief, clamps, questions } = prepareBrief(originalBrief, doc.data, choices?.clamps);
   const briefText = briefTextOf(brief);
@@ -602,6 +614,7 @@ async function prepare(
     count: frameCount,
     artHeight,
   } = frameGrid(strip ? spec : { ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
+  const generationRoute = strip ? baseRoute : shapedImageRoute(baseRoute, frame);
   // Plan and apply make images: a model or audio kind is not planned, whatever its frames.
   const media = mediaOf(spec.kind, kinds);
   if ((AUDIO_KINDS as readonly string[]).includes(spec.kind))
@@ -842,6 +855,7 @@ async function prepare(
     canonical,
     generationDirectives: [
       canonical,
+      ...(strip ? [] : [compositionLine(frame)]),
       ...(strip || spec.composition !== undefined ? [] : [FIGURE_ROOM]),
       ...(ground ? [groundLine(ground)] : []),
     ].join("\n"),
@@ -2137,6 +2151,7 @@ function prepareBrief(
   if (typeof input !== "object" || input === null || Array.isArray(input))
     throw new InputError("brief must be an object");
   const allowed = new Set([
+    "aspectRatio",
     "purpose",
     "appearsIn",
     "neighbouringAssets",

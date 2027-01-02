@@ -9,7 +9,9 @@ import {
 } from "../candidate-error.ts";
 import { createHash } from "node:crypto";
 import { bindProvenance } from "../provenance-binding.ts";
-import { writeFile } from "node:fs/promises";
+import { imageSize } from "../image/size.ts";
+import { shapedImageRoute } from "../routes.ts";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, concurrentCalls } from "../calls.ts";
@@ -26,7 +28,7 @@ import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
 import { readRun, spendProfile } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { loadReference, sha256 } from "../request.ts";
+import { compositionLine, loadReference, sha256 } from "../request.ts";
 import { ledgerFor } from "../spend.ts";
 import type { Provenance } from "../types.ts";
 import {
@@ -111,13 +113,14 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
   const route = providers.routes["edit"];
   if (!route) throw new InputError('no model route for operation "edit"');
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
-  const jobs = [jobOf("edit", route, weather?.selected.length ?? count)];
+  const file = join(resolve(args.run), candidate.file);
+  const frame = weather?.before ?? imageSize(await readFile(file));
+  const jobs = [jobOf("edit", shapedImageRoute(route, frame), weather?.selected.length ?? count)];
   if (weather) {
     const compare = providers.routes["compare"];
     if (!compare) throw new InputError('no model route for operation "compare"');
     jobs.push(jobOf("compare", compare, weather.selected.length));
   }
-  const file = join(resolve(args.run), candidate.file);
   const choice = await editStyleReferences({
     route,
     spec: run.spec,
@@ -242,6 +245,7 @@ Mark lettering boxes in the file (docs/library.md). Redo --only <name> with an o
     const prompt = [
       "Reference image 1 is the approved candidate.",
       "Draw a variation of it: keep the subject, identity, design, palette, style, framing and scale; change only incidental detail.",
+      compositionLine(before),
       "No text.",
     ].join("\n");
     const editType = modelEditSourceType(candidate.provenance.digitalSourceType);
@@ -271,7 +275,9 @@ Mark lettering boxes in the file (docs/library.md). Redo --only <name> with an o
     const edits = await concurrentCalls(
       attempts.map(({ caller, seed }) => async () => {
         try {
-          return { image: await caller.image("edit", prompt, [reference], seed) };
+          return {
+            image: await caller.image("edit", prompt, [reference], seed, { frame: before }),
+          };
         } catch (error) {
           return { error };
         }

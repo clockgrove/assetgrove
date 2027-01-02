@@ -80,6 +80,10 @@ Measured on 23 December 2026 with 14 generated scenes: ten painted signs, three 
 
 The set is small and does not predict accuracy on other art. A human still checks the lettering before picking.
 
+## Compose for the frame
+
+A still uses its frame ratio, including one derived by rounding the short edge from `aspectRatio`. Choose the nearest model offer by logarithmic ratio distance so portrait and landscape have equal weight. Keep the route’s resolution tier and respect explicit settings. Forecast the selected size before painting. Without a frame size, a full-frame scene uses the requested ratio and keeps the returned dimensions. A cut-out still needs a size. Refinements keep the frame, while variations follow the candidate. This keeps the subject in proportion and limits cropping. A scene uses one cover scale and records it with the centered trim per side in output pixels.
+
 ## A still can be a whole opaque scene
 
 A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. A half-given frame size is refused. The profile's style (`apply-style`) applies, or the bible palette when it has none. Bounds are the whole frame.

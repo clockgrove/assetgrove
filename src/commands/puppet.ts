@@ -11,8 +11,6 @@ import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
-import { languageImageSettings, nearestRatio } from "../image-model.ts";
-import type { Size } from "../types.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { decodeImage } from "../image/raster.ts";
 import { loadProfile } from "../inputs.ts";
@@ -34,7 +32,7 @@ import { frame } from "../puppet/cut.ts";
 import { puppetMemberDir } from "../runs/dir.ts";
 import { currentPuppet, isPuppetRun, readPuppet, stagePuppet } from "../puppet/store.ts";
 import { loadReference } from "../request.ts";
-import { imageCallEstimateUsd, type Route } from "../routes.ts";
+import { imageCallEstimateUsd, shapedImageRoute } from "../routes.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import {
   buildWorkPlan,
@@ -69,27 +67,6 @@ interface Args {
   runs?: string;
   round?: number;
   dryRun?: boolean;
-}
-
-// Keep the sheet route's price ceiling. Only the writing edit follows the input shape.
-function writingRoute(route: Route, { width, height }: Size): Route {
-  const model = route.imageModel;
-  if (model) {
-    const sent = languageImageSettings(route.model, model, route.size, route.providerOptions);
-    if ("refused" in sent) return route;
-    const tier = model.sizeTiers.find((t) => t.tier === sent.settings.imageSize);
-    const ratio = nearestRatio(model, width, height);
-    if (!tier || !ratio) return route;
-    const [w, h] = ratio.split(":").map(Number) as [number, number];
-    const scale = Math.floor(tier.edgePx / Math.sqrt(w * h));
-    return { ...route, size: `${w * scale}x${h * scale}` };
-  }
-  if (route.size !== "1536x1024" && route.size !== "1024x1536") return route;
-  const ratio = nearestRatio({ aspectRatios: ["3:2", "1:1", "2:3"] }, width, height);
-  return {
-    ...route,
-    size: ratio === "2:3" ? "1024x1536" : ratio === "1:1" ? "1024x1024" : "1536x1024",
-  };
 }
 
 async function prepare(args: Args, ctx: RunContext) {
@@ -529,7 +506,7 @@ export const puppetCommand = defineCommand<Args>({
               ? new Caller({
                   ...options,
                   replayFailures: true,
-                  routes: { ...options.routes, "puppet-paint": writingRoute(route, aligned) },
+                  routes: { ...options.routes, "puppet-paint": shapedImageRoute(route, aligned) },
                 })
               : caller;
             prompts.push(prompt);

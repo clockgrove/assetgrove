@@ -72,6 +72,7 @@ const spec = (landmarks = LANDMARKS): AssetSpec => ({
   kind: "still",
   assetId: "fern",
   animationFamily: "idle",
+  relight: false,
   composition: { image: "layout.png", landmarks },
 });
 
@@ -231,8 +232,8 @@ test("without a composition reference the still request is byte-for-byte what it
   assert.deepEqual(
     [pin(await stillRequest(flatRoutes, plain)), pin(asked)],
     [
-      "bf76534902d30090e789e6c461a1f386e3a070807d3bc942ac3bb2918a8d955e",
-      "1dff69e940f265a2805528e9d512dd13c3633542a6351e2c21dbdf3b05455e20",
+      "f2d30a8ab98d83e94e91affbb82f2dcdc5c8631e727a56dc367efaba7608384b",
+      "1d2f4bd9cd890bc86766c5464391bdd187658d9f5da1435c64db08cf9c8a5f9b",
     ],
   );
 });

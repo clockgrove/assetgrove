@@ -138,19 +138,19 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
         "b168c2faeef6cc920435ab8e4e0d1479ba457b34987b2ba48db33f492d58fd6d",
         "06edcf9866cff02a435d2fdb8468f1bdd9e7121f3b82ea6e896fac8c6c9e5171",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
-        "4e5874f8e7c4eff35f9a446bb540918844903ef4786e3a161696c86e43bcad6c",
+        "dfc4c6938af041dea3acc47a4edaa0ef22abaee52f669a133287b3f599f6d20b",
       ],
       [
         "b08166b509fdbafca211be892841f1e80367670942d7b69d544b6a216ab7f03d",
         "dd6d8b9807ac1855ca7990da232014fbb4de6bcb06da22c4c8293a03add9912b",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
-        "9fa972c029046014441e84b875f2d0aa945e3139aa39cd02fd6f18516cc0b589",
+        "74142a2920199e5f8681c5b42d3037db4e8bc0331154e130ad37191b0dad68a2",
       ],
       [
         "5a7b6800a585b6c919d0dd3cbfd295c1fe5352a18b974aa03d158ab07619a1fe",
         "06edcf9866cff02a435d2fdb8468f1bdd9e7121f3b82ea6e896fac8c6c9e5171",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
-        "f668a1e7167b5130152fc03eb965cdb902619bb93fd7b5ee6fa57869af30aa35",
+        "cf51df0f0a47b82e61d2d43e23ce1af65a0457e675ac72658bde22305010d56a",
       ],
     ],
   );
@@ -287,6 +287,19 @@ test("with no frame size from the spec or the profile, a full-frame still keeps 
   const image = decodeImage(await readFile(join(runDir, c.file)));
   assert.deepEqual([image.width, image.height], [96, 64]);
   assert.deepEqual(c.fields["bounds"], { x: 0, y: 0, width: 96, height: 64 });
+});
+
+test("a ratio alone shapes the scene request but keeps the returned dimensions", async () => {
+  const { frames: _frames, ...painted } = syntheticProfile();
+  const spec = { ...scene, aspectRatio: "16:9" };
+  const { run, runDir, provider } = await stageOne(spec, painted, { image: sceneWithHoles });
+  const sent = provider.calls.find((c) => c.kind === "image")!.request as ImageRequest;
+  assert.equal(sent.languageImage?.aspectRatio, "16:9");
+  assert.equal(sent.languageImage?.imageSize, "1K");
+  assert.ok(sent.prompt.includes("16:9"));
+  const image = decodeImage(await readFile(join(runDir, run.candidates[0]!.file)));
+  assert.deepEqual([image.width, image.height], [96, 64]);
+  await assert.rejects(stageOne({ ...spec, fullFrame: false }, painted), { name: "InputError" });
 });
 
 test("a full-frame still given only one of frames.width and frames.height is refused, as a plain still is", async () => {

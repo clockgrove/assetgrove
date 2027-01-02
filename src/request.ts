@@ -378,6 +378,7 @@ export function buildStillPrompt(
     `Game ${refs.fullFrame ? "scene" : "sprite"} for the style bible version ${bible.version}.`,
     subjectLine(spec, bible),
     pose,
+    ...(grid.frame.width ? [compositionLine(grid.frame)] : []),
     ...lettering(spec),
     ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : refs.composition ? [] : [FIGURE_ROOM]),
     ...(refs.fullFrame || grid.unsized === true
@@ -490,7 +491,11 @@ export function styleText(spec: AssetSpec, bible: StyleBible, extra: string[] = 
   return ["Look and style of the image:", ...styleLines(spec, bible), ...extra].join("\n");
 }
 
-/** The frame-size line of the labelled layout: the image is scaled down, nothing more. */
+export function compositionLine({ width, height }: Size): string {
+  const shape = width === height ? "square" : width > height ? "wide landscape" : "tall portrait";
+  return `Compose for a ${shape} frame (${width}:${height}). Stretch nothing and keep every important detail clear of the edges.`;
+}
+
 export function scaledLine(grid: FrameGrid, what = "The image"): string {
   return `${what} will be scaled down to ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette clear and readable.`;
 }
@@ -533,6 +538,7 @@ export function stillLayout(
       [
         subjectLine(spec, bible),
         pose,
+        ...(grid.frame.width ? [compositionLine(grid.frame)] : []),
         ...(spec.likeness === "concept" ? [CONCEPT_DIRECTION] : []),
         ...lettering(spec),
         ...(refs.composition !== undefined
