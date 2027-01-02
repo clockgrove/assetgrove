@@ -56,27 +56,32 @@ export function orderSoftLimbs(rig: Rig) {
   const placed = new Set<Part>();
   const near = (part: Part) => !part.far && !part.name.startsWith("far_");
 
-  function place(limb: Part) {
-    if (placed.has(limb) || !limb.parent) return;
-    placed.add(limb);
-    const parent = byName.get(limb.parent)!;
-    place(parent);
-    if (!limb.soft || !near(limb)) return;
-    const at = rig.parts.indexOf(parent);
-    if (rig.parts.indexOf(limb) > at) return;
+  function placeChildren(parent: Part) {
+    if (placed.has(parent)) return;
+    placed.add(parent);
+    if (parent.parent) placeChildren(byName.get(parent.parent)!);
 
+    const at = rig.parts.indexOf(parent);
+    const behind = rig.parts.slice(0, at);
+    const limbs = new Set(
+      behind.filter((part) => part.parent === parent.name && part.soft && near(part)),
+    );
+    if (!limbs.size) return;
+
+    // Partition once so siblings and tucked descendants keep their drawing order.
     const moved: Part[] = [];
-    const behind = rig.parts.slice(0, at).filter((part) => {
-      if (!near(part)) return true;
+    const kept: Part[] = [];
+    for (const part of behind) {
       let ancestor = part;
-      while (ancestor.parent && ancestor !== limb) ancestor = byName.get(ancestor.parent)!;
-      if (ancestor !== limb) return true;
-      if (part !== limb) moved.push(part);
-      return false;
-    });
-    rig.parts = [...behind, parent, limb, ...moved, ...rig.parts.slice(at + 1)];
+      while (ancestor.parent && !limbs.has(ancestor)) ancestor = byName.get(ancestor.parent)!;
+      if (near(part) && limbs.has(ancestor)) moved.push(part);
+      else kept.push(part);
+    }
+    rig.parts = [...kept, parent, ...moved, ...rig.parts.slice(at + 1)];
   }
-  rig.parts.forEach(place);
+  for (const part of rig.parts) {
+    if (part.parent && part.soft && near(part)) placeChildren(byName.get(part.parent)!);
+  }
 }
 
 export function pictureIds(rig: Rig) {

@@ -132,3 +132,26 @@ test("cast fitting accepts soft and moves the thigh", () => {
   source.parts[1]!.soft = false;
   assert.deepEqual(names(correct(source, pictures, fit.parse(change)).rig), ordered);
 });
+test("moving soft siblings keeps tucked descendants and sibling layers in order", () => {
+  const source = {
+    ...rig,
+    parts: [
+      part("foot", "shin"),
+      part("shin", "thigh"),
+      part("thigh", "body", true),
+      part("arm", "body", true),
+      part("body", null),
+      part("other", "arm"),
+      part("far_foot", "shin", true),
+    ],
+  };
+  assert.deepEqual(names(correct(source, pictures, fit.parse({})).rig), [
+    "body",
+    "foot",
+    "shin",
+    "thigh",
+    "arm",
+    "other",
+    "far_foot",
+  ]);
+});

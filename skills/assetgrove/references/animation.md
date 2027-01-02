@@ -28,7 +28,7 @@ Start from a picked side view. Show the forecast including a possible sheet retr
 
 Set `soft` to fade the top of a painted part wherever the same surface continues across the joint, such as bare skin at an elbow, fur at a haunch or trousers from waist to thigh. Leave it off where a cuff, sleeve, pad or hem ends at the joint. A leg under a coat, skirt or loose shirt stays behind it with `soft` false.
 
-After joint placement, cast changes and each correction, a near `soft` limb behind its parent moves just in front of it so the parent's edge cannot show through the joint. Near descendants behind that parent follow in their existing order. Parts already in front, far copies and names starting with `far_` stay put. Supplied rigs, fixed joints and saved puppets keep their order.
+After joint placement, cast changes and each correction, a near `soft` limb behind its parent moves just in front of it so the parent's edge cannot show through the joint. All such limbs of the same parent move together with their near descendants behind that parent. The whole group keeps its drawing order, so a shin tucked behind a thigh stays tucked. Parts already in front, far copies and names starting with `far_` stay put. Supplied rigs, fixed joints and saved puppets keep their order.
 
 For a cast, refine the first walk carefully and have the person pick into a subject folder such as `game/fern`. In a trial, two more figures of very different build cost $0.36 each and took three minutes together, about half the cost of starting fresh. With each side view approved, forecast the whole group together.
 
