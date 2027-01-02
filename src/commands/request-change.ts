@@ -76,6 +76,7 @@ import type { Annotation, AnnotationInput, Version, VersionStatus } from "../lib
 import { AssetIdError, writeAtomic } from "../library/write.ts";
 import { missingCheck, pictureCheck } from "../picture-check.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
+import { specForNewRound } from "../kind-schemas.ts";
 import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { modelEditSourceType, embedDigitalSourceType } from "../metadata.ts";
@@ -304,13 +305,17 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const generators = [...registry.kinds];
   if (source.spec.kind === "speech")
     throw new InputError("stage another line with the picked cast and revised transcript");
-  const isAudio = generators.find((g) => g.kind === source.spec.kind)?.media === "audio";
+  const generator = generators.find((g) => g.kind === source.spec.kind);
+  const isAudio = generator?.media === "audio";
   const kind = jobKind(regions, is3d, isAudio);
   const picked = kind === "frame" ? pickedRecord(asset.mediaPath, asset.assetId) : undefined;
   const geometry =
     picked && stripGeometry(picked.record?.parameters, () => profileFrame(source.profile));
   const stripFrame = geometry?.frame;
   const profile = withSettingsLoudness(source.profile, ctx.settings.audio?.loudness);
+  if (kind === "audio" || kind === "3d") {
+    source.spec = specForNewRound(source.spec, profile, generator?.specSchema, ctx.log);
+  }
   if (kind === "audio") {
     const extent = await versionExtent(asset, version);
     for (const r of regions)

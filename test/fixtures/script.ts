@@ -36,7 +36,10 @@ export default {
   vision: () => ({
     text:
       "```json\n" +
-      JSON.stringify({ checks: CHECKS.map((check) => ({ check, passed: true, reason: "ok" })) }) +
+      JSON.stringify({
+        contents: { missing: [], forbidden: [], copied: [] },
+        checks: CHECKS.map((check) => ({ check, passed: true, reason: "ok" })),
+      }) +
       "\n```",
   }),
 };

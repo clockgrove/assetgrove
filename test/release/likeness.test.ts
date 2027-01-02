@@ -48,7 +48,7 @@ test("prompts preserve both original forms and direct a fresh concept in stage a
   const original = forms(spec);
   assert.equal(
     request.sha256(Buffer.from(JSON.stringify(original))),
-    "93620a3c3dfc1eff991054c0262fa263fc6b95e1474ca8d535834675df62b69d",
+    "e17e8e14415fcfe404212790a9ee2e6dd7f3996877dca99d331494e00cc06bfa",
   );
   assert.deepEqual(forms({ ...spec, likeness: "exact" }), original);
   const [plain, layout] = forms(concept);

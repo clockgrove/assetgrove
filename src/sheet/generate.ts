@@ -31,10 +31,12 @@ import {
   loadReference,
   pixelAskLines,
   referenceLabel,
+  PERSPECTIVE_ONLY,
   scaledLine,
   sha256,
   styleNotes,
   styleText,
+  subjectLine,
   subjectOf,
   withNote,
 } from "../request.ts";
@@ -291,8 +293,6 @@ export function buildSheetPrompt(
   directionRoles?: string[],
   loop = true,
 ): string {
-  const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
   const { draw, continuity } = sheetInstructions(spec, grid, loop, "a sprite sheet");
   const roles = [
     ...(keyPose ? ["approved key pose"] : []),
@@ -303,7 +303,7 @@ export function buildSheetPrompt(
   ];
   return [
     `Animation contact sheet for the style bible version ${bible.version}.`,
-    description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
+    subjectLine(spec, bible),
     draw,
     ...(directionRoles ? facingLines(spec) : []),
     ...(directionRoles && directionRoles.length > 0
@@ -319,6 +319,7 @@ export function buildSheetPrompt(
         ]
       : pixelAskLines(grid, true)),
     `Reference images, in order: ${roles.join(", ")}. Match the identity to the subject references and the camera angle to the perspective sample.`,
+    PERSPECTIVE_ONLY,
     `Palette: ${bible.palette.join(", ")}.`,
     "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
@@ -343,8 +344,6 @@ export function sheetLayout(
   note?: string,
   loop = true,
 ): PromptLayout {
-  const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
   const { draw, continuity } = sheetInstructions(spec, grid, loop, "one sheet");
   return {
     style: styleText(spec, bible, [
@@ -371,7 +370,7 @@ export function sheetLayout(
     ],
     subject: withNote(
       [
-        description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
+        subjectLine(spec, bible),
         draw,
         // Every faced sheet states its facing on this route, and restates it last.
         ...facingLines(spec),

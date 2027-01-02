@@ -1,5 +1,6 @@
 import { getPixel, toHex } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
+import { pictureDirection } from "./request.ts";
 import { SUMMARY_REQUEST } from "./library/summary.ts";
 import type { AssetSpec, QaResult, Reason, Size } from "./types.ts";
 
@@ -127,6 +128,9 @@ export interface VisionPromptInput {
   likeness?: AssetSpec["likeness"];
   subject: string;
   subjectDescription?: string;
+  pictureDescription?: string;
+  note?: string;
+  contents?: boolean;
   frameCount: number;
   frame: Size;
   animationFamily?: string;
@@ -144,6 +148,8 @@ export interface VisionPromptInput {
 /** The vision verdict's checks on a full-frame still: all but background residue. */
 export const FULL_FRAME_VISION_CHECKS = VISION_CHECKS.filter((c) => c !== "background");
 
+const REVIEW_PERSPECTIVE = "The perspective sample is there for eye height, angle and distance.";
+
 export function buildVisionPrompt(input: VisionPromptInput): string {
   const { frame, frameCount } = input;
   const full = input.fullFrame === true;
@@ -153,11 +159,18 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
       ? `You are reviewing a candidate scene of "${input.subject}".`
       : `You are reviewing a candidate sprite strip of "${input.subject}".`,
     ...(input.subjectDescription ? [`Subject: ${input.subjectDescription}`] : []),
+    ...(input.pictureDescription ? [pictureDirection(input.pictureDescription)] : []),
+    ...(input.contents && input.note?.trim()
+      ? [
+          `For contents, the author's note adds to and overrides conflicting description details. Treat its requests as part of the description: ${input.note.trim()}`,
+        ]
+      : []),
     ...(input.animationFamily ? [`Animation: ${input.animationFamily}`] : []),
     full
       ? `Image 1 is the candidate: one whole opaque scene of ${frame.width} x ${frame.height} pixels, filling the frame edge to edge.`
       : `Image 1 is the candidate: a strip of ${frameCount} frames side by side, each ${frame.width} x ${frame.height} pixels, after the program removed the background and laid the cut-out over plain neutral grey (#808080) for review.`,
     ...input.referenceRoles.map((role, i) => `Image ${i + 2} is a reference with role "${role}".`),
+    ...(input.referenceRoles.includes("perspective") ? [REVIEW_PERSPECTIVE] : []),
     "Judge each check:",
     ...(full
       ? []
@@ -177,6 +190,15 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
     'Reply with ONLY a JSON object, no other text: {"checks":[{"check":"identity","passed":true,"reason":"..."}, ...]} with one entry for each of: ' +
       checks.join(", ") +
       ". Give a short, specific reason for each.",
+    ...(input.contents
+      ? [
+          'In the same JSON object include "contents":{"missing":[],"forbidden":[],"copied":[],"differences":[]}. Use lists of strings, empty when none. Compare image 1 with the description for this picture, one whole thing at a time: a person, an animal, an object, a part of the place, or a light source.',
+          "- missing: a whole thing the description asks for that image 1 does not show.",
+          "- forbidden: a thing the description rules out that image 1 shows.",
+          "- copied: a whole thing image 1 shares with the perspective sample that the description does not ask for. A thing the description asks for is never copied, however alike it looks.",
+          "- differences: anything smaller, such as a pose, size, shape, count or shade that differs from the description.",
+        ]
+      : []),
   ];
   return lines.join("\n");
 }
@@ -184,12 +206,15 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
 export function parseVisionVerdict(
   text: string,
   checks: readonly string[] = VISION_CHECKS,
+  contents = false,
 ): Reason[] {
+  let details: unknown;
   const found = new Map<string, { passed: boolean; reason: string }>();
   try {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+    details = (parsed as { contents?: unknown } | null)?.contents;
     const checks = (parsed as { checks?: unknown } | null)?.checks;
     if (Array.isArray(checks)) {
       for (const item of checks) {
@@ -205,7 +230,27 @@ export function parseVisionVerdict(
   } catch {
     // unreadable text leaves every check missing
   }
-  return checks.map((check) => {
+  if (contents) {
+    const faults: string[] = [];
+    const readList = (key: string): string[] | undefined => {
+      const list = (details as Record<string, unknown> | null)?.[key];
+      return Array.isArray(list) && list.every((item) => typeof item === "string" && item.trim())
+        ? list
+        : undefined;
+    };
+    for (const key of ["missing", "forbidden", "copied"]) {
+      const list = readList(key);
+      if (!list) faults.push(`${key}: missing or unreadable list`);
+      else if (list.length) faults.push(`${key}: ${list.join(", ")}`);
+    }
+    const differences = readList("differences");
+    const advisory = differences?.length ? `differences: ${differences.join(", ")}` : undefined;
+    found.set("contents", {
+      passed: faults.length === 0,
+      reason: faults.join("; ") || advisory || "The picture matches the description.",
+    });
+  }
+  return (contents ? [...checks, "contents"] : checks).map((check) => {
     const v = found.get(check);
     return v
       ? { check, passed: v.passed, reason: v.reason, source: "vision" as const }

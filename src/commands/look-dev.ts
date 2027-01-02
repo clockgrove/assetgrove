@@ -21,7 +21,7 @@ import { isStripKind } from "../frames.ts";
 import { checkLikeness, subjectOf } from "../request.ts";
 import { subjectBibleReferences } from "../model3d/views.ts";
 import { readProvenance } from "../model3d/rig/command.ts";
-import { checkSpecValues } from "../paths.ts";
+import { checkCommandSpec } from "../kind-schemas.ts";
 import { dryRunOutcome, formatRun, refusal, withPolicyCalls, formatCalls } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
@@ -60,7 +60,7 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   );
   const profile = await loadProfile(args.profile);
   // Before any paid call: every spec value the layout names, which pick hands off with, is set.
-  checkSpecValues(profile.value, spec.value);
+  checkCommandSpec(spec.value, profile.value, ctx.extensions ?? CORE_REGISTRY, true);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const { capUsd, capSource } = runCapParts(

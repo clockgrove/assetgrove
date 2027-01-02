@@ -68,6 +68,16 @@ test("look-dev reserves the default route for each restyle and refuses over cap"
   assert.equal(doc(capped)["error"].code, "cap_refused");
 });
 
+test("look-dev refuses a misspelled look before forecasting paid views", async () => {
+  const w = await world();
+  const spec = JSON.parse(await readFile(w.files.spec, "utf8"));
+  await writeFile(w.files.spec, JSON.stringify({ ...spec, loook: "winter" }));
+  const r = await cli([...lookDevArgs(w, await unreadInputs(w)), "--dry-run"]);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "invalid_input");
+  assert.equal(existsSync(w.runs), false);
+});
+
 test("look-dev refuses a spec missing a value the layout names, before any paid call", async () => {
   const w = await world();
   const profile = JSON.parse(await readFile(w.files.profile, "utf8"));

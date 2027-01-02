@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
+import { checkCommandSpec } from "../kind-schemas.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { isStripKind } from "../frames.ts";
 import { checkLikeness } from "../request.ts";
@@ -85,6 +86,7 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
   const spec = await readJson<AssetSpec>(args.spec);
   checkLikeness(spec.value, !isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY));
   const profile = await loadProfile(args.profile);
+  checkCommandSpec(spec.value, profile.value, ctx.extensions ?? CORE_REGISTRY);
   const derivation = await readJson<MaterialDerivation>(args.derivation);
   const provider = await providerSet(args.providerScript, ctx);
   const routes = provider.routes;

@@ -5,7 +5,7 @@ import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
-import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
+import { CORE_PROFILE_SCHEMA, IMAGE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { CandidateOutputError, InputError, ProviderError } from "../errors.ts";
 import {
   createRaster,
@@ -132,6 +132,8 @@ const IMAGE_KIND_CHECKS = [
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
+  // As with lettering, the model supplies observations and any discrepancy filters.
+  { name: "contents", mode: "exact" as const, source: "vision" as const, version: "1" },
   { name: WORD_CHECK, mode: "exact" as const, source: "vision" as const, version: "1" },
   ...IMAGE_KIND_CHECKS,
   {
@@ -411,10 +413,33 @@ export function fitEditedStill(
 function reviewPicture(
   ctx: GeneratorContext,
   strip: Raster,
-  visionPrompt: string,
-  images: LoadedReference[],
-  checks?: readonly string[],
+  grid: FrameGrid,
+  candidate: LoadedReference,
+  refs: LoadedReference[],
+  format: "single" | "strip" | "scene",
 ) {
+  const { spec, bible } = ctx;
+  const subject = subjectOf(spec);
+  const subjectDescription = bible.subjects?.[subject]?.description;
+  const fullFrame = format === "scene";
+  const pictureDescription = spec.description;
+  const contents = format !== "strip" && Boolean(subjectDescription || pictureDescription);
+  const checks = fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
+  const images = [candidate, ...refs];
+  const visionPrompt = buildVisionPrompt({
+    subject,
+    subjectDescription,
+    pictureDescription,
+    note: ctx.note,
+    contents,
+    fullFrame,
+    likeness: spec.likeness,
+    frameCount: grid.count,
+    frame: grid.frame,
+    animationFamily: fullFrame ? undefined : spec.animationFamily,
+    perspectiveDescription: bible.perspectiveDescription,
+    referenceRoles: refs.map((r) => r.role),
+  });
   let verdict: string | undefined;
   let vision: Reason[] = [];
   const lettering: Reason[] = [];
@@ -423,7 +448,7 @@ function reviewPicture(
     async () => {
       try {
         verdict = await pictureCheck(() => ctx.call.vision("vision", visionPrompt, images));
-        vision = parseVisionVerdict(verdict, checks);
+        vision = parseVisionVerdict(verdict, checks, contents);
       } catch (error) {
         vision = [missingCheck("vision", "vision", error)];
       }
@@ -449,6 +474,7 @@ function reviewPicture(
 
 async function finish(
   ctx: GeneratorContext,
+  format: "single" | "strip",
   grid: FrameGrid,
   frames: Raster[],
   refs: LoadedReference[],
@@ -537,22 +563,9 @@ async function finish(
     encodeReferencePng,
   );
   const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
-  const visionPrompt = buildVisionPrompt({
-    likeness: spec.likeness,
-    subject,
-    ...(description !== undefined && { subjectDescription: description }),
-    frameCount: grid.count,
-    frame: grid.frame,
-    ...(spec.animationFamily !== undefined && { animationFamily: spec.animationFamily }),
-    ...(bible.perspectiveDescription !== undefined && {
-      perspectiveDescription: bible.perspectiveDescription,
-    }),
-    referenceRoles: refs.map((r) => r.role),
-  });
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let holed: Reason[] = [];
-  const review = reviewPicture(ctx, strip, visionPrompt, [candidate, ...refs]);
+  const review = reviewPicture(ctx, strip, grid, candidate, refs, format);
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -664,27 +677,7 @@ async function finishFullFrame(
   deterministic.push(fullFrameReason(strip, why, flattened));
   const bytes = encodePng(strip);
   const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
-  const subject = subjectOf(spec);
-  const description = bible.subjects?.[subject]?.description;
-  const visionPrompt = buildVisionPrompt({
-    likeness: spec.likeness,
-    subject,
-    ...(description !== undefined && { subjectDescription: description }),
-    frameCount: 1,
-    frame: grid.frame,
-    ...(bible.perspectiveDescription !== undefined && {
-      perspectiveDescription: bible.perspectiveDescription,
-    }),
-    referenceRoles: refs.map((r) => r.role),
-    fullFrame: true,
-  });
-  const review = reviewPicture(
-    ctx,
-    strip,
-    visionPrompt,
-    [candidate, ...refs],
-    FULL_FRAME_VISION_CHECKS,
-  );
+  const review = reviewPicture(ctx, strip, grid, candidate, refs, "scene");
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -801,7 +794,7 @@ export const stillGenerator: Generator = {
   deliveryColor: frameColor,
   frames: "single",
   usesStillInputs: true,
-  specSchema: CORE_SPEC_SCHEMA,
+  specSchema: IMAGE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: {
     still: "image",
@@ -905,6 +898,7 @@ export const stillGenerator: Generator = {
     const nativeAlphaAsked = used?.output?.requested?.background === "transparent";
     return finish(
       ctx,
+      "single",
       grid,
       [raster],
       qaRefs,
@@ -947,7 +941,7 @@ export const spriteStripGenerator: Generator = {
   planRequest: planImageRequest,
   deliveryColor: frameColor,
   frames: "strip",
-  specSchema: CORE_SPEC_SCHEMA,
+  specSchema: IMAGE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: { edit: "edit", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
   planCandidate(spec, profile, routes) {
@@ -986,7 +980,7 @@ export const spriteStripGenerator: Generator = {
     if (sents[0] !== undefined && sents[0].prompt !== first) prompt = sents[0].prompt;
     const frames = sents.map((sent, i) => asRaster(sent.image, `frame ${i + 1}`));
     const qaRefs = [...inputs.subject, inputs.perspective];
-    const candidate = await finish(ctx, grid, frames, qaRefs, prompt, {
+    const candidate = await finish(ctx, "strip", grid, frames, qaRefs, prompt, {
       keyPose: referenceRecord(keyPose),
     });
     return { ...candidate, editSourceType: editSourceType(keyPose) };

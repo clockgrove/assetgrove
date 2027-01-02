@@ -1,6 +1,7 @@
 import { parseOrigin } from "../origin.ts";
 import type { OriginRecord } from "../origin.ts";
 import { InputError } from "../errors.ts";
+import { checkCommandSpec, checkSpecFields } from "../kind-schemas.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { importMedia } from "../sheet/media-import.ts";
 import { readJson } from "../json.ts";
@@ -251,9 +252,8 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   // A strip kind's spec (sprite-strip) imports a contact sheet; only its target fields are
   // carried. The kind's frames trait says so, not its name.
   const registry = ctx.extensions ?? CORE_REGISTRY;
-  const stripSpec =
-    read !== undefined &&
-    registry.kinds.find((k) => k.kind === read.value.kind)?.frames === "strip";
+  const specKind = read && registry.kinds.find((k) => k.kind === read.value.kind);
+  const stripSpec = specKind?.frames === "strip";
   const spec = stripSpec ? undefined : read;
   let stripFields: Record<string, unknown> | undefined;
   if (read !== undefined && stripSpec) {
@@ -287,6 +287,10 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const slice = sliceOptions(args.grid, args.components, args.frames);
   const profile = await loadProfile(args.profile);
+  if (read) {
+    if (stripSpec) checkSpecFields(read.value, profile.value, specKind.specSchema, "family");
+    else checkCommandSpec(read.value, profile.value, registry);
+  }
   const bible = args.bible ? await loadStyleBible(args.bible) : undefined;
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.
   const lockBible = args.lockBible ?? args.bible;

@@ -15,6 +15,7 @@ export default {
     text:
       "```json\n" +
       JSON.stringify({
+        contents: { missing: [], forbidden: [], copied: [] },
         checks: CHECKS.map((check) => ({ check, passed: true, reason: "ok" })),
         summary: SUMMARY,
       }) +

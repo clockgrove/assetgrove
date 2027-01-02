@@ -1,3 +1,6 @@
+import { checkSpecFields } from "../kind-schemas.ts";
+import { IMAGE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
+import { checkSpecValues } from "../paths.ts";
 import { declarer } from "../machine-identity.ts";
 import { markTarget, targetOf } from "../spend.ts";
 import { webpFrameMs } from "../image/webp.ts";
@@ -989,7 +992,7 @@ export function familyHandoff(
  * standing in. `generate-sheet` checks the layout against it before the sheet is paid for. The
  * requesting spec's target fields count as set: they go to the family it asked for.
  */
-export function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): AssetSpec {
+function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): AssetSpec {
   return {
     kind: "sprite-strip",
     assetId: spec.assetId,
@@ -1006,6 +1009,19 @@ export function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): A
     },
     anchor: { x: 0, y: 0 },
   };
+}
+
+/** Check original keys even when no direction needs generating. */
+export function checkFamilySpec(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  directions: AssetSpec[] = [spec],
+): void {
+  checkSpecFields(spec, profile, IMAGE_SPEC_SCHEMA, "family");
+  for (const direction of directions)
+    checkSpecValues(profile, familyHandoffStandIn(direction, profile));
+  if (!IMAGE_SPEC_SCHEMA.shape.description.safeParse(spec.description).success)
+    throw new InputError("spec.description must be nonempty text");
 }
 
 export interface WriteFamiliesOptions {
