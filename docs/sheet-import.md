@@ -276,6 +276,8 @@ A card whose origin does not parse fails `origin-terms`. Provider output grants 
 
 Leave space between pieces. A shape may cross a grid line. The cell containing most of the shape keeps it, including detached details. Pieces touching one another or the sheet edge go to repair. Look under `unrecognised` for the cell, sides and saved sheet.
 
+A subject marked as a character in the bible gets the style’s figure proportions in every state. To mark one here, use `{ "name": "gardener", "kind": "character", "states": ["idle"] }` in `subjects`. Other pieces get no figure proportions.
+
 Give `pieces.json` distinct subjects and states. Use lowercase letters, digits and single hyphens, up to 48 characters per name and 256 pieces total.
 
 ```json

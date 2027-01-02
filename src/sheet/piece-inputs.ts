@@ -31,6 +31,7 @@ const inventory = z.strictObject({
     .array(
       z.strictObject({
         name: slug,
+        kind: z.literal("character").optional(),
         height: z.number().positive().optional(),
         shows,
         references,
@@ -49,7 +50,7 @@ export async function pieceInputs(value: unknown, dir: string) {
   const parsed = inventory.safeParse(value);
   if (!parsed.success) throw new InputError(`invalid piece inventory: ${parsed.error.message}`);
   const { subjects, scale, references } = parsed.data;
-  const pieces = subjects.flatMap(({ name, states, shows }) =>
+  const pieces = subjects.flatMap(({ name, kind, states, shows }) =>
     states.map((item) => {
       const state = typeof item === "string" ? item : item.name;
       const description = [shows, typeof item === "string" ? undefined : item.shows]
@@ -59,7 +60,7 @@ export async function pieceInputs(value: unknown, dir: string) {
         kind: "still",
         assetId: pieceId(name, state),
         subject: name,
-        fields: { state, ...(description && { shows: description }) },
+        fields: { state, ...(kind && { kind }), ...(description && { shows: description }) },
       };
     }),
   );

@@ -22,7 +22,8 @@ import { audioSetSpread } from "../audio/profile.ts";
 import { canonicalJson, sha256Hex } from "../library/canonical.ts";
 import { folderChildren, resolveMembers } from "../audit/members.ts";
 import type { Member } from "../audit/members.ts";
-import { loadBible } from "../bible.ts";
+import { FIGURES_ONLY } from "../proportions.ts";
+import { bibleFigureScope, loadBible } from "../bible.ts";
 import type { BibleDocument } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
@@ -247,8 +248,11 @@ export function stylePrompt(
   anchors: number,
   peers: number,
   judge: StyleJudge = "vision-model",
+  member?: Pick<Member, "kind" | "subject">,
 ): string {
   const axes = bible?.data.axes;
+  const scope = bible && bibleFigureScope(bible.data, member?.subject, member?.kind);
+  const proportions = axes && scope !== "none" ? ` proportions ${axes.proportions};` : "";
   return [
     "Image 1 is one asset of a set under audit.",
     ...(anchors > 0
@@ -261,7 +265,8 @@ export function stylePrompt(
       : []),
     ...(axes
       ? [
-          `The bible's look: rendering ${axes.rendering}; realism ${axes.realism}; proportions ${axes.proportions}; outline ${axes.outline.weight} ${axes.outline.colour}; shading ${axes.shading}; detail ${axes.detailDensity}; texture ${axes.texture}; lighting ${axes.lightingKey}; colour rule ${bible!.data.colorRule}.`,
+          `The bible's look: rendering ${axes.rendering}; realism ${axes.realism};${proportions} outline ${axes.outline.weight} ${axes.outline.colour}; shading ${axes.shading}; detail ${axes.detailDensity}; texture ${axes.texture}; lighting ${axes.lightingKey}; colour rule ${bible!.data.colorRule}.`,
+          ...(scope === "unknown" ? [FIGURES_ONLY] : []),
         ]
       : []),
     ...(judge === "decision-model"
@@ -312,13 +317,25 @@ export interface StyleJudgement {
 export async function scoreStyle(
   caller: Caller,
   bible: BibleDocument | undefined,
-  images: { member: LoadedReference; anchors: LoadedReference[]; peers: LoadedReference[] },
+  images: {
+    target?: Pick<Member, "kind" | "subject">;
+    member: LoadedReference;
+    anchors: LoadedReference[];
+    peers: LoadedReference[];
+  },
   models: Readonly<Record<string, DecisionModel>> = DECISION_MODELS,
 ): Promise<StyleJudgement> {
   const sent = [images.member, ...images.anchors, ...images.peers];
   const model = caller.route(STYLE_OPERATION).model;
-  if (styleJudgeOf(model, models) === "vision-model") {
-    const prompt = stylePrompt(bible, images.anchors.length, images.peers.length);
+  const judge = styleJudgeOf(model, models);
+  const prompt = stylePrompt(
+    bible,
+    images.anchors.length,
+    images.peers.length,
+    judge,
+    images.target,
+  );
+  if (judge === "vision-model") {
     const calls: CallRecord[] = [];
     const answer = parseStyleAnswer(
       await collectCalls(calls, () => caller.vision(STYLE_OPERATION, prompt, sent)),
@@ -329,7 +346,6 @@ export async function scoreStyle(
       judge: "vision-model",
     };
   }
-  const prompt = stylePrompt(bible, images.anchors.length, images.peers.length, "decision-model");
   const { record } = await caller.decide(
     STYLE_OPERATION,
     prompt,
@@ -689,6 +705,7 @@ forecast, and needs no key.`,
           const peers = peersOf(scored, index);
           try {
             const judged = await scoreStyle(caller, bible, {
+              target: member,
               member: asReference(member, "member"),
               anchors,
               peers: peers.map((p) => asReference(p, "set member")),
