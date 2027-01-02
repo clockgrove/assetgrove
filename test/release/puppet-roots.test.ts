@@ -54,6 +54,7 @@ async function build(t: TestContext, exposed: boolean) {
   await writeFile(list, JSON.stringify(descriptions));
   const input = await project({ rig, parts: list });
   const calls: string[] = [];
+  let shapes: string | undefined;
   const paints: string[] = [];
   const result = await makePuppet(
     input,
@@ -62,13 +63,18 @@ async function build(t: TestContext, exposed: boolean) {
     async (_prompt, images, schema) => {
       const role = images[1]?.role ?? images[0]!.role;
       calls.push(role);
-      if (role === "shapes")
+      if (role === "shapes") {
+        shapes = images[1]!.sha256;
         return schema.parse({
           labels: ids.map((name, i) => ({ name, value: [i + 1] })),
           faults: [],
           warnings: [],
         });
-      if (role === "cutouts") return schema.parse(JSON.parse(checked(3).text));
+      }
+      if (role === "cutouts") {
+        assert.equal(images[0]!.sha256, shapes);
+        return schema.parse(JSON.parse(checked(3).text));
+      }
       return schema.parse(plan(input.specs));
     },
     async (prompt) => {

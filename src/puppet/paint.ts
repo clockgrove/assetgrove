@@ -335,13 +335,14 @@ export async function paintParts(
   async function group(sheet: Raster, list: Picture[]) {
     const ids = list.map((p) => p.id);
     const cuts = shapes(sheet);
+    const board = image(numbered(cuts.map((c) => c.image)), "shapes");
     const answer = await vision(
       reading(
         "Match numbered shapes to requested pictures.",
         labelPrompt,
         list.map(({ id, part, value }) => ({ id, part, value })),
       ),
-      [approved, image(numbered(cuts.map((c) => c.image)), "shapes")],
+      [approved, board],
       labels,
       "short",
     );
@@ -362,8 +363,20 @@ export async function paintParts(
     cuts.forEach((_, i) => {
       if (!used.has(i + 1)) faults.push("Extra shape " + (i + 1));
     });
-    return { ...answer, cut: (id: string) => combine(groups.get(id)!.map((i) => cuts[i - 1]!)) };
+    // With one shape per picture in order, the classifier sees the same board.
+    const unchanged =
+      cuts.length === ids.length &&
+      ids.every((id, i) => {
+        const group = groups.get(id);
+        return group?.length === 1 && group[0] === i + 1;
+      });
+    return {
+      ...answer,
+      board: unchanged ? board : undefined,
+      cut: (id: string) => combine(groups.get(id)!.map((i) => cuts[i - 1]!)),
+    };
   }
+  let sheetBoard: ReturnType<typeof image> | undefined;
   let requests: Assessment[] = [];
   let faults: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -378,11 +391,12 @@ export async function paintParts(
       continue;
     }
     reviewNotes.push(...answer.warnings);
+    sheetBoard = answer.board;
     requests = resolve(answer.assessments);
     for (const { id } of pictures) parts[id] = answer.cut(id);
     break;
   }
-  async function check(list: Picture[], images = parts) {
+  async function check(list: Picture[], images = parts, board?: ReturnType<typeof image>) {
     const schema = z
       .strictObject({ readings: z.array(classification).length(list.length) })
       .refine(
@@ -392,7 +406,11 @@ export async function paintParts(
       );
     const { readings } = await vision(
       checkPrompt,
-      [image(numbered(list.map((p) => images[p.id]!)), "cutouts")],
+      [
+        board
+          ? { ...board, role: "cutouts", path: "cutouts.png" }
+          : image(numbered(list.map((p) => images[p.id]!)), "cutouts"),
+      ],
       schema,
       "short",
     );
@@ -430,7 +448,7 @@ export async function paintParts(
       });
   }
   const targets = new Map(pictures.map((p) => [p.id, p]));
-  const wrong = await check(pictures);
+  const wrong = await check(pictures, parts, sheetBoard);
   forecastRepairs(wrong.filter(({ faults }) => faults.length).length);
   for (const [i, p] of pictures.entries()) {
     let reading = wrong[i]!;
