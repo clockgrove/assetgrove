@@ -62,7 +62,7 @@ export const paintReview = `In assessments flag paint that belongs to another mo
 const reviewParts = `${paintReview}
 Inspect the standing and moving figure. Keep paint requests out of rig faults.
 Check all parts for gaps, stumps, bad layering, missing paint, misaligned alternatives, backward bends and unsuitable strides.
-For holdGeometry names, check only these remaining faults. Keep fitted size, width, pins, attachment and resting bend unchanged.
+For holdGeometry names, keep fitted geometry unless you see a joint fault such as a stump beside a smaller paw, a gap or a wrong bend. Describe it in jointFault on that exact part's edit and correct its pin, attach, size, wide or rest in this same answer. Preserve the standing outline and colours. Leave jointFault empty otherwise.
 Only for checkGeometry names, check misplaced pins and compare thickness, length, taper and bend at rest against the red approved outline at the same scale. Correct size, width, pins, attachment and rest as needed. Use the approved figure directly if its outline is missing or wrong.
 Never move a neighbour to fill a gap.
 Compare each standing limb top directly with the approved picture, including holdGeometry parts. Correct lost shoulders or haunches and invented seams by replacing keepEdges and setting soft true, without moving fitted joints.

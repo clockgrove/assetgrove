@@ -229,26 +229,67 @@ function copies(rig: Rig) {
   return groups;
 }
 
+export type JointChanges = Map<string, { old: Part; fault: string }>;
+
+/** Filter sparse edits before validation. A general concern cannot release a joint. */
+export function jointChanges(
+  rig: Rig,
+  fitted: ReadonlySet<string>,
+  edits: Record<string, Partial<Part> & { jointFault?: string }> = {},
+) {
+  const changes: JointChanges = new Map();
+  if (!fitted.size) return changes;
+  for (const group of copies(rig).values()) {
+    // Changing a shared dimension would also resize an unnamed copy.
+    const held = group.some((p) => fitted.has(p.name) && !edits[p.name]?.jointFault);
+    for (const old of group) {
+      const edit = edits[old.name];
+      if (!edit) continue;
+      if (held) {
+        delete edit.size;
+        delete edit.wide;
+      }
+      if (!fitted.has(old.name)) continue;
+      delete edit.parent;
+      if (edit.jointFault) changes.set(old.name, { old, fault: edit.jointFault });
+      else {
+        delete edit.pin;
+        delete edit.attach;
+        delete edit.rest;
+      }
+    }
+  }
+  return changes;
+}
+
+interface JointReview {
+  previous: Extract<Match, { after: number }>;
+  changes: JointChanges;
+  warnings: string[];
+}
+
 export function fitStanding(
   rig: Rig,
   parts: Parts<Raster>,
   painted: string[],
   side: Raster,
   state: FitState = {},
+  review?: JointReview,
 ): Match {
   const figure = silhouette(side);
   if (!figure) return { skipped: "ground" };
   // As in finishing, the near copy owns shared dimensions. Establish
   // this constraint before taking the baseline for the search.
-  const fixed = (p: Part) => p.pictures.some((key) => !painted.includes(key));
-  for (const group of copies(rig).values()) {
-    if (group.some(fixed)) continue;
+  const supplied = (p: Part) => p.pictures.some((key) => !painted.includes(key));
+  const groups = copies(rig);
+  for (const group of groups.values()) {
+    if (group.some(supplied)) continue;
     for (const p of group.slice(1)) {
       if (p.size !== group[0]!.size) p.size = group[0]!.size;
       if (p.wide !== group[0]!.wide) p.wide = group[0]!.wide;
     }
   }
-  const original = finished(rig, parts, painted);
+  let original = finished(rig, parts, painted);
   if (state.ratio === undefined) {
     // The paint sheet and reference may have been made at different resolutions.
     const { left, right, top, bottom } = paintBounds(rig, original);
@@ -266,7 +307,31 @@ export function fitStanding(
   }
   const score = measure(side, figure, state.ratio);
   const visible = new Set<string>();
-  const start = score(rig, original, original, visible);
+  let start = score(rig, original, original, visible);
+  // Check the finished pose before the search can hide a bad correction.
+  if (
+    review &&
+    review.changes.size &&
+    (start.score < review.previous.after || start.overlap < review.previous.overlap)
+  ) {
+    for (const [name, { old, fault }] of review.changes) {
+      const part = rig.parts.find((p) => p.name === name)!;
+      part.pin = old.pin;
+      part.attach = old.attach;
+      part.rest = old.rest;
+      for (const copy of groups.get(old.pictures[0]!)!) {
+        copy.size = old.size;
+        copy.wide = old.wide;
+      }
+      review.warnings.push(
+        "Kept fitted joint " + name + " because the standing match worsened: " + fault,
+      );
+    }
+    visible.clear();
+    original = finished(rig, parts, painted);
+    start = score(rig, original, original, visible);
+  }
+  const fixed = (p: Part) => supplied(p) || state.fitted?.has(p.name);
   // A size change can hide an attachment error and vice versa. Try
   // both orders from the same pose, comparing the finished drawings.
   let winner = rig;

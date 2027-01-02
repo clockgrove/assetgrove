@@ -52,7 +52,7 @@ import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
 import { review } from "./review.ts";
-import { fitStanding, type Match } from "./fit.ts";
+import { fitStanding, jointChanges, type JointChanges, type Match } from "./fit.ts";
 import { paintFaults, type Assessment } from "./repaint.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
@@ -694,9 +694,17 @@ export async function makePuppet(
     }
 
     const fitState = { fitted: new Set<string>() };
-    function measure(rig: Rig) {
+    function measure(rig: Rig, changes?: JointChanges) {
       if (input.rig || !missing.length) return false;
-      const match = fitStanding(rig, parts, missing, raster, fitState);
+      const previous = matches.at(-1);
+      const match = fitStanding(
+        rig,
+        parts,
+        missing,
+        raster,
+        fitState,
+        changes && previous && "after" in previous ? { changes, previous, warnings } : undefined,
+      );
       matches.push(match);
       const close =
         !retryPaint &&
@@ -748,7 +756,10 @@ export async function makePuppet(
             faults: [...faults, ...reviewNotes],
           }) + gait,
           [reference, pictures, assembly],
-          fit.transform((value) => correct(rig, parts, value)),
+          fit.transform((value) => {
+            const changes = jointChanges(rig, fitState.fitted, value.parts);
+            return { ...correct(rig, parts, value), changes };
+          }),
           "correction",
           { rejected: look > 0 },
         ).catch((error: unknown) => {
@@ -764,8 +775,8 @@ export async function makePuppet(
         });
         if (!result) break;
         requests.push(...resolve(result.assessments, result.rig));
+        measure(result.rig, result.changes);
         rig = result.rig;
-        measure(rig);
         if (result.reason) warnings.push(result.reason);
         faults = result.faults;
         if (!faults.length) break;
@@ -825,7 +836,14 @@ export async function makePuppet(
         cycles: { ...input.rig?.cycles, ...cycles },
       };
       checkRig(next, parts);
-      return { next, assessments: [], notes: info.warnings, report: info.warnings, clean: false };
+      return {
+        next,
+        changes: undefined,
+        assessments: [],
+        notes: info.warnings,
+        report: info.warnings,
+        clean: false,
+      };
     });
     let rig: Rig | undefined;
     let reviewed = false;
@@ -835,6 +853,7 @@ export async function makePuppet(
       const current: Rig | undefined = rig;
       const schema = current
         ? correction.transform(({ faults, change, assessments }) => {
+            const changes = jointChanges(current, fitState.fitted, change.parts);
             const next = corrected(current, change, Object.keys(requested), !!fixed);
             checkRig(next, parts);
             const report =
@@ -843,6 +862,7 @@ export async function makePuppet(
                 : [];
             return {
               next,
+              changes,
               assessments: assessments ?? [],
               notes: faults,
               report,
@@ -905,7 +925,7 @@ export async function makePuppet(
       concerns = reading.notes;
       rig = reading.next;
       if (!fixed) orderSoftLimbs(rig);
-      const close = measure(rig);
+      const close = measure(rig, reading.changes);
       if (reading.clean || (close && !concerns.length)) break;
     }
     if (retryPaint && !reviewed) throw new InputError("No valid review of replacement");
