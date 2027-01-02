@@ -188,7 +188,17 @@ function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
 function intactRoots(text: string) {
   return text.replace(
     /\b(?:soft|softened|faded|fading|feathered|translucent|blended)\s+(roots?|joints?|(?:ends?|tops?)(?=\s+(?:for overlap|at the joint|to blend)))\b/gi,
-    "firm, complete $1",
+    (phrase, noun, offset) => {
+      const clause = text
+        .slice(0, offset)
+        .split(/[.,;!?\n]/)
+        .at(-1)!;
+      return /\b(?:no|not|never|without|avoid|omit|exclude|prevent|remove|forbid|leave out|instead of|rather than)\b|n[’']t/i.test(
+        clause,
+      )
+        ? phrase
+        : "firm, complete " + noun;
+    },
   );
 }
 
@@ -288,7 +298,7 @@ export async function paintParts(
         "solid flat " + key.colour + " background",
       )
     : paintPrompt;
-  function painter(list: Picture[], details: Picture[]) {
+  function painter(list: Picture[], details: Picture[], corrections?: Map<string, Set<string>>) {
     const refs = [approved];
     const lines = [background];
     if (details.length) {
@@ -304,10 +314,14 @@ export async function paintParts(
         `Use picture ${refs.length} only for the writing. Copy its letters and numbers exactly.`,
       );
     }
-    lines.push(...list.map((p, i) => `${i + 1}. ${p.part} / ${p.id}: ${intactRoots(p.value)}`));
+    for (const [i, p] of list.entries()) {
+      const faults = corrections?.get(p.id);
+      const correction = faults ? ". Correct this fault: " + [...faults].join(". ") : "";
+      lines.push(`${i + 1}. ${p.part} / ${p.id}: ${intactRoots(p.value)}${correction}`);
+    }
     return async (file: string, faults: string[] = []) => {
       const bytes = await paint(
-        [...lines, ...faults.map((f) => "Correct this fault: " + intactRoots(f))].join("\n"),
+        [...lines, ...faults.map((f) => "Correct this fault: " + f)].join("\n"),
         refs,
       );
       await writeFile(join(dir, file + ".png"), bytes);
@@ -503,13 +517,8 @@ export async function paintParts(
     hashes[p.id] = sha256(encodePng(parts[p.id]!));
   }
   async function repaint(faults: Map<string, Set<string>>) {
-    const list = [...targets.values()]
-      .filter((p) => faults.has(p.id))
-      .map((p) => ({
-        ...p,
-        value: p.value + ". Correct this fault: " + [...faults.get(p.id)!].join(". "),
-      }));
-    const sheet = await painter(list, list)("review-repaint");
+    const list = [...targets.values()].filter((p) => faults.has(p.id));
+    const sheet = await painter(list, list, faults)("review-repaint");
     const answer = await group(sheet, list);
     if (answer.faults.length) throw new InputError(answer.faults.join(", "));
     const images = { ...parts };

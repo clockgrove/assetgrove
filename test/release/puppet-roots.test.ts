@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { resampleTo } from "../../src/image/resample.ts";
+import { finished } from "../../src/puppet/finish.ts";
 import { makePuppet, project } from "../../src/puppet/stage.ts";
 import { checked, plan } from "../fixtures/painted-script.ts";
 
-async function build(t: TestContext, exposed: boolean) {
+async function build(t: TestContext, exposed: boolean, start = 0) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "roots-")));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const ids = ["back", "body", "front"];
@@ -35,7 +37,10 @@ async function build(t: TestContext, exposed: boolean) {
     attach: [0.5, exposed ? (name === "back" ? 0.01 : 0.04) : 0.5],
     rest: 0,
   }));
-  const moments = [0, -180].map((front) => ({ angles: { body: 0, back: 0, front }, height: 400 }));
+  const moments = [start, -180].map((front) => ({
+    angles: { body: 0, back: 0, front },
+    height: 400,
+  }));
   const rig = join(dir, "rig.json");
   await writeFile(
     rig,
@@ -108,4 +113,51 @@ test("a sheet reports a rear root at rest and a front root exposed only between 
     assert.ok(request.includes("soft fur tips"));
     assert.ok(!request.includes("soft root"));
   }
+});
+
+test("a blend from rest to a held pose exposes the front root", async (t) => {
+  const { result } = await build(t, true, -180);
+  assert.deepEqual(
+    result.warnings.map((w) => JSON.parse(w.slice(w.indexOf("{"))).part),
+    ["back", "front"],
+  );
+});
+
+test("narrow outlines stay clear of fade warnings through fitting", async (t) => {
+  const {
+    result: { rig },
+    input: { parts },
+  } = await build(t, false);
+  const { rootWarnings } = await import("../../src/puppet/roots.ts");
+  const front = rig.parts.find((p) => p.name === "front")!;
+  front.attach = [0.5, 0.95];
+  front.wide = 1.15;
+  function limb(slope: number, edge: number) {
+    const image = createRaster(80, 200);
+    for (let y = 0; y < image.height; y++)
+      for (let x = 0; x < image.width; x++) {
+        const distance = x - Math.floor(y * slope);
+        setPixel(image, x, y, [
+          255,
+          0,
+          0,
+          distance < 0 ? 0 : distance < edge ? 80 * (distance + 1) : 255,
+        ]);
+      }
+    return image;
+  }
+  const straight = { ...parts, front: limb(0, 1) };
+  const slant = resampleTo(
+    limb(0.2, 1),
+    0.93,
+    { x: 0, y: 0 },
+    { width: 74, height: 186 },
+    "antialiased",
+  );
+  for (const images of [
+    finished(rig, straight, ["front"]),
+    { ...parts, front: slant },
+    { ...parts, front: limb(0, 2) },
+  ])
+    assert.deepEqual(rootWarnings(rig, images), []);
 });

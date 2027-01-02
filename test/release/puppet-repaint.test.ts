@@ -9,7 +9,11 @@ import { InvalidReading, makePuppet, project } from "../../src/puppet/stage.ts";
 import { checked, drawing, plan } from "../fixtures/painted-script.ts";
 
 const label = { picture: "case", fault: "fixed duplicate dial", omit: "pointer", remedy: "paint" };
-const check = { fault: "second dial", omit: "tick marks", remedy: "paint" };
+const check = {
+  fault: "second dial, faded root shows above the back",
+  omit: "tick marks",
+  remedy: "paint",
+};
 const fit = { picture: "dial", fault: "rotating frame", omit: "frame", remedy: "paint" };
 
 async function build(
@@ -22,7 +26,10 @@ async function build(
   const input = await project({});
   const data = plan([
     { name: "body", pictures: { case: "coat to hem" } },
-    { name: "wheel", pictures: { dial: "clock face" } },
+    {
+      name: "wheel",
+      pictures: { dial: "clock face, no soft root. Do not paint a faded end at the joint" },
+    },
   ]);
   Object.assign(data.parts[0]!.pictures[0]!, {
     details: [
@@ -141,6 +148,8 @@ test("both sheet readings and moving review share one repaint and the better ref
   assert.equal(paints.length, 2);
   for (const value of [
     "body / case",
+    "no soft root",
+    "Do not paint a faded end at the joint",
     "wheel / dial",
     label.fault,
     label.omit,

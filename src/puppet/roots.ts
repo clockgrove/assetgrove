@@ -5,24 +5,23 @@ import type { Part, Parts, Rig } from "./runtime.ts";
 // Only the child's relative angle turns its paint in the parent's frame.
 // Planting can also turn the contact and the two joints above it.
 function turns(rig: Rig, part: Part, nodes: Map<string, Part>) {
-  const ranges = [[part.rest, part.rest] as const];
+  // Playback can blend from rest or any current cycle into another one.
+  let low = part.rest,
+    high = part.rest;
   for (const { moments } of Object.values(rig.cycles)) {
-    let low = Infinity,
-      high = -Infinity;
     for (const { angles, contact } of moments) {
       if (contact) {
         const foot = nodes.get(contact.part)!;
         const knee = nodes.get(foot.parent ?? "");
         const hip = nodes.get(knee?.parent ?? "");
         if (hip?.parent && (part === foot || part === knee || part === hip))
-          return [[0, 360] as const];
+          return [0, 360] as const;
       }
       low = Math.min(low, angles[part.name]!);
       high = Math.max(high, angles[part.name]!);
     }
-    ranges.push([low, high]);
   }
-  return ranges;
+  return [low, high] as const;
 }
 
 function pin(part: Part, picture: string, images: Parts<Raster>, point = part.pin) {
@@ -40,6 +39,19 @@ function solid(image: Raster, x: number, y: number, radius: number) {
   for (let row = top; row < bottom; row++)
     for (let col = left; col < right; col++)
       if (settledAlpha(image.data[4 * (row * image.width + col) + 3]!) !== 255) return false;
+  return true;
+}
+
+// A one-pixel painted rim can span three pixels after fitting.
+const patch = 4;
+const halfDiagonal = patch / Math.SQRT2;
+
+function fade(image: Raster, x: number, y: number) {
+  for (let j = y; j < y + patch; j++)
+    for (let i = x; i < x + patch; i++) {
+      const alpha = settledAlpha(image.data[4 * (j * image.width + i) + 3]!);
+      if (alpha === 0 || alpha === 255) return false;
+    }
   return true;
 }
 
@@ -61,8 +73,8 @@ function coveredArc(
   if (!Number.isFinite(radius) || steps > Math.ceil(Math.PI * Math.hypot(body.width, body.height)))
     return false;
   // Half the step covers motion between samples. The half diagonal covers
-  // the rotated two-by-two patch, including when the child is enlarged.
-  const reach = Math.SQRT2 * scale + (arc * radius) / (2 * steps);
+  // the rotated patch, including when the child is enlarged.
+  const reach = halfDiagonal * scale + (arc * radius) / (2 * steps);
   const start = ((low % 360) * Math.PI) / 180;
   for (let i = 0; i < steps; i++) {
     const angle = start + arc * ((i + 0.5) / steps);
@@ -82,8 +94,8 @@ export function rootWarnings(rig: Rig, images: Parts<Raster>) {
     if (!part.parent) continue;
     const parent = nodes.get(part.parent)!;
     const scale = (part.size ?? 1) / (parent.size ?? 1);
-    const ranges = turns(rig, part, nodes);
-    for (const picture of part.pictures) {
+    const [low, high] = turns(rig, part, nodes);
+    pictures: for (const picture of part.pictures) {
       const image = images[picture]!;
       const [px, py] = pin(part, picture, images);
       const radius = Math.min(image.width, image.height) * 0.75;
@@ -91,37 +103,27 @@ export function rootWarnings(rig: Rig, images: Parts<Raster>) {
         const [cx, cy] = pin(parent, key, images, part.attach);
         return { key, cx, cy, body: images[key]!, safe: undefined as boolean | undefined };
       });
-      const partial = (x: number, y: number) => {
-        const a = settledAlpha(image.data[4 * (y * image.width + x) + 3]!);
-        return a > 0 && a < 255;
-      };
-      // Require a patch of fade, so a one-pixel antialiased outline is safe.
-      scan: for (
-        let y = Math.max(0, Math.floor(py - radius));
-        y < Math.min(image.height - 1, py + radius);
+
+      for (
+        let y = Math.max(0, Math.ceil(py - radius - patch / 2));
+        y <= Math.min(image.height - patch, py + radius - patch / 2);
         y++
       ) {
         for (
-          let x = Math.max(0, Math.floor(px - radius));
-          x < Math.min(image.width - 1, px + radius);
+          let x = Math.max(0, Math.ceil(px - radius - patch / 2));
+          x <= Math.min(image.width - patch, px + radius - patch / 2);
           x++
         ) {
-          if (!partial(x, y) || !partial(x + 1, y) || !partial(x, y + 1) || !partial(x + 1, y + 1))
-            continue;
-          const u = x + 1 - px,
-            v = y + 1 - py;
+          if (!fade(image, x, y)) continue;
+          const u = x + patch / 2 - px,
+            v = y + patch / 2 - py;
           if (u * u + v * v > radius * radius) continue;
           for (const target of parents) {
             const { cx, cy, body, key } = target;
             // Only look for clearance once we have found a real fade.
-            target.safe ??= solid(body, cx, cy, (radius + Math.SQRT2) * scale);
+            target.safe ??= solid(body, cx, cy, (radius + halfDiagonal) * scale);
             if (target.safe) continue;
-            if (
-              ranges.every(([low, high]) =>
-                coveredArc(body, cx, cy, u * scale, v * scale, scale, low, high),
-              )
-            )
-              continue;
+            if (coveredArc(body, cx, cy, u * scale, v * scale, scale, low, high)) continue;
             warnings.push(
               rootPrefix +
                 JSON.stringify({
@@ -131,7 +133,7 @@ export function rootWarnings(rig: Rig, images: Parts<Raster>) {
                   parentPicture: key,
                 }),
             );
-            break scan;
+            continue pictures;
           }
         }
       }
