@@ -22,7 +22,7 @@ export async function drawReadings(answers: unknown[], size = 6) {
   const spec = join(dir, "set.json"),
     profile = join(dir, "profile.json"),
     script = join(dir, "draw.mjs");
-  const states = ["three seeds", "no soil", "two leaves", "bud", "flower", "stem and fruit"]
+  const states = ["three seeds", "no soil", "two leaves", "bud", "flower", "stem and fruit", "pod"]
     .slice(0, size)
     .map((shows, i) => ({ name: "stage" + i, shows }));
   await writeFile(spec, JSON.stringify({ subjects: [{ name: "bean", states }] }));
@@ -34,39 +34,38 @@ export async function drawReadings(answers: unknown[], size = 6) {
         setPixel(sheet, x, y, [40, 80, 120, 255]);
   await writeFile(
     script,
-    `import {appendFileSync} from "node:fs";
-  export default {paid:true,image:()=>({images:[{mediaType:"image/png",bytes:Buffer.from("${Buffer.from(encodePng(sheet)).toString("base64")}","base64")}]}),
-  vision:({prompt},i)=>{
+    `import {appendFileSync,readFileSync} from "node:fs";
+  export default {paid:true,image:()=>{
+    appendFileSync(new URL("./draws", import.meta.url),"x");
+    return {images:[{mediaType:"image/png",bytes:Buffer.from("${Buffer.from(encodePng(sheet)).toString("base64")}","base64")}]};},
+  vision:({prompt})=>{
     appendFileSync(new URL("./readings", import.meta.url),JSON.stringify(prompt)+"\\n");
-    return {text:JSON.stringify(${JSON.stringify(answers)}[i])};
+    const i = readFileSync(new URL("./readings", import.meta.url),"utf8").trim().split("\\n").length - 1;
+    const answer = ${JSON.stringify(answers)}[i];
+    if(answer === 503) throw new Error("503 unavailable");
+    return {text:JSON.stringify(answer)};
   }}`,
   );
   approve(script);
-  const args = [
-    "generate-pieces",
-    "--spec",
-    spec,
-    "--profile",
-    profile,
-    "--bible",
-    await syntheticBibleMd(world),
-    "--target",
-    targetDir,
-    "--runs",
-    runsDir,
-    "--provider-script",
-    script,
-    "--json",
-  ];
+  const args = ["generate-pieces", "--spec", spec, "--profile", profile];
+  args.push("--bible", await syntheticBibleMd(world), "--target", targetDir);
+  args.push("--runs", runsDir, "--provider-script", script, "--json");
   const forecast = JSON.parse((await cli([...args, "--dry-run"])).stdout).forecastUsd;
-  const result = await cli(args);
-  assert.equal(result.code, 0, result.stdout + result.stderr);
-  const { complete, spentUsd } = JSON.parse(result.stdout);
-  assert.ok(spentUsd <= forecast);
-  assert.equal(complete, true);
+  let initial: string | undefined;
+  async function run() {
+    const result = await cli(args);
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    const draws = await readFile(join(dir, "draws"), "utf8");
+    initial ??= draws;
+    assert.equal(draws, initial);
+    return JSON.parse(result.stdout);
+  }
+  const result = await run();
+  assert.ok(result.spentUsd <= forecast);
+  assert.equal(result.complete, true);
   const readings = (await readFile(join(dir, "readings"), "utf8"))
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line));
-  return { ...JSON.parse(result.stdout), readings, states };
+  return { ...result, readings, states, resume: run };
 }

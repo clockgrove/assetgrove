@@ -14,6 +14,8 @@ import { groundColour } from "../image/ground.ts";
 import { isFigureNote, FIGURE_PRIORITY } from "../proportions.ts";
 import { groundLine, sha256, styleNotes } from "../request.ts";
 import type { Route } from "../routes.ts";
+import { currentRunScope } from "../runs/journal.ts";
+import { redact } from "../redact.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
 import type {
@@ -391,12 +393,9 @@ function identify(text: string) {
       const value = parsed.success ? parsed.data : JSON.stringify(cell).slice(0, 160);
       return value !== null && typeof value === "object" ? value : { id: value, differences: [] };
     });
-  } catch (cause) {
-    // Drawing again cannot repair an answer that was cut off.
-    throw new ProviderError(
-      "the recognition answer is not a complete JSON array; pass another --round to draw again",
-      { cause },
-    );
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof z.ZodError) return null;
+    throw error;
   }
 }
 
@@ -405,7 +404,7 @@ export async function drawPieces(request: Request) {
   const { columns, rows, capacity } = grid;
   const style = resolveStyle(profile.value.style, bible.value.palette);
   let found = new Map<string, Found>();
-  let scales = new Map<string, number>();
+  const scales = new Map<string, number>();
   const staged = new Map<string, Awaited<ReturnType<typeof stage>>>();
   const reports = [];
   const scaleGroup = (spec: AssetSpec) => (request.setScale ? "" : spec.subject!);
@@ -416,11 +415,11 @@ export async function drawPieces(request: Request) {
   for (let pass = 1; pass <= 2 && pending.length; pass++) {
     // Keep the first usable cut and its provenance until a better repair registers.
     const originals = new Map(found);
+    const originalScales = new Map(scales);
     const duplicates = new Set<string>();
     const unrecognised = [];
     const attempted = new Set<string>();
-    const originalScales = new Map(scales);
-    let repairFailed = false;
+    let repairError: string | undefined;
     try {
       for (let start = 0; start < pending.length; start += capacity) {
         const wanted =
@@ -462,8 +461,13 @@ export async function drawPieces(request: Request) {
         firstSheet ??= reference;
         const answer = await caller.vision("vision", request.recognition, [reference], {
           maxOutputTokens: request.maxOutputTokens,
+          accept: (text) => identify(text) !== null,
         });
         const readings = identify(answer);
+        if (!readings)
+          throw new ProviderError(
+            "The recognition answer is not a complete JSON array. Rerun to retry the reading and reuse the sheets.",
+          );
         const ids = readings.map(({ id }) => id);
         const calls = caller.records.slice(first);
         const width = Math.floor(sheet.width / columns),
@@ -538,36 +542,37 @@ export async function drawPieces(request: Request) {
     } catch (error) {
       if (
         pass !== 2 ||
-        originals.size !== pieces.length ||
+        found.size !== pieces.length ||
         error instanceof JobStoppedError ||
         error instanceof ConcurrentStopError
       )
         throw error;
-      // Optional repairs must not cost a complete set, even after a partial pass.
-      found = originals;
-      scales = originalScales;
-      repairFailed = true;
+      // A complete batch can still have an unanswered check. Resume it from the journal.
+      const scope = currentRunScope();
+      if (scope) scope.incompleteChecks = true;
+      repairError = redact(error instanceof Error ? error.message : String(error));
     }
-    // A larger repair cell can reduce the scale of an earlier state.
-    const ready = new Map<string, NonNullable<ReturnType<typeof register>>>();
-    for (const [id, { spec, cut }] of found) {
-      let registered = register(cut, scales.get(scaleGroup(spec))!, frame, style, request.setScale);
-      const original = originals.get(id);
-      if (!registered && original && original.cut !== cut) {
-        found.set(id, original);
-        registered = register(
-          original.cut,
-          scales.get(scaleGroup(spec))!,
-          frame,
-          style,
-          request.setScale,
-        );
+    // A larger repair cell can reduce the scale of an earlier state. If that
+    // loses a piece, the first complete set still works at its original scales.
+    function registerSet(selected: Map<string, Found>, sizes: Map<string, number>) {
+      const ready = new Map<string, NonNullable<ReturnType<typeof register>>>();
+      for (const [id, { spec, cut }] of selected) {
+        const scale = sizes.get(scaleGroup(spec))!;
+        let registered = register(cut, scale, frame, style, request.setScale);
+        const original = originals.get(id);
+        if (!registered && original && original.cut !== cut) {
+          selected.set(id, original);
+          registered = register(original.cut, scale, frame, style, request.setScale);
+        }
+        if (registered) ready.set(id, registered);
+        else selected.delete(id);
       }
-      if (!registered) {
-        found.delete(id);
-        continue;
-      }
-      ready.set(id, registered);
+      return ready;
+    }
+    let ready = registerSet(found, scales);
+    if (ready.size < pieces.length && originals.size === pieces.length) {
+      found = originals;
+      ready = registerSet(found, originalScales);
     }
     differences = Object.fromEntries(
       [...found].filter(([, f]) => f.differences.length).map(([id, f]) => [id, f.differences]),
@@ -631,7 +636,7 @@ export async function drawPieces(request: Request) {
     }
     reports.push({
       pass,
-      ...(repairFailed && { repairFailed }),
+      ...(repairError !== undefined && { repairFailed: true, repairError }),
       differences,
       missing: missing.map((p) => p.assetId),
       duplicates: [...duplicates],
