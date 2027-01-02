@@ -67,3 +67,31 @@ test("sheet numbering leaves plain puppet calls aligned and buys no extra paint"
     assert.equal(labels, paints.length);
   }
 });
+
+test("the picture that matches the approved figure comes first in its part", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "shown-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const planned = plan([{ name: "head", pictures: { shut: "closed mouth", grin: "open grin" } }]);
+  for (const picture of planned.parts[0]!.pictures) picture.shown = picture.name === "grin";
+  const reached = new Error("reached painting");
+  let asked = "";
+  await assert.rejects(
+    makePuppet(
+      await project({}),
+      frame(decodePng(drawing()), true),
+      dir,
+      async (_prompt, _images, schema) => schema.parse(planned),
+      async (prompt) => {
+        asked = prompt;
+        throw reached;
+      },
+      true,
+      undefined,
+      undefined,
+      () => {},
+    ),
+    reached,
+  );
+  assert.ok(asked.indexOf("open grin") > 0);
+  assert.ok(asked.indexOf("open grin") < asked.indexOf("closed mouth"));
+});

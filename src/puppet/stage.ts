@@ -299,6 +299,11 @@ const planning = z.strictObject({
             z.strictObject({
               name: id.describe("Unique picture ID."),
               value: sentence.describe("What this piece is, its boundaries and exclusions."),
+              shown: z
+                .boolean()
+                .describe(
+                  "True when the approved figure shows this state, such as its open or closed mouth. One per part.",
+                ),
               box,
             }),
           )
@@ -308,8 +313,16 @@ const planning = z.strictObject({
     .min(1),
 });
 function unpack(plan: z.output<typeof planning>, fixed?: ReturnType<typeof checkList>) {
+  // The first picture is the one a puppet shows by itself. Supplied lists keep their order.
+  if (!fixed)
+    for (const p of plan.parts) p.pictures.sort((a, b) => Number(b.shown) - Number(a.shown));
   const pictures: Picture[] = plan.parts.flatMap((p) =>
-    p.pictures.map((pic) => ({ ...pic, id: pic.name, part: p.name, side: p.side })),
+    p.pictures.map(({ shown: _shown, ...pic }) => ({
+      ...pic,
+      id: pic.name,
+      part: p.name,
+      side: p.side,
+    })),
   );
   const specs = checkList(
     plan.parts.map((p) => ({
