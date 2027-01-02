@@ -1,5 +1,6 @@
 import { createRaster, decodeImage, decodePng, encodePng } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
+import { rasterSize } from "../image/size.ts";
 import { sha256 } from "../request.ts";
 import type { AssetSpec, LoadedReference } from "../types.ts";
 import { blit, contactSheet } from "./import.ts";
@@ -47,14 +48,25 @@ export function statePicture(
   ids: Set<number>,
   style?: LoadedReference,
 ): LoadedReference {
-  const size = { width: 128, height: 128 };
-  const frames = [...ids].map((id) => {
-    const image = decodePng(selected.get(pieces[id - 1]!.assetId)!.cut.png);
-    const scale = Math.min(size.width / image.width, size.height / image.height);
+  const cuts = [...ids].map((id) => selected.get(pieces[id - 1]!.assetId)!.cut.png);
+  // Share the pixel budget across cuts before decoding a potentially large inventory.
+  const limit = Math.floor(4096 / Math.sqrt(cuts.length));
+  const sizes = cuts.map((png) => rasterSize(png)!);
+  const size = {
+    width: Math.min(limit, Math.max(40, ...sizes.map((s) => s.width))),
+    height: Math.min(limit, Math.max(...sizes.map((s) => s.height))),
+  };
+  const frames = cuts.map((png) => {
+    const image = decodePng(png);
+    if (image.width === size.width && image.height === size.height) return image;
+    const scale = Math.min(1, size.width / image.width, size.height / image.height);
     return resampleTo(
       image,
       scale,
-      { x: (size.width - image.width * scale) / 2, y: (size.height - image.height * scale) / 2 },
+      {
+        x: Math.floor((size.width - image.width * scale) / 2),
+        y: Math.floor((size.height - image.height * scale) / 2),
+      },
       size,
       "antialiased",
     );

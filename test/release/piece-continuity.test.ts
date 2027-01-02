@@ -12,17 +12,19 @@ import { useSigning } from "../fixtures/signing.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 function sheet(red: number) {
-  const pixels = createRaster(64, 32);
-  for (let y = 8; y < 24; y++)
-    for (let x = 0; x < 64; x++)
-      if (x % 32 >= 8 && x % 32 < 24) setPixel(pixels, x, y, [red + x, 80, 120, 255]);
+  const pixels = createRaster(512, 256);
+  for (let y = 64; y < 192; y++)
+    for (let x = 0; x < 512; x++)
+      if (x % 256 >= 64 && x % 256 < 192)
+        setPixel(pixels, x, y, [red + Math.floor(x / 8), 80, 120, 255]);
+  setPixel(pixels, 129, 128, [255, 0, 0, 255]);
   return Buffer.from(encodePng(pixels)).toString("base64");
 }
 
 test("split and repaired states use the selected drawings and report the remaining mismatch", async () => {
   await useSigning({
     routes: {
-      sheet: { provider: "scripted", model: "test-grid", size: "64x32", estimatedCostUsd: 0.1 },
+      sheet: { provider: "scripted", model: "test-grid", size: "512x256", estimatedCostUsd: 0.1 },
     },
   });
   const world = await syntheticWorld();
@@ -30,7 +32,7 @@ test("split and repaired states use the selected drawings and report the remaini
   const spec = join(dir, "pieces.json"),
     profile = join(dir, "profile.json"),
     script = join(dir, "pieces.mjs");
-  await writeFile(profile, JSON.stringify(sampleProfile({ frames: { width: 32, height: 32 } })));
+  await writeFile(profile, JSON.stringify(sampleProfile({ frames: { width: 256, height: 256 } })));
   const mismatch = "full holds less than half";
   const answers = [
     [2, 1],
@@ -135,15 +137,23 @@ test("split and repaired states use the selected drawings and report the remaini
   function reds(encoded: string) {
     const image = decodePng(Buffer.from(encoded, "base64"));
     return Array.from(
-      { length: image.width / 136 },
-      (_, i) => getPixel(image, 68 + 136 * i, 68)[0],
+      { length: image.width / 264 },
+      (_, i) => getPixel(image, 132 + 264 * i, 132)[0],
     );
   }
   // ID 1 was drawn in the second cell. ID 3 came from a different sheet.
   assert.deepEqual(reds(calls[2].images[0]), [68]);
   assert.deepEqual(reds(calls[3].images[1]), [68, 36]);
   assert.deepEqual(reds(calls[4].images[0]), [68, 116]);
-  assert.deepEqual(reds(calls[5].images[1]), [68, 36, 116]);
+  // The reader compares the new full and closed states only with empty and half.
+  assert.deepEqual(reds(calls[5].images[1]), [68, 36]);
+  // A single-pixel fitting survives on the original sent for repair and on the comparison.
+  for (const call of [calls[4].images[0], calls[5].images[1]]) {
+    assert.deepEqual(
+      getPixel(decodePng(Buffer.from(call, "base64")), 264 + 133, 132),
+      [255, 0, 0, 255],
+    );
+  }
   const human = await cli(args);
   assert.equal(human.code, 0, human.stdout);
   assert.ok(
