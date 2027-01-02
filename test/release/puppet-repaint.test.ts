@@ -14,7 +14,7 @@ const fit = { picture: "dial", fault: "rotating frame", omit: "frame", remedy: "
 
 async function build(
   t: TestContext,
-  mode: "clean" | "better" | "worse" | "failed" | "invalid" | "cast",
+  mode: "clean" | "better" | "worse" | "failed" | "invalid" | "cast" | "repair" | "unknown",
   template?: Parameters<typeof makePuppet>[6],
 ) {
   const dir = await mkdtemp(join(tmpdir(), "repaint-"));
@@ -51,15 +51,17 @@ async function build(
               ]
             : [{ name: "dial", value: [1, 2, 3] }],
           assessments:
-            first && !template
+            first && !template && mode !== "unknown"
               ? [{ ...label, remedy: mode === "clean" ? "overlap" : "paint" }]
               : [],
-          warnings: [],
+          warnings:
+            first && mode === "worse" ? ["thin brim"] : !first && template ? ["dull rim"] : [],
           faults: [],
         });
       if (images[0]?.role === "cutouts") {
-        const reply = JSON.parse(checked(both ? 2 : 1).text);
-        if (!template && (first || mode === "worse"))
+        const reply = JSON.parse(checked(both && (first || mode !== "repair") ? 2 : 1).text);
+        if (mode === "repair" && first) reply.readings[0].writing = "mirrored";
+        if (!template && mode !== "unknown" && (first || mode === "worse"))
           reply.readings[0].assessments = [
             { ...check, remedy: mode === "clean" ? "rig" : "paint" },
           ];
@@ -67,7 +69,17 @@ async function build(
       }
       if (kind === "correction") {
         const assessments =
-          first || mode === "worse" ? [{ ...fit, remedy: mode === "clean" ? "rig" : "paint" }] : [];
+          mode === "unknown"
+            ? [{ ...fit, picture: "unlisted" }]
+            : mode !== "repair" && (first || mode === "worse")
+              ? [
+                  {
+                    ...fit,
+                    picture: template ? "wheel" : "dial",
+                    remedy: mode === "clean" ? "rig" : "paint",
+                  },
+                ]
+              : [];
         return schema.parse(template ? { assessments } : { assessments, faults: [], change: {} });
       }
       if (!first && mode === "invalid") throw new InvalidReading("bad placement");
@@ -103,6 +115,10 @@ async function build(
       if (mode === "failed") throw new Error("unavailable");
       const next = decodePng(drawing());
       for (let i = 0; i < next.data.length; i += 4) next.data[i] = 0;
+      if (mode === "better") {
+        for (let y = 25; y < 30; y++)
+          for (let x = 50; x < 66; x++) next.data[(y * next.width + x) * 4 + 3] = 0;
+      }
       return encodePng(next);
     },
     true,
@@ -114,13 +130,14 @@ async function build(
     result,
     paints,
     calls,
+    dial: input.parts["dial"]!,
     red: input.parts["dial"]!.data.some((v, i) => i % 4 === 0 && v === 255),
     sheet: image(side, "cast"),
   };
 }
 
 test("both sheet readings and moving review share one repaint and the better refit survives", async (t) => {
-  const { result, paints, calls, red } = await build(t, "better");
+  const { result, paints, calls, red, dial } = await build(t, "better");
   assert.equal(paints.length, 2);
   for (const value of [
     "body / case",
@@ -146,17 +163,19 @@ test("both sheet readings and moving review share one repaint and the better ref
   ]);
   assert.equal(red, false);
   assert.deepEqual(result.reviewNotes, []);
+  assert.deepEqual([dial.width, dial.height], [16, 20]);
 });
 
 test("a cast fit repaints only the requested picture and reviews it again", async (t) => {
   const source = await build(t, "clean");
-  const { paints, calls, red } = await build(t, "cast", {
+  const { paints, calls, red, result } = await build(t, "cast", {
     rig: source.result.rig,
     sheet: source.sheet,
   });
   assert.equal(paints.length, 2);
   for (const value of ["wheel / dial", fit.fault, fit.omit]) assert.ok(paints[1]!.includes(value));
   assert.ok(!paints[1]!.includes("body / case"));
+  assert.ok(result.warnings.includes("dull rim"));
   assert.equal(calls.filter((c) => c === "correction").length, 2);
   assert.equal(red, false);
 });
@@ -167,6 +186,7 @@ for (const mode of ["failed", "invalid", "worse"] as const)
     assert.equal(paints.length, 2);
     if (mode === "invalid") assert.equal(calls.filter((c) => c === "joints").length, 2);
     assert.equal(red, true);
+    if (mode === "worse") assert.ok(result.reviewNotes.includes("thin brim"));
     assert.ok(result.reviewNotes.some((n) => n.includes(label.fault)));
   });
 
@@ -181,4 +201,18 @@ test("the piece ending at the hem excludes the clothes it hides", async (t) => {
   assert.ok(
     paints[0]!.includes("body / case: coat to hem. Leave out: trouser seat. Include: brass button"),
   );
+});
+
+test("a clean isolated repair retires both sheet requests without buying another repaint", async (t) => {
+  const { paints, result } = await build(t, "repair");
+  assert.equal(paints.length, 2);
+  for (const value of [label.fault, label.omit, check.fault, check.omit])
+    assert.ok(paints[1]!.includes(value));
+  assert.deepEqual(result.reviewNotes, []);
+});
+
+test("an unknown paint target stays in the report without guessing a picture", async (t) => {
+  const { paints, result } = await build(t, "unknown");
+  assert.equal(paints.length, 1);
+  assert.ok(result.warnings.some((note) => note.includes("unlisted") && note.includes(fit.fault)));
 });

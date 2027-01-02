@@ -607,6 +607,17 @@ export async function makePuppet(
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
   const missing = ids.filter((k) => !parts[k]);
   const pairs = planned?.pairs ?? new Pairing([], input.rig);
+  function resolve(readings: Assessment[], rig?: Rig) {
+    return readings.map((item) => {
+      const name = item.picture.trim();
+      if (ids.includes(name)) return { ...item, picture: name };
+      const pictures =
+        rig?.parts.find((p) => p.name === name)?.pictures ??
+        pairs.copies.find((p) => p.name === name)?.pictures ??
+        Object.keys(specs.find((p) => p.name === name)?.pictures ?? {});
+      return pictures.length === 1 ? { ...item, picture: pictures[0]! } : item;
+    });
+  }
   const sheet = missing.length
     ? await paintParts(
         planned!.pictures.filter((p) => missing.includes(p.id)),
@@ -623,6 +634,7 @@ export async function makePuppet(
         warnings,
         reviewNotes,
         forecastRepairs,
+        (items) => resolve(items, inherited?.rig ?? input.rig),
         (near) => {
           const { id, part } = pairs.split(near.id);
           if (ids.some((k) => k.toLowerCase() === id.toLowerCase()))
@@ -656,7 +668,7 @@ export async function makePuppet(
     const matches: Match[] = [];
     function candidate(rig: Rig, notes: string[]) {
       pairs.save(rig);
-      const faults = paintFaults(requests, ids);
+      const faults = paintFaults(requests);
       const remaining = [...notes, ...reviewNotes];
       const last = matches.at(-1);
       const score = last && "after" in last ? last.after : 0;
@@ -672,7 +684,7 @@ export async function makePuppet(
       matches.push(match);
       const close =
         !retryPaint &&
-        !paintFaults(requests, ids).size &&
+        !paintFaults(requests).size &&
         !reviewNotes.length &&
         !edit?.fault &&
         "after" in match &&
@@ -731,7 +743,7 @@ export async function makePuppet(
           warnings.push("Rejected second fit: " + error.message);
         });
         if (!result) break;
-        requests.push(...result.assessments);
+        requests.push(...resolve(result.assessments, result.rig));
         rig = result.rig;
         measure(rig);
         if (result.reason) warnings.push(result.reason);
@@ -867,7 +879,7 @@ export async function makePuppet(
       if (!reading) continue;
       if (current) reviewed = true;
       retry = "";
-      requests.push(...reading.assessments);
+      requests.push(...resolve(reading.assessments, reading.next));
       warnings.push(...reading.report);
       concerns = reading.notes;
       rig = reading.next;
@@ -885,10 +897,13 @@ export async function makePuppet(
   if (sheet && replace.size) {
     try {
       const replacement = await sheet.repaint(replace);
+      const added = [...new Set(replacement.warnings)].filter(
+        (note) => !reviewNotes.includes(note),
+      );
       const second = await assemble(
         replacement.images,
         [...replacement.requests, ...sheet.requests.filter((r) => !replace.has(r.picture))],
-        [...(planned?.warnings ?? []), ...replacement.warnings],
+        [...reviewNotes, ...added],
         true,
       );
       validate(second.rig, second.images);
@@ -896,7 +911,10 @@ export async function makePuppet(
         first.faults.size - second.faults.size ||
         first.remaining.length - second.remaining.length ||
         second.score - first.score;
-      if (improvement > 0) best = second;
+      if (improvement > 0) {
+        best = second;
+        warnings.push(...added);
+      }
       warnings.push(
         "Review repaint " +
           [...replace.keys()].join(", ") +

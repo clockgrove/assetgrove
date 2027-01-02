@@ -12,7 +12,7 @@ import { partReference, sha256 } from "../request.ts";
 import { settledAlpha, despill, liftKey } from "../sheet/key.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { combine, numbered, shapes } from "./cut.ts";
-import { assessment, assessments, type Assessment } from "./repaint.ts";
+import { assessment, assessments, paintFaults, type Assessment } from "./repaint.ts";
 import { reading, labelPrompt, paintReview } from "./prompts.ts";
 
 export function image(raster: Raster, path: string) {
@@ -166,9 +166,11 @@ function restoreFrame(edited: Raster, side: Raster, to: Box) {
   return result;
 }
 
-function matchScale(replacement: Raster, original: Raster) {
-  const scale =
-    Math.max(original.width, original.height) / Math.max(replacement.width, replacement.height);
+function matchScale(replacement: Raster, original: Raster, mayTrim: boolean) {
+  // Removing a protrusion can shorten either edge. Fit inside the original bounds.
+  const scale = mayTrim
+    ? Math.min(original.width / replacement.width, original.height / replacement.height)
+    : Math.max(original.width, original.height) / Math.max(replacement.width, replacement.height);
   if (scale === 1) return replacement;
   return resampleTo(
     replacement,
@@ -268,6 +270,7 @@ export async function paintParts(
   warnings: string[],
   reviewNotes: string[],
   forecastRepairs: (count: number) => void,
+  resolve: (items: Assessment[]) => Assessment[],
   split: (near: Picture) => Picture,
 ) {
   const key = nativeAlpha ? undefined : liftKey(side);
@@ -353,7 +356,7 @@ export async function paintParts(
     });
     return { ...answer, cut: (id: string) => combine(groups.get(id)!.map((i) => cuts[i - 1]!)) };
   }
-  const requests: Assessment[] = [];
+  let requests: Assessment[] = [];
   let faults: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const sheet = await sheetPaint("sheet-" + attempt, faults);
@@ -367,7 +370,7 @@ export async function paintParts(
       continue;
     }
     reviewNotes.push(...answer.warnings);
-    requests.push(...answer.assessments);
+    requests = resolve(answer.assessments);
     for (const { id } of pictures) parts[id] = answer.cut(id);
     break;
   }
@@ -427,6 +430,9 @@ export async function paintParts(
     // keep a valid use and give the other use its own repair.
     for (let attempt = 0; reading.faults.length; attempt++) {
       const { faults, separate, wrongNear } = reading;
+      const old = [...requests.filter((item) => item.picture === p.id), ...reading.assessments];
+      requests = requests.filter((item) => item.picture !== p.id);
+      const concerns = paintFaults(old).get(p.id);
       const far = separate ? split(p) : undefined;
       let target = p;
       if (far) {
@@ -440,17 +446,17 @@ export async function paintParts(
         targets.set(p.id, near);
         target = wrongNear ? near : far;
         const kept = wrongNear ? far : near;
-        requests.push(...reading.assessments.map((item) => ({ ...item, picture: kept.id })));
-      } else requests.push(...reading.assessments);
+        requests.push(...old.map((item) => ({ ...item, picture: kept.id })));
+      }
       warnings.push("Repaint " + target.part + " / " + target.id + ": " + faults.join(", "));
-      const sheet = await painter(
-        [target],
-        [target],
-      )("repair-" + (i + 1) + (attempt ? "-split" : ""));
+      const sheet = await painter([target], [target])(
+        "repair-" + (i + 1) + (attempt ? "-split" : ""),
+        [...faults, ...(concerns ?? [])],
+      );
       const cuts = shapes(sheet);
       if (!cuts.length || !hasTransparency(sheet))
         throw new InputError("Invalid replacement for " + target.id + ": " + faults.join(", "));
-      parts[target.id] = matchScale(combine(cuts), parts[p.id]!);
+      parts[target.id] = matchScale(combine(cuts), parts[p.id]!, !!concerns);
       reading = (await check([target]))[0]!;
       if (!attempt && reading.separate) {
         forecastRepairs(1);
@@ -481,7 +487,7 @@ export async function paintParts(
     const answer = await group(sheet, list);
     if (answer.faults.length) throw new InputError(answer.faults.join(", "));
     const images = { ...parts };
-    for (const { id } of list) images[id] = matchScale(answer.cut(id), parts[id]!);
+    for (const { id } of list) images[id] = matchScale(answer.cut(id), parts[id]!, true);
     const checks = await check(list, images);
     for (const check of checks) {
       if (check.faults.length) throw new InputError(check.faults.join(", "));
@@ -489,7 +495,7 @@ export async function paintParts(
     return {
       images,
       warnings: answer.warnings,
-      requests: [...answer.assessments, ...checks.flatMap((c) => c.assessments)],
+      requests: [...resolve(answer.assessments), ...checks.flatMap((c) => c.assessments)],
     };
   }
   return { requests, repaint };

@@ -14,10 +14,10 @@ export const assessments = z.preprocess(
 );
 export type Assessment = z.output<typeof assessments>[number];
 
-export function paintFaults(readings: Assessment[], ids: string[]) {
+export function paintFaults(readings: Assessment[]) {
   const faults = new Map<string, Set<string>>();
   for (const { picture, remedy, fault, omit } of readings) {
-    if (remedy !== "paint" || !ids.includes(picture)) continue;
+    if (remedy !== "paint") continue;
     const lines = faults.get(picture) ?? new Set<string>();
     lines.add(fault + (omit ? ". Leave out: " + omit : ""));
     faults.set(picture, lines);
