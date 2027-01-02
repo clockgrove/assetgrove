@@ -35,7 +35,7 @@ import {
   correctPrompt,
   outlineNote,
 } from "./prompts.ts";
-import { adapt, correct, delta, fit, partPictures, pictureIds } from "./cast.ts";
+import { adapt, correct, delta, fit, partPictures, pictureIds, soft } from "./cast.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
@@ -339,7 +339,7 @@ const jointParts = z.array(
       "Alternative top left positions in pixels relative to first",
     ),
     far: z.boolean().describe("Darken a far copy"),
-    soft: z.boolean().describe("Fade the top where a limb grows into its parent without an edge"),
+    soft,
     bends: z
       .boolean()
       .describe("Round the joint of a hanging lower limb at knee, elbow, heel, ankle or wrist"),

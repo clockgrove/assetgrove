@@ -16,6 +16,11 @@ const pair = z
   .transform(([x, y]): [number, number] => [x!, y!]);
 /** How much a painted picture may be stretched across. More than this is another limb. */
 export const stretch = z.number().min(0.25).max(4);
+export const soft = z
+  .boolean()
+  .describe(
+    "Fade the top wherever the same surface continues across the joint, such as bare skin at an elbow or fur at a haunch. Leave off where a cuff, sleeve, pad or hem ends at the joint.",
+  );
 const adjustment = z.object({
   pin: pair.optional().describe("Joint fractions on the part"),
   attach: pair.optional().describe("Joint fractions on its parent"),
@@ -35,7 +40,7 @@ export const delta = z.strictObject({
       after: name.nullable().describe("Preceding layer or null at back"),
       rest: z.number().describe("Local clockwise degrees at rest"),
       far: z.boolean().describe("Far copy sharing near pictures unless separately listed"),
-      soft: z.boolean().describe("Fade the top of a limb with no edge at the parent"),
+      soft,
       bends: z.boolean().describe("Round both pieces at a knee, elbow, heel, wrist or ankle"),
       pin: pair.describe("Joint fractions on part"),
       attach: pair.describe("Joint fractions on parent"),
