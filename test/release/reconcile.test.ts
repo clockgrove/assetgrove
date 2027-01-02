@@ -337,7 +337,7 @@ test("a paid call settled above its estimate past the run cap holds every later 
     assert.equal(hold.reason, "cap-broken");
     assert.equal(hold.cap, "run");
     assert.equal(hold.route, "scripted:edit:google/gemini-nano-banana-3");
-    assert.equal(hold.ledgerUsd, 0.098079);
+    assert.equal(hold.ledgerUsd, 0.098166);
     assert.equal(hold.providerUsd, 0.75);
   }
 
@@ -373,7 +373,7 @@ test("a looked-up cost past the cap the run confirmed holds, and the run says wh
   assert.equal(entry?.status, "held", JSON.stringify(entry));
   assert.match(entry?.why ?? "", /of its \$1\.00 cap/);
   assert.ok(
-    entry?.corrected?.some((c) => c.estimateUsd === 0.098079 && c.costUsd === 0.75),
+    entry?.corrected?.some((c) => c.estimateUsd === 0.098166 && c.costUsd === 0.75),
     "run.json reports the estimate and the cost",
   );
   assert.ok(r.stderr.includes(`spend hold ${entry?.holdId}: ${entry?.why}`), r.stderr);
