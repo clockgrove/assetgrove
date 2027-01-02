@@ -1,3 +1,4 @@
+import { assessments } from "./repaint.ts";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { soft, stretch } from "./cast.ts";
@@ -49,6 +50,7 @@ const changes = z
   .partial();
 
 export const correction = z.strictObject({
+  assessments: assessments.optional(),
   faults: z.array(z.string().trim().min(1)).describe("Short visible faults, empty when clean"),
   change: changes.describe("Sparse rig edits by part name, cycle name and zero-based moment index"),
 });

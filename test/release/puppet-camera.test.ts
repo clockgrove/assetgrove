@@ -363,6 +363,7 @@ for (const scenario of [
         "repaint",
         "repair picture",
         "repair picture far",
+        "review repaint",
       ],
     );
   });

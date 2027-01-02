@@ -91,13 +91,19 @@ test("forecast bounds one sheet retry and two joint corrections for all cycles, 
       "joints",
       "correction 1",
       "correction 2",
+      "review repaint",
+      "label review repaint",
+      "check review repaint",
+      "refit joints",
+      "refit correction 1",
+      "refit correction 2",
     ],
   );
   assert.deepEqual(
     result.plan.perCall
       .filter((c: { operation: string }) => c.operation === "puppet-joints")
       .map((c: { estimatedCostUsd: number }) => c.estimatedCostUsd),
-    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45],
+    [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.45, 0.45, 0.45, 0.1, 0.1, 0.45, 0.15, 0.15],
   );
   const client = new Client({ name: "puppet-test", version: "1" });
   await connectMcp(client, { providerScript });
@@ -272,7 +278,7 @@ test("a supplied list keeps its descriptions and both failed sheets survive the 
   const plan = await run(...args, "--dry-run");
   assert.equal(
     plan.plan.perCall.filter((c: { operation: string }) => c.operation === "puppet-joints").length,
-    13,
+    18,
   );
   const result = await cli([...args, "--json"]);
   assert.notEqual(result.code, 0);
