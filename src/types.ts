@@ -83,6 +83,8 @@ export interface AssetSpec {
    * background removal. Unset: true with a `composition`, else false.
    */
   fullFrame?: boolean;
+  /** Repaint light and shadow after a full-frame still passes review. Defaults to true. */
+  relight?: boolean;
   /** Exact lettering on a still, one token per word in reading order. */
   paintedWords?: string[];
   /** Extra values the target profile's manifest template may read, such as `semantic`. */

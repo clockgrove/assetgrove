@@ -187,6 +187,26 @@ export function stagedPreviews(
         path: join(runDir, readRecordPath(a, "preview")),
       }))
       .filter(({ path }) => runFile(runDir, path));
+    if (c.reasons.some((r) => r.check === "relight")) {
+      const original = artifacts.find((a) => a.name === "original.png");
+      if (original)
+        out.push(
+          imagePreview(original.path, "image", `${name} before lighting`, { candidate: c.id }),
+        );
+      out.push(
+        imagePreview(
+          join(runDir, readRecordPath(c.file, "staged file")),
+          "image",
+          `${name} candidate`,
+          { candidate: c.id },
+        ),
+      );
+      for (const a of artifacts)
+        if (/^lighting-\d+\.png$/.test(a.name))
+          out.push(
+            imagePreview(a.path, "image", `${name} rejected lighting edit`, { candidate: c.id }),
+          );
+    }
     const paths = artifacts.map((a) => a.path);
     // Generated models already show the views together on the comparison preview.
     if (

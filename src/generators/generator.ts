@@ -60,6 +60,8 @@ export function editSourceType(input: Pick<MediaOutput, "bytes" | "mediaType">):
 }
 
 export interface GeneratedCandidate {
+  /** A cost limit stopped optional work after the candidate passed. */
+  stopped?: string;
   /** Omitted for new work, including generation guided only by style references. */
   editSourceType?: DigitalSourceType;
   /** Complete colour choices for later edits, separate from the used manifest colours. */

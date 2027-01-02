@@ -619,6 +619,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     try {
       if ("error" in outcome) throw outcome.error;
       let generated = outcome.generated;
+      if (generated.stopped) run.stopped ??= generated.stopped;
       if (generator.checks !== undefined && generator.checks.length > 0) {
         step = `${generator.kind} checks`;
         const extra = await runKindChecks(
