@@ -7,6 +7,7 @@ import { blit, contactSheet } from "./import.ts";
 
 interface Selected {
   differences: string[];
+  differentObject?: boolean;
   cut: { png: Uint8Array };
 }
 
@@ -18,7 +19,7 @@ export interface StateLink {
 export function stateLinks(
   pieces: AssetSpec[],
   wanted: AssetSpec[],
-  earlier: ReadonlyMap<string, Pick<Selected, "differences">>,
+  earlier: ReadonlyMap<string, Pick<Selected, "differences" | "differentObject">>,
   repair: boolean,
 ): StateLink[] {
   return wanted.map((piece) => {
@@ -28,8 +29,9 @@ export function stateLinks(
     const sibling =
       siblings.find((p) => !earlier.get(p.assetId)!.differences.length) ??
       (repair ? undefined : siblings[0]);
+    const original = repair && earlier.get(piece.assetId);
     return {
-      ...(repair && earlier.has(piece.assetId) && { own: pieces.indexOf(piece) + 1 }),
+      ...(original && !(sibling && original.differentObject) && { own: pieces.indexOf(piece) + 1 }),
       ...(sibling && { sibling: pieces.indexOf(sibling) + 1 }),
     };
   });
