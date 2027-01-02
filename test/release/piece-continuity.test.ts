@@ -5,6 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
+import { readingLimits } from "../../src/commands/generate-pieces.ts";
 import { defaultRoutes, visionForecastUsd } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
@@ -119,7 +120,7 @@ test("split and repaired states use the selected drawings and report the remaini
     visionForecastUsd(defaultRoutes.vision, {
       promptBytes: Buffer.byteLength(calls[3].prompt),
       images: 2,
-      maxOutputTokens: 4096 + 2 * 80,
+      maxOutputTokens: readingLimits(2).retryLimit,
     }),
   );
   assert.equal(calls[2].prompt, plan.plan.firstPass[1].prompt);

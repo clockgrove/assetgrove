@@ -9,7 +9,12 @@ import { sampleProfile } from "../../src/testing/samples.ts";
 import { useSigning } from "./signing.ts";
 import { syntheticBibleMd, syntheticWorld } from "./synthetic.ts";
 
-export async function drawReadings(answers: unknown[], size = 6) {
+export async function drawReadings(
+  answers: unknown[],
+  size = 6,
+  repairCells = 6,
+  partialFirst = false,
+) {
   const sheetRoute = {
     provider: "scripted" as const,
     model: "test-grid",
@@ -28,45 +33,54 @@ export async function drawReadings(answers: unknown[], size = 6) {
     .map((shows, i) => ({ name: "stage" + i, shows }));
   await writeFile(spec, JSON.stringify({ subjects: [{ name: "bean", states }] }));
   await writeFile(profile, JSON.stringify(sampleProfile({ frames: { width: 32, height: 32 } })));
-  const sheet = createRaster(96, 64);
-  for (let y = 0; y < 64; y++)
-    for (let x = 0; x < 96; x++)
-      if (x % 32 >= 8 && x % 32 < 24 && y % 32 >= 8 && y % 32 < 24)
-        setPixel(sheet, x, y, [40 + x, 80, 120, 255]);
+  function sheet(count: number) {
+    const image = createRaster(96, 64);
+    for (let i = 0; i < count; i++)
+      for (let y = 8; y < 24; y++)
+        for (let x = 8; x < (count === 2 && i === 1 ? 35 : 24); x++) {
+          const column = (i % 3) * 32 + x;
+          setPixel(image, column, Math.floor(i / 3) * 32 + y, [40 + column, 80, 120, 255]);
+        }
+    return Buffer.from(encodePng(image)).toString("base64");
+  }
   await writeFile(
     script,
     `import {appendFileSync,readFileSync} from "node:fs";
-  export default {paid:true,image:()=>{
+  export default {paid:true,image:(_,i)=>{
     appendFileSync(new URL("./draws", import.meta.url),"x");
-    return {images:[{mediaType:"image/png",bytes:Buffer.from("${Buffer.from(encodePng(sheet)).toString("base64")}","base64")}]};},
-  vision:({prompt})=>{
+    return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${sheet(repairCells)}":"${sheet(6)}","base64")}]};},
+  vision:({prompt,maxOutputTokens})=>{
+    appendFileSync(new URL("./limits", import.meta.url),maxOutputTokens+"\\n");
     appendFileSync(new URL("./readings", import.meta.url),JSON.stringify(prompt)+"\\n");
     const i = readFileSync(new URL("./readings", import.meta.url),"utf8").trim().split("\\n").length - 1;
     const answer = ${JSON.stringify(answers)}[i];
     if(answer === 503) throw new Error("503 unavailable");
-    return {text:JSON.stringify(answer)};
+    return {text:typeof answer==="string"?answer:JSON.stringify(answer)};
   }}`,
   );
   approve(script);
   const args = ["generate-pieces", "--spec", spec, "--profile", profile];
   args.push("--bible", await syntheticBibleMd(world), "--target", targetDir);
   args.push("--runs", runsDir, "--provider-script", script, "--json");
-  const forecast = JSON.parse((await cli([...args, "--dry-run"])).stdout).forecastUsd;
+  const dry = JSON.parse((await cli([...args, "--dry-run"])).stdout);
+  const forecast = dry.forecastUsd;
+  const limits = async () =>
+    (await readFile(join(dir, "limits"), "utf8")).trim().split(/\s+/).map(Number);
   let initial: string | undefined;
   async function run(code = 0) {
     const result = await cli(args);
     assert.equal(result.code, code, result.stdout + result.stderr);
     const draws = await readFile(join(dir, "draws"), "utf8");
-    initial ??= draws;
-    assert.equal(draws, initial);
+    initial ??= partialFirst ? "x" : draws;
+    assert.equal(draws, partialFirst && code === 0 ? "xx" : initial);
     return JSON.parse(result.stdout);
   }
-  const result = await run();
+  const result = await run(partialFirst ? 5 : 0);
   assert.ok(result.spentUsd <= forecast);
-  assert.equal(result.complete, true);
+  assert.equal(result.complete, !partialFirst);
   const readings = (await readFile(join(dir, "readings"), "utf8"))
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line));
-  return { ...result, targetDir, readings, states, resume: run };
+  return { ...result, targetDir, readings, states, resume: run, limits, dry, args };
 }

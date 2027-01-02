@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseTree, type ParseError } from "jsonc-parser";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
 import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "../errors.ts";
@@ -15,7 +16,7 @@ import { groundColour } from "../image/ground.ts";
 import { isFigureNote, FIGURE_PRIORITY } from "../proportions.ts";
 import { groundLine, sha256, styleNotes } from "../request.ts";
 import type { Route } from "../routes.ts";
-import { currentRunScope } from "../runs/journal.ts";
+import { currentRunScope, type PriorReading } from "../runs/journal.ts";
 import { redact } from "../redact.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
@@ -200,6 +201,7 @@ interface Request extends Pick<PieceInputs, "setScale" | "picturesFor"> {
   sizing: ReturnType<typeof heightPlan> | undefined;
   recognition: string;
   maxOutputTokens: number;
+  retryLimit: number;
   frame: Size;
   work: WorkPlan;
   specDir: string;
@@ -423,20 +425,49 @@ const label = z.union([
     differences: z.array(z.string().trim().min(1)),
   }),
 ]);
-function identify(text: string) {
+function identify(text: string, pieceCount: number) {
+  const start = text.indexOf("[");
+  if (start < 0) return null;
+  let cells: unknown[];
+  let truncated = false;
   try {
-    const cells = z
-      .array(z.unknown())
-      .parse(JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)));
-    return cells.map((cell: unknown) => {
-      const parsed = label.safeParse(cell);
-      const value = parsed.success ? parsed.data : JSON.stringify(cell).slice(0, 160);
-      return value !== null && typeof value === "object" ? value : { id: value, differences: [] };
-    });
+    cells = JSON.parse(text.slice(start, text.lastIndexOf("]") + 1));
   } catch (error) {
-    if (error instanceof SyntaxError || error instanceof z.ZodError) return null;
-    throw error;
+    if (!(error instanceof SyntaxError)) throw error;
+    // Recover only a truncated array. The tolerant parser supplies boundaries,
+    // never values (it can invent closing quotes or braces).
+    if (text.trimStart().startsWith('"')) return null;
+    const source = text.slice(start);
+    const errors: ParseError[] = [];
+    const tree = parseTree(source, errors, { disallowComments: true });
+    if (
+      !tree?.children ||
+      !errors.length ||
+      errors.some((e) => e.offset + e.length < source.length)
+    )
+      return null;
+    truncated = true;
+    cells = [];
+    for (const node of tree.children) {
+      const end = node.offset + node.length;
+      if (end > errors[0]!.offset) break;
+      try {
+        const cell = JSON.parse(source.slice(node.offset, end));
+        // A cut between digits must not turn piece 12 into piece 1.
+        if (end === source.length && typeof cell === "number" && cell * 10 <= pieceCount) break;
+        cells.push(cell);
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        break;
+      }
+    }
   }
+  const readings = cells.map((cell) => {
+    const parsed = label.safeParse(cell);
+    const value = parsed.success ? parsed.data : JSON.stringify(cell).slice(0, 160);
+    return value !== null && typeof value === "object" ? value : { id: value, differences: [] };
+  });
+  return { readings, truncated };
 }
 
 export async function drawPieces(request: Request) {
@@ -460,6 +491,7 @@ export async function drawPieces(request: Request) {
     const originalScales = new Map(scales);
     const duplicates = new Set<string>();
     const unrecognised = [];
+    const unchecked = [];
     const attempted = new Set<string>();
     let repairError: string | undefined;
     try {
@@ -516,22 +548,84 @@ export async function drawPieces(request: Request) {
             comparisons.add(i + 1);
         const images: LoadedReference[] = [reference];
         if (comparisons.size) images.push(statePicture(pieces, found, comparisons));
-        const answer = await caller.vision("vision", request.recognition, images, {
-          maxOutputTokens: request.maxOutputTokens,
-          accept: (text) => identify(text) !== null,
-        });
-        const readings = identify(answer);
-        if (!readings)
-          throw new ProviderError(
-            "The recognition answer is not a complete JSON array. Rerun to retry the reading and reuse the sheets.",
-          );
-        const ids = readings.map(({ id }) => id);
+        function inspect(text: string, prior: PriorReading[]) {
+          const parsed = identify(text, pieces.length);
+          const readings = parsed?.readings ?? [];
+          const fresh = parsed && readings.length;
+          const sources: PriorReading[] = [];
+          // Newest first. Each retained answer must extend the checked prefix,
+          // so even repeated empty retries keep at most one source per cell.
+          for (const source of prior) {
+            const older = identify(source.text, pieces.length);
+            if (older && older.readings.length > readings.length) {
+              readings.push(...older.readings.slice(readings.length));
+              sources.push(source);
+            }
+          }
+          if (!parsed && !sources.length) return null;
+          const truncated = !!parsed?.truncated || sources.length > 0;
+          const ids = readings.map(({ id }) => id);
+          // An overhang into an omitted blank cell belongs to its neighbour.
+          // pieceShapes still detects any independent shapes in the suffix.
+          const labels = truncated
+            ? Array.from({ length: rows * columns }, (_, i) => ids[i] ?? null)
+            : ids;
+          const shapes = pieceShapes(sheet, sourceAlpha, grid, style, labels);
+          const incomplete = truncated && shapes.slice(ids.length).some(Boolean);
+          return { readings, ids, shapes, truncated, incomplete, sources, fresh };
+        }
+        let replay: ReturnType<typeof inspect> = null;
+        let priorReadings: PriorReading[] = [];
+        let retryFailure: { error: unknown } | undefined;
+        const inspected = await caller
+          .vision("vision", request.recognition, images, {
+            maxOutputTokens: request.maxOutputTokens,
+            retryTokens: request.retryLimit,
+            accept(text, record, prior) {
+              replay = inspect(text, prior);
+              if (!replay) return false;
+              if (!replay.incomplete) return true;
+              priorReadings = replay.sources.slice();
+              if (replay.fresh) priorReadings.unshift({ text, record });
+              return { priorReadings };
+            },
+          })
+          .then((answer) => {
+            if (replay && !replay.incomplete) return replay;
+            const reading = inspect(answer, priorReadings);
+            if (!reading || reading.fresh === null)
+              throw new ProviderError(
+                "The recognition answer is not a complete JSON array. Rerun to retry the reading and reuse the sheets.",
+              );
+            return reading;
+          })
+          .catch((error: unknown) => {
+            if (
+              !replay?.incomplete ||
+              error instanceof JobStoppedError ||
+              error instanceof ConcurrentStopError
+            )
+              throw error;
+            // Apply the journaled corrections before reporting the failed retry.
+            retryFailure = { error };
+            return replay;
+          });
+        const { readings, ids, shapes, truncated, incomplete } = inspected;
+        if (incomplete) {
+          const scope = currentRunScope();
+          if (scope) scope.incompleteChecks = true;
+        }
         const calls = caller.records.slice(first);
+        for (const source of retryFailure ? priorReadings : inspected.sources)
+          calls.push(source.record);
         const width = Math.floor(sheet.width / columns),
           height = Math.floor(sheet.height / rows);
-        const shapes = pieceShapes(sheet, sourceAlpha, grid, style, ids);
         let retained: string | undefined;
         for (let i = 0; i < rows * columns; i++) {
+          if (truncated && i >= readings.length) {
+            if (incomplete) unchecked.push({ sheet: sheetId, cell: i + 1 });
+            continue;
+          }
           const id = ids[i];
           const spec = typeof id === "number" ? pieces[id - 1] : undefined;
           const cell = {
@@ -595,6 +689,9 @@ export async function drawPieces(request: Request) {
           });
           scales.set(scaleGroup(spec), Math.min(scales.get(scaleGroup(spec)) ?? 1, cut.scale));
         }
+        if (retryFailure) throw retryFailure.error;
+        // Later prompts depend on which pieces this sheet supplied.
+        if (incomplete) break;
       }
     } catch (error) {
       if (
@@ -634,6 +731,17 @@ export async function drawPieces(request: Request) {
     differences = Object.fromEntries(
       [...found].filter(([, f]) => f.differences.length).map(([id, f]) => [id, f.differences]),
     );
+    if (unchecked.length && pass === 1) {
+      reports.push({
+        pass,
+        differences,
+        missing: [],
+        duplicates: [...duplicates],
+        unrecognised,
+        unchecked,
+      });
+      return { complete: false, reports, differences, paths: [] };
+    }
     const missing = pieces.filter((p) => !found.has(p.assetId));
     pending = pass === 1 ? [...missing, ...pieces.filter((p) => differences[p.assetId])] : missing;
     if (pass === 2 || !pending.length) {
@@ -702,6 +810,7 @@ export async function drawPieces(request: Request) {
       missing: missing.map((p) => p.assetId),
       duplicates: [...duplicates],
       unrecognised,
+      ...(unchecked.length && { unchecked }),
     });
   }
   const paths = pieces.flatMap((p) =>
