@@ -570,7 +570,7 @@ export async function drawPieces(request: Request) {
         const inspected = await caller
           .vision("vision", request.recognition, images, {
             maxOutputTokens: request.maxOutputTokens,
-            retryTokens: (previous) => Math.min(request.retryLimit, previous + 4096),
+            retryTokens: request.retryLimit,
             accept(text, record) {
               const prior = inspect(text);
               if (prior?.incomplete) {

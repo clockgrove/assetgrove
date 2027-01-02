@@ -1528,7 +1528,7 @@ export class Caller {
       sparseResponse?: boolean;
       accept?: (text: string, previous: CallRecord) => boolean;
       /** Increase a rejected journaled reading's allowance within the confirmed forecast. */
-      retryTokens?: (previous: number) => number;
+      retryTokens?: number;
       requireComplete?: boolean;
       /** Reproduce a failed round (including truncation) when subsequent calls depend on it. */
       replayRejected?: boolean | undefined;
@@ -1600,10 +1600,7 @@ export class Caller {
             )
               return true;
             if (!options.retryTokens || maxOutputTokens === undefined) return false;
-            const prior = previous.parameters["maxOutputTokens"];
-            parameters.maxOutputTokens = options.retryTokens(
-              typeof prior === "number" ? prior : maxOutputTokens,
-            );
+            parameters.maxOutputTokens = options.retryTokens;
             return { forecastUsd: readingForecast(parameters.maxOutputTokens)! };
           }
         : undefined,

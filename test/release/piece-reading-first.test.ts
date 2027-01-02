@@ -22,5 +22,5 @@ test("an unfinished first reading defers repairs until the sheet is checked", as
   const finished = await resume();
   assert.equal(finished.complete, true);
   assert.deepEqual(finished.differences, {});
-  assert.deepEqual(await limits(), [13056, 17152, 13056]);
+  assert.deepEqual(await limits(), [17152, 25344, 17152]);
 });

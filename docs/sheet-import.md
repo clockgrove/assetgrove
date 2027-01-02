@@ -313,7 +313,9 @@ Check each sheet’s prompt, references and the repair allowance before removing
 
 Vision compares states on the sheet and against earlier drawings, including during repair. It flags changes in shape, viewpoint or fittings and amounts in the wrong order. Spell out what matters in `shows`, such as “half full, no tap”.
 
-Missing and differing pieces share one repair pass. The painter gets a state of the same subject with no reported differences when available. For a correction it also gets the original drawing and instructions to change only the reported details. The forecast includes the reference pictures. Each sheet still takes one draw and one reading.
+Missing and differing pieces share one repair pass. The painter gets a state of the same subject with no reported differences when available. For a correction it also gets the original drawing and instructions to change only the reported details. The forecast includes the reference pictures. Each sheet starts with one draw and one reading.
+
+The longest measured thinking took 9,416 tokens. A reading allows 16,384 for thinking plus 128 per cell. If the answer stops early, the report lists `unchecked` cells. Repeat the command to reuse the sheet and allow 24,576 plus 128 per cell. Earlier checks survive where the new answer stops short. Missing blank padding needs no retry. The forecast uses the larger limit from the start.
 
 Among usable copies, including duplicates, the first with the fewest differences wins. If a repair call fails after all pieces were found, you keep the set including completed corrections. The report marks `repairFailed` and gives the reason in `repairError`. Repeat the same command to retry the failed step using the saved sheets and valid readings. The closing summary names remaining differences by asset ID. In `--json`, read the top-level `differences` map. Open `display.review` to see them beside the drawings. A set with all pieces present is complete and ready for human review even if differences remain.
 
