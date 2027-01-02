@@ -1,30 +1,5 @@
 import { createRaster, type Raster } from "../image/raster.ts";
-import { pose, type Part, type Parts, type Rig } from "./runtime.ts";
-
-/** How far each painted pixel lies from the nearest edge of the paint, in pixels. */
-function inside({ width, height, data }: Raster) {
-  const stride = width + 2;
-  const out = new Float32Array(stride * (height + 2));
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      if (data[4 * (y * width + x) + 3]! >= 128) out[(y + 1) * stride + x + 1] = Infinity;
-  const near = [
-    [-1, 1],
-    [-stride, 1],
-    [-stride - 1, Math.SQRT2],
-    [-stride + 1, Math.SQRT2],
-  ] as const;
-  for (const way of [1, -1])
-    for (let i = 0; i < out.length; i++) {
-      const p = way > 0 ? i : out.length - 1 - i;
-      if (!out[p]) continue;
-      for (const [step, cost] of near) out[p] = Math.min(out[p]!, out[p + way * step]! + cost);
-    }
-  return (x: number, y: number) =>
-    x < 0 || y < 0 || x >= width || y >= height
-      ? 0
-      : out[(Math.floor(y) + 1) * stride + Math.floor(x) + 1]!;
-}
+import type { Part, Parts, Rig } from "./runtime.ts";
 
 /**
  * Round off a limb at a joint: past the joint only half a disc as wide as the limb is there stays,
@@ -158,71 +133,8 @@ function trim(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts
   return out;
 }
 
-const smooth = (t: number) => {
-  const c = Math.max(0, Math.min(1, t));
-  return c * c * (3 - 2 * c);
-};
-
-/**
- * Fade the top of each limb marked soft into the part it grows from. At rest, the deeper a pixel
- * lies over the parent and the nearer the limb's own edge, the less of it stays; past the parent's
- * edge the limb is untouched.
- */
-function soften(rig: Rig, parts: Parts<Raster>, painted: readonly string[]): Parts<Raster> {
-  const out = { ...parts };
-  const layers = new Map(pose(rig, parts, null, 0).map((l) => [l.name, l]));
-  const done = new Set<string>();
-  for (const part of [...rig.parts].sort((a, b) => Number(a.far) - Number(b.far))) {
-    if (!part.soft || part.parent === null) continue;
-    const limb = layers.get(part.name)!;
-    const parent = layers.get(part.parent)!;
-    const depth = inside(parts[parent.picture]!);
-    const angle = ((limb.angle - parent.angle) * Math.PI) / 180;
-    const turn = (parent.angle * Math.PI) / 180;
-    const c = Math.cos(angle),
-      s = Math.sin(angle);
-    const gap = { x: limb.x - parent.x, y: limb.y - parent.y };
-    const at = {
-      x: gap.x * Math.cos(turn) + gap.y * Math.sin(turn),
-      y: gap.y * Math.cos(turn) - gap.x * Math.sin(turn),
-    };
-    for (const key of part.pictures) {
-      if (done.has(key) || !painted.includes(key)) continue;
-      done.add(key);
-      const image = { ...parts[key]!, data: parts[key]!.data.slice() };
-      const edge = inside(image);
-      const [dx, dy] = part.offsets?.[key] ?? [0, 0];
-      const base = part.offsets?.[limb.picture] ?? [0, 0];
-      const left = limb.left + dx - base[0];
-      const top = limb.top + dy - base[1];
-      let middle = 1;
-      for (let y = 0; y < image.height; y++)
-        for (let x = 0; x < image.width; x++) middle = Math.max(middle, edge(x, y));
-      for (let y = 0; y < image.height; y++)
-        for (let x = 0; x < image.width; x++) {
-          const i = 4 * (y * image.width + x) + 3;
-          if (!image.data[i]) continue;
-          const u = (x + 0.5 + left) * limb.size,
-            v = (y + 0.5 + top) * limb.size;
-          const over =
-            depth(
-              (at.x + u * c - v * s) / parent.size - parent.left,
-              (at.y + u * s + v * c) / parent.size - parent.top,
-            ) * parent.size;
-          // Only the top melts in: an arm that hangs over its body all the way down stays whole.
-          const down = smooth(Math.hypot(u, v) / (middle * limb.size) - 2);
-          const hidden =
-            smooth(over / (middle * limb.size)) * (1 - smooth(edge(x, y) / middle)) * (1 - down);
-          image.data[i] = Math.round(image.data[i]! * (1 - hidden));
-        }
-      out[key] = image;
-    }
-  }
-  return out;
-}
-
-/** The pictures the run painted, stretched, rounded off at bends and faded where limbs melt in. */
+/** The pictures the run painted, stretched and rounded off at bends. */
 export function finished(rig: Rig, parts: Parts<Raster>, painted: readonly string[]) {
   const wide = widen(rig, parts, painted);
-  return soften(rig, trim(rig, wide, painted), painted);
+  return trim(rig, wide, painted);
 }

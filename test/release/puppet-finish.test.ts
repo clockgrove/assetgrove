@@ -1,9 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster } from "../../src/image/raster.ts";
-import type { Rig } from "../../src/puppet/runtime.ts";
+import { browserSource, type Rig } from "../../src/puppet/runtime.ts";
 import { silhouette } from "../../src/puppet/review.ts";
 import { finished } from "../../src/puppet/finish.ts";
+
+const player: typeof import("../../src/puppet/runtime.ts") = await import(
+  "data:text/javascript;base64," + Buffer.from(browserSource()).toString("base64")
+);
+
+function standing(rig: Rig, parts: ReturnType<typeof finished>) {
+  const layers = player.pose(rig, parts, null, 0);
+  const limb = layers[1]!;
+  const image = parts[limb.picture]!;
+  const fade = player.joint(rig, parts, layers, limb)!;
+  return (x: number, y: number) => fade.alpha(x, y, image.data[4 * (y * image.width + x) + 3]!);
+}
 
 const solid = (width: number, height: number) => {
   const r = createRaster(width, height);
@@ -40,7 +52,7 @@ const rig: Rig = {
 test("a soft limb fades where it lies on its parent and stays whole below it", () => {
   const parts = { body: solid(200, 100), leg: solid(40, 100) };
   const out = finished(rig, parts, ["leg"]);
-  const alpha = (x: number, y: number) => out.leg!.data[4 * (y * 40 + x) + 3]!;
+  const alpha = standing(rig, out);
   assert.ok(alpha(20, 1) < 40, "the top edge is gone");
   assert.ok(alpha(20, 25) > 230, "its middle stays");
   for (const y of [55, 80, 99]) assert.equal(alpha(0, y), 255, "below the body it keeps its edge");
@@ -174,7 +186,7 @@ test("a soft arm that hangs over its body all the way down only melts in at the 
     limb("arm", "body", { soft: true, attach: [0.5, 0.1] }),
   ]);
   const out = finished(rig, { body: solid(300, 400), arm: solid(40, 250) }, ["arm"]);
-  const alpha = (x: number, y: number) => out.arm!.data[4 * (y * 40 + x) + 3]!;
+  const alpha = standing(rig, out);
   assert.ok(alpha(0, 25) < 20);
   for (const y of [120, 200, 249]) assert.equal(alpha(0, y), 255);
 });
