@@ -836,9 +836,10 @@ export async function makePuppet(
         cycles: { ...input.rig?.cycles, ...cycles },
       };
       checkRig(next, parts);
+      const changes: JointChanges = new Map();
       return {
         next,
-        changes: undefined,
+        changes,
         assessments: [],
         notes: info.warnings,
         report: info.warnings,
