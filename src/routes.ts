@@ -327,6 +327,26 @@ export function imageCallEstimateUsd(route: Route, references: number): number {
   });
 }
 
+/** An unsized scene keeps the returned pixels. Forecast its edits from the selected request. */
+export function requestedImageShape(route: Route, fallback: Size): Size {
+  if (route.imageModel) {
+    const sent = languageImageSettings(
+      route.model,
+      route.imageModel,
+      route.size,
+      route.providerOptions,
+    );
+    if ("settings" in sent && sent.settings.aspectRatio) {
+      const [width, height] = sent.settings.aspectRatio.split(":").map(Number) as [number, number];
+      return { width, height };
+    }
+  } else if (route.size) {
+    const [width, height] = route.size.split("x").map(Number);
+    if (width && height) return { width, height };
+  }
+  return fallback;
+}
+
 /** Compose for the destination at the route's existing resolution tier. */
 export function shapedImageRoute(route: Route, frame: Size | undefined): Route {
   if (!frame || !frame.width || !frame.height || route.fixedSize) return route;

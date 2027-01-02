@@ -16,6 +16,8 @@ import { syntheticWorld, scriptedProvider } from "../fixtures/synthetic.ts";
 import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
 import type { AssetSpec } from "../../src/types.ts";
 
+const fern = { kind: "still", assetId: "fern", animationFamily: "idle" };
+
 async function paint(
   w: Awaited<ReturnType<typeof syntheticWorld>>,
   provider: ReturnType<typeof scriptedProvider>,
@@ -73,13 +75,7 @@ test("still requests and estimates follow scene and cut-out frames on Gemini and
         const edit = still === fixed ? OPENAI_DEFAULT_ROUTES["edit"]! : defaultRoutes.edit;
         const routes = { ...defaultRoutes, still, edit };
         const provider = scriptedProvider();
-        const spec = {
-          kind: "still",
-          assetId: "fern",
-          animationFamily: "idle",
-          aspectRatio: ratio,
-          fullFrame,
-        };
+        const spec = { ...fern, aspectRatio: ratio, fullFrame };
         const sent = await paint(w, provider, still, spec, edit);
         assert.ok(sent.prompt.includes(orientation));
         if (still === fixed) {
@@ -119,13 +115,8 @@ test("explicit route size and aspect ratio take precedence over a tall still", a
       [{ id: "gw", adapter: gatewayAdapter }],
     );
     const provider = scriptedProvider();
-    const sent = await paint(w, provider, still, {
-      kind: "still",
-      assetId: "fern",
-      animationFamily: "idle",
-      aspectRatio: "2:3",
-      fullFrame: true,
-    });
+    const spec = { ...fern, aspectRatio: "2:3", fullFrame: true };
+    const sent = await paint(w, provider, still, spec);
     assert.equal(sent.languageImage?.aspectRatio, options.size ? "1:1" : "16:9");
     assert.equal(sent.languageImage?.imageSize, options.size ? "1K" : "2K");
   }

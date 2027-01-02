@@ -89,7 +89,12 @@ import {
   outputSettingsReason,
   nativeAlphaRoute,
 } from "../image-output.ts";
-import { CUTOUT_OPERATION, LANDMARK_OPERATION, shapedImageRoute } from "../routes.ts";
+import {
+  CUTOUT_OPERATION,
+  LANDMARK_OPERATION,
+  requestedImageShape,
+  shapedImageRoute,
+} from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type {
   AssetSpec,
@@ -842,6 +847,7 @@ export const stillGenerator: Generator = {
     const { artHeight } = grid;
     // Under an asked art height, each refinement round is reserved too.
     const still = shapedImageRoute(routes.still, grid.frame);
+    const lightingFrame = grid.unsized ? requestedImageShape(still, grid.frame) : grid.frame;
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
     // A composition's landmarks are each located on every candidate.
     const landmarks = (spec.composition?.landmarks.length ?? 0) * LANDMARK_CALLS_PER_LANDMARK;
@@ -865,7 +871,7 @@ export const stillGenerator: Generator = {
       ...review,
       ...(full && spec.relight !== false
         ? Array.from({ length: RELIGHT_ROUNDS }, (_, i) =>
-            [plannedCall(routes, "edit", grid.frame), ...review].map((call) => ({
+            [plannedCall(routes, "edit", lightingFrame), ...review].map((call) => ({
               ...call,
               purpose: i ? "relight retry" : "relight",
             })),
