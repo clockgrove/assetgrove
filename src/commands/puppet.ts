@@ -26,7 +26,6 @@ import {
   labelPrompt,
   jointPrompt,
   correctPrompt,
-  outlineNote,
   gaitNote,
 } from "../puppet/prompts.ts";
 import { frame } from "../puppet/cut.ts";
@@ -282,7 +281,7 @@ async function prepare(args: Args, ctx: RunContext) {
     ...promptsForJobs(jobs, [
       facing.instructions,
       ...(painting
-        ? [differences, fitting, outlineNote, gaitNote, JSON.stringify(template.rig)]
+        ? [differences, fitting, gaitNote, JSON.stringify(template.rig)]
         : !input.specs
           ? [planParts]
           : input.paint || input.joint
@@ -293,7 +292,7 @@ async function prepare(args: Args, ctx: RunContext) {
         ? [writingEdit, writingCheck]
         : []),
       ...(!painting && input.joint
-        ? [jointPrompt, correctPrompt, gaitNote, outlineNote, JSON.stringify(input.requested)]
+        ? [jointPrompt, correctPrompt, gaitNote, JSON.stringify(input.requested)]
         : []),
     ]),
     jobs,
@@ -481,7 +480,7 @@ export const puppetCommand = defineCommand<Args>({
       const caller = new Caller(options);
       const answers: unknown[] = [];
       const prompts: string[] = [];
-      const { rig, warnings, reviewNotes, raster } = await collectCalls(calls, async () => {
+      const assembly = await collectCalls(calls, async () => {
         let left = leftView;
         if (jobs.length) {
           const {
@@ -571,6 +570,7 @@ export const puppetCommand = defineCommand<Args>({
         );
         return result;
       });
+      const { rig, warnings, reviewNotes, matches, raster } = assembly;
       const { sources } = input;
       const source = sources[0];
       const inherited = template?.provenance;
@@ -637,7 +637,7 @@ export const puppetCommand = defineCommand<Args>({
           rig,
           warnings,
           reviewNotes,
-
+          matches,
           profile: profile.value,
           profilePath: resolve(args.profile),
           provenance,

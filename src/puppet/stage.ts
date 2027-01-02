@@ -33,7 +33,7 @@ import {
   gaitNote,
   jointPrompt,
   correctPrompt,
-  outlineNote,
+  correctionScope,
 } from "./prompts.ts";
 import {
   adapt,
@@ -49,7 +49,8 @@ import { isFar, Pairing } from "./pairs.ts";
 import { numbered } from "./cut.ts";
 import { isPuppetRun, readPuppet } from "./store.ts";
 import { corrected, correction } from "./correction.ts";
-import { review, silhouette } from "./review.ts";
+import { review } from "./review.ts";
+import { fitStanding, type Match } from "./fit.ts";
 import { finished } from "./finish.ts";
 import { pose, validate, type Rig, type Parts } from "./runtime.ts";
 
@@ -577,7 +578,6 @@ export async function makePuppet(
   if (edit?.fault) warnings.push("Using original for writing. " + edit.fault);
   const raster = edit?.raster ?? side;
   const reference = edit?.reference ?? aligned;
-  const outline = silhouette(raster) ? [outlineNote] : [];
   const gait = planned?.biped ? gaitNote : "";
   const specs = planned?.specs ?? input.specs!;
   const ids = specs.flatMap((p) => Object.keys(p.pictures));
@@ -621,6 +621,28 @@ export async function makePuppet(
     pairs.replacePictures(paintedRig.parts);
     for (const id of ids) paintedRig.images[id] = id + ".png";
   }
+  const matches: Match[] = [];
+  const fitState = { fitted: new Set<string>() };
+  function measure(rig: Rig) {
+    if (input.rig || !missing.length) return false;
+    const match = fitStanding(rig, parts, missing, raster, fitState);
+    matches.push(match);
+    const close =
+      !reviewNotes.length &&
+      !edit?.fault &&
+      "after" in match &&
+      match.after >= 0.95 &&
+      match.overlap >= 0.95;
+    if (!close) return false;
+    // A cast may have lost a planted part. Even an exact standing
+    // silhouette cannot settle that movement correction.
+    try {
+      validate(rig, finished(rig, parts, missing));
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function finish(rig: Rig) {
     pairs.save(rig);
     for (const [key, raster] of Object.entries(finished(rig, parts, missing))) {
@@ -634,7 +656,7 @@ export async function makePuppet(
   if (!input.joint && input.rig) {
     checkRig(input.rig, parts);
     finish(input.rig);
-    return { raster, rig: input.rig, warnings, reviewNotes };
+    return { raster, rig: input.rig, warnings, reviewNotes, matches };
   }
   const pictures = image(numbered(ids.map((k) => parts[k]!)), "pictures");
   const images = Object.fromEntries(ids.map((k) => [k, k + ".png"]));
@@ -642,7 +664,8 @@ export async function makePuppet(
     let rig = inherited.rig;
     let faults: string[] = [];
     const dimensions = ids.map((k, i) => [i + 1, k, parts[k]!.width, parts[k]!.height]);
-    for (let look = 0; look < 2; look++) {
+    const close = measure(rig);
+    for (let look = 0; !close && look < 2; look++) {
       const assembly = partReference(
         {
           role: "assembly",
@@ -652,10 +675,11 @@ export async function makePuppet(
         {},
       );
       const result = await vision(
-        readingPrompt("Fit the inherited rig to this figure.", [fitting, ...outline].join("\n"), {
+        readingPrompt("Check the adapted puppet for remaining faults.", fitting, {
+          ...correctionScope(rig, fitState.fitted),
           rig,
           dimensions,
-          faults,
+          faults: [...faults, ...reviewNotes],
         }) + gait,
         [reference, pictures, assembly],
         fit.transform((value) => correct(rig, parts, value)),
@@ -674,13 +698,14 @@ export async function makePuppet(
       });
       if (!result) break;
       rig = result.rig;
+      measure(rig);
       if (result.reason) warnings.push(result.reason);
       faults = result.faults;
       if (!faults.length) break;
       warnings.push(...faults);
     }
     finish(rig);
-    return { raster, rig, warnings, reviewNotes: [...faults, ...reviewNotes] };
+    return { raster, rig, warnings, matches, reviewNotes: [...faults, ...reviewNotes] };
   }
   const context = {
     specs: specs.map((spec) => ({
@@ -739,19 +764,18 @@ export async function makePuppet(
           return { next, notes: faults, report, clean: !faults.length };
         })
       : readingSchema;
+    const assembled = current && finished(current, parts, missing);
     const reading = await vision(
       (current
-        ? readingPrompt(
-            "Correct visible faults in the assembled puppet.",
-            [correctPrompt, ...(fixed ? [] : outline)].join("\n"),
-            {
-              ...context,
-              round,
-              rootHeights: bodyHeights(current, parts, Object.keys(requested)),
-              rig: current,
-              retry,
-            },
-          )
+        ? readingPrompt("Correct visible faults in the assembled puppet.", correctPrompt, {
+            ...correctionScope(current, fitState.fitted),
+            ...context,
+            round,
+            rootHeights: bodyHeights(current, assembled!, Object.keys(requested)),
+            rig: current,
+            concerns: [...concerns, ...reviewNotes],
+            retry,
+          })
         : readingPrompt("Place joints and animate the requested movements.", jointPrompt, {
             ...context,
             retry,
@@ -764,7 +788,7 @@ export async function makePuppet(
               {
                 role: "assembly",
                 path: "review.png",
-                bytes: review(current, finished(current, parts, missing), raster, []),
+                bytes: review(current, assembled!, raster, []),
               },
               {},
             ),
@@ -793,8 +817,9 @@ export async function makePuppet(
     concerns = reading.notes;
     rig = reading.next;
     if (!fixed) orderSoftLimbs(rig);
-    if (reading.clean) break;
+    const close = measure(rig);
+    if (reading.clean || (close && !concerns.length)) break;
   }
   finish(rig!);
-  return { raster, rig: rig!, warnings, reviewNotes: [...concerns, ...reviewNotes] };
+  return { raster, rig: rig!, warnings, matches, reviewNotes: [...concerns, ...reviewNotes] };
 }
