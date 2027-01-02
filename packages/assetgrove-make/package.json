@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-make",
-  "version": "1.8.8",
+  "version": "1.8.9",
   "description": "Make pictures, speech and sound from your own Node program while it runs, with a spend cap.",
   "keywords": [
     "assetgrove",
