@@ -156,6 +156,14 @@ function planSheets(
   return { grid, sheets, layout, combined, jobs, maxReferences, hasStates };
 }
 
+export function readingLimits(cells: number) {
+  // At 4,736 tokens, 9 of 21 readings spent 4,542–4,549 thinking. At 17,024,
+  // six spent 1,686–6,717 thinking and six more spent 3,075–9,416. All twelve
+  // finished. Allow 16,384 for thinking (24,576 on retry) plus every cell's answer.
+  const answerTokens = cells * 128;
+  return { maxOutputTokens: 16384 + answerTokens, retryLimit: 24576 + answerTokens };
+}
+
 async function prepare(args: Args, ctx: RunContext) {
   const spec = await readJson<unknown>(args.spec);
   const inputs = await pieceInputs(spec.value, spec.dir);
@@ -182,19 +190,22 @@ async function prepare(args: Args, ctx: RunContext) {
     maxReferences,
   } = planSheets(sheet, frame, inputs, style, bible.value, picked);
   const recognition = recognitionPrompt(grid, pieces, bible.value, !!picked);
-  // Reasoning counts against the limit, and it took 611 tokens for 24 cells.
-  const maxOutputTokens = 4096 + grid.capacity * 80;
+  const { maxOutputTokens, retryLimit } = readingLimits(grid.rows * grid.columns);
+  // The forecast is part of the run digest. Price the largest retry from the start.
+  const readingCost = (limit: number) =>
+    visionForecastUsd(vision, {
+      promptBytes: Buffer.byteLength(recognition),
+      images: hasStates ? 2 : 1,
+      maxOutputTokens: limit,
+    }) ?? vision.estimatedCostUsd;
+  const recognitionIncreaseUsd =
+    sheets * 2 * (readingCost(retryLimit) - readingCost(4096 + grid.capacity * 80));
   const sizing = setScale ? heightPlan(pieces, inputs.heights) : undefined;
   const jobs = [
     ...sheetJobs,
     {
       ...jobOf("vision", vision, sheets * 2),
-      estimatedCostUsd:
-        visionForecastUsd(vision, {
-          promptBytes: Buffer.byteLength(recognition),
-          images: hasStates ? 2 : 1,
-          maxOutputTokens,
-        }) ?? vision.estimatedCostUsd,
+      estimatedCostUsd: readingCost(retryLimit),
     },
   ];
   if (sizing)
@@ -246,6 +257,8 @@ async function prepare(args: Args, ctx: RunContext) {
     recognition,
     sizing,
     maxOutputTokens,
+    retryLimit,
+    recognitionIncreaseUsd,
     work,
     estimate: forecastOf(jobs),
     specDir: spec.dir,
@@ -308,7 +321,7 @@ export const generatePiecesCommand = defineCommand<Args>({
       return dryRunOutcome(
         work,
         formatWork(
-          `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition\n${preview.join("\n")}\n${repair}`,
+          `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition (forecast increase ${usd(request.recognitionIncreaseUsd)})\n${preview.join("\n")}\n${repair}`,
           work,
         ),
         ledger,
@@ -316,6 +329,7 @@ export const generatePiecesCommand = defineCommand<Args>({
           sheets,
           grid,
           repairSheets: sheets,
+          recognitionIncreaseUsd: request.recognitionIncreaseUsd,
           ...(request.sizing && { heightPrompt: request.sizing.prompt }),
           firstPass,
           repair,
