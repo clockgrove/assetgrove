@@ -38,6 +38,7 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
 });
 
 export const IMAGE_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
+  relight: z.boolean().optional(),
   description: z.string().trim().min(1).optional(),
 });
 

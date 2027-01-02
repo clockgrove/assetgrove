@@ -332,6 +332,8 @@ export function formatPlan(plan: StagePlan, work: WorkPlan): string {
     }[c.delivery];
     lines.push(`clip ${c.family}: ${said}; ~${usd(c.forecastUsd)} of the forecast`);
   }
+  if (plan.perCandidate.some((c) => c.purpose === "relight"))
+    lines.push("Includes a lighting edit and review plus one possible retry per passing scene.");
   if (plan.composition) {
     lines.push(`composition reference: ${plan.composition.image}`);
     for (const l of plan.composition.landmarks)
@@ -494,6 +496,8 @@ export function formatRun(run: RunRecord, runDir: string): string {
         : r.source;
       lines.push(`    ${r.check} [${tag}]: ${r.reason}`);
     }
+    const review = c.artifacts?.find((path) => path.endsWith("/review.html"));
+    if (review) lines.push(`    review: ${join(runDir, review)}`);
     if (c.artifacts?.length) lines.push(`    renders: ${join(runDir, dirname(c.artifacts[0]!))}`);
   }
   lines.push(...formatRejections(run, runDir));

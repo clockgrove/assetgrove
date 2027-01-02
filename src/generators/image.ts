@@ -41,6 +41,8 @@ import {
   combineQa,
   deterministicChecks,
   FULL_FRAME_VISION_CHECKS,
+  LIGHT_CHECKS,
+  RELIT_CHECKS,
   parseVisionVerdict,
 } from "../qa.ts";
 import {
@@ -79,7 +81,12 @@ import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
 import { groundColour } from "../image/ground.ts";
-import { nativeAlphaRoute } from "../image-output.ts";
+import { relight, RELIGHT_ROUNDS } from "../relight.ts";
+import {
+  collectOutputMismatches,
+  outputSettingsReason,
+  nativeAlphaRoute,
+} from "../image-output.ts";
 import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type {
@@ -132,6 +139,13 @@ const IMAGE_KIND_CHECKS = [
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
+  ...LIGHT_CHECKS.map((name) => ({
+    name,
+    mode: "exact" as const,
+    source: "vision" as const,
+    version: "1",
+  })),
+  { name: "relight", mode: "exact" as const, source: "deterministic" as const, version: "1" },
   // As with lettering, the model supplies observations and any discrepancy filters.
   { name: "contents", mode: "exact" as const, source: "vision" as const, version: "1" },
   { name: WORD_CHECK, mode: "exact" as const, source: "vision" as const, version: "1" },
@@ -417,6 +431,7 @@ function reviewPicture(
   candidate: LoadedReference,
   refs: LoadedReference[],
   format: "single" | "strip" | "scene",
+  original?: LoadedReference,
 ) {
   const { spec, bible } = ctx;
   const subject = subjectOf(spec);
@@ -424,7 +439,13 @@ function reviewPicture(
   const fullFrame = format === "scene";
   const pictureDescription = spec.description;
   const contents = format !== "strip" && Boolean(subjectDescription || pictureDescription);
-  const checks = fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
+  // The lighting comparison image is not one of the subject's references.
+  const perspective = refs.find((ref) => ref.role === "perspective");
+  const ownSample =
+    perspective !== undefined &&
+    refs.some((ref) => ref !== perspective && ref.sha256 === perspective.sha256);
+  if (original) refs = [original, ...refs];
+  const checks = original ? RELIT_CHECKS : fullFrame ? FULL_FRAME_VISION_CHECKS : undefined;
   const images = [candidate, ...refs];
   const visionPrompt = buildVisionPrompt({
     subject,
@@ -432,7 +453,9 @@ function reviewPicture(
     pictureDescription,
     note: ctx.note,
     contents,
+    ownSample,
     fullFrame,
+    relit: !!original,
     likeness: spec.likeness,
     frameCount: grid.count,
     frame: grid.frame,
@@ -448,7 +471,7 @@ function reviewPicture(
     async () => {
       try {
         verdict = await pictureCheck(() => ctx.call.vision("vision", visionPrompt, images));
-        vision = parseVisionVerdict(verdict, checks, contents);
+        vision = parseVisionVerdict(verdict, checks, contents, ownSample);
       } catch (error) {
         vision = [missingCheck("vision", "vision", error)];
       }
@@ -649,6 +672,7 @@ async function finishFullFrame(
   refs: LoadedReference[],
   prompt: string,
   why: { reason: string },
+  original?: LoadedReference,
   delivered?: (
     strip: Raster,
   ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
@@ -677,7 +701,7 @@ async function finishFullFrame(
   deterministic.push(fullFrameReason(strip, why, flattened));
   const bytes = encodePng(strip);
   const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
-  const review = reviewPicture(ctx, strip, grid, candidate, refs, "scene");
+  const review = reviewPicture(ctx, strip, grid, candidate, refs, "scene", original);
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -814,6 +838,11 @@ export const stillGenerator: Generator = {
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
     // A composition's landmarks are each located on every candidate.
     const landmarks = (spec.composition?.landmarks.length ?? 0) * LANDMARK_CALLS_PER_LANDMARK;
+    const review = [
+      ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
+      plannedCall(routes, "vision"),
+      ...(spec.paintedWords ? [plannedCall(routes, "vision")] : []),
+    ];
     return [
       ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
       // A full-frame still has no background removal, so no cut-out to judge.
@@ -822,10 +851,15 @@ export const stillGenerator: Generator = {
       ...(!full && routes.still !== undefined && nativeAlphaRoute(routes.still) !== undefined
         ? [plannedCall(routes, "holes")]
         : []),
-      ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
-      plannedCall(routes, "vision"),
-      // The lettering is read by a call of its own, which sees nothing but the picture.
-      ...(spec.paintedWords ? [plannedCall(routes, "vision")] : []),
+      ...review,
+      ...(full && spec.relight !== false
+        ? Array.from({ length: RELIGHT_ROUNDS }, (_, i) =>
+            [plannedCall(routes, "edit"), ...review].map((call) => ({
+              ...call,
+              purpose: i ? "relight retry" : "relight",
+            })),
+          ).flat()
+        : []),
     ];
   },
   async generate(ctx) {
@@ -845,12 +879,18 @@ export const stillGenerator: Generator = {
     const transparent = whole === undefined;
     // Each still call's record, journaled or new: what the kept image's request asked.
     const stills: CallRecord[] = [];
-    const { image, prompt } = await collectCalls(stills, () =>
-      ctx.call.imageSent("still", flat, refs, ctx.seed, {
-        layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
-        ...(whole !== undefined ? { opaque: true } : { transparent }),
-      }),
-    );
+    const paint = () =>
+      collectCalls(stills, () =>
+        ctx.call.imageSent("still", flat, refs, ctx.seed, {
+          layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
+          ...(whole !== undefined ? { opaque: true } : { transparent }),
+        }),
+      );
+    const lighting = whole !== undefined && ctx.spec.relight !== false;
+    const {
+      value: { image, prompt },
+      mismatches,
+    } = lighting ? await collectOutputMismatches(paint) : { value: await paint(), mismatches: [] };
     let raster = asRaster(image, "still");
     // A full-frame still with no frame size keeps the model's own.
     if (grid.unsized === true)
@@ -890,8 +930,17 @@ export const stillGenerator: Generator = {
             const kept = results.every((r) => r.within);
             return { reasons, parameters: { composition: { image, landmarks: results, kept } } };
           };
-    if (whole !== undefined)
-      return finishFullFrame(ctx, grid, raster, qaRefs, prompt, whole, located);
+    if (whole !== undefined) {
+      const review = (picture: Raster, sent: string, original?: LoadedReference) =>
+        finishFullFrame(ctx, grid, picture, qaRefs, sent, whole, original, located);
+      const first = await review(raster, prompt);
+      const failed = outputSettingsReason(mismatches);
+      if (failed) return { ...first, qa: combineQa(first.qa.reasons, [failed]) };
+      if (!lighting) return first;
+      return relight(ctx, first, (image, editPrompt, original) =>
+        review(asRaster(image, "relight"), editPrompt, original),
+      );
+    }
     // Whether the request of the image kept (the last image call, a redraw or the first) asked a
     // transparent background, as its record says: a journaled answer records what it asked then.
     const used = stills.findLast((r) => r.output?.requested !== undefined);

@@ -65,7 +65,7 @@ A still's `description` goes through prompt policy and travels beside the bible 
 
 In generation and planned prompts, one shared sentence limits the perspective sample to eye height, angle and distance. Its objects, people, setting and light can otherwise leak into unrelated pictures. When a subject anchor doubles as the sample, keep its separate identity role in generation and review. Full frames ask for a scene without sprite scaling or silhouette advice.
 
-For either description, stage asks the existing vision judge to compare whole things. Review describes the sample’s camera role neutrally because the picture may request the same place or objects. The three required lists cover missing things, forbidden additions and unrequested things copied from the sample. Any entry or unreadable list fails `contents`. The judge also lists smaller differences such as pose or shape. A passing reason shows those differences for the person choosing, so a minor variation alone cannot filter a picture. A still with neither description has no contents check.
+For either description, stage asks the existing vision judge to compare whole things. Review describes the sample’s camera role neutrally because the picture may request the same place or objects. Require lists of missing things and forbidden additions. Also ask for unrequested things copied from the sample unless its hash matches a subject reference. In that case the shared objects can belong to the subject itself. Any entry or unreadable list fails `contents`. The judge also lists smaller differences such as pose or shape. A passing reason shows those differences for the person choosing, so a minor variation alone cannot filter a picture. A still with neither description has no contents check.
 
 ## Exact lettering on stills
 
@@ -90,6 +90,12 @@ A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for 
 - **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
 - **Unchanged.** A still without one is pinned byte for byte (`test/release/full-frame.test.ts`).
 - **Measured** live: the seed layout on `google/gemini-nano-banana-3` ([full-frame.md](../../bench/composition/full-frame.md)).
+
+### Light a passing scene separately
+
+A flat reference can outweigh written lighting directions. Use only the passing scene as the image input on the input-shaped `edit` route to preserve framing, with the look in words. The scene and author’s note take precedence over the look. Set `"relight": false` to keep flat art.
+
+Budget two edits with complete reviews per scene. Compare each with the original and require closed answers on preserving everything else, shadow direction and contact. Missing answers fail. Retry once from the original with the faults so changes cannot accumulate. After two failures keep the original and report why. If the edit cannot finish or a review is unavailable, keep the original immediately. Only a completed review can identify faults worth another edit. Record any cost stop on the run. The candidate’s `review.html` and provenance (`parameters.relight`) identify the selected picture and retain the attempts.
 
 ## Stage keeps Nano Banana 3's own transparency
 

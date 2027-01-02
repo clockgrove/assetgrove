@@ -759,7 +759,7 @@ export const defaultRoutes: Routes = {
   // bench test, at about a third of the cost per pass (docs/decisions/image-models.md#nano-banana-3-is-the-default-for-still-sheet-and-edit).
   still: { ...nanoBanana3("1024x1024"), styleReferences: 4 },
   // No size: an edit asks the ratio nearest the image it edits (`Route.inputShaped`).
-  edit: nanoBanana3(undefined),
+  edit: { ...nanoBanana3(undefined), inputShaped: true },
   sheet: { ...nanoBanana3("1536x1024"), styleReferences: 4 },
   compare: { ...opusVision, estimatedCostUsd: 0.02 },
   vision: {

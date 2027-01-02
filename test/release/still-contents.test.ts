@@ -47,7 +47,7 @@ async function setup(t: TestContext) {
 
 test("stage and plan give the picture precedence alongside the bible and policy reads it", async (t) => {
   const { options, plan, specPath } = await setup(t);
-  const picture = { ...spec, description, fullFrame: true };
+  const picture = { ...spec, description, fullFrame: true, relight: false };
   await stage({ ...options, spec: picture });
   const { prompts } = (await plan({ ...spec, description })).plan;
   const { calls } = options.provider;
