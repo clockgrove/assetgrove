@@ -1143,11 +1143,16 @@ version is appended with answers naming the requests. The run that made the asse
         });
       if (job === "fix-frame") choose().catch(() => {});
       const { frameMasks } = prepared;
+      const fitColor =
+        prepared.fit && prepared.bible
+          ? stillGenerator.deliveryColor?.(source.profile, prepared.bible.value.palette)
+          : undefined;
       const prompt = editPrompt(
         regions,
         job === "masked-edit",
         args.keepRest === true,
-        prepared.bible && appliedColors(prepared.bible.value, source.profile.style?.color),
+        prepared.bible &&
+          appliedColors(prepared.bible.value, fitColor ?? source.profile.style?.color),
       );
       const outcomes: Array<Done | undefined> = new Array(candidates);
       // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.
@@ -1389,7 +1394,10 @@ version is appended with answers naming the requests. The run that made the asse
                       sourceProvenance ?? ({} as Provenance),
                       prepared.biblePath,
                       {
-                        ...(source.profile.style && { style: source.profile.style }),
+                        style: {
+                          ...source.profile.style,
+                          ...(fitted && fitColor && { color: fitColor }),
+                        },
                         original: prepared.bytes,
                       },
                     )
