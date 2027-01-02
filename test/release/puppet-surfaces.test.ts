@@ -174,7 +174,7 @@ for (const [name, outer, inner, repair] of [
         true,
         undefined,
         undefined,
-        assert.fail,
+        () => assert.fail(),
         [view],
       );
       assert.deepEqual(wave.rig.parts, JSON.parse(JSON.stringify(stage.rig.parts)));
@@ -242,6 +242,6 @@ test("the cap includes the potential far picture before planning", async (t) => 
   );
   await cli([...args, "--cap", String(forecast.estimateUsd)]);
   assert.equal(sheets.mock.callCount(), 1);
-  const prompt = sheets.mock.calls[0]!.arguments[0].prompt;
+  const prompt = sheets.mock.calls[0]!.arguments[0]!.prompt;
   for (const part of pairs.parts) assert.ok(prompt.includes("far_" + part.name));
 });
