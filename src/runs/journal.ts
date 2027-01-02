@@ -7,6 +7,7 @@
  * The journal reaches every `Caller` through the run scope the executor opens around a paid
  * command's run (`AsyncLocalStorage`), so no command threads it through by hand.
  */
+import type { EmptyImageFailure } from "../gateway/empty-image.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import {
@@ -49,6 +50,11 @@ export interface CallKeyInput {
   edit?: Record<string, unknown>;
 }
 
+interface OptionalFailure {
+  emptyImage?: EmptyImageFailure;
+  attempts?: CallRecord[];
+}
+
 /** One journaled call: its key, the record the `Caller` kept and the provider's result. */
 export interface JournalEntry {
   callKey: string;
@@ -56,6 +62,8 @@ export interface JournalEntry {
   provider: string;
   model: string;
   record: CallRecord;
+  /** Provenance only. The ledger already counts this unanswered attempt. */
+  emptyAttempt?: CallRecord;
   /** The provider result, each byte array replaced by `{ "$media": "<sha256>" }`. */
   result: unknown;
 }
@@ -167,13 +175,17 @@ export class Journal {
 
   // Optional calls can fail without an answer and still determine later prompts.
   // Keep these markers separate from answers so the ledger counts unanswered spend.
-  failed(key: string): boolean {
-    return existsSync(join(this.dir, `${key}.failed`));
+  failure(key: string): OptionalFailure | undefined {
+    const path = join(this.dir, `${key}.failed`);
+    if (!existsSync(path)) return undefined;
+    const marker = readFileSync(path, "utf8");
+    // A generic failure (including older markers) has no further detail.
+    return marker ? JSON.parse(marker) : {};
   }
 
-  markFailed(key: string): void {
+  markFailed(key: string, failure?: OptionalFailure): void {
     mkdirSync(this.dir, { recursive: true });
-    writeFileSync(join(this.dir, `${key}.failed`), "");
+    writeAtomic(join(this.dir, `${key}.failed`), failure ? JSON.stringify(failure) : "");
   }
 
   validatorCheckpoint(): ValidatorCheckpoint | undefined {
