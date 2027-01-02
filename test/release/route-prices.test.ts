@@ -48,7 +48,7 @@ function assertListed(prices: ReturnType<typeof defaultRoutePrices>) {
   const still = prices.find((p) => p.provider === "vercel-ai-gateway" && p.route === "still");
   assert.deepEqual(Object.keys(still ?? {}).sort(), FIELDS);
   const run = prices.find((p) => p.provider === "vercel-ai-gateway" && p.route === "turnaround");
-  assert.equal(run?.callsPerRun, 15);
+  assert.equal(run?.callsPerRun, 18);
   assert.ok((run?.runUsd ?? 0) > 0);
 }
 

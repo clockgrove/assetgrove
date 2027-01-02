@@ -1,3 +1,4 @@
+import { EmptyImageError } from "./empty-image.ts";
 import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type * as Ai from "ai";
 import { providerFailure } from "./failure.ts";
@@ -60,6 +61,10 @@ export class OpenAICompatibleProvider implements GenerationProvider {
     try {
       return await call();
     } catch (error) {
+      if (label === "image" && (await import("ai")).NoImageGeneratedError.isInstance(error))
+        throw new EmptyImageError("openai-compatible image", {
+          requestId: error.responses?.[0]?.headers?.["x-request-id"],
+        });
       throw providerFailure("openai-compatible", label, error);
     }
   }

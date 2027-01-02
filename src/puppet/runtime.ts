@@ -34,6 +34,8 @@ export interface Cycle {
 export interface Rig {
   height: number;
   images: Record<string, string>;
+  /** Pictures finished with intact alpha for pose-dependent soft joints. */
+  liveSoft?: string[];
   parts: Part[];
   cycles: Record<string, Cycle>;
 }
@@ -45,10 +47,14 @@ type Context = {
   drawImage(image: Size, x: number, y: number): void;
 };
 type Size = { width: number; height: number };
+type Pixels = Size & { data: Uint8Array | Uint8ClampedArray };
+
 declare const document: {
   createElement(tag: "canvas"): Size & {
     getContext(type: "2d"): {
       drawImage(image: Size, x: number, y: number): void;
+      getImageData(x: number, y: number, w: number, h: number): Pixels;
+      putImageData(image: Pixels, x: number, y: number): void;
       globalCompositeOperation: string;
       fillStyle: string;
       fillRect(x: number, y: number, width: number, height: number): void;
@@ -68,6 +74,7 @@ function player() {
       !Number.isFinite(rig.height) ||
       rig.height <= 0 ||
       !record(rig.images) ||
+      (rig.liveSoft !== undefined && (!Array.isArray(rig.liveSoft) || !rig.liveSoft.every(id))) ||
       !record(rig.cycles) ||
       !Array.isArray(rig.parts) ||
       rig.parts.filter((p) => p.parent === null).length !== 1
@@ -417,14 +424,132 @@ function player() {
     shaded.set(image, canvas);
     return canvas;
   }
-  function render(ctx: Context, _rig: Rig, parts: Parts<Size>, placed: ReturnType<typeof layers>) {
-    placed.forEach(({ x, y, angle, picture, far, size, left, top }) => {
+  function read(image: Size) {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, image.width, image.height);
+    const original = new Uint8Array(image.width * image.height);
+    for (let i = 0; i < original.length; i++) original[i] = pixels.data[4 * i + 3]!;
+    return { canvas, ctx, pixels, original };
+  }
+  const surfaces = new WeakMap<Size, ReturnType<typeof read>>();
+  function surface(image: Size) {
+    let result = surfaces.get(image);
+    if (!result) {
+      result = read(image);
+      surfaces.set(image, result);
+    }
+    return result;
+  }
+  const distances = new WeakMap<
+    Size,
+    { depth: (x: number, y: number) => number; middle: number }
+  >();
+  /** How far each painted pixel lies from the nearest edge of the paint, in pixels. */
+  function inside(image: Size) {
+    const cached = distances.get(image);
+    if (cached) return cached;
+    const { width, height } = image;
+    const data = "data" in image ? (image as Pixels).data : surface(image).pixels.data;
+    let middle = 1;
+    const stride = width + 2;
+    const out = new Float32Array(stride * (height + 2));
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        if (data[4 * (y * width + x) + 3]! >= 128) out[(y + 1) * stride + x + 1] = Infinity;
+    const near = [
+      [-1, 1],
+      [-stride, 1],
+      [-stride - 1, Math.SQRT2],
+      [-stride + 1, Math.SQRT2],
+    ] as const;
+    for (const way of [1, -1])
+      for (let i = 0; i < out.length; i++) {
+        const p = way > 0 ? i : out.length - 1 - i;
+        if (!out[p]) continue;
+        for (const [step, cost] of near) out[p] = Math.min(out[p]!, out[p + way * step]! + cost);
+      }
+    for (const distance of out) middle = Math.max(middle, distance);
+    const depth = (x: number, y: number) =>
+      x < 0 || y < 0 || x >= width || y >= height
+        ? 0
+        : out[(Math.floor(y) + 1) * stride + Math.floor(x) + 1]!;
+    const result = { depth, middle };
+    distances.set(image, result);
+    return result;
+  }
+
+  const smooth = (t: number) => {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  };
+
+  type Layers = ReturnType<typeof layers>;
+  /** Map a limb pixel to the current parent picture. Shared pictures have distinct placements. */
+  function joint(rig: Rig, parts: Parts<Size>, placed: Layers, limb: Layers[number]) {
+    const part = rig.parts.find((p) => p.name === limb.name);
+    if (!part?.soft || part.parent === null || !rig.liveSoft?.includes(limb.picture)) return;
+    const parent = placed.find((p) => p.name === part.parent);
+    if (!parent) return;
+    const { depth, middle } = inside(parts[limb.picture]!);
+    const body = inside(parts[parent.picture]!);
+    const turn = (parent.angle * Math.PI) / 180;
+    const dx = limb.x - parent.x,
+      dy = limb.y - parent.y;
+    const left = (dx * Math.cos(turn) + dy * Math.sin(turn)) / parent.size - parent.left;
+    const top = (dy * Math.cos(turn) - dx * Math.sin(turn)) / parent.size - parent.top;
+    const ratio = limb.size / parent.size;
+    const angle = ((limb.angle - parent.angle) * Math.PI) / 180;
+    const c = Math.cos(angle) * ratio,
+      s = Math.sin(angle) * ratio;
+    const radius = 3 * middle;
+    // Leave room for the rotated texel and bilinear filtering at the silhouette.
+    const inset = Math.SQRT2 * (ratio + 1);
+    const span = Math.max(1, middle * ratio - inset);
+    function alpha(x: number, y: number, paint: number) {
+      const u = x + 0.5 + limb.left,
+        v = y + 0.5 + limb.top;
+      if (!paint || Math.abs(u) >= radius || Math.abs(v) >= radius) return paint;
+      const over = body.depth(left + u * c - v * s, top + u * s + v * c);
+      if (over <= inset) return paint;
+      const down = smooth(Math.hypot(u, v) / middle - 2);
+      const hidden =
+        smooth((over - inset) / span) * (1 - smooth(depth(x, y) / middle)) * (1 - down);
+      return Math.round(paint * (1 - hidden));
+    }
+    return { alpha, radius };
+  }
+  function blended(image: Size, limb: Layers[number], fade: NonNullable<ReturnType<typeof joint>>) {
+    const { original, ctx, canvas, pixels } = surface(image);
+    const { width, height } = image;
+
+    // Restore the previous copy's fade even when its pin or picture offset differed.
+    for (let i = 0; i < original.length; i++) pixels.data[4 * i + 3] = original[i]!;
+    const { radius, alpha } = fade;
+    const left = Math.max(0, Math.floor(-limb.left - radius));
+    const top = Math.max(0, Math.floor(-limb.top - radius));
+    for (let y = top; y < Math.min(height, radius - limb.top); y++)
+      for (let x = left; x < Math.min(width, radius - limb.left); x++) {
+        const i = 4 * (y * width + x) + 3;
+        pixels.data[i] = alpha(x, y, pixels.data[i]!);
+      }
+    ctx.putImageData(pixels, 0, 0);
+    return canvas;
+  }
+  function render(ctx: Context, rig: Rig, parts: Parts<Size>, placed: Layers) {
+    placed.forEach((limb) => {
+      const { x, y, angle, picture, far, size, left, top } = limb;
       const a = Math.cos((angle * Math.PI) / 180),
         b = Math.sin((angle * Math.PI) / 180);
       const image = parts[picture]!;
+      const source = far ? darken(image) : image;
+      const fade = joint(rig, parts, placed, limb);
       ctx.save();
       ctx.transform(a * size, b * size, -b * size, a * size, x, y);
-      ctx.drawImage(far ? darken(image) : image, left, top);
+      ctx.drawImage(fade ? blended(source, limb, fade) : source, left, top);
       ctx.restore();
     });
   }
@@ -481,9 +606,9 @@ function player() {
       draw: (ctx: Context, choices?: Parts<string>) => render(ctx, rig, parts, poseNow(choices)),
     };
   }
-  return { validate, pose, draw, render, stride, createPlayer };
+  return { validate, pose, draw, render, stride, createPlayer, joint };
 }
-export const { validate, pose, draw, render, stride, createPlayer } = player();
+export const { validate, pose, draw, render, stride, createPlayer, joint } = player();
 export function browserSource() {
-  return `export const {validate,pose,draw,render,stride,createPlayer} = (${player.toString()})();\n`;
+  return `export const {validate,pose,draw,render,stride,createPlayer,joint} = (${player.toString()})();\n`;
 }

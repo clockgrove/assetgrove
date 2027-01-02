@@ -10,6 +10,7 @@
   "direction-flicker",
   "direction-identity",
   "turnaround:not-subject",
+  "turnaround:views",
   "prop-facing",
   "lookdev-markings",
   "style-score",

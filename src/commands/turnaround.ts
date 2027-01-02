@@ -210,6 +210,8 @@ differs from the requested colour or overlaps figure markings, or a matte leaves
 background edge (--max-halo, default 0.005). One decision per view asks whether it shows the
 subject alone (turnaround:not-subject); the check is measured, so it rejects a candidate on the
 model it was measured on and stays advisory on any other (docs/decisions/turnaround.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views).
+One vision read per sheet flags wrong directions and missing held or worn items (turnaround:views).
+These findings are advisory. Clean sheets come first and keep their original numbers.
 Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
 exits 5 qa_found_nothing when no candidate passes.
 The photos are read where they are and go only to the turnaround route's provider (the

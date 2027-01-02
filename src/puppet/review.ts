@@ -8,7 +8,7 @@ import {
   LABEL_FRACTION,
   wholeImageFigure,
 } from "../sheet/slice.ts";
-import { browserSource, pose } from "./runtime.ts";
+import { browserSource, joint, pose } from "./runtime.ts";
 import type { Parts, Rig } from "./runtime.ts";
 
 const width = 320;
@@ -21,6 +21,7 @@ interface Layer {
   angle: number;
   scale: number;
   far: boolean;
+  fade?: ReturnType<typeof joint>;
 }
 
 // Full-frame transparent margins rotate with each limb. Frame the visible
@@ -55,7 +56,8 @@ function render(out: Raster, image: Raster, layer: Layer) {
       if (u < 0 || u >= image.width || v < 0 || v >= image.height) continue;
       const from = (v * image.width + u) * 4,
         to = (row * out.width + col) * 4;
-      const alpha = (image.data[from + 3] as number) / 255;
+      const paint = image.data[from + 3]!;
+      const alpha = (layer.fade?.alpha(u, v, paint) ?? paint) / 255;
       for (let k = 0; k < 3; k++)
         out.data[to + k] = Math.round(
           (image.data[from + k] as number) * alpha * (far ? 0.8 : 1) +
@@ -73,7 +75,8 @@ function shortLabel(label: string) {
 function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: number) {
   const positions = pose(rig, parts, cycle, phase);
   const offset = positions[rig.parts.findIndex((p) => p.parent === null)]!.x;
-  return positions.map(({ picture, x, y, angle, far, left, top, size }) => {
+  return positions.map((position) => {
+    const { picture, x, y, angle, far, left, top, size } = position;
     const image = parts[picture]!;
     const radians = (angle * Math.PI) / 180,
       c = Math.cos(radians),
@@ -84,6 +87,7 @@ function frame(rig: Rig, parts: Parts<Raster>, cycle: string | null, phase: numb
       angle: radians,
       far,
       scale: size,
+      fade: joint(rig, parts, positions, position),
     };
     return { image, layer };
   });

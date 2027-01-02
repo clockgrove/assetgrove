@@ -1,4 +1,5 @@
 import { FIGURE_PRIORITY, figureDefaults } from "./proportions.ts";
+import { EmptyImageError } from "./gateway/empty-image.ts";
 import { protectInputs } from "./file-identity.ts";
 import { sourceRecord } from "./image/region.ts";
 import { unanswered } from "./picture-check.ts";
@@ -1765,10 +1766,11 @@ export async function applyPlan(
     }
     // Candidates and their frames generate together; the checks, verdicts and writes below run in
     // candidate order.
-    // A failure stops the others' further spend; the candidates before the lowest-indexed one that
-    // failed of its own error are staged first, as the serial loop staged them, then it is thrown.
+    // A missing picture rejects only its candidate. Other failures stop further spend and
+    // are thrown after staging the candidates before the first failure in candidate order.
     const count = prepared.runOptions.candidates;
     const generated: Array<
+      | EmptyImageError
       | { caller: Caller; seed: number | undefined; frames: ReturnType<typeof decodeImage>[] }
       | undefined
     > = new Array(count);
@@ -1802,6 +1804,10 @@ export async function applyPlan(
           );
           generated[index] = { caller, seed, frames };
         } catch (error) {
+          if (error instanceof EmptyImageError) {
+            generated[index] = error;
+            return;
+          }
           if (!(error instanceof ConcurrentStopError) && !(failed && failed.index < index))
             failed = { index, error };
           throw error;
@@ -1812,6 +1818,11 @@ export async function applyPlan(
     });
     for (let index = 0; index < (failed?.index ?? count); index++) {
       const outcome = generated[index];
+      if (outcome instanceof EmptyImageError) {
+        run.filtered++;
+        run.errors.push(`candidate ${index + 1}: ${outcome.message}`);
+        continue;
+      }
       if (outcome === undefined) {
         run.filtered++;
         run.errors.push(

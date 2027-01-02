@@ -1,13 +1,17 @@
+import { EmptyImageError, pictureRefused } from "./empty-image.ts";
 import { speechForecastUsd } from "../speech.ts";
 import { z } from "zod";
 import { ProviderError } from "../errors.ts";
 import { OPERATION_ROLES, type Route, tokenCostUsd, visionForecastUsd } from "../routes.ts";
 import {
   LYRIA,
+  NANO,
+  RMBG,
   MEDIA_DEFAULT_ROUTES,
   MEDIA_HOSTS,
   MEDIA_MODEL_ROUTES,
   estimateMedia,
+  nanoCostUsd,
   generateAudio,
   generateImage,
   generateVideo,
@@ -112,7 +116,11 @@ function amount(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
-function usageOf(model: string, usage: Record<string, unknown>): Partial<ProviderResult> {
+function usageOf(
+  model: string,
+  usage: Record<string, unknown>,
+  resolution: unknown,
+): Partial<ProviderResult> {
   const input = amount(usage.prompt_tokens ?? usage.input_tokens);
   const output = amount(usage.completion_tokens ?? usage.output_tokens);
   const cached = Math.min(
@@ -124,6 +132,7 @@ function usageOf(model: string, usage: Record<string, unknown>): Partial<Provide
   );
   let costUsd = amount(usage.cost_usd) ?? amount(usage.cost);
   if (input !== undefined && costUsd === undefined) {
+    if (model === NANO && output !== undefined) costUsd = nanoCostUsd(resolution, input, output);
     if (model === JEV) costUsd = ((input - cached) * jevPrice) / 1e6;
     if (model === CHAT && output !== undefined) {
       costUsd = tokenCostUsd(chat.tokenPricing!, input, output);
@@ -279,8 +288,19 @@ export class CloudflareProvider implements GenerationProvider {
     }
     const metadata = {
       ...id,
-      ...usageOf(model, record(raw.usage ?? body.usage)),
+      ...usageOf(model, record(raw.usage ?? body.usage), input.resolution),
     };
+    if (
+      (model === NANO || model === RMBG) &&
+      result !== undefined &&
+      (raw.image == null || raw.image === "")
+    )
+      throw new EmptyImageError(
+        "cloudflare image",
+        metadata,
+        raw.finish_reason ?? raw.finishReason ?? body.finish_reason ?? body.finishReason,
+        pictureRefused(body) || pictureRefused(raw),
+      );
     if (result === undefined || result === null)
       throw new ProviderError("cloudflare: empty catalog reply", metadata);
     return { result, metadata };

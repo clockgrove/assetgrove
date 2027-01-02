@@ -42,6 +42,7 @@ Each check in `src/qa/advisory.json`, by what it judges:
 - `cutout`: `stage`'s background removal ([background removal](prompts.md#stages-background-removal-is-the-sheet-paths-matte-judged-by-a-model)).
 - `handedness`, `direction-flicker`, `direction-identity`: `fill-facings` and the directions of one action ([animation.md](../animation.md)).
 - `turnaround:not-subject`: whether each turnaround view shows its subject alone ([turnaround.md](../turnaround.md)).
+- `turnaround:views` checks directions and accessory visibility across the generated sheet ([turnaround.md](turnaround.md)).
 - `prop-facing`: which way a prop's raw mesh faces ([props-3d.md](../props-3d.md)).
 - `lookdev-markings`: whether each identity marking survives look-dev ([look-dev.md](../look-dev.md)).
 - `style-score`: `apply`'s style verdict on each candidate ([generation-knobs.md](../generation-knobs.md)).
